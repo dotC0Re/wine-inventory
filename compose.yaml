@@ -2,6 +2,8 @@
 # Start: docker compose up -d  ->  http://localhost:8123
 # The configuration lives in .dev/config (ignored by Git); the integration is
 # mounted read-only, so changes need only a restart of this container.
+# Fixed project name, independent of the checkout directory's name.
+name: wine-inventory
 services:
   homeassistant:
     image: ghcr.io/home-assistant/home-assistant:2026.11.3
