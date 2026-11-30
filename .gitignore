@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Node (frontend sources come with stage 1)
+node_modules/
+
+# Development instance of Home Assistant (compose.yaml)
+.dev/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

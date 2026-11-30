@@ -1,0 +1,14 @@
+{
+  "domain": "wine_inventory",
+  "name": "Wine Inventory",
+  "codeowners": ["@dotC0Re"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/dotC0Re/wine-inventory",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/dotC0Re/wine-inventory/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.0.1"
+}

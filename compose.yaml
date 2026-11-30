@@ -1,0 +1,16 @@
+# Separate development instance of Home Assistant.
+# Start: docker compose up -d  ->  http://localhost:8123
+# The configuration lives in .dev/config (ignored by Git); the integration is
+# mounted read-only, so changes need only a restart of this container.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.11.3
+    container_name: wine-inventory-dev
+    restart: "no"
+    ports:
+      - "127.0.0.1:8123:8123"
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ./.dev/config:/config
+      - ./custom_components/wine_inventory:/config/custom_components/wine_inventory:ro
