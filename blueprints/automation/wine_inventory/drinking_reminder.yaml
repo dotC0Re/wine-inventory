@@ -31,14 +31,14 @@ blueprint:
         time:
     language:
       name: Language of the notification
-      default: de
+      default: en
       selector:
         select:
           options:
-            - label: Deutsch
-              value: de
             - label: English
               value: en
+            - label: Deutsch
+              value: de
 
 variables:
   day: !input day

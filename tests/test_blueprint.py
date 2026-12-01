@@ -45,6 +45,14 @@ def test_valid_blueprint() -> None:
     assert set(blueprint.inputs) == {"notify_device", "day", "time", "language"}
 
 
+def test_english_is_the_default_language() -> None:
+    """English comes first and is preselected; German stays an option."""
+    language = load()["blueprint"]["input"]["language"]
+    options = language["selector"]["select"]["options"]
+    assert language["default"] == "en"
+    assert [option["value"] for option in options] == ["en", "de"]
+
+
 def test_asks_only_for_priority_wines() -> None:
     query = load()["actions"][0]
     assert query["action"] == "wine_inventory.list"
