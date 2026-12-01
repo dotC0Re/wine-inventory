@@ -30,9 +30,11 @@ AI Task follows in stage 2.
 ## Installation
 
 Settings → Marketplace → *Add from link* →
-`https://github.com/dotC0Re/wine-inventory`, then restart Home Assistant and add
-the integration under Settings → Devices & services. Requires Home Assistant
-2026.10 or newer.
+`https://github.com/dotC0Re/wine-inventory`, open *Wine Inventory* and install
+it. On Home Assistant 2026.11 the setup dialog opens right away; otherwise
+restart Home Assistant and add the integration under Settings → Devices &
+services. The sidebar entry *Weinkeller* (or *Wine cellar*) appears after
+setup. Requires Home Assistant 2026.10 or newer.
 
 If your `/config` folder is managed with Git, exclude
 `custom_components/wine_inventory` there.

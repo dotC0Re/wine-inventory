@@ -1,6 +1,6 @@
 # Wine Inventory – Spezifikation 0.03
 
-Stand: 2026-12-01 · Ersetzt: Projektspezifikation v0.02, Revision 2 · Status: Entscheidungen E-01 bis E-08 getroffen (2026-11-30); Stufe 1 als 0.1.0 umgesetzt (2026-12-01), Abnahme T-24 und T-28 offen (B.10.1); offen bleibt Spike S-1 vor Stufe 2
+Stand: 2026-12-01 · Ersetzt: Projektspezifikation v0.02, Revision 2 · Status: Entscheidungen E-01 bis E-08 getroffen (2026-11-30); Stufe 1 als 0.1.0 umgesetzt (2026-12-01), am 2026-12-01 produktiv installiert; Abnahme T-24 und Update-Teil von T-28 offen (B.10.1); offen bleibt Spike S-1 vor Stufe 2
 
 Teil A prüft die Fassung v0.02 auf Plausibilität und Umsetzbarkeit. Teil B ist die
 überarbeitete Spezifikation. Teil C zeigt, was aus v0.02 übernommen, geändert oder
@@ -507,7 +507,7 @@ LICENSE              MIT
 | T-17, T-22, T-23 | Entwicklungsinstanz mit HA 2026.11.3: Stand nach Neustart erhalten; HTML im Namen nur als Text; zweiter Tab zeigt die Buchung ohne Neuladen |
 | T-26 | Wegwerf-Kopie der Entwicklungsinstanz: Backup, danach Bestand geändert, Restore; Bestand gleich dem Stand beim Backup, Integration geladen |
 | T-24 | offen: Companion-App am Handy, besonders der Export-Download |
-| T-28 | offen: Installation über „Add from link“ und Update auf die nächste Version |
+| T-28 | Installation von 0.1.1 über „Add from link“ am produktiven HA 2026.11.3 am 2026-12-01: Marketplace lädt die Integration ohne Neustart und startet die Einrichtung; Panel, Sensoren und ein Probewein (angelegt, gebucht, gelöscht) in Ordnung. Offen: Update auf die nächste Version |
 
 **Stufe 2:**
 
