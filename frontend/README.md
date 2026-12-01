@@ -1,7 +1,7 @@
 # Panel sources
 
 The sidebar panel `wine-inventory-panel` (Lit, plain JavaScript). It talks to the
-integration as fixed in `docs/spezifikation.md`, B.8 and B.8.1.
+integration as fixed in `docs/specification.md`, B.8 and B.8.1.
 
 ```sh
 npm ci

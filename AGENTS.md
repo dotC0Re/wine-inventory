@@ -1,20 +1,21 @@
-# Regeln für dieses Repository
+# Rules for this repository
 
-* Öffentliches Repository `dotC0Re/wine-inventory`: Home-Assistant-Integration
-  `wine_inventory`, über das Marketplace installierbar. Nie persönliche Daten,
-  Weinbestände, Kauftexte, Tokens oder interne Adressen committen.
-* Maßgeblich ist `docs/spezifikation.md` (Spezifikation 0.03, Entscheidungen
-  E-01 bis E-08). Nur den Umfang der aktuellen Stufe bauen; Abweichungen dort
-  begründet eintragen.
-* Entwickelt und getestet wird nur hier und in der getrennten
-  Entwicklungsinstanz (`compose.yaml`), nie am produktiven Home Assistant.
-* Sprache: Code, Bezeichner, Commit-Nachrichten und README englisch;
-  Spezifikation deutsch; Oberfläche deutsch und englisch (`translations/`).
-* Dateien UTF-8 ohne BOM, LF; Python mit vier, YAML/JSON mit zwei Leerzeichen.
-* Keine Python-Abhängigkeiten außer Home Assistant; Frontend nur mit Lit,
-  gebautes Bundle liegt im Repository.
-* Vor jedem Commit: `ruff check .`, `ruff format --check .`, `pytest`
-  (Linux, WSL oder Devcontainer; HA-Tests laufen unter Windows nicht).
-* Commits klein, Nachricht im Stil `feat: …`, `fix: …`, `docs: …`.
-  Version in `manifest.json` und Release-Tag (SemVer) gleich halten.
-* Kein Force-Push, kein `git reset --hard`, kein `git clean`.
+* Public repository `dotC0Re/wine-inventory`: Home Assistant integration
+  `wine_inventory`, installable through the Marketplace. Never commit personal
+  data, wine stocks, purchase texts, tokens or internal addresses.
+* `docs/specification.md` is authoritative (specification 0.03, decisions
+  E-01 to E-11). Build only the scope of the current stage; record deviations
+  there with a reason.
+* Develop and test only here and in the separate development instance
+  (`compose.yaml`), never on the production Home Assistant.
+* Language: code, identifiers, commit messages, README, specification and all
+  other docs in English; UI in English with German localization
+  (`translations/`, `frontend/src/i18n.js`).
+* Files UTF-8 without BOM, LF; Python with four spaces, YAML/JSON with two.
+* No Python dependencies besides Home Assistant; frontend with Lit only, the
+  built bundle lives in the repository.
+* Before every commit: `ruff check .`, `ruff format --check .`, `pytest`
+  (Linux, WSL or devcontainer; HA tests do not run under Windows).
+* Keep commits small, message style `feat: …`, `fix: …`, `docs: …`.
+  Keep the version in `manifest.json` and the release tag (SemVer) equal.
+* No force-push, no `git reset --hard`, no `git clean`.
