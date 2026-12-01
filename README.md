@@ -5,7 +5,7 @@ bottles, and when they should be drunk. Stage 1 is entry by hand; AI-assisted
 entry from a pasted order confirmation or a label photo through Home Assistant's
 AI Task follows in stage 2.
 
-> **Status:** 0.1.0, stage 1 of the specification
+> **Status:** 0.1.1, stage 1 of the specification
 > ([docs/spezifikation.md](docs/spezifikation.md), in German). Not yet tested on
 > a production system; keep an export of your data.
 
