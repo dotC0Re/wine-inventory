@@ -1,6 +1,7 @@
 {
   "domain": "wine_inventory",
   "name": "Wine Inventory",
+  "categories": ["productivity_information"],
   "codeowners": ["@dotC0Re"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
