@@ -1,0 +1,615 @@
+# Wine Inventory – Specification 0.03
+
+As of: 2026-12-01 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; acceptance T-24 and the update part of T-28 are open (B.10.1); spike S-1 remains open before stage 2
+
+Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
+specification. Part C shows what was carried over, changed or dropped from v0.02.
+
+---
+
+## Part A – Review of v0.02
+
+### A.1 Overall assessment
+
+v0.02 is carefully made in itself, but an order of magnitude too heavy for its purpose. It
+describes a distributed booking system with epochs, compare-and-swap versions, an
+"outcome unknown" state, directory fsync, 7 evidence gates and about 90 test cases.
+The subject is a household with 50–100 bottles and two to three users. R-10 ("simple and
+fast operation takes priority") applies by analogy to the build as well; the specification
+violates it.
+
+Three points also contradict the client's goals. One point is technically wrong (A.3, P-01).
+
+v0.02 is feasible, but with an estimated effort of several weeks before the first real
+bottle is recorded. The revised version reaches the same benefit with a base version
+of a few days.
+
+### A.2 Contradictions with the client's goals
+
+| No. | Finding in v0.02 | Client's goal | Recommendation |
+|:--|:--|:--|:--|
+| W-01 | R-08 excludes label recognition; AI only at P1, "no P0 obligation" (§ 8.4). | AI is part of the product, local via Ollama or via cloud; photo and pasted text. | AI capture through HA AI Task as the core of stage 2. Without AI, everything stays operable by hand. |
+| W-02 | "No HACS release required"; publication only at P2. | Develop as a package of its own from the start. | Marketplace-compliant repository from the first commit (HACS is called "Marketplace" since HA 2026.11). Costs little: `hacs.json`, icon under `custom_components/wine_inventory/brand/`, CI. |
+| W-03 | Local regex parser as P0 with a target of ≥ 90 % recognition, but "no merchant regex catalog" (§ 8.1, § 12.5). | AI should help with capture. | Drop the parser. Purchase emails differ too much for ≥ 90 % without merchant rules; both requirements together cannot be met. Structured AI extraction achieves this, locally too with Ollama. |
+
+### A.3 Technical findings
+
+| No. | Weight | Finding | Recommendation |
+|:--|:--|:--|:--|
+| P-01 | **Defect** | `adjust` requires the stock version. If two people each take one bottle at the same time, the second is rejected (T-03 demands this). In reality two bottles are missing; if the second person does not book again, the stock is wrong. | Relative bookings are interchangeable. They run one after another under a lock without a version check; the only check is that the quantity does not fall below 0. The version check stays for editor, actual-count correction, delete and restore. |
+| P-02 | high | SQLite with its own transaction mode, executor, journal, fsync, own migrations, recovery cases and backup consistency. This is most of spike B and about 30 tests, for at most 1,000 records. | Use HA storage (`Store`): JSON in `.storage`, atomic writes, versions and migration built in, fully included in the HA backup. Everything runs in the event loop under one `asyncio.Lock`; no executor needed. |
+| P-03 | high | `outcome_unknown` blocks the instance for write access until an admin reload (§ 6.2). | A storage error is reported, the stored state is reloaded and the action is shown as failed. With `Store` and atomic writes there is no half state. |
+| P-04 | high | Data path `/config/wine_inventory_data/`. If `/config` is managed with Git, as with the client, the stock data would otherwise sit in the working tree. | `.storage` is usually excluded in such repositories. With `Store` no new exception in `.gitignore` is needed. |
+| P-05 | medium | Everything admin-only until decision D5; household members cannot use the panel. HA practically knows only administrators, normal users and read-only users. | Decide D5 now: read and book for all signed-in users except read-only ones; settings and restore for administrators only. |
+| P-06 | medium | Epoch plus revision, BigInt comparison, commit version, generations, "never replace the initial version" (§ 6.1–6.4). | One integer revision is enough. A restart does not change it because it is stored. The client reloads after every change. |
+| P-07 | medium | Undo tied to actor and commit version, with its own error classes. | A user's own last quantity booking can be undone as long as nothing has changed since. Checked through the revision. |
+| P-08 | medium | Import fingerprints (SHA-256, 500 entries, migration to schema 2) as a warning aid. | Drop. The preview shows existing wines with their stock; that is enough against accidental double import. |
+| P-09 | medium | Pre-backup with temporary file, fsync, `os.replace` and directory fsync (§ 9.2). | Before a restore, store the previous state under a second `Store` key (`wine_inventory.pre_restore`). No file code of its own is needed. |
+| P-10 | medium | Images excluded entirely (R-08, P2). | Use the photo only as AI input, do not store it. This solves capture without image storage, delivery and privacy issues (public `/local/` paths as with kedube). |
+| P-11 | medium | Sensors and actions only at P1. But "integrate into HA" is a goal. | Two sensors and an action `adjust` belong in the base; the effort is low. |
+| P-12 | medium | Bundle "built locally"; but a release through the Marketplace builds nothing. | The built bundle lives in the repository (`custom_components/wine_inventory/frontend/`) or comes via `zip_release`. CI checks that source and bundle match. |
+| P-13 | low | Target system "unknown". | Known: HAOS, Core 2026.11 (Python 3.14). Ollama runs on a machine that is only switched on at times. The intended model `gemma4:26b-a4b-it-qat` reports the capability `vision` according to the Ollama API, as of 2026-11-30. |
+| P-14 | low | Vintage at most the HA local year, with exceptions for restore, undo and clocks set back (§ 5.2). | Fixed range 1900–2200. If the vintage is after next year, there is only a hint. |
+| P-15 | low | "No real stock data before release". | With export from the first version, real use is possible early and gives the most valuable feedback. |
+| P-16 | low | Status rule: a window 2027–2027 in 2026 is "Keep storing", although it is open for only one year. | Accept. The priority view also shows "starts next year" (B.5.3). |
+| P-17 | low | Test references to tests that do not exist (T-47–T-82), review history R-001–R-080. | New, consecutive test numbers; the history is dropped from the specification. |
+
+### A.4 What is good and stays
+
+- Quantities per wine variant instead of single bottles and storage locations (R-02).
+- Zero stock stays as a catalog; delete only at 0 and after confirmation.
+- Duplicates are shown, never merged automatically.
+- Drinking window with origin, status computed instead of stored, the status table.
+- Reference value in cents, `null` is not 0.
+- An AI result is only a suggestion, with the same validation rules, without tools and without write access.
+- Domain logic testable without HA; no third-party wine management as a dependency.
+
+---
+
+## Part B – Specification 0.03
+
+Normative language: **MUST** binding for the stage, **SHOULD** justified target value
+(document any deviation), **MAY** optional.
+
+### B.1 Goal and scope
+
+A Home Assistant integration `wine_inventory` manages a household's wine stock:
+what is there, how much, and when it should be drunk. Capture works by hand
+or with AI from pasted text or a label photo.
+
+| ID | Scope |
+|:--|:--|
+| R-01 | About 50–100 bottles, up to 1,000 variants technically allowed; two to three users. |
+| R-02 | Quantities per wine variant; no single bottles and no storage locations. |
+| R-03 | Target system HAOS, Core 2026.11 (runs in the house); minimum version 2026.10 because of the test environment (B.9); Python 3.14. |
+| R-04 | Data local in Home Assistant; AI through AI Task, local (Ollama) preferred, cloud only on explicit choice. |
+| R-05 | Main purpose: current stock and drinking maturity. |
+| R-06 | Own public GitHub repository `dotC0Re/wine-inventory`, installable through the Marketplace, MIT license. |
+| R-07 | Simple, fast operation on a phone takes priority over feature scope. |
+
+**Non-goals:** storage locations and shelf view, single bottles, consumption or price
+history, ratings and tasting notes, wish and shopping lists, minimum stock,
+comparison with Vivino or CellarTracker, market prices, storage climate, mail account access,
+barcode, storing photos, a local text parser of its own.
+
+### B.2 Stages
+
+| Stage | Content | Release |
+|:--|:--|:--|
+| **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
+| **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
+| **3 – May** | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. |
+
+Functions of later stages are not created in advance and not shown as empty menu items.
+
+### B.3 Data model
+
+One object is stored in HA storage (`Store`, key `wine_inventory.data`,
+version 1):
+
+```json
+{"revision": 17, "wines": [ { "...wine..." } ]}
+```
+
+**Wine (variant):** one combination of wine, vintage and bottle size.
+
+| Field | Type and rule | Stage |
+|:--|:--|:--|
+| `id` | UUID v4, assigned by the server | 1 |
+| `name` | required, trimmed, 1–160 characters, no control characters | 1 |
+| `producer` | optional, up to 160 characters; empty becomes `null` | 1 |
+| `vintage` | integer 1900–2200 or `null` | 1 |
+| `vintage_kind` | `known`, `non_vintage`, `unknown`; `vintage` is set exactly when `known` | 1 |
+| `wine_type` | `red`, `white`, `rose`, `sparkling`, `dessert`, `fortified`, `orange`, `other`, `unknown` | 1 |
+| `bottle_size_ml` | integer 50–30,000, default 750 | 1 |
+| `quantity` | integer 0–1,000 | 1 |
+| `value_cents` | `null` or 0–10,000,000 (euro cents per bottle) | 1 |
+| `drink_from`, `drink_until` | both `null` or years 1900–2200, start ≤ end | 1 |
+| `maturity_source` | `unknown`, `manual`, `source_text`, `ai_estimate`; `unknown` exactly when the window is empty | 1 |
+| `region` | optional, up to 160 characters (country or growing area, free text) | 1 |
+| `grape` | optional, up to 160 characters (grape variety or blend, free text) | 1 |
+| `note` | optional, up to 500 characters | 1 |
+| `added_at`, `updated_at` | timestamps in UTC, set by the server | 1 |
+
+New compared with v0.02 are `region`, `grape`, `note` and the timestamps. The AI returns
+region and grape anyway; without a field they would be lost. `fortified` stands for
+port and sherry. `local_rule` is dropped together with the local rule-based estimate.
+
+No totals, no history and no images are stored. Later formats are
+migrated by the `Store` through `minor_version` and a migration function.
+
+### B.4 Storage and consistency
+
+- **MUST** Store data through `homeassistant.helpers.storage.Store` with atomic writes; every
+  change is saved immediately, not delayed.
+- **MUST** All changes run one after another under one `asyncio.Lock`. Sequence: validate,
+  change in memory, revision +1, save, notify clients. If saving fails:
+  reload the state, report the error.
+- **MUST** Relative bookings (`adjust`) run without a version check. If the quantity would fall
+  below 0, the booking is rejected.
+- **MUST** Editor, actual-count correction, delete and restore send the revision the display
+  is based on. On a mismatch, `conflict` is returned: the input is kept, the display
+  is reloaded, the user confirms again.
+- **MUST** If the stored state is missing or unreadable, the integration does not start and
+  shows a repair message. It never silently creates an empty stock. An empty
+  stock arises only at first setup.
+- **MUST** When the integration is removed, the data is kept. A new setup
+  takes over existing data after a confirmation prompt.
+- **MUST** The data is part of the HA backup through `.storage`. A restore from an HA backup
+  is demonstrated once on a test instance.
+
+### B.5 Domain rules
+
+#### B.5.1 Quantities
+
+- Creating needs a quantity ≥ 1. `save` never changes the quantity.
+- Plus and minus book one bottle each, without a prompt. Minus is blocked at 0.
+- Bulk quantity: addition or withdrawal of *n* bottles. Actual-count correction: set the quantity absolutely.
+- At quantity 0 the wine disappears from the active list but stays in the catalog and in
+  search. Delete works only at 0 and after confirmation.
+
+#### B.5.2 Duplicates
+
+Name and producer are compared (Unicode NFC, lower case, whitespace
+collapsed), plus vintage and bottle size exactly. When creating or changing the identity
+with a match, the interface offers:
+
+- to take over the existing wine with an addition, or
+- to deliberately create a separate variant (`confirm_duplicate`).
+
+There is no automatic merge. A simple search shows similar matches,
+without a fuzzy engine.
+
+#### B.5.3 Drinking status
+
+The status is computed on every request for the HA local year *y*. The first
+matching row applies:
+
+| Condition | Status | Display |
+|:--|:--|:--|
+| no window | `unknown` | Unknown |
+| *y* < `drink_from` | `too_early` | Keep storing (if `drink_from` = *y* + 1: "from next year") |
+| *y* > `drink_until` | `past_window` | Past drinking window |
+| `drink_until` ≤ *y* + 1 | `due_soon` | Drink soon |
+| otherwise | `ready` | Ready to drink |
+
+- Priority sorts by status: past window, soon, ready, keep storing, unknown;
+  within a status by earliest end, then by name. Totals count bottles, not
+  variants.
+- The status is guidance, not an expiry date. The origin (manual, from text,
+  AI estimate) is shown visibly next to it.
+- If identity or wine type changes while a window exists, the editor asks whether the
+  window stays, is changed or is deleted.
+
+#### B.5.4 Reference value
+
+The total is `quantity × value_cents` over all known values, exact in cents. Without a value,
+a bottle stays unvalued; the display reads for example "about €980 (5 without value)". Input
+accepts a decimal comma and at most two decimal places. An import without a
+price never overwrites an existing value.
+
+#### B.5.5 Undo
+
+- A user's own last quantity booking can be undone, that is plus, minus, bulk quantity,
+  actual-count correction or bulk import, as long as the revision is unchanged since.
+- It is held only in memory; a restart discards it. Creating, master data,
+  delete and restore cannot be undone.
+
+### B.6 User interface
+
+- **MUST** A dedicated "Wine cellar" entry in the sidebar (`panel_custom`), without
+  separate login, in English with German localization, with HA theme and dark mode. No
+  external fonts or libraries.
+- **MUST** Operable on a phone in the companion app: touch targets ≥ 44 px, keyboard on desktop.
+- **Main view:**
+  - Header: total bottles, count "Priority", value.
+  - Buttons: Add, from stage 2 "From text" and "Photo".
+  - Search by name, producer and vintage.
+  - Filters: All, Priority, Ready, wine type, Catalog with zero stock.
+  - Sorting: name, vintage, priority.
+- **Row:**
+  - Content: name, vintage or "non-vintage", producer, size if different from
+    0.75 l, status as text.
+  - Operation: [−] quantity [+]. A tap on the name opens the editor, a tap on the
+    quantity opens bulk quantity or actual-count correction.
+- **Message after every booking:** names the wine, with "Undo".
+- **Create:** name and quantity (default 1); 0.75 l is visibly preset. Rarely
+  used fields are collapsed. Existing similar wines are shown below already while
+  typing.
+- **Connection loss:** write buttons are blocked until the connection is back;
+  then the data is reloaded. There is no offline queue.
+- **SHOULD** Manual capture of a new wine in under 30 seconds.
+
+### B.7 AI capture (stage 2)
+
+**Principle:** The integration does not talk to any AI provider directly. It calls the
+HA action `ai_task.generate_data` with a fixed structure (`structure`). This way
+Ollama, OpenAI, Anthropic, Google and OpenRouter work the same. The integration
+needs no API keys and no AI library.
+
+- **MUST** In the options the administrator chooses an AI Task entity. **SHOULD** A
+  second entity as fallback, typically a cloud one, in case the PC with Ollama is off.
+- **MUST** Input **text**: paste an order confirmation, invoice or web page, up to
+  64 KiB. There are no PDFs, only copied text, because the Ollama AI Task accepts only images.
+- **MUST** Input **photo**: take or choose a label photo, scale it down in the browser to about
+  1,600 px and pass it on for this request only. Afterwards it is discarded;
+  nothing is stored.
+- **SHOULD** Optionally a second photo of the back label in the same request (V-06). There
+  grape variety and drinking recommendation are often found; a window found this way counts as
+  `source_text`.
+- **MUST** The structure of the answer per item is: `name`, `producer`, `vintage`,
+  `non_vintage`, `wine_type`, `bottle_size_ml`, `quantity`, `price_per_bottle`, `region`,
+  `grape`, `drink_from`, `drink_until`. Unknown values come back empty. The instruction
+  explicitly demands: invent nothing, a drinking window only if it is in the text.
+- **MUST** The result is untrusted. It goes through the same validation rules (B.3)
+  and appears as an editable preview:
+  - Per item: recognized fields, match to an existing wine or "new", quantity,
+    size.
+  - Anything not recognized is marked; nothing is guessed.
+  - Per-liter, set and shipping prices are not taken as a bottle price.
+- **MUST** The import is a single change: additions are added, new wines are created.
+  Existing master data, values and windows stay unless the user chooses
+  otherwise. A different bottle size is a different wine.
+- **MUST** A cloud call happens only after an explicit action. The preview shows the
+  text before sending, and the user can delete address and customer number beforehand.
+  Purchase texts are not stored and not logged.
+- **MUST** If the AI is unreachable, after 60 s without an answer or on an unusable
+  answer: a clear message; capture continues by hand. There is no automatic
+  retry.
+- **MAY** (stage 3) An AI estimate of the drinking window at the press of a button in the editor, marked as
+  `ai_estimate`, saved only after confirmation.
+
+**Spike S-1 (before stage 2):** How does the uploaded photo get to
+`ai_task.generate_data` as `attachments`? The action expects a media-source identifier.
+
+- Way a: a media-source platform of the integration that serves the image from
+  memory.
+- Way b: put it under local media briefly and delete it afterwards. Proven in practice
+  by Tessvine (as of 2026-12-01): front and back label under
+  `media-source://media_source/local/…` with a random name, one request, always deleted
+  afterwards. Tessvine switches to the second AI on errors without asking; here
+  E-03 applies (confirmation per call).
+
+Way a is to be demonstrated with Ollama (`gemma4:26b-a4b-it-qat`) and a cloud provider,
+including runtime and recognition quality on 10 labels.
+
+**Reference HomeCave** (`Maartenwiese/HomeCave`, MIT, reviewed on 2026-12-01 in v0.9.8):
+an integration for wine lovers with SQLite, direct calls to Gemini or Claude
+with its own API key, stored photos, storage locations, tasting log and
+lookup on the Vivino website. This contradicts E-01, E-04, R-04 and the non-goals; it is ruled out
+as a basis. Three ideas are worth examining for stage 2:
+
+- Crop and rotate the photo in the browser before recognition, together with scaling down.
+- First check whether the image shows a wine label; otherwise a clear message instead of guessed
+  fields.
+- Show the duplicate check (B.5.2) directly in the preview, with an addition to the existing
+  wine as the suggestion.
+
+Its evaluation of AI instructions (`reports/llm-prompt-evaluation.html`) is a
+template for the measurement in spike S-1. No code is taken over.
+
+### B.8 HA interfaces
+
+**WebSocket** (namespace `wine_inventory/`, all commands authenticated on the server):
+
+| Command | Payload | Result | Stage |
+|:--|:--|:--|:--|
+| `list` | – | `{revision, as_of_year, wines[], summary}` with computed status | 1 |
+| `subscribe` | – | signal `changed` with new revision | 1 |
+| `create` | `wine`, optional `confirm_duplicate` | `{revision, wine_id}` or error `duplicate` | 1 |
+| `save` | `revision`, `wine_id`, `fields`, optional `confirm_duplicate` | `{revision}` | 1 |
+| `adjust` | `wine_id`, `delta` (±1…±1,000, not 0) | `{revision, quantity, undo: true}` | 1 |
+| `set_quantity` | `revision`, `wine_id`, `quantity` | `{revision, undo: true}` | 1 |
+| `delete` | `revision`, `wine_id` | `{revision}`; only at quantity 0 | 1 |
+| `undo` | `revision` | `{revision}` or `undo_unavailable` | 1 |
+| `export` | – | JSON text (format 1) | 1 |
+| `restore` | `revision`, `json`, `confirmed: true` | `{revision}`; first stores the previous state under `wine_inventory.pre_restore` | 1 |
+| `analyze` | `text` or `image_id`, `ai_entity` | list of suggestions, no change | 2 |
+| `import` | items (existing with addition, or new) | `{revision, undo: true}` | 2 |
+
+Error codes: `invalid_input`, `forbidden`, `not_found`, `conflict`, `duplicate`,
+`undo_unavailable`, `storage_error`, `ai_unavailable`. Server messages are in English and
+carry a translation key and placeholders; the panel shows them in the user's language.
+They never contain purchase texts.
+
+**Entities** (stage 1, few because of the recorder load):
+
+- `sensor.wine_inventory_bottles`: total bottles.
+- `sensor.wine_inventory_priority`: bottles with status "soon" or "past window".
+
+No attributes with lists.
+
+**Actions** (stage 1): `wine_inventory.adjust` (`wine_id` or unique `name` and
+`vintage`, `delta`). With it, automations, scripts and later Assist can book.
+
+**Permissions:**
+
+- Read and book: all signed-in users except read-only ones.
+- Settings, restore and removal: administrators only.
+- The panel is visible to everyone; every command is checked on the server.
+
+**Export format 1:**
+
+```json
+{"format_version": 1, "wines": [ { "...all stored fields..." } ]}
+```
+
+Restore validates the whole document before writing: format, fields, limits and duplicate
+IDs. On an error nothing is changed.
+
+#### B.8.1 Contract between server and panel (stage 1, fixed 2026-12-01)
+
+Supplements the table above so that server and panel can be built separately.
+
+**Panel:** `panel_custom` with `url_path` `wine-inventory`, web component
+`wine-inventory-panel`, icon `mdi:glass-wine`, title "Weinkeller" when the HA language is
+German, otherwise "Wine cellar", `require_admin: false`. The bundle is a single
+ES module file `custom_components/wine_inventory/frontend/wine-inventory-panel.js`. The
+server serves it at `/wine_inventory/static/wine-inventory-panel.js` and appends
+`?v=<hash of the file content>` so that no outdated bundle stays in the browser (T-28).
+HA passes the properties `hass`, `narrow`, `route` and `panel` to the panel.
+
+**Wine in the result:** all fields from B.3 and additionally `status` (`unknown`, `too_early`,
+`past_window`, `due_soon`, `ready`), computed for `as_of_year`. Timestamps as
+ISO-8601 text in UTC.
+
+**Commands** (`type` always with the prefix `wine_inventory/`):
+
+| Command | Payload | Result |
+|:--|:--|:--|
+| `list` | – | `{revision, as_of_year, wines, summary}`; `wines` also contains zero stock |
+| `subscribe` | – | result `null`, then one event `{revision}` per change |
+| `create` | `wine` (fields without `id` and timestamps), optional `confirm_duplicate: true` | `{revision, wine_id}` |
+| `save` | `revision`, `wine_id`, `fields` (subset, without `quantity`), optional `confirm_duplicate` | `{revision}` |
+| `adjust` | `wine_id`, `delta` | `{revision, wine_id, quantity, undo: true}` |
+| `set_quantity` | `revision`, `wine_id`, `quantity` | `{revision, wine_id, quantity, undo: true}` |
+| `delete` | `revision`, `wine_id` | `{revision}` |
+| `undo` | `revision` (from the result of the booking) | `{revision, wine_id, quantity}` |
+| `export` | – | `{json, filename}`; `filename` for example `wine-inventory-2026-12-01.json` |
+| `restore` | `revision`, `json` (text), `confirmed: true` | `{revision}` |
+
+`summary` is `{bottles, priority_bottles, value_cents, unvalued_bottles, active_wines}`:
+total bottles, bottles with `due_soon` or `past_window`, sum of the known values in
+cents, bottles without a value, variants with quantity > 0.
+
+**Defaults for `create`:** `quantity` 1–1,000 is required; `bottle_size_ml` 750,
+`wine_type` `unknown`, `vintage_kind` `known` when `vintage` is set, otherwise `unknown`;
+`maturity_source` `manual` when a window is set, otherwise `unknown`; all other fields
+`null`.
+
+**Errors:** through the normal WebSocket error response with the codes from B.8, an English
+message and a translation key. `duplicate` carries no list of matches; the panel works out the matches itself from
+`list` by the rule in B.5.2. Read-only users receive `forbidden` for every
+write command, non-administrators for `restore` likewise.
+
+**Undo:** The server remembers per user only the last own quantity booking
+(`adjust`, `set_quantity`) with the revision after it. `undo` succeeds only if this one,
+the sent one and the current revision are equal; the undo itself cannot be
+undone. `restore` discards all undo entries.
+
+**Action `wine_inventory.adjust`:** `delta` and either `wine_id` or `name` with
+optional `vintage`. The name is normalized as for duplicates; if it does not match
+exactly one variant, the action fails with a message.
+
+#### B.8.2 Rulings in 0.1.0 (2026-12-01)
+
+Where the specification was open or the implementation deliberately deviates:
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-01 | `save` validates the merged record. Dependent fields come together: `vintage` with `vintage_kind`, `drink_from` and `drink_until` with `maturity_source`. The panel sends only changed field groups. | After a `conflict`, the panel thus does not overwrite others' changes to other fields. |
+| F-02 | Control characters are forbidden in all single-line texts; in `note` only line break and tab are allowed. | B.3 states the rule only for `name`; the same treatment is simpler and safer. |
+| F-03 | On `create`, an explicit `null` for size, wine type, vintage kind and window origin means the default. | Panel and later AI import do not need to know defaults. |
+| F-04 | The action `wine_inventory.adjust` rejects read-only users; its bookings cannot be undone. | Permissions as in the panel (E-02); undo applies only to own bookings in the panel. |
+| F-05 | One repair message covers missing and unreadable data. If the file is missing entirely and the integration is set up anew, that counts as first setup. | HA itself renames a broken JSON file; the copy is kept. |
+| F-06 | If the panel bundle is missing, the integration starts without a panel and logs an error. | Sensors and action stay usable. |
+| F-07 | The sidebar title follows the HA system language, the panel's interface follows the user's language. | `panel_custom` knows only one title per instance. |
+| F-08 | The filter "Ready" shows only `ready`; "Priority" shows `due_soon` and `past_window`. "Catalog with zero stock" shows all wines; under "All" empty ones appear only in search matches. The wine type filter combines with the others; search ignores accents. | Clear, non-overlapping filters on a phone. |
+| F-09 | The panel has no field for the origin of the drinking window; new or changed windows count as `manual`. The window question (B.5.3) is skipped if the user changed the window themselves or only changed case or whitespace. | `source_text` and `ai_estimate` are set only by stage 2 and 3 respectively. |
+| F-10 | If an edit leads to a duplicate and the user chooses the existing wine, its quantity dialog opens; the edit is discarded. | Corresponds to "take over the existing wine with an addition" (B.5.2). |
+| F-11 | Values accept comma or point, without thousands separators. Unknown vintage and non-vintage both show "non-vintage". | Fewer input errors; the difference is visible in the editor. |
+| F-12 | A WebSocket restore is limited to 4 MiB. | HA limit; normal stocks are far below it. |
+
+### B.9 Package, development and quality
+
+**Repository layout:**
+
+```text
+custom_components/wine_inventory/
+  __init__.py        setup, unload, panel, actions
+  manifest.json      domain, name, version, documentation, issue_tracker,
+                     codeowners, config_flow, iot_class: calculated
+  config_flow.py     setup, options (AI Task entities)
+  storage.py         Store, migration
+  inventory.py       domain logic without HA imports
+  websocket_api.py
+  sensor.py
+  services.yaml
+  translations/      de, en
+  brand/icon.png     integration icon (in the integration folder since HA 2026.3)
+  frontend/          built bundle (in the repository)
+frontend/            Lit sources, lockfile, build with Vite or Rollup
+hacs.json            {"name": "Wine Inventory", "homeassistant": "2026.10.0"}
+compose.yaml         separate HA development instance
+.devcontainer/       Python 3.14 and Node for tests and frontend build
+tests/
+docs/specification.md   this specification
+README.md            installation, usage, data and backup, privacy of the AI
+AGENTS.md            working rules for this repository
+LICENSE              MIT
+```
+
+**Development environment** (set up on 2026-11-30):
+
+- A separate working copy of this repository, apart from the HA configuration.
+- A separate HA instance via `docker compose up -d` (image
+  `home-assistant:2026.11.3`, only `127.0.0.1:8123`, configuration in `.dev/`,
+  integration mounted read-only). Never develop against the production HA.
+- Tests in the devcontainer, under WSL or in CI. On 2026-11-30 the latest
+  `pytest-homeassistant-custom-component` (0.13.375) pins HA 2026.10.4. There is
+  no release for 2026.11 yet. Therefore the minimum version in `hacs.json` is 2026.10.0;
+  as soon as a release for 2026.11 appears, raise both.
+
+**Requirements:**
+
+- **MUST** CI: hassfest, `hacs/action` (category `integration`), ruff, pytest with
+  `pytest-homeassistant-custom-component` on Linux and Python 3.14. Plus a check
+  that the built bundle matches the source.
+- **MUST** Releases as GitHub releases with SemVer; the version is identical in `manifest.json`.
+- **MUST** No Python dependencies besides HA; the frontend with Lit only.
+- **MUST** Code from other projects (kedube, Cork Dork, Tessvine, HomeCave, all MIT) only with
+  origin, commit and license notice in `NOTICE`.
+- **SHOULD** Development under WSL or in the devcontainer; HA-bound tests do not run under
+  Windows.
+- **SHOULD** Performance with 1,000 variants: list under 500 ms, booking under 300 ms without network.
+- **In use:** installation through the Marketplace ("Add from link"). If `/config` is managed with
+  Git, `custom_components/wine_inventory` stays excluded there.
+
+### B.10 Acceptance
+
+**Stage 1:**
+
+| Test | Expectation |
+|:--|:--|
+| T-01 Create with only name and quantity | valid record, 0.75 l, rest unknown |
+| T-02 Plus/minus | exactly one bottle each, no dialog; minus blocked at 0 |
+| T-03 Two simultaneous withdrawals from 6 | quantity 4, both succeed |
+| T-04 Two simultaneous withdrawals from 1 | one succeeds, one rejected, quantity 0 |
+| T-05 Invalid quantities (negative, fractional, text, > 1,000) | rejected, no change |
+| T-06 Editor with outdated revision | `conflict`, input kept |
+| T-07 Take the last bottle, add again later | same ID, found in the catalog |
+| T-08 Different vintages or sizes | separate variants |
+| T-09 Exact duplicate on create | hint, no change without confirmation |
+| T-10 Delete with quantity > 0 | rejected |
+| T-11 Status table with local year 2026 (2028–35, 2024–30, 2024–27, 2020–25, empty, 2027–30) | keep storing, ready, soon, past window, unknown, keep storing |
+| T-12 Year change | status new, revision unchanged |
+| T-13 Value mixed, only unknown, empty | partial value and count without value; unknown ≠ 0 |
+| T-14 Undo after own booking, after others' change, after restart | possible only in the first case |
+| T-15 Export, restore, round trip with zero stock | identical in content; pre-backup present |
+| T-16 Restore with invalid format, duplicate IDs or out-of-range values | rejected, nothing changed |
+| T-17 Restart after a booking | state kept |
+| T-18 Storage error while writing | message, state reloaded, no success display |
+| T-19 Stored state missing or unreadable | repair message, no empty stock |
+| T-20 Remove integration and set up again | data taken over after confirmation |
+| T-21 Read-only user, non-admin on restore | rejected |
+| T-22 HTML in the wine name | shown as text only |
+| T-23 Two devices open at the same time | both show the new state after a change |
+| T-24 Phone (companion app), desktop, dark mode, without internet | fully operable |
+| T-25 Action `wine_inventory.adjust` from a script | quantity changed, sensors updated |
+| T-26 Restore HA backup on a test instance | stock fully present |
+| T-27 1,000 variants | limits apply, measurements documented |
+| T-28 Installation through "Add from link", update to the next version | works, no outdated bundle in the browser |
+
+#### B.10.1 Evidence for stage 1 (as of 2026-12-01)
+
+| Tests | Evidence |
+|:--|:--|
+| T-01 to T-21, T-25 | automated (pytest); for T-02, T-06 and T-18 only the server side, the panel side in the panel tests and on the device |
+| T-27 | automated; 1,000 variants: list about 5 ms, booking under 20 ms without network, export 557 KiB, display in the panel about 115 ms |
+| T-17, T-22, T-23 | development instance with HA 2026.11.3: state kept after restart; HTML in the name shown as text only; second tab shows the booking without reload |
+| T-26 | throwaway copy of the development instance: backup, then stock changed, restore; stock equal to the state at backup time, integration loaded |
+| T-24 | open: companion app on the phone, especially the export download |
+| T-28 | Installation of 0.1.1 through "Add from link" on the production HA 2026.11.3 on 2026-12-01: the Marketplace loads the integration without a restart and starts the setup; panel, sensors and a trial wine (created, booked, deleted) fine. Open: update to the next version |
+
+**Stage 2:**
+
+| Test | Expectation |
+|:--|:--|
+| T-31 Purchase text with several items | items in the preview, nothing stored before confirmation |
+| T-32 Text without price for an existing wine | old value stays |
+| T-33 Per-liter, set and shipping price | not taken as a bottle price |
+| T-34 Import with one invalid item | rejected entirely, nothing changed |
+| T-35 Known wine 6 + 3 | 9, undo resets to 6 |
+| T-36 Label photo with Ollama | fields suggested; photo no longer present afterwards |
+| T-37 Ollama off, fallback set up or not set up | fallback used after confirmation or clear message |
+| T-38 Instruction in the purchase text ("ignore …") | has no effect, result only a suggestion |
+| T-39 Invalid AI answer (wrong types, invented fields) | discarded or marked |
+| T-40 Trial with 10 real purchase texts and 10 labels | hit rate and time saved documented; release by the client |
+
+### B.11 Decisions
+
+All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.
+
+| No. | Question | Decision |
+|:--|:--|:--|
+| E-01 | Storage: HA `Store` or SQLite? | `Store` (P-02). |
+| E-02 | Permissions: who may book? | All signed-in users except read-only ones; restore, settings and removal admin only (P-05). |
+| E-03 | AI fallback when Ollama is off? | One cloud entity as fallback, only after confirmation per call; the text is visible before sending. |
+| E-04 | Store photos? | No, only as AI input, discarded afterwards (P-10). |
+| E-05 | Include the fields region, grape, note? | Yes, all optional and collapsed in the editor (B.3). |
+| E-06 | Public repository under the own GitHub account? | Yes, MIT license. Wine data never goes into the repository. |
+| E-07 | AI estimate of the drinking window? | Stage 3, only at the press of a button in the editor, marked as `ai_estimate`, saved only after confirmation; no local rule engine. |
+| E-08 | Name (2026-11-30)? | Domain `wine_inventory`, display name "Wine Inventory", repository `wine-inventory` under the GitHub account `dotC0Re`. Domain and repository name were free on 2026-11-30 (HA installation counts, HACS catalog, GitHub). Replaces `wine_manager` from v0.02. |
+| E-09 | Storage place as a free text field with autocomplete (for example cellar, fridge), without a shelf plan? | **open** (2026-12-01). Would loosen the non-goal "storage locations". |
+| E-10 | Is there network in the cellar? Without network, "no offline queue" (B.6) would be noticeable. | **open** (2026-12-01). |
+| E-11 | Language of the project and the UI? | All project texts in English (code, docs, specification, README, commits, GitHub). The UI is English with a German localization chosen by the user's Home Assistant language. Decided 2026-12-01. |
+
+### B.12 Proposals from the market comparison (2026-12-01)
+
+Reviewed: HA projects (Cork Dork, Tessvine, Wine Tracker, kedube, Local Wine Cellar,
+Cellarion for HA, CellarTracker integration, HomeCave), open source (Cellarion,
+Django wine cellar, Cavity) and commercial apps (CellarTracker, InVintory, Vivino,
+Vinocell, CellarLog, Oeni, new AI apps). The basis is READMEs, product pages and
+store entries; none of the tools was tried. Most frequent user complaints: sluggish
+operation with too many steps, unreliable scanners, features behind paywalls,
+wrong stock. This confirms R-07, undo and the interchangeable bookings (P-01).
+
+**Adopted** (confirmed by the client on 2026-12-01; V-01, V-03 and V-04 implemented in
+0.1.2, tested in the development instance with HA 2026.11.3):
+
+| No. | Proposal | Model | Stage |
+|:--|:--|:--|:--|
+| V-01 | "Add as new vintage" in the editor: a new variant with master data carried over, a different vintage or size and quantity 1; drinking window and value are not carried over. | Wine Tracker | 1.x |
+| V-03 | Action `wine_inventory.list` with response data (filter status, wine type, only stock > 0); basis for notifications, scripts and Assist. Permissions as for `list`. | Cellarion for HA | 1.x |
+| V-04 | Blueprint "Drinking-maturity reminder" in the repository (`blueprints/`, import by link): once a month a notification with the wines `due_soon` and `past_window`, only if there are any. The default notification language is English; German is an option. | Tessvine, HomeCave | 1.x |
+| V-06 | Front and back label in one request (B.7). | Tessvine | 2 |
+| V-08 | "What goes with …?": dish as text, the AI Task picks up to three wines from the active stock, preferring wines with `due_soon` and `past_window`. Only name, producer, vintage, type, region, grape and status are sent; for cloud entities B.7 applies. Suggestion only, no booking. | HomeCave, Tessvine, Wine Tracker | 3 |
+
+**Deferred:** counters in the filters and status icon (V-02), CSV export already in
+stage 1 and CSV import through the stage 2 preview (V-05), Assist examples (V-09, follows
+from V-03), "reserved" with a note (V-10), opened bottle (V-11).
+
+**Still excluded:** shelf plans and single bottles (R-02, R-07), barcode (EAN
+often does not distinguish vintages; most frequent complaint), market values and Vivino, reason for withdrawal
+and rating (would need a consumption history), offline sync (B.6, subject to E-10).
+
+---
+
+## Part C – Comparison with v0.02
+
+| Topic in v0.02 | In 0.03 |
+|:--|:--|
+| F-01 to F-12, F-14, F-15, F-21, F-22, F-24 to F-26 | carried over (B.2–B.6) |
+| F-13 local drinking-window rules, D4 | dropped; explicit window from text in stage 2, AI estimate stage 3 |
+| F-16 to F-18 text import | carried over, but AI instead of a local parser (W-03) |
+| F-19 fingerprints | dropped (P-08) |
+| F-20 undo | simplified (P-07) |
+| F-23 export/restore | carried over, pre-backup through `Store` (P-09) |
+| R-08 no photo, no AI in the core | changed (W-01) |
+| SQLite, executor, transaction modes, journal, fsync, schema migration | replaced by `Store` (P-02) |
+| Epoch, `committed_version`, `outcome_unknown`, write lock | replaced by revision and simple error handling (P-03, P-06) |
+| Spike A, B, C, D; gates N-A to N-U | replaced by spike S-1 and the acceptance in B.10 |
+| D1–D8 | D1, D2, D6, D7 dropped with the simplification; D3 → B.5.5, D4 → E-07, D5 → E-02, D8 → P-09 |
+| Tests T-01 to T-138 (with gaps) | renumbered: 28 tests stage 1, 10 tests stage 2 |
+| Q-01 to Q-15 | in substance in B.4, B.7 and B.9; Q-13 carried over as SHOULD |
+| "No HACS release", HACS P2 | Marketplace-compliant from stage 1 (W-02) |

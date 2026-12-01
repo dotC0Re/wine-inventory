@@ -6,7 +6,7 @@ entry from a pasted order confirmation or a label photo through Home Assistant's
 AI Task follows in stage 2.
 
 > **Status:** 0.1.2, stage 1 of the specification
-> ([docs/spezifikation.md](docs/spezifikation.md), in German). Young software;
+> ([docs/specification.md](docs/specification.md)). Young software;
 > keep an export of your data.
 
 ## Features (stage 1)
