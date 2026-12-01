@@ -573,7 +573,8 @@ Store-Einträge; keines der Tools wurde ausprobiert. Häufigste Nutzerklagen: tr
 Bedienung mit zu vielen Schritten, unzuverlässige Scanner, Funktionen hinter Bezahlstufen,
 falsche Bestände. Das bestätigt R-07, Undo und die vertauschbaren Buchungen (P-01).
 
-**Aufgenommen** (vom Auftraggeber am 2026-12-01 bestätigt):
+**Aufgenommen** (vom Auftraggeber am 2026-12-01 bestätigt; V-01, V-03 und V-04 umgesetzt in
+0.1.2, getestet in der Entwicklungsinstanz mit HA 2026.11.3):
 
 | Nr. | Vorschlag | Vorbild | Stufe |
 |:--|:--|:--|:--|

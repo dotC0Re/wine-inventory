@@ -5,9 +5,9 @@ bottles, and when they should be drunk. Stage 1 is entry by hand; AI-assisted
 entry from a pasted order confirmation or a label photo through Home Assistant's
 AI Task follows in stage 2.
 
-> **Status:** 0.1.1, stage 1 of the specification
-> ([docs/spezifikation.md](docs/spezifikation.md), in German). Not yet tested on
-> a production system; keep an export of your data.
+> **Status:** 0.1.2, stage 1 of the specification
+> ([docs/spezifikation.md](docs/spezifikation.md), in German). Young software;
+> keep an export of your data.
 
 ## Features (stage 1)
 
@@ -21,11 +21,14 @@ AI Task follows in stage 2.
   undo your own last booking.
 - Drinking window with a computed status (too early, ready, drink soon, past
   the window) and an approximate value of the stock.
-- Duplicates are shown, never merged automatically.
+- Duplicates are shown, never merged automatically. *Add as new vintage* in the
+  editor creates the next vintage of a wine with its details already filled in.
 - JSON export for everyone, restore for administrators. The previous state is
   kept before every restore.
 - Sensors `sensor.wine_inventory_bottles` and `sensor.wine_inventory_priority`,
-  and the action `wine_inventory.adjust` for automations and scripts.
+  and the actions `wine_inventory.adjust` and `wine_inventory.list` for
+  automations, scripts and notifications.
+- A blueprint for a monthly drinking reminder on your phone.
 
 ## Installation
 
@@ -65,6 +68,35 @@ data:
 ```
 
 Use `wine_id` instead of `name` and `vintage` when the name is not unique.
+
+## Action `wine_inventory.list`
+
+Returns the wines in priority order. All filters are optional; by default only
+wines in stock are listed.
+
+```yaml
+action: wine_inventory.list
+data:
+  status: [due_soon, past_window]
+  wine_type: [red]
+response_variable: cellar
+```
+
+The response has `as_of_year`, `bottles` (sum over the listed wines) and
+`wines`, each with all stored fields plus `status`.
+
+## Blueprint: drinking reminder
+
+Once a month, sends a notification to a phone with the Companion app listing
+the wines to drink soon or past their window; nothing is sent when there are
+none. The Marketplace installs only the integration, so import the blueprint
+separately:
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FdotC0Re%2Fwine-inventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwine_inventory%2Fdrinking_reminder.yaml)
+
+Or in Home Assistant: Settings → Automations & scenes → Blueprints → *Import
+blueprint*, with
+`https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/drinking_reminder.yaml`.
 
 ## Development
 
