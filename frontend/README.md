@@ -1,0 +1,25 @@
+# Panel sources
+
+The sidebar panel `wine-inventory-panel` (Lit, plain JavaScript). It talks to the
+integration as fixed in `docs/spezifikation.md`, B.8 and B.8.1.
+
+```sh
+npm ci
+npm test        # rules, formats, translations and the connection handling
+npm run build   # writes ../custom_components/wine_inventory/frontend/
+npm run dev     # harness: http://127.0.0.1:5173/dev/index.html
+```
+
+The built bundle is committed, because installing through the Marketplace builds
+nothing. Rebuild and commit it with every change to `src/`; CI rebuilds it and
+fails if it differs. Versions in `package.json` are pinned for the same reason.
+
+## Dev harness
+
+`dev/` runs the panel against an in-memory server that implements the WebSocket
+commands and rejects unknown keys. The bar at the top switches theme, language,
+user rights, the connection and the data, makes changes "from another device" and
+lets the next command fail with a chosen error code. Add `?bundle` to the address
+to load the built file instead of the sources, and `?theme=dark` or `?lang=en` to
+preset those. All sample wines are invented. Nothing in `dev/` ends up in the
+bundle.
