@@ -136,6 +136,7 @@ export const STRINGS = {
     conflict_notice:
       "Der Bestand wurde inzwischen geändert. Die Anzeige ist neu geladen, die Eingaben sind erhalten. Bitte prüfen und erneut bestätigen.",
     wine_gone: "Dieser Wein ist nicht mehr vorhanden.",
+    new_vintage: "Als neuen Jahrgang anlegen",
     delete: "Wein löschen",
     delete_only_zero: "Löschen geht nur bei Bestand 0.",
     delete_title: "Wein löschen?",
@@ -341,6 +342,7 @@ export const STRINGS = {
     conflict_notice:
       "The inventory changed in the meantime. It has been reloaded and your input is kept. Please check and confirm again.",
     wine_gone: "This wine no longer exists.",
+    new_vintage: "Add as new vintage",
     delete: "Delete wine",
     delete_only_zero: "A wine can only be deleted when its stock is 0.",
     delete_title: "Delete wine?",

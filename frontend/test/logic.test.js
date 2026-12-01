@@ -9,6 +9,7 @@ import {
   formFromWine,
   matchesSearch,
   needsWindowQuestion,
+  newVintageForm,
   parseForm,
   rebaseForm,
   sortWines,
@@ -196,4 +197,36 @@ test("the window question follows identity and type changes", () => {
   assert.ok(!ask({ vintage: "2020", drinkUntil: "2032" }), "window already edited");
   const noWindow = wine({ drink_from: null, drink_until: null, maturity_source: "unknown" });
   assert.ok(!ask({ vintage: "2020" }, noWindow));
+});
+
+test("newVintageForm takes over master data but not vintage, window, value or note", () => {
+  const form = newVintageForm(
+    wine({ region: "Nord", grape: "Mix", wine_type: "white", bottle_size_ml: 1500, note: "x" }),
+    "de",
+  );
+  assert.equal(form.name, "Château Exemple");
+  assert.equal(form.producer, "Domaine Fictif");
+  assert.equal(form.wineType, "white");
+  assert.equal(form.size, "1500");
+  assert.equal(form.region, "Nord");
+  assert.equal(form.grape, "Mix");
+  assert.equal(form.vintage, "");
+  assert.equal(form.vintageKind, "unknown");
+  assert.equal(form.quantity, "1");
+  assert.deepEqual([form.value, form.drinkFrom, form.drinkUntil, form.note], ["", "", "", ""]);
+});
+
+test("newVintageForm keeps an uncommon size and saves once a vintage is entered", () => {
+  const form = newVintageForm(wine({ bottle_size_ml: 900 }), "de");
+  assert.equal(form.size, "custom");
+  assert.equal(form.customSize, "900");
+  const { fields, quantity, errors } = parseForm(updateForm(form, "vintage", "2020"), {
+    withQuantity: true,
+  });
+  assert.deepEqual(errors, {});
+  assert.equal(fields.vintage, 2020);
+  assert.equal(fields.bottle_size_ml, 900);
+  assert.equal(fields.drink_from, null);
+  assert.equal(fields.maturity_source, "unknown");
+  assert.equal(quantity, 1);
 });

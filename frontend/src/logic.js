@@ -223,6 +223,25 @@ export function formFromWine(wine, lang) {
   };
 }
 
+/**
+ * The add form for a new vintage of an existing wine (spec B.12, V-01): master
+ * data is taken over, the vintage is left empty, the quantity is 1. Note, value,
+ * drinking window and its source describe the old bottles and are not copied.
+ */
+export function newVintageForm(wine, lang) {
+  return {
+    ...emptyForm(),
+    ...formFromWine(wine, lang),
+    vintage: "",
+    vintageKind: "unknown",
+    quantity: "1",
+    value: "",
+    drinkFrom: "",
+    drinkUntil: "",
+    note: "",
+  };
+}
+
 /** Applies one input, keeping vintage and vintage kind consistent. */
 export function updateForm(form, field, value) {
   const next = { ...form, [field]: value };

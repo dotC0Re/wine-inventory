@@ -1,13 +1,22 @@
 import { html, nothing } from "lit";
 import { define } from "../define.js";
 import { formatSize, parseInteger } from "../format.js";
-import { CUSTOM_SIZE, emptyForm, findDuplicates, findSimilar, parseForm } from "../logic.js";
+import {
+  CUSTOM_SIZE,
+  emptyForm,
+  findDuplicates,
+  findSimilar,
+  newVintageForm,
+  parseForm,
+} from "../logic.js";
 import { wineLabel } from "../store.js";
 import { describeWine } from "../text.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryAddDialog extends WineFormContent {
   static properties = {
+    /** The wine to take the master data from (V-01), or null for an empty form. */
+    templateWineId: { attribute: false },
     /** The wine the server rejected as a duplicate, or null. */
     _duplicate: { state: true },
   };
@@ -16,6 +25,15 @@ class WineInventoryAddDialog extends WineFormContent {
     super();
     this._form = emptyForm();
     this._duplicate = null;
+    this._prefilled = false;
+  }
+
+  willUpdate() {
+    if (this._prefilled) return;
+    const wine = this.data?.wines.find((entry) => entry.id === this.templateWineId);
+    if (!wine) return;
+    this._prefilled = true;
+    this._form = newVintageForm(wine, this.t.lang);
   }
 
   get _size() {
@@ -133,9 +151,10 @@ class WineInventoryAddDialog extends WineFormContent {
       vintage: parseInteger(this._form.vintage, 1900, 2200),
     });
     const size = this._size;
+    const fromWine = this._prefilled;
     return html`
       <form novalidate @submit=${this._submit}>
-        ${this.renderInput("name", t("field_name"), { autofocus: true })}
+        ${this.renderInput("name", t("field_name"), { autofocus: !fromWine })}
         ${similar.length
           ? html`<section class="stack similar" aria-live="polite">
               <h3 class="secondary">${t("similar_title")}</h3>
@@ -144,7 +163,7 @@ class WineInventoryAddDialog extends WineFormContent {
           : nothing}
         ${this.renderInput("producer", t("field_producer"))}
         <div class="columns">
-          ${this.renderVintage(this.data?.as_of_year)}
+          ${this.renderVintage(this.data?.as_of_year, { autofocus: fromWine })}
           ${this.renderInput("quantity", t("field_quantity"), { inputmode: "numeric" })}
         </div>
         <div class="size-line">
