@@ -3,7 +3,7 @@
 //
 // There is no offline queue: while the connection is down, nothing is sent.
 
-import { InventoryError, toInventoryError } from "./errors.js";
+import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
 
 const PREFIX = "wine_inventory/";
 const RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
@@ -155,7 +155,7 @@ export class InventoryStore {
         else if (disconnects === this._disconnects) this._release(unsubscribe);
       } catch (error) {
         if (session !== this._session) return;
-        this.loadError = toInventoryError(error);
+        this.loadError = toLoadError(error);
         this._scheduleRetry();
         this._onChange();
       } finally {
@@ -210,7 +210,7 @@ export class InventoryStore {
           if (this._unsubscribe) this._retries = 0;
         } catch (error) {
           if (session !== this._session) return;
-          this.loadError = toInventoryError(error);
+          this.loadError = toLoadError(error);
           this._scheduleRetry();
         }
         this._onChange();

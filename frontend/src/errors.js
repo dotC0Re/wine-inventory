@@ -50,6 +50,15 @@ export function toInventoryError(raw) {
   return new InventoryError("unknown", detail);
 }
 
+/**
+ * An error of `list` or `subscribe`. Neither asks for a particular wine, so the
+ * server's `not_found` can only mean that the integration is not loaded.
+ */
+export function toLoadError(raw) {
+  const error = toInventoryError(raw);
+  return error.code === "not_found" ? new InventoryError("not_loaded", error.detail) : error;
+}
+
 /** Localised text for an error; invalid input also shows what the server said. */
 export function errorText(t, error) {
   const text = t(`server_${error.code}`);

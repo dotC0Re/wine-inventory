@@ -79,6 +79,16 @@ test("losing the connection during a change is reported as such", async () => {
   await assert.rejects(change, { code: "connection_lost" });
 });
 
+test("not_found from a load means the integration is not loaded", async () => {
+  server.failNext = "not_found";
+  await store.refresh();
+  assert.equal(store.loadError.code, "not_loaded");
+});
+
+test("not_found from a booking is about the wine", async () => {
+  await assert.rejects(store.adjust("gone", 1, "Test"), { code: "not_found" });
+});
+
 test("detaching ends the subscription, attaching starts one again", async () => {
   store.detach();
   await settle();
