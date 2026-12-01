@@ -103,9 +103,19 @@ class WineInventoryPanel extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     this._store.attach();
+    // The toast is fixed to the viewport; keep it centred over the panel, not
+    // under the sidebar. The panel's width changes whenever the sidebar does.
+    this._resizeObserver ??= new ResizeObserver(() => this._trackPanelLeft());
+    this._resizeObserver.observe(this);
+  }
+
+  _trackPanelLeft() {
+    const left = Math.max(0, Math.round(this.getBoundingClientRect().left));
+    this.style.setProperty("--wi-panel-left", `${left}px`);
   }
 
   disconnectedCallback() {
+    this._resizeObserver?.disconnect();
     this._store.detach();
     this._dialog = null;
     super.disconnectedCallback();

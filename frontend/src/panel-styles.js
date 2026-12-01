@@ -287,7 +287,7 @@ export const panelStyles = css`
     position: fixed;
     right: 0;
     bottom: calc(12px + var(--safe-area-inset-bottom, 0px));
-    left: var(--mdc-drawer-width, 0px);
+    left: var(--wi-panel-left, 0px);
     z-index: 3;
     display: flex;
     justify-content: center;
