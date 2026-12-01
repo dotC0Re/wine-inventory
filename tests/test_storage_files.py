@@ -1,0 +1,155 @@
+"""The real Store on real files, without the mocked storage of the other tests.
+
+This guards two things the mock cannot show: how Home Assistant treats a
+corrupt file, and that a failed write is noticed although
+``Store.async_save`` only logs it.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util.file import WriteError
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.wine_inventory.const import CONF_CREATE_EMPTY, DOMAIN
+from custom_components.wine_inventory.inventory import InventoryError
+
+ATOMIC_WRITE = "homeassistant.helpers.storage.write_utf8_file_atomic"
+
+
+@pytest.fixture
+def hass_storage() -> dict[str, Any]:
+    """Replace the plugin's storage mock: nothing is patched here."""
+    return {}
+
+
+@pytest.fixture
+def hass_config_dir(tmp_path: Path) -> str:
+    """Keep the .storage directory of each test to itself."""
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    return str(config_dir)
+
+
+@pytest.fixture
+def data_file(hass_config_dir: str) -> Path:
+    """Return the path of the stored stock."""
+    return Path(hass_config_dir) / ".storage" / "wine_inventory.data"
+
+
+async def set_up(hass: HomeAssistant, data: dict[str, Any]) -> MockConfigEntry:
+    """Add an entry and try to set it up."""
+    entry = MockConfigEntry(domain=DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def on_disk(data_file: Path) -> dict[str, Any]:
+    """Read the stored stock from the file."""
+    return json.loads(data_file.read_text(encoding="utf-8"))["data"]
+
+
+async def test_changes_are_on_disk_at_once(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """T-17: every change is written immediately and survives a reload."""
+    entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
+    assert on_disk(data_file) == {"revision": 0, "wines": []}
+
+    created = await entry.runtime_data.async_create({"name": "Disk", "quantity": 3})
+    await entry.runtime_data.async_adjust(-1, wine_id=created["wine_id"])
+
+    assert on_disk(data_file)["wines"][0]["quantity"] == 2
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data.view()["wines"][0]["quantity"] == 2
+
+
+@pytest.mark.parametrize(
+    "failure", [WriteError("disk full"), OSError("read-only file system")]
+)
+async def test_failed_write_is_reported(
+    hass: HomeAssistant, data_file: Path, failure: Exception
+) -> None:
+    """T-18: a write that fails is no success and leaves the old state."""
+    entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
+    inventory = entry.runtime_data
+    await inventory.async_create({"name": "Disk", "quantity": 3})
+    before = data_file.read_bytes()
+
+    with (
+        patch(ATOMIC_WRITE, side_effect=failure),
+        pytest.raises(InventoryError) as caught,
+    ):
+        await inventory.async_create({"name": "Lost", "quantity": 1})
+
+    assert caught.value.code == "storage_error"
+    assert data_file.read_bytes() == before
+    assert inventory.view()["revision"] == 1
+    assert [wine["name"] for wine in inventory.view()["wines"]] == ["Disk"]
+    await inventory.async_create({"name": "Later", "quantity": 1})
+    assert on_disk(data_file)["revision"] == 2
+
+
+async def test_failed_first_write_stops_the_setup(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """If the empty stock cannot be written, the setup fails."""
+    with patch(ATOMIC_WRITE, side_effect=WriteError("disk full")):
+        entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.data == {CONF_CREATE_EMPTY: True}
+    assert not data_file.exists()
+
+
+@pytest.mark.parametrize(
+    "content", ["{ not json", "[1, 2]", '{"unexpected": true}', ""]
+)
+async def test_corrupt_file(hass: HomeAssistant, data_file: Path, content: str) -> None:
+    """T-19: a corrupt file raises a repair issue and is never replaced."""
+    data_file.parent.mkdir(parents=True, exist_ok=True)
+    data_file.write_text(content, encoding="utf-8")
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
+    # Home Assistant may rename a broken file, but the content is kept.
+    kept = list(data_file.parent.glob("wine_inventory.data*"))
+    assert [path.read_text(encoding="utf-8") for path in kept] == [content]
+
+    # A second attempt must not turn the situation into an empty stock.
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_flow_leaves_a_corrupt_file_alone(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """The config flow sees the file without loading and renaming it."""
+    data_file.parent.mkdir(parents=True, exist_ok=True)
+    data_file.write_text("{ not json", encoding="utf-8")
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    assert result["step_id"] == "takeover"
+    assert data_file.read_text(encoding="utf-8") == "{ not json"
+
+
+async def test_flow_without_a_file(hass: HomeAssistant) -> None:
+    """With no file at all this is a first setup."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    assert result["step_id"] == "user"
