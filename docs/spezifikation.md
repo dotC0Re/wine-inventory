@@ -98,9 +98,9 @@ Barcode, Speichern von Fotos, eigener lokaler Textparser.
 
 | Stufe | Inhalt | Freigabe |
 |:--|:--|:--|
-| **1 – Basis** (0.1.x) | Panel, Liste mit Suche, Filter und Sortierung, Neuanlage, Editor, Plus/Minus, Mehrmenge, Ist-Korrektur, Nullbestand und Löschen, Trinkfenster mit Status, Richtwert, Undo, Export und Restore, zwei Sensoren, Aktion `adjust`, Marketplace-konformes Repository mit CI. | Tests aus B.10 Stufe 1 bestanden; danach echte Daten. |
-| **2 – KI-Erfassung** (0.2.x) | Text einfügen und Foto aufnehmen, KI-Extraktion über AI Task, bearbeitbare Vorschau, Sammelübernahme. | Spike S-1 bestanden; Tests Stufe 2; Probe mit 10 echten Kauftexten und 10 Etiketten. |
-| **3 – Kann** | KI-Schätzung des Trinkfensters, Abfragen über Assist, kleine Dashboard-Karte, CSV-Export. | Nur bei konkretem Bedarf. |
+| **1 – Basis** (0.1.x) | Panel, Liste mit Suche, Filter und Sortierung, Neuanlage, Editor, Plus/Minus, Mehrmenge, Ist-Korrektur, Nullbestand und Löschen, Trinkfenster mit Status, Richtwert, Undo, Export und Restore, zwei Sensoren, Aktion `adjust`, Marketplace-konformes Repository mit CI. Nachträge 0.1.x (B.12): „Als neuen Jahrgang anlegen“ (V-01), Abfrage-Aktion `wine_inventory.list` (V-03), Blueprint Trinkreife-Erinnerung (V-04). | Tests aus B.10 Stufe 1 bestanden; danach echte Daten. |
+| **2 – KI-Erfassung** (0.2.x) | Text einfügen und Foto aufnehmen (Vorder- und Rückenetikett, V-06), KI-Extraktion über AI Task, bearbeitbare Vorschau, Sammelübernahme. | Spike S-1 bestanden; Tests Stufe 2; Probe mit 10 echten Kauftexten und 10 Etiketten. |
+| **3 – Kann** | KI-Schätzung des Trinkfensters, „Was passt zu …?“ aus dem eigenen Bestand (V-08), Abfragen über Assist, kleine Dashboard-Karte, CSV-Export. | Nur bei konkretem Bedarf. |
 
 Funktionen späterer Stufen werden nicht vorab angelegt und nicht als leere Menüpunkte gezeigt.
 
@@ -256,6 +256,9 @@ braucht keine API-Schlüssel und keine KI-Bibliothek.
 - **MUSS** Eingabe **Foto**: ein Etikettfoto aufnehmen oder wählen, im Browser auf etwa
   1.600 px verkleinern und nur für diese Anfrage übergeben. Danach wird es verworfen,
   nichts wird gespeichert.
+- **SOLL** Optional ein zweites Foto vom Rückenetikett in derselben Anfrage (V-06). Dort
+  stehen oft Rebsorte und Trinkempfehlung; ein so gefundenes Fenster gilt als
+  `source_text`.
 - **MUSS** Die Struktur der Antwort ist je Position: `name`, `producer`, `vintage`,
   `non_vintage`, `wine_type`, `bottle_size_ml`, `quantity`, `price_per_bottle`, `region`,
   `grape`, `drink_from`, `drink_until`. Unbekanntes kommt als leer zurück. Die Anweisung
@@ -283,7 +286,11 @@ braucht keine API-Schlüssel und keine KI-Bibliothek.
 
 - Weg a: eine eigene Media-Source-Plattform der Integration, die das Bild aus dem
   Arbeitsspeicher liefert.
-- Weg b: kurzzeitig unter lokalen Medien ablegen und danach löschen.
+- Weg b: kurzzeitig unter lokalen Medien ablegen und danach löschen. In der Praxis belegt
+  durch Tessvine (Stand 2026-12-01): Vorder- und Rückenetikett unter
+  `media-source://media_source/local/…` mit zufälligem Namen, eine Anfrage, Löschen in
+  jedem Fall danach. Tessvine wechselt bei Fehlern ohne Rückfrage zur zweiten KI; hier
+  gilt E-03 (Rückfrage je Aufruf).
 
 Nachzuweisen ist Weg a mit Ollama (`gemma4:26b-a4b-it-qat`) und einem Cloud-Anbieter,
 einschließlich Laufzeit und Erkennungsgüte bei 10 Etiketten.
@@ -553,6 +560,36 @@ Alle am 2026-11-30 vom Auftraggeber entschieden; E-01 bis E-07 wie empfohlen, E-
 | E-06 | Repository öffentlich unter eigenem GitHub-Konto? | Ja, Lizenz MIT. Weindaten liegen nie im Repository. |
 | E-07 | KI-Schätzung des Trinkfensters? | Stufe 3, nur auf Knopfdruck im Editor, als `ai_estimate` gekennzeichnet, nur nach Bestätigung gespeichert; keine lokale Regelmaschine. |
 | E-08 | Name (2026-11-30)? | Domäne `wine_inventory`, Anzeige „Wine Inventory“, Repository `wine-inventory` unter dem GitHub-Konto `dotC0Re`. Domäne und Repository-Name waren am 2026-11-30 frei (HA-Installationszahlen, HACS-Katalog, GitHub). Ersetzt `wine_manager` aus v0.02. |
+| E-09 | Lagerort als freies Textfeld mit Autovervollständigung (etwa Keller, Kühlschrank), ohne Regalplan? | **offen** (2026-12-01). Würde das Nicht-Ziel „Lagerplätze“ lockern. |
+| E-10 | Gibt es im Keller Netz? Ohne Netz wäre „keine Offline-Warteschlange“ (B.6) spürbar. | **offen** (2026-12-01). |
+
+### B.12 Vorschläge aus dem Marktvergleich (2026-12-01)
+
+Gesichtet: HA-Projekte (Cork Dork, Tessvine, Wine Tracker, kedube, Local Wine Cellar,
+Cellarion für HA, CellarTracker-Anbindung, HomeCave), Open Source (Cellarion,
+Django-Weinkeller, Cavity) und kommerzielle Apps (CellarTracker, InVintory, Vivino,
+Vinocell, CellarLog, Oeni, neue KI-Apps). Grundlage sind READMEs, Produktseiten und
+Store-Einträge; keines der Tools wurde ausprobiert. Häufigste Nutzerklagen: träge
+Bedienung mit zu vielen Schritten, unzuverlässige Scanner, Funktionen hinter Bezahlstufen,
+falsche Bestände. Das bestätigt R-07, Undo und die vertauschbaren Buchungen (P-01).
+
+**Aufgenommen** (vom Auftraggeber am 2026-12-01 bestätigt):
+
+| Nr. | Vorschlag | Vorbild | Stufe |
+|:--|:--|:--|:--|
+| V-01 | „Als neuen Jahrgang anlegen“ im Editor: neue Variante mit übernommenen Stammdaten, anderem Jahrgang oder anderer Größe und Menge 1; Trinkfenster und Wert werden nicht übernommen. | Wine Tracker | 1.x |
+| V-03 | Aktion `wine_inventory.list` mit Antwortdaten (Filter Status, Weinart, nur Bestand > 0); Grundlage für Benachrichtigungen, Skripte und Assist. Rechte wie `list`. | Cellarion für HA | 1.x |
+| V-04 | Blueprint „Trinkreife-Erinnerung“ im Repository (`blueprints/`, Import per Link): einmal im Monat eine Benachrichtigung mit den Weinen `due_soon` und `past_window`, nur wenn es welche gibt. | Tessvine, HomeCave | 1.x |
+| V-06 | Vorder- und Rückenetikett in einer Anfrage (B.7). | Tessvine | 2 |
+| V-08 | „Was passt zu …?“: Gericht als Text, der AI Task wählt bis zu drei Weine aus dem aktiven Bestand, Weine mit `due_soon` und `past_window` bevorzugt. Gesendet werden nur Name, Erzeuger, Jahrgang, Art, Region, Rebsorte und Status; für Cloud-Entitäten gilt B.7. Nur Vorschlag, keine Buchung. | HomeCave, Tessvine, Wine Tracker | 3 |
+
+**Zurückgestellt:** Zähler in den Filtern und Status-Symbol (V-02), CSV-Export schon in
+Stufe 1 und CSV-Import über die Vorschau der Stufe 2 (V-05), Assist-Beispiele (V-09, folgt
+aus V-03), „vorgemerkt“ mit Vermerk (V-10), angebrochene Flasche (V-11).
+
+**Weiter ausgeschlossen:** Regalpläne und Einzelflaschen (R-02, R-07), Barcode (EAN
+unterscheidet oft keine Jahrgänge; häufigste Klage), Marktwerte und Vivino, Entnahmegrund
+und Bewertung (bräuchte Verbrauchshistorie), Offline-Abgleich (B.6, vorbehaltlich E-10).
 
 ---
 
