@@ -1,0 +1,391 @@
+// State shared by the panel and its dialogs: connection, inventory and the
+// message shown after a change. Speaks the contract of spec B.8.1.
+//
+// There is no offline queue: while the connection is down, nothing is sent.
+
+import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
+
+const PREFIX = "wine_inventory/";
+const RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
+const MESSAGE_MS = 10000;
+
+export class InventoryStore {
+  /** @param {() => void} onChange called after every state change */
+  constructor(onChange) {
+    this._onChange = onChange;
+
+    /** Result of the last successful `list`, or null. */
+    this.data = null;
+    this.connected = false;
+    /** True until a load has succeeded for the current connection. */
+    this.stale = true;
+    this.loadError = null;
+    this.message = null;
+
+    this._hass = null;
+    this._connection = null;
+    this._active = false;
+    this._session = 0;
+    /** Counts lost connections; each one takes its subscriptions with it. */
+    this._disconnects = 0;
+    this._unsubscribe = null;
+    this._subscribing = null;
+    this._loading = null;
+    this._loadAgain = false;
+    this._retryTimer = null;
+    this._retries = 0;
+    this._messageTimer = null;
+    this._messageId = 0;
+    this._messageHeld = false;
+    this._pending = new Map();
+
+    this._onReady = () => {
+      this._syncConnected(true);
+    };
+    this._onDisconnected = () => {
+      this._syncConnected(false);
+    };
+    this._onVisibility = () => {
+      // Also picks up a new year, which changes the status but no revision.
+      if (document.visibilityState === "visible" && this.connected) this.refresh();
+    };
+  }
+
+  /** Whether write buttons may be used. */
+  get writable() {
+    return this.connected && !this.stale && this.data !== null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Lifecycle
+
+  setHass(hass) {
+    this._hass = hass;
+    if (hass?.connection !== this._connection) {
+      const wasActive = this._active;
+      if (wasActive) this.detach();
+      this._connection = hass?.connection ?? null;
+      if (wasActive) this.attach();
+      return;
+    }
+    if (this._active) this._syncConnected();
+  }
+
+  attach() {
+    this._active = true;
+    if (!this._connection) return;
+    this._connection.addEventListener("ready", this._onReady);
+    this._connection.addEventListener("disconnected", this._onDisconnected);
+    document.addEventListener("visibilitychange", this._onVisibility);
+    this.connected = false;
+    this.stale = true;
+    this._syncConnected();
+  }
+
+  detach() {
+    this._active = false;
+    this._connection?.removeEventListener("ready", this._onReady);
+    this._connection?.removeEventListener("disconnected", this._onDisconnected);
+    document.removeEventListener("visibilitychange", this._onVisibility);
+    this._endSession({ unsubscribe: this.connected });
+    this.connected = false;
+    this.stale = true;
+    this.clearMessage();
+  }
+
+  _syncConnected(fromEvent) {
+    const connected =
+      fromEvent ?? (this._connection.connected !== false && this._hass?.connected !== false);
+    if (connected === this.connected) return;
+    this.connected = connected;
+    this.stale = true;
+    if (connected) {
+      this._retries = 0;
+      this._start();
+    } else {
+      // The server forgot the subscription along with the connection.
+      this._disconnects += 1;
+      this._endSession({ unsubscribe: false });
+    }
+    this._onChange();
+  }
+
+  _endSession({ unsubscribe }) {
+    this._session += 1;
+    if (unsubscribe && this._unsubscribe) this._release(this._unsubscribe);
+    this._unsubscribe = null;
+    this._subscribing = null;
+    this._loading = null;
+    this._loadAgain = false;
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+  }
+
+  _release(unsubscribe) {
+    Promise.resolve()
+      .then(unsubscribe)
+      .catch(() => {});
+  }
+
+  /** Subscribes first, so no change between the two calls is missed. */
+  async _start() {
+    const session = this._session;
+    await this._subscribe();
+    if (session === this._session) await this.refresh();
+  }
+
+  _subscribe() {
+    if (this._unsubscribe) return Promise.resolve();
+    if (this._subscribing) return this._subscribing;
+    const session = this._session;
+    const disconnects = this._disconnects;
+    const run = async () => {
+      try {
+        // Resubscribing is done here: after a restart of Home Assistant the
+        // integration may not be ready yet, and that needs a retry.
+        const unsubscribe = await this._connection.subscribeMessage(
+          (event) => {
+            if (session === this._session) this._onEvent(event);
+          },
+          { type: `${PREFIX}subscribe` },
+          { resubscribe: false },
+        );
+        if (session === this._session) this._unsubscribe = unsubscribe;
+        // The panel went away meanwhile, on a connection that still exists.
+        else if (disconnects === this._disconnects) this._release(unsubscribe);
+      } catch (error) {
+        if (session !== this._session) return;
+        this.loadError = toLoadError(error);
+        this._scheduleRetry();
+        this._onChange();
+      } finally {
+        if (session === this._session) this._subscribing = null;
+      }
+    };
+    this._subscribing = run();
+    return this._subscribing;
+  }
+
+  _onEvent(event) {
+    if (event?.revision !== this.data?.revision) this.refresh();
+  }
+
+  _scheduleRetry() {
+    if (this._retryTimer || !this.connected) return;
+    const delay = RETRY_DELAYS_MS[Math.min(this._retries, RETRY_DELAYS_MS.length - 1)];
+    this._retries += 1;
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = null;
+      this._start();
+    }, delay);
+  }
+
+  retry() {
+    clearTimeout(this._retryTimer);
+    this._retryTimer = null;
+    this._retries = 0;
+    this._start();
+  }
+
+  /**
+   * Reloads the list. The returned promise resolves once a load that started
+   * after this call has finished; it never rejects.
+   */
+  refresh() {
+    if (!this.connected) return Promise.resolve();
+    if (this._loading) {
+      this._loadAgain = true;
+      return this._loading;
+    }
+    const session = this._session;
+    const run = async () => {
+      do {
+        this._loadAgain = false;
+        try {
+          const data = await this._send("list");
+          if (session !== this._session) return;
+          this.data = data;
+          this.loadError = null;
+          this.stale = false;
+          if (this._unsubscribe) this._retries = 0;
+        } catch (error) {
+          if (session !== this._session) return;
+          this.loadError = toLoadError(error);
+          this._scheduleRetry();
+        }
+        this._onChange();
+      } while (this._loadAgain);
+      // Cleared in the same step as the last check, so no request gets lost.
+      this._loading = null;
+    };
+    this._loading = run();
+    return this._loading;
+  }
+
+  // -------------------------------------------------------------------------
+  // Commands
+
+  async _send(command, payload = {}) {
+    if (!this.connected) throw new InventoryError("offline");
+    try {
+      return await this._connection.sendMessagePromise({ type: PREFIX + command, ...payload });
+    } catch (error) {
+      throw toInventoryError(error);
+    }
+  }
+
+  /**
+   * Sends a change and reloads before returning, also after a rejection, so a
+   * conflict is shown against the current state.
+   */
+  async _change(command, payload) {
+    try {
+      const result = await this._send(command, payload);
+      await this.refresh();
+      return result;
+    } catch (error) {
+      if (error.code !== "offline" && error.code !== "connection_lost") await this.refresh();
+      throw error;
+    }
+  }
+
+  /** Bottles being removed from a wine whose result is not here yet. */
+  pendingRemovals(wineId) {
+    return this._pending.get(wineId) ?? 0;
+  }
+
+  /** Relative booking. `label` names the wine in the message. */
+  async adjust(wineId, delta, label) {
+    const removal = delta < 0 ? -delta : 0;
+    if (removal) {
+      this._pending.set(wineId, this.pendingRemovals(wineId) + removal);
+      this._onChange();
+    }
+    try {
+      const result = await this._change("adjust", { wine_id: wineId, delta });
+      this._showBooking(
+        { key: delta > 0 ? "toast_added" : "toast_removed", count: Math.abs(delta) },
+        result,
+        label,
+      );
+      return result;
+    } finally {
+      if (removal) {
+        const left = this.pendingRemovals(wineId) - removal;
+        if (left > 0) this._pending.set(wineId, left);
+        else this._pending.delete(wineId);
+        this._onChange();
+      }
+    }
+  }
+
+  async setQuantity(revision, wineId, quantity, label) {
+    const result = await this._change("set_quantity", { revision, wine_id: wineId, quantity });
+    this._showBooking({ key: "toast_set" }, result, label);
+    return result;
+  }
+
+  async create(wine, { confirmDuplicate = false } = {}) {
+    const result = await this._change("create", {
+      wine,
+      ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
+    });
+    this.showMessage({
+      key: "toast_created",
+      params: { wine: wineLabel(wine) },
+      bottles: wine.quantity,
+    });
+    return result;
+  }
+
+  async save(revision, wineId, fields, label, { confirmDuplicate = false } = {}) {
+    const result = await this._change("save", {
+      revision,
+      wine_id: wineId,
+      fields,
+      ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
+    });
+    this.showMessage({ key: "toast_saved", params: { wine: label } });
+    return result;
+  }
+
+  async delete(revision, wineId, label) {
+    const result = await this._change("delete", { revision, wine_id: wineId });
+    this.showMessage({ key: "toast_deleted", params: { wine: label } });
+    return result;
+  }
+
+  async undo(booking) {
+    this.clearMessage();
+    try {
+      const result = await this._change("undo", { revision: booking.undoRevision });
+      this.showMessage({
+        key: "toast_undone",
+        params: { wine: booking.params.wine, stock: result.quantity },
+      });
+    } catch (error) {
+      this.showError(error, booking.params.wine);
+    }
+  }
+
+  async export() {
+    return this._send("export");
+  }
+
+  async restore(revision, json) {
+    const result = await this._change("restore", { revision, json, confirmed: true });
+    this.showMessage({ key: "toast_restored" });
+    return result;
+  }
+
+  // -------------------------------------------------------------------------
+  // Message after a change
+
+  _showBooking({ key, count }, result, label) {
+    // Results of quick taps must not replace the newest booking with an older one.
+    if (this.message?.undoRevision > result.revision) return;
+    this.showMessage({
+      key,
+      count,
+      params: { wine: label, stock: result.quantity },
+      undoRevision: result.revision,
+    });
+  }
+
+  showError(error, wine) {
+    this.showMessage({ error: toInventoryError(error), params: { wine } });
+  }
+
+  showMessage(message) {
+    this._messageId += 1;
+    this.message = { id: this._messageId, ...message };
+    this._messageHeld = false;
+    this._armMessageTimer();
+    this._onChange();
+  }
+
+  clearMessage() {
+    clearTimeout(this._messageTimer);
+    if (this.message === null) return;
+    this.message = null;
+    this._onChange();
+  }
+
+  /** Keeps the message while the pointer or the keyboard focus is on it. */
+  holdMessage(held) {
+    this._messageHeld = held;
+    this._armMessageTimer();
+  }
+
+  _armMessageTimer() {
+    clearTimeout(this._messageTimer);
+    if (this.message && !this._messageHeld) {
+      this._messageTimer = setTimeout(() => this.clearMessage(), MESSAGE_MS);
+    }
+  }
+}
+
+/** Short name of a wine for messages and button labels. */
+export function wineLabel(wine) {
+  return wine.vintage ? `${wine.name} ${wine.vintage}` : wine.name;
+}

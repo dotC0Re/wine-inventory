@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wine Inventory panel – dev harness</title>
+    <style>
+      /* The Home Assistant theme variables the panel uses, default themes. */
+      :root {
+        --primary-color: #03a9f4;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --text-primary-color: #ffffff;
+        --primary-background-color: #fafafa;
+        --card-background-color: #ffffff;
+        --divider-color: rgba(0, 0, 0, 0.12);
+        --error-color: #db4437;
+        --warning-color: #ffa600;
+        --success-color: #43a047;
+        --app-header-background-color: #03a9f4;
+        --app-header-text-color: #ffffff;
+      }
+      :root[data-theme="dark"] {
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --primary-background-color: #111111;
+        --card-background-color: #1c1c1c;
+        --divider-color: rgba(225, 225, 225, 0.12);
+        --app-header-background-color: #101e24;
+        --app-header-text-color: #e1e1e1;
+      }
+      body {
+        margin: 0;
+        background: var(--primary-background-color);
+        color: var(--primary-text-color);
+        font-family: Roboto, system-ui, sans-serif;
+      }
+      #controls {
+        padding: 2px 8px;
+        border-bottom: 2px dashed #888;
+        font-size: 13px;
+      }
+      #controls div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        padding: 6px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <details id="controls">
+      <summary>Dev harness</summary>
+      <div>
+        <label><input type="checkbox" id="dark" /> dark</label>
+        <label>
+          language
+          <select id="language">
+            <option value="de">de</option>
+            <option value="en">en</option>
+            <option value="fr">fr (falls back to en)</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="admin" checked /> admin</label>
+        <label><input type="checkbox" id="readonly" /> read-only user</label>
+        <label><input type="checkbox" id="offline" /> connection lost</label>
+        <button type="button" id="other-quantity">other device: +1 bottle</button>
+        <button type="button" id="other-note">other device: edit region</button>
+        <label>
+          next command fails
+          <select id="fail">
+            <option value="">–</option>
+            <option>invalid_input</option>
+            <option>forbidden</option>
+            <option>not_found</option>
+            <option>conflict</option>
+            <option>duplicate</option>
+            <option>undo_unavailable</option>
+            <option>storage_error</option>
+            <option>ai_unavailable</option>
+          </select>
+        </label>
+        <label>
+          data
+          <select id="dataset">
+            <option value="sample">sample</option>
+            <option value="empty">empty</option>
+            <option value="large">1000 wines</option>
+          </select>
+        </label>
+      </div>
+    </details>
+    <div id="panel"></div>
+    <script type="module" src="./harness.js"></script>
+  </body>
+</html>
