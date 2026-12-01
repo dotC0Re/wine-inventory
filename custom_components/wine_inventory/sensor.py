@@ -1,0 +1,79 @@
+"""Two sensors with bottle counts, without list attributes (B.8)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_change
+
+from . import WineInventory, WineInventoryConfigEntry
+from .const import DOMAIN, NAME, SIGNAL_CHANGED
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: WineInventoryConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the sensors."""
+    async_add_entities(
+        WineInventorySensor(entry.runtime_data, key, summary_key, icon)
+        for key, summary_key, icon in (
+            ("bottles", "bottles", "mdi:bottle-wine"),
+            ("priority", "priority_bottles", "mdi:glass-wine"),
+        )
+    )
+
+
+class WineInventorySensor(SensorEntity):
+    """One number from the summary of the stock."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, inventory: WineInventory, key: str, summary_key: str, icon: str
+    ) -> None:
+        """Describe the sensor."""
+        self._inventory = inventory
+        self._summary_key = summary_key
+        # Fixed by the specification, independent of the system language.
+        self.entity_id = f"sensor.{DOMAIN}_{key}"
+        self._attr_unique_id = f"{DOMAIN}_{key}"
+        self._attr_translation_key = key
+        self._attr_icon = icon
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, DOMAIN)},
+            name=NAME,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    @property
+    def native_value(self) -> int:
+        """Return the current number of bottles."""
+        return self._inventory.summary()[self._summary_key]
+
+    async def async_added_to_hass(self) -> None:
+        """Follow changes of the stock and of the date."""
+
+        @callback
+        def changed(revision: int) -> None:
+            self.async_write_ha_state()
+
+        @callback
+        def new_day(now: datetime) -> None:
+            # A new year changes which bottles have priority.
+            self.async_write_ha_state()
+
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_CHANGED, changed)
+        )
+        self.async_on_remove(
+            async_track_time_change(self.hass, new_day, hour=0, minute=0, second=1)
+        )

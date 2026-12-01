@@ -1,9 +1,109 @@
 """Shared fixtures."""
 
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
 import pytest
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.wine_inventory.const import CONF_CREATE_EMPTY, DOMAIN
 
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Load custom_components/ in every test."""
     return
+
+
+@pytest.fixture(autouse=True)
+def stub_frontend(hass: HomeAssistant) -> None:
+    """Treat the frontend as loaded.
+
+    Its web assets are not installed for tests. Registering a panel only needs
+    the in-memory panel list, which works without setting up the component.
+    """
+    hass.config.components.add("frontend")
+
+
+@pytest.fixture(autouse=True)
+def bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Stand in for the panel bundle, which is built separately."""
+    path = tmp_path / "wine-inventory-panel.js"
+    path.write_text("// test bundle\n", encoding="utf-8")
+    monkeypatch.setattr("custom_components.wine_inventory.BUNDLE_PATH", path)
+    return path
+
+
+async def set_up_first_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Set up the integration as on its first setup."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, title="Wine Inventory", data={CONF_CREATE_EMPTY: True}
+    )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    return config_entry
+
+
+@pytest.fixture
+async def entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Return a freshly set up integration."""
+    return await set_up_first_entry(hass)
+
+
+class Panel:
+    """A WebSocket connection that talks like the panel."""
+
+    def __init__(self, websocket: Any) -> None:
+        """Wrap an authenticated test client."""
+        self.websocket = websocket
+
+    async def send(self, command: str, **payload: Any) -> dict[str, Any]:
+        """Send a command and return the raw response."""
+        await self.websocket.send_json_auto_id(
+            {"type": f"wine_inventory/{command}", **payload}
+        )
+        return await self.websocket.receive_json()
+
+    async def ok(self, command: str, **payload: Any) -> Any:
+        """Expect success and return the result."""
+        response = await self.send(command, **payload)
+        assert response["success"], response
+        return response["result"]
+
+    async def error(self, code: str, command: str, **payload: Any) -> str:
+        """Expect this error code and return the message."""
+        response = await self.send(command, **payload)
+        assert not response["success"], response
+        assert response["error"]["code"] == code, response
+        return response["error"]["message"]
+
+    async def add(self, **wine: Any) -> str:
+        """Create a wine and return its ID."""
+        result = await self.ok(
+            "create", wine={"name": "Test Red", "quantity": 1, **wine}
+        )
+        return result["wine_id"]
+
+    async def wine(self, wine_id: str) -> dict[str, Any]:
+        """Return one wine from the list."""
+        listed = await self.ok("list")
+        return next(wine for wine in listed["wines"] if wine["id"] == wine_id)
+
+    async def revision(self) -> int:
+        """Return the current revision."""
+        return (await self.ok("list"))["revision"]
+
+
+@pytest.fixture
+def connect(hass: HomeAssistant, hass_ws_client) -> Callable[..., Awaitable[Panel]]:
+    """Open a panel connection, by default as an administrator."""
+
+    async def open_panel(access_token: str | None = None) -> Panel:
+        if access_token is None:
+            return Panel(await hass_ws_client(hass))
+        return Panel(await hass_ws_client(hass, access_token))
+
+    return open_panel
