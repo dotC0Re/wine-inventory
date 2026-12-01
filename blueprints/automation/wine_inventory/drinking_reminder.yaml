@@ -1,0 +1,85 @@
+blueprint:
+  name: Wine Inventory – drinking reminder
+  description: >-
+    Once a month, sends a notification to a phone listing the wines that should
+    be drunk soon or are past their drinking window. Nothing is sent when there
+    are none. Needs Wine Inventory 0.1.2 or newer.
+  domain: automation
+  source_url: https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/drinking_reminder.yaml
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    notify_device:
+      name: Phone
+      description: Device of the Home Assistant Companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    day:
+      name: Day of the month
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 28
+          mode: box
+    time:
+      name: Time
+      default: "18:00:00"
+      selector:
+        time:
+    language:
+      name: Language of the notification
+      default: de
+      selector:
+        select:
+          options:
+            - label: Deutsch
+              value: de
+            - label: English
+              value: en
+
+variables:
+  day: !input day
+  language: !input language
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: template
+    value_template: "{{ now().day == day | int }}"
+
+actions:
+  - action: wine_inventory.list
+    data:
+      status:
+        - past_window
+        - due_soon
+    response_variable: cellar
+  - condition: template
+    value_template: "{{ cellar.wines | count > 0 }}"
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: >-
+      {% if language == 'de' %}Weinkeller: {{ cellar.bottles }}
+      {{ 'Flasche' if cellar.bottles == 1 else 'Flaschen' }} jetzt trinken
+      {% else %}Wine cellar: {{ cellar.bottles }}
+      {{ 'bottle' if cellar.bottles == 1 else 'bottles' }} to drink now{% endif %}
+    message: >-
+      {% set de = language == 'de' %}
+      {%- for wine in cellar.wines -%}
+      {{ wine.name }}{{ ' ' ~ wine.vintage if wine.vintage else '' }}
+      ({{ wine.quantity }}×):
+      {%- if wine.status == 'past_window' %}
+      {{ 'Trinkfenster überschritten' if de else 'past the window' }}
+      {%- else %}
+      {{ 'bis' if de else 'until' }} {{ wine.drink_until }}
+      {%- endif %}
+      {%- if not loop.last %}; {% endif %}
+      {%- endfor %}
+
+mode: single
