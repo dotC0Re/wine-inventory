@@ -1,20 +1,502 @@
 """Wine Inventory: household wine stock for Home Assistant.
 
-Scaffold only. The behaviour is specified in docs/spezifikation.md; stage 1
-adds storage, the panel, the WebSocket API, sensors and the adjust action.
+The behaviour is specified in docs/spezifikation.md. This module sets the
+integration up and owns the only path that changes the stock.
 """
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import logging
+import uuid
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any, Final
+
+import voluptuous as vol
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import Platform
+from homeassistant.core import Context, HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import (
+    ConfigEntryError,
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
+
+from . import websocket_api
+from .const import (
+    CONF_CREATE_EMPTY,
+    DOMAIN,
+    ISSUE_DATA_UNAVAILABLE,
+    PANEL_COMPONENT,
+    PANEL_ICON,
+    PANEL_TITLE_DE,
+    PANEL_TITLE_EN,
+    PANEL_URL_PATH,
+    SERVICE_ADJUST,
+    SIGNAL_CHANGED,
+    STATIC_URL,
+)
+from .inventory import (
+    ANY_VINTAGE,
+    Inventory,
+    InventoryError,
+    UndoBook,
+    UndoEntry,
+    export_json,
+    parse_export,
+)
+from .storage import InventoryStorage, StorageUnreadableError
+
+_LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS: Final = [Platform.SENSOR]
+BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{PANEL_COMPONENT}.js"
+
+type WineInventoryConfigEntry = ConfigEntry[WineInventory]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+def _now() -> str:
+    return dt_util.utcnow().isoformat()
+
+
+def _local_year() -> int:
+    return dt_util.now().year
+
+
+class WineInventory:
+    """The loaded stock.
+
+    Reading is direct. Every change runs alone under one lock: check, apply to
+    a copy, raise the revision, save, keep the copy, notify.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, storage: InventoryStorage, stock: Inventory
+    ) -> None:
+        """Take over a stock that has been loaded or created."""
+        self._hass = hass
+        self._storage = storage
+        self._stock = stock
+        self._lock = asyncio.Lock()
+        self._undo = UndoBook()
+        self._closed = False
+
+    # Reading
+
+    def view(self) -> dict[str, Any]:
+        """Return the result of the ``list`` command."""
+        return self._stock.view(_local_year())
+
+    def summary(self) -> dict[str, int]:
+        """Return the totals for the current local year."""
+        return self._stock.summary(_local_year())
+
+    def export(self) -> dict[str, str]:
+        """Return the stock in export format 1 and a file name for it."""
+        return {
+            "json": export_json(self._stock),
+            "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
+        }
+
+    # Changing
+
+    async def _async_run_locked[T](self, change: Callable[[], Awaitable[T]]) -> T:
+        """Run one change at a time and always to its end.
+
+        A caller that is cancelled, for example by a stopped script, must not
+        interrupt the step between saving and keeping the saved state.
+        """
+
+        async def locked() -> T:
+            async with self._lock:
+                if self._closed:
+                    raise InventoryError(
+                        "not_found",
+                        "Wine Inventory ist nicht geladen.",
+                        key="not_loaded",
+                    )
+                return await change()
+
+        return await asyncio.shield(self._hass.async_create_task(locked()))
+
+    async def _async_commit(self, draft: Inventory) -> int:
+        """Save a changed copy and make it the current stock."""
+        draft.revision += 1
+        try:
+            await self._storage.async_save(draft)
+        except InventoryError:
+            await self._async_reload()
+            raise
+        self._stock = draft
+        self._notify()
+        return draft.revision
+
+    async def _async_reload(self) -> None:
+        """Return to what is stored after a failed write."""
+        try:
+            stored = await self._storage.async_load()
+        except StorageUnreadableError as err:
+            _LOGGER.error("Cannot reload the stock, keeping the last state: %s", err)
+            return
+        if stored is None:
+            _LOGGER.error("Stored stock is gone, keeping the last state")
+        elif stored != self._stock:
+            self._stock = stored
+            self._notify()
+
+    @callback
+    def _notify(self) -> None:
+        async_dispatcher_send(self._hass, SIGNAL_CHANGED, self._stock.revision)
+
+    async def async_create(
+        self, wine: Any, *, confirm_duplicate: bool = False
+    ) -> dict[str, Any]:
+        """Add a new wine variant."""
+
+        async def change() -> dict[str, Any]:
+            draft = self._stock.copy()
+            wine_id = str(uuid.uuid4())
+            draft.create(
+                wine,
+                wine_id=wine_id,
+                now=_now(),
+                confirm_duplicate=confirm_duplicate,
+            )
+            return {"revision": await self._async_commit(draft), "wine_id": wine_id}
+
+        return await self._async_run_locked(change)
+
+    async def async_save(
+        self,
+        revision: Any,
+        wine_id: Any,
+        fields: Any,
+        *,
+        confirm_duplicate: bool = False,
+    ) -> dict[str, Any]:
+        """Change master data."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            draft.save(wine_id, fields, now=_now(), confirm_duplicate=confirm_duplicate)
+            return {"revision": await self._async_commit(draft)}
+
+        return await self._async_run_locked(change)
+
+    async def async_adjust(
+        self,
+        delta: Any,
+        *,
+        wine_id: Any = None,
+        name: str | None = None,
+        vintage: Any = ANY_VINTAGE,
+        user_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Add or remove bottles; no revision check (B.4).
+
+        The wine is given by ID or by name. A booking with a ``user_id`` can be
+        undone by that user.
+        """
+
+        async def change() -> dict[str, Any]:
+            target = (
+                wine_id
+                if name is None
+                else self._stock.find_by_name(name, vintage=vintage)
+            )
+            draft = self._stock.copy()
+            previous, quantity = draft.adjust(target, delta, now=_now())
+            return await self._async_commit_booking(
+                draft, target, previous, quantity, user_id
+            )
+
+        return await self._async_run_locked(change)
+
+    async def async_set_quantity(
+        self, revision: Any, wine_id: Any, quantity: Any, *, user_id: str
+    ) -> dict[str, Any]:
+        """Set the quantity to a counted value."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            previous, new = draft.set_quantity(wine_id, quantity, now=_now())
+            return await self._async_commit_booking(
+                draft, wine_id, previous, new, user_id
+            )
+
+        return await self._async_run_locked(change)
+
+    async def _async_commit_booking(
+        self,
+        draft: Inventory,
+        wine_id: str,
+        previous: int,
+        quantity: int,
+        user_id: str | None,
+    ) -> dict[str, Any]:
+        revision = await self._async_commit(draft)
+        if user_id is not None:
+            self._undo.record(user_id, UndoEntry(wine_id, previous, revision))
+        return {
+            "revision": revision,
+            "wine_id": wine_id,
+            "quantity": quantity,
+            "undo": user_id is not None,
+        }
+
+    async def async_delete(self, revision: Any, wine_id: Any) -> dict[str, Any]:
+        """Delete a wine without bottles."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            draft.delete(wine_id)
+            return {"revision": await self._async_commit(draft)}
+
+        return await self._async_run_locked(change)
+
+    async def async_undo(self, revision: Any, *, user_id: str) -> dict[str, Any]:
+        """Take back the user's last booking (B.5.5)."""
+
+        async def change() -> dict[str, Any]:
+            entry = self._undo.lookup(user_id, revision, self._stock.revision)
+            draft = self._stock.copy()
+            _, quantity = draft.set_quantity(
+                entry.wine_id, entry.previous_quantity, now=_now()
+            )
+            new_revision = await self._async_commit(draft)
+            self._undo.discard(user_id)
+            return {
+                "revision": new_revision,
+                "wine_id": entry.wine_id,
+                "quantity": quantity,
+            }
+
+        return await self._async_run_locked(change)
+
+    async def async_restore(
+        self, revision: Any, text: Any, *, confirmed: Any
+    ) -> dict[str, Any]:
+        """Replace the whole stock with an export."""
+        if confirmed is not True:
+            raise InventoryError(
+                "invalid_input", "Die Wiederherstellung muss bestätigt werden."
+            )
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            wines = parse_export(text)
+            await self._storage.async_save_pre_restore(self._stock)
+            new_revision = await self._async_commit(
+                Inventory(self._stock.revision, wines)
+            )
+            self._undo.clear()
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
+    async def async_close(self) -> None:
+        """Finish the running change and refuse all later ones."""
+        async with self._lock:
+            self._closed = True
+
+
+@callback
+def async_get_inventory(hass: HomeAssistant) -> WineInventory | None:
+    """Return the loaded stock, if the integration is set up."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    return entries[0].runtime_data if entries else None
+
+
+# --- Action wine_inventory.adjust ---------------------------------------------
+
+
+def _whole_number(value: Any) -> int:
+    """Accept whole numbers; number selectors may send them as floats."""
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    raise vol.Invalid("expected a whole number")
+
+
+def _vintage_needs_name(data: dict[str, Any]) -> dict[str, Any]:
+    if "vintage" in data and "name" not in data:
+        raise vol.Invalid("vintage can only be used together with name")
+    return data
+
+
+ADJUST_SCHEMA: Final = vol.All(
+    vol.Schema(
+        {
+            vol.Required("delta"): _whole_number,
+            vol.Optional("wine_id"): cv.string,
+            vol.Optional("name"): cv.string,
+            vol.Optional("vintage"): vol.Any(None, _whole_number),
+        }
+    ),
+    cv.has_at_least_one_key("wine_id", "name"),
+    cv.has_at_most_one_key("wine_id", "name"),
+    _vintage_needs_name,
+)
+
+
+async def _async_check_caller(hass: HomeAssistant, context: Context) -> None:
+    """Refuse read-only users; automations have no user and may book."""
+    if context.user_id is None:
+        return
+    user = await hass.auth.async_get_user(context.user_id)
+    if user is None or not websocket_api.can_write(user):
+        raise Unauthorized(context=context)
+
+
+async def _async_handle_adjust(call: ServiceCall) -> None:
+    await _async_check_caller(call.hass, call.context)
+    if (inventory := async_get_inventory(call.hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    try:
+        await inventory.async_adjust(
+            call.data["delta"],
+            wine_id=call.data.get("wine_id"),
+            name=call.data.get("name"),
+            vintage=call.data.get("vintage", ANY_VINTAGE),
+        )
+    except InventoryError as err:
+        error = (
+            HomeAssistantError
+            if err.code == "storage_error"
+            else ServiceValidationError
+        )
+        raise error(
+            translation_domain=DOMAIN,
+            translation_key=err.key,
+            translation_placeholders=err.placeholders,
+        ) from err
+
+
+# --- Setup ---------------------------------------------------------------------
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register what exists once per Home Assistant run."""
+    websocket_api.async_register_commands(hass)
+    hass.services.async_register(
+        DOMAIN, SERVICE_ADJUST, _async_handle_adjust, schema=ADJUST_SCHEMA
+    )
+    # The URL changes with the content, so browsers may cache the file.
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(STATIC_URL, str(BUNDLE_PATH), True)]
+    )
+    return True
+
+
+def _data_unavailable(hass: HomeAssistant) -> ConfigEntryError:
+    """Raise a repair issue and return the error that stops the setup."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        ISSUE_DATA_UNAVAILABLE,
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key=ISSUE_DATA_UNAVAILABLE,
+    )
+    return ConfigEntryError(
+        translation_domain=DOMAIN, translation_key=ISSUE_DATA_UNAVAILABLE
+    )
+
+
+async def _async_load_or_create(
+    hass: HomeAssistant, entry: ConfigEntry, storage: InventoryStorage
+) -> Inventory:
+    """Load the stock; create an empty one on the very first setup only."""
+    try:
+        stock = await storage.async_load()
+    except StorageUnreadableError as err:
+        _LOGGER.error("The stored stock cannot be read: %s", err)
+        raise _data_unavailable(hass) from err
+
+    if stock is None:
+        if not entry.data.get(CONF_CREATE_EMPTY):
+            raise _data_unavailable(hass)
+        stock = Inventory()
+        try:
+            await storage.async_save(stock)
+        except InventoryError as err:
+            raise ConfigEntryError(
+                translation_domain=DOMAIN, translation_key="storage_error"
+            ) from err
+
+    if CONF_CREATE_EMPTY in entry.data:
+        hass.config_entries.async_update_entry(
+            entry,
+            data={k: v for k, v in entry.data.items() if k != CONF_CREATE_EMPTY},
+        )
+    return stock
+
+
+def _bundle_hash(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    except FileNotFoundError:
+        return None
+
+
+async def _async_register_panel(hass: HomeAssistant) -> None:
+    digest = await hass.async_add_executor_job(_bundle_hash, BUNDLE_PATH)
+    if digest is None:
+        _LOGGER.error("Panel not registered, bundle is missing: %s", BUNDLE_PATH)
+        return
+    german = hass.config.language.lower().startswith("de")
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL_PATH,
+        webcomponent_name=PANEL_COMPONENT,
+        sidebar_title=PANEL_TITLE_DE if german else PANEL_TITLE_EN,
+        sidebar_icon=PANEL_ICON,
+        module_url=f"{STATIC_URL}?v={digest}",
+        require_admin=False,
+    )
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: WineInventoryConfigEntry
+) -> bool:
     """Set up Wine Inventory from a config entry."""
+    storage = InventoryStorage(hass)
+    stock = await _async_load_or_create(hass, entry, storage)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)
+    entry.runtime_data = WineInventory(hass, storage, stock)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await _async_register_panel(hass)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: WineInventoryConfigEntry
+) -> bool:
     """Unload a config entry."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
+    await entry.runtime_data.async_close()
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Keep the data (B.4); only drop the repair issue."""
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)

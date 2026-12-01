@@ -4,10 +4,86 @@
       "user": {
         "title": "Wine Inventory",
         "description": "Set up the wine inventory for this household."
+      },
+      "takeover": {
+        "title": "Existing wine stock found",
+        "description": "There is already wine stock data from an earlier setup. Continue to take it over. If you cancel, the data stays unchanged."
       }
     },
     "abort": {
       "single_instance_allowed": "Already configured. Only a single configuration possible."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "bottles": {
+        "name": "Bottles"
+      },
+      "priority": {
+        "name": "Priority"
+      }
+    }
+  },
+  "exceptions": {
+    "data_unavailable": {
+      "message": "The stored wine stock is missing or cannot be read."
+    },
+    "invalid_delta": {
+      "message": "The change must be a whole number from -1000 to 1000, but not 0."
+    },
+    "invalid_target": {
+      "message": "Enter a wine name."
+    },
+    "name_ambiguous": {
+      "message": "{count} variants match {name}. Use the wine ID or add the vintage."
+    },
+    "name_not_found": {
+      "message": "No wine found with the name {name} and this vintage."
+    },
+    "not_loaded": {
+      "message": "Wine Inventory is not loaded."
+    },
+    "quantity_above_maximum": {
+      "message": "A wine can have at most {maximum} bottles."
+    },
+    "quantity_below_zero": {
+      "message": "Not enough bottles. The stock is {quantity}."
+    },
+    "storage_error": {
+      "message": "Saving the wine stock failed. Nothing was changed."
+    },
+    "wine_not_found": {
+      "message": "The wine was not found."
+    }
+  },
+  "issues": {
+    "data_unavailable": {
+      "title": "Wine stock data is missing or unreadable",
+      "description": "Wine Inventory has not started, so that no empty stock replaces your data. Restore the file wine_inventory.data in the .storage folder, for example from a Home Assistant backup, then restart Home Assistant. A damaged file may have been kept there under a name ending in .corrupt and a time stamp. Only if you want to start over without the old data: move the file away if it exists, remove the integration and set it up again."
+    }
+  },
+  "services": {
+    "adjust": {
+      "name": "Adjust stock",
+      "description": "Adds or removes bottles of one wine. Give either the wine ID or a name that matches exactly one wine.",
+      "fields": {
+        "delta": {
+          "name": "Change",
+          "description": "Number of bottles to add; negative to remove."
+        },
+        "wine_id": {
+          "name": "Wine ID",
+          "description": "ID of the wine, as found in an export."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the wine, instead of the wine ID."
+        },
+        "vintage": {
+          "name": "Vintage",
+          "description": "Narrows the name down to one vintage."
+        }
+      }
     }
   }
 }

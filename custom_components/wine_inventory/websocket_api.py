@@ -1,0 +1,222 @@
+"""WebSocket API, the contract between server and panel (B.8, B.8.1).
+
+The schemas only name the keys. Values are checked by the domain logic, so
+that every bad value is answered with ``invalid_input`` and a German message.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from functools import wraps
+from typing import TYPE_CHECKING, Any
+
+import voluptuous as vol
+from homeassistant.auth.const import GROUP_ID_READ_ONLY
+from homeassistant.auth.models import User
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+from .const import DOMAIN, SIGNAL_CHANGED
+from .inventory import InventoryError
+
+if TYPE_CHECKING:
+    from . import WineInventory
+
+type Handler = Callable[
+    [WineInventory, User, dict[str, Any]], Awaitable[dict[str, Any]]
+]
+
+
+def can_write(user: User) -> bool:
+    """Everyone who is signed in may write, except read-only users (B.8)."""
+    return user.is_admin or any(group.id != GROUP_ID_READ_ONLY for group in user.groups)
+
+
+@callback
+def _loaded_inventory(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg_id: int
+) -> WineInventory | None:
+    """Return the stock or answer that the integration is not loaded."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg_id, "not_found", "Wine Inventory ist nicht geladen.")
+        return None
+    return entries[0].runtime_data
+
+
+def _command(
+    name: str,
+    *keys: str,
+    write: bool = False,
+    admin: bool = False,
+) -> Callable[[Handler], websocket_api.const.WebSocketCommandHandler]:
+    """Turn a handler into a command with permission and error handling."""
+
+    def decorate(handler: Handler) -> websocket_api.const.WebSocketCommandHandler:
+        @wraps(handler)
+        async def handle(
+            hass: HomeAssistant,
+            connection: websocket_api.ActiveConnection,
+            msg: dict[str, Any],
+        ) -> None:
+            user = connection.user
+            if (write and not can_write(user)) or (admin and not user.is_admin):
+                connection.send_error(
+                    msg["id"], "forbidden", "Dafür fehlt die Berechtigung."
+                )
+                return
+            if (inventory := _loaded_inventory(hass, connection, msg["id"])) is None:
+                return
+            try:
+                result = await handler(inventory, user, msg)
+            except InventoryError as err:
+                connection.send_error(msg["id"], err.code, err.message)
+                return
+            connection.send_result(msg["id"], result)
+
+        schema = {
+            vol.Required("type"): f"{DOMAIN}/{name}",
+            **{vol.Optional(key): object for key in keys},
+        }
+        return websocket_api.websocket_command(schema)(
+            websocket_api.async_response(handle)
+        )
+
+    return decorate
+
+
+def _flag(msg: dict[str, Any], key: str) -> bool:
+    value = msg.get(key, False)
+    if not isinstance(value, bool):
+        raise InventoryError("invalid_input", f"{key}: Wahrheitswert erforderlich.")
+    return value
+
+
+@_command("list")
+async def ws_list(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return all wines, empty ones included, with status and totals."""
+    return inventory.view()
+
+
+@_command("create", "wine", "confirm_duplicate", write=True)
+async def ws_create(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Add a wine."""
+    return await inventory.async_create(
+        msg.get("wine"), confirm_duplicate=_flag(msg, "confirm_duplicate")
+    )
+
+
+@_command("save", "revision", "wine_id", "fields", "confirm_duplicate", write=True)
+async def ws_save(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Change master data."""
+    return await inventory.async_save(
+        msg.get("revision"),
+        msg.get("wine_id"),
+        msg.get("fields"),
+        confirm_duplicate=_flag(msg, "confirm_duplicate"),
+    )
+
+
+@_command("adjust", "wine_id", "delta", write=True)
+async def ws_adjust(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Add or remove bottles."""
+    return await inventory.async_adjust(
+        msg.get("delta"), wine_id=msg.get("wine_id"), user_id=user.id
+    )
+
+
+@_command("set_quantity", "revision", "wine_id", "quantity", write=True)
+async def ws_set_quantity(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Correct the quantity."""
+    return await inventory.async_set_quantity(
+        msg.get("revision"), msg.get("wine_id"), msg.get("quantity"), user_id=user.id
+    )
+
+
+@_command("delete", "revision", "wine_id", write=True)
+async def ws_delete(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Delete an empty wine."""
+    return await inventory.async_delete(msg.get("revision"), msg.get("wine_id"))
+
+
+@_command("undo", "revision", write=True)
+async def ws_undo(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Take back the own last booking."""
+    return await inventory.async_undo(msg.get("revision"), user_id=user.id)
+
+
+@_command("export")
+async def ws_export(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return a backup of the stock."""
+    return inventory.export()
+
+
+@_command("restore", "revision", "json", "confirmed", write=True, admin=True)
+async def ws_restore(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Replace the stock with a backup."""
+    return await inventory.async_restore(
+        msg.get("revision"), msg.get("json"), confirmed=msg.get("confirmed")
+    )
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
+@callback
+def ws_subscribe(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Send ``{revision}`` after every change.
+
+    The subscription is independent of the config entry and survives a reload.
+    """
+    if _loaded_inventory(hass, connection, msg["id"]) is None:
+        return
+
+    @callback
+    def forward(revision: int) -> None:
+        connection.send_message(
+            websocket_api.event_message(msg["id"], {"revision": revision})
+        )
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(
+        hass, SIGNAL_CHANGED, forward
+    )
+    connection.send_result(msg["id"])
+
+
+@callback
+def async_register_commands(hass: HomeAssistant) -> None:
+    """Register all commands of stage 1."""
+    for command in (
+        ws_list,
+        ws_subscribe,
+        ws_create,
+        ws_save,
+        ws_adjust,
+        ws_set_quantity,
+        ws_delete,
+        ws_undo,
+        ws_export,
+        ws_restore,
+    ):
+        websocket_api.async_register_command(hass, command)

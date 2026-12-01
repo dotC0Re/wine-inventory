@@ -3,7 +3,7 @@
   "name": "Wine Inventory",
   "codeowners": ["@dotC0Re"],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
   "documentation": "https://github.com/dotC0Re/wine-inventory",
   "integration_type": "service",
   "iot_class": "calculated",

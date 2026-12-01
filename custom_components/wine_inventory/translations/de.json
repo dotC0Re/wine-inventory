@@ -4,10 +4,86 @@
       "user": {
         "title": "Weinbestand",
         "description": "Weinbestand für diesen Haushalt einrichten."
+      },
+      "takeover": {
+        "title": "Vorhandener Weinbestand gefunden",
+        "description": "Es gibt bereits Bestandsdaten aus einer früheren Einrichtung. Mit „Weiter“ werden sie übernommen. Beim Abbrechen bleiben die Daten unverändert."
       }
     },
     "abort": {
       "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Einrichtung möglich."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "bottles": {
+        "name": "Flaschen"
+      },
+      "priority": {
+        "name": "Priorität"
+      }
+    }
+  },
+  "exceptions": {
+    "data_unavailable": {
+      "message": "Der gespeicherte Weinbestand fehlt oder ist nicht lesbar."
+    },
+    "invalid_delta": {
+      "message": "Die Änderung muss eine ganze Zahl von -1000 bis 1000 sein, aber nicht 0."
+    },
+    "invalid_target": {
+      "message": "Bitte einen Weinnamen angeben."
+    },
+    "name_ambiguous": {
+      "message": "{count} Varianten passen zu {name}. Bitte die Wein-ID verwenden oder den Jahrgang ergänzen."
+    },
+    "name_not_found": {
+      "message": "Kein Wein mit dem Namen {name} und diesem Jahrgang gefunden."
+    },
+    "not_loaded": {
+      "message": "Wine Inventory ist nicht geladen."
+    },
+    "quantity_above_maximum": {
+      "message": "Höchstens {maximum} Flaschen je Wein sind möglich."
+    },
+    "quantity_below_zero": {
+      "message": "Nicht genug Flaschen. Der Bestand ist {quantity}."
+    },
+    "storage_error": {
+      "message": "Der Weinbestand konnte nicht gespeichert werden. Nichts wurde geändert."
+    },
+    "wine_not_found": {
+      "message": "Der Wein wurde nicht gefunden."
+    }
+  },
+  "issues": {
+    "data_unavailable": {
+      "title": "Bestandsdaten fehlen oder sind nicht lesbar",
+      "description": "Wine Inventory wurde nicht gestartet, damit kein leerer Bestand deine Daten ersetzt. Stelle die Datei wine_inventory.data im Ordner .storage wieder her, zum Beispiel aus einem Home-Assistant-Backup, und starte Home Assistant neu. Eine beschädigte Datei liegt dort möglicherweise unter einem Namen mit der Endung .corrupt und einem Zeitstempel. Nur wenn du ohne die alten Daten neu beginnen willst: Verschiebe die Datei, falls vorhanden, entferne die Integration und richte sie neu ein."
+    }
+  },
+  "services": {
+    "adjust": {
+      "name": "Bestand buchen",
+      "description": "Bucht Flaschen eines Weins zu oder ab. Anzugeben ist entweder die Wein-ID oder ein Name, der genau zu einem Wein passt.",
+      "fields": {
+        "delta": {
+          "name": "Änderung",
+          "description": "Anzahl der Flaschen als Zugang; negativ für eine Entnahme."
+        },
+        "wine_id": {
+          "name": "Wein-ID",
+          "description": "ID des Weins, wie sie im Export steht."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des Weins, anstelle der Wein-ID."
+        },
+        "vintage": {
+          "name": "Jahrgang",
+          "description": "Grenzt den Namen auf einen Jahrgang ein."
+        }
+      }
     }
   }
 }
