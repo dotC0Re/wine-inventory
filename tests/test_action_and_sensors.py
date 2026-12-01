@@ -251,5 +251,7 @@ def test_translations_cover_the_same_keys(language: str) -> None:
         "wine_not_found",
     }
     services = (root / "services.yaml").read_text(encoding="utf-8")
-    for field in load(language)["services"]["adjust"]["fields"]:
-        assert f"    {field}:" in services
+    assert set(load(language)["services"]) == {"adjust", "list"}
+    for service in ("adjust", "list"):
+        for field in load(language)["services"][service]["fields"]:
+            assert f"    {field}:" in services

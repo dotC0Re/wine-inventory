@@ -14,6 +14,7 @@ CONF_CREATE_EMPTY: Final = "create_empty"
 ISSUE_DATA_UNAVAILABLE: Final = "data_unavailable"
 
 SERVICE_ADJUST: Final = "adjust"
+SERVICE_LIST: Final = "list"
 
 # Panel contract, see docs/spezifikation.md B.8.1.
 PANEL_URL_PATH: Final = "wine-inventory"

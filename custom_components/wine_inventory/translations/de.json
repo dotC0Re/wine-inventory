@@ -84,6 +84,48 @@
           "description": "Grenzt den Namen auf einen Jahrgang ein."
         }
       }
+    },
+    "list": {
+      "name": "Weine auflisten",
+      "description": "Gibt die Weine in der Reihenfolge der Priorität zurück, wahlweise gefiltert. Für Benachrichtigungen, Skripte und Assist.",
+      "fields": {
+        "status": {
+          "name": "Trinkstatus",
+          "description": "Nur Weine mit diesem Status; leer für alle."
+        },
+        "wine_type": {
+          "name": "Weinart",
+          "description": "Nur Weine dieser Art; leer für alle."
+        },
+        "in_stock": {
+          "name": "Nur vorhandene",
+          "description": "Nur Weine mit mindestens einer Flasche."
+        }
+      }
+    }
+  },
+  "selector": {
+    "status": {
+      "options": {
+        "past_window": "Trinkfenster überschritten",
+        "due_soon": "Bald trinken",
+        "ready": "Trinkreif",
+        "too_early": "Noch lagern",
+        "unknown": "Unbekannt"
+      }
+    },
+    "wine_type": {
+      "options": {
+        "red": "Rot",
+        "white": "Weiß",
+        "rose": "Rosé",
+        "sparkling": "Schaumwein",
+        "dessert": "Süßwein",
+        "fortified": "Likörwein",
+        "orange": "Orange",
+        "other": "Andere",
+        "unknown": "Unbekannt"
+      }
     }
   }
 }

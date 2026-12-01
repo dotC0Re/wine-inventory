@@ -19,7 +19,14 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import Context, HomeAssistant, ServiceCall, callback
+from homeassistant.core import (
+    Context,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from homeassistant.exceptions import (
     ConfigEntryError,
     HomeAssistantError,
@@ -43,11 +50,14 @@ from .const import (
     PANEL_TITLE_EN,
     PANEL_URL_PATH,
     SERVICE_ADJUST,
+    SERVICE_LIST,
     SIGNAL_CHANGED,
     STATIC_URL,
 )
 from .inventory import (
     ANY_VINTAGE,
+    STATUSES,
+    WINE_TYPES,
     Inventory,
     InventoryError,
     UndoBook,
@@ -389,6 +399,40 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
         ) from err
 
 
+# --- Action wine_inventory.list (B.12, V-03) ------------------------------------
+
+LIST_SCHEMA: Final = vol.Schema(
+    {
+        vol.Optional("status"): vol.All(cv.ensure_list, [vol.In(STATUSES)]),
+        vol.Optional("wine_type"): vol.All(cv.ensure_list, [vol.In(WINE_TYPES)]),
+        vol.Optional("in_stock", default=True): cv.boolean,
+    }
+)
+
+
+async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
+    """Return wines in priority order; reading is open to every user."""
+    if (inventory := async_get_inventory(call.hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    view = inventory.view()
+    statuses = set(call.data.get("status") or STATUSES)
+    types = set(call.data.get("wine_type") or WINE_TYPES)
+    wines = [
+        wine
+        for wine in view["wines"]
+        if wine["status"] in statuses
+        and wine["wine_type"] in types
+        and (wine["quantity"] > 0 or not call.data["in_stock"])
+    ]
+    return {
+        "as_of_year": view["as_of_year"],
+        "bottles": sum(wine["quantity"] for wine in wines),
+        "wines": wines,
+    }
+
+
 # --- Setup ---------------------------------------------------------------------
 
 
@@ -397,6 +441,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_commands(hass)
     hass.services.async_register(
         DOMAIN, SERVICE_ADJUST, _async_handle_adjust, schema=ADJUST_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_LIST,
+        _async_handle_list,
+        schema=LIST_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
     # The URL changes with the content, so browsers may cache the file.
     await hass.http.async_register_static_paths(

@@ -84,6 +84,48 @@
           "description": "Narrows the name down to one vintage."
         }
       }
+    },
+    "list": {
+      "name": "List wines",
+      "description": "Returns the wines in priority order, optionally filtered. For notifications, scripts and Assist.",
+      "fields": {
+        "status": {
+          "name": "Drinking status",
+          "description": "Only wines with this status; empty for all."
+        },
+        "wine_type": {
+          "name": "Wine type",
+          "description": "Only wines of this type; empty for all."
+        },
+        "in_stock": {
+          "name": "In stock only",
+          "description": "Only wines with at least one bottle."
+        }
+      }
+    }
+  },
+  "selector": {
+    "status": {
+      "options": {
+        "past_window": "Past the window",
+        "due_soon": "Drink soon",
+        "ready": "Ready",
+        "too_early": "Too early",
+        "unknown": "Unknown"
+      }
+    },
+    "wine_type": {
+      "options": {
+        "red": "Red",
+        "white": "White",
+        "rose": "Rosé",
+        "sparkling": "Sparkling",
+        "dessert": "Dessert",
+        "fortified": "Fortified",
+        "orange": "Orange",
+        "other": "Other",
+        "unknown": "Unknown"
+      }
     }
   }
 }

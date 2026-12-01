@@ -26,3 +26,40 @@ adjust:
           min: 1900
           max: 2200
           mode: box
+list:
+  fields:
+    status:
+      required: false
+      example: ["due_soon", "past_window"]
+      selector:
+        select:
+          multiple: true
+          translation_key: status
+          options:
+            - past_window
+            - due_soon
+            - ready
+            - too_early
+            - unknown
+    wine_type:
+      required: false
+      example: ["red"]
+      selector:
+        select:
+          multiple: true
+          translation_key: wine_type
+          options:
+            - red
+            - white
+            - rose
+            - sparkling
+            - dessert
+            - fortified
+            - orange
+            - other
+            - unknown
+    in_stock:
+      required: false
+      default: true
+      selector:
+        boolean:
