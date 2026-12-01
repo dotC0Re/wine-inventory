@@ -288,6 +288,21 @@ braucht keine API-Schlüssel und keine KI-Bibliothek.
 Nachzuweisen ist Weg a mit Ollama (`gemma4:26b-a4b-it-qat`) und einem Cloud-Anbieter,
 einschließlich Laufzeit und Erkennungsgüte bei 10 Etiketten.
 
+**Referenz HomeCave** (`Maartenwiese/HomeCave`, MIT, gesichtet am 2026-12-01 in v0.9.8):
+eine Integration für Weinliebhaber mit SQLite, direkten Aufrufen von Gemini oder Claude
+über eigenen API-Schlüssel, gespeicherten Fotos, Lagerplätzen, Verkostungsprotokoll und
+Abfrage der Vivino-Website. Das widerspricht E-01, E-04, R-04 und den Nicht-Zielen; als
+Grundlage scheidet sie aus. Für Stufe 2 zu prüfen sind drei Ideen:
+
+- Foto vor der Erkennung im Browser zuschneiden und drehen, zusammen mit dem Verkleinern.
+- Erst prüfen, ob das Bild ein Weinetikett zeigt; sonst klare Meldung statt geratener
+  Felder.
+- Den Dublettenabgleich (B.5.2) direkt in der Vorschau zeigen, mit Zugang zum vorhandenen
+  Wein als Vorschlag.
+
+Die dortige Auswertung von KI-Anweisungen (`reports/llm-prompt-evaluation.html`) ist eine
+Vorlage für die Messung in Spike S-1. Code wird nicht übernommen.
+
 ### B.8 HA-Schnittstellen
 
 **WebSocket** (Namensraum `wine_inventory/`, alle Befehle serverseitig authentifiziert):
@@ -455,7 +470,7 @@ LICENSE              MIT
   ob das gebaute Bundle zur Quelle passt.
 - **MUSS** Releases als GitHub-Release mit SemVer; die Version steht gleich in `manifest.json`.
 - **MUSS** Keine Python-Abhängigkeiten außer HA; das Frontend nur mit Lit.
-- **MUSS** Code aus Fremdprojekten (kedube, Cork Dork, Tessvine, alle MIT) nur mit
+- **MUSS** Code aus Fremdprojekten (kedube, Cork Dork, Tessvine, HomeCave, alle MIT) nur mit
   Herkunft, Commit und Lizenzhinweis in `NOTICE`.
 - **SOLL** Entwicklung unter WSL oder im Devcontainer; HA-gebundene Tests laufen unter
   Windows nicht.
