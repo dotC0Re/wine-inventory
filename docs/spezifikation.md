@@ -1,6 +1,6 @@
 # Wine Inventory – Spezifikation 0.03
 
-Stand: 2026-11-30 · Ersetzt: Projektspezifikation v0.02, Revision 2 · Status: Entscheidungen E-01 bis E-08 getroffen (2026-11-30); offen bleibt Spike S-1 vor Stufe 2
+Stand: 2026-12-01 · Ersetzt: Projektspezifikation v0.02, Revision 2 · Status: Entscheidungen E-01 bis E-08 getroffen (2026-11-30); Stufe 1 als 0.1.0 umgesetzt (2026-12-01), Abnahme T-24, T-26 und T-28 offen; offen bleibt Spike S-1 vor Stufe 2
 
 Teil A prüft die Fassung v0.02 auf Plausibilität und Umsetzbarkeit. Teil B ist die
 überarbeitete Spezifikation. Teil C zeigt, was aus v0.02 übernommen, geändert oder
@@ -389,6 +389,25 @@ rücknehmbar. `restore` verwirft alle Undo-Einträge.
 **Aktion `wine_inventory.adjust`:** `delta` und entweder `wine_id` oder `name` mit
 optionalem `vintage`. Der Name wird wie bei Dubletten normalisiert; trifft er nicht
 genau eine Variante, schlägt die Aktion mit einer Meldung fehl.
+
+#### B.8.2 Festlegungen in 0.1.0 (2026-12-01)
+
+Wo die Spezifikation offen war oder die Umsetzung bewusst abweicht:
+
+| Nr. | Festlegung | Grund |
+|:--|:--|:--|
+| F-01 | `save` prüft den zusammengeführten Datensatz. Abhängige Felder kommen gemeinsam: `vintage` mit `vintage_kind`, `drink_from` und `drink_until` mit `maturity_source`. Das Panel sendet nur geänderte Feldgruppen. | Nach einem `conflict` überschreibt das Panel so keine Änderungen anderer an anderen Feldern. |
+| F-02 | Steuerzeichen sind in allen einzeiligen Texten verboten, in `note` nur Zeilenumbruch und Tabulator erlaubt. | B.3 nennt die Regel nur für `name`; gleiche Behandlung ist einfacher und sicherer. |
+| F-03 | Bei `create` bedeutet ein explizites `null` für Größe, Weinart, Jahrgangsangabe und Fensterherkunft die Vorgabe. | Panel und spätere KI-Übernahme müssen keine Vorgaben kennen. |
+| F-04 | Die Aktion `wine_inventory.adjust` lehnt schreibgeschützte Benutzer ab; ihre Buchungen sind nicht rücknehmbar. | Rechte wie im Panel (E-02); Undo gilt nur für eigene Buchungen im Panel. |
+| F-05 | Eine Reparaturmeldung deckt fehlende und unlesbare Daten ab. Fehlt die Datei ganz und wird die Integration neu eingerichtet, gilt das als Ersteinrichtung. | HA benennt eine kaputte JSON-Datei selbst um; die Kopie bleibt erhalten. |
+| F-06 | Fehlt das Panel-Bundle, startet die Integration ohne Panel und protokolliert einen Fehler. | Sensoren und Aktion bleiben nutzbar. |
+| F-07 | Der Seitenleistentitel richtet sich nach der Systemsprache von HA, die Oberfläche des Panels nach der Sprache des Benutzers. | `panel_custom` kennt nur einen Titel je Instanz. |
+| F-08 | Filter „Trinkreif“ zeigt nur `ready`; „Priorität“ zeigt `due_soon` und `past_window`. „Katalog mit Nullbeständen“ zeigt alle Weine; unter „Alle“ erscheinen leere nur in Suchtreffern. Der Weinart-Filter kombiniert mit den anderen; die Suche ignoriert Akzente. | Klare, sich nicht überschneidende Filter am Handy. |
+| F-09 | Im Panel gibt es kein Feld für die Herkunft des Trinkfensters; neue oder geänderte Fenster gelten als `manual`. Die Fensterfrage (B.5.3) entfällt, wenn der Nutzer das Fenster selbst geändert hat oder nur Groß- und Kleinschreibung oder Leerraum. | `source_text` und `ai_estimate` setzt erst Stufe 2 bzw. 3. |
+| F-10 | Führt eine Bearbeitung zu einer Dublette und wählt der Nutzer den vorhandenen Wein, öffnet sich dessen Mengendialog; die Bearbeitung wird verworfen. | Entspricht „vorhandenen Wein mit Zugang übernehmen“ (B.5.2). |
+| F-11 | Werte nehmen Komma oder Punkt an, ohne Tausendertrennzeichen. Unbekannter Jahrgang und ohne Jahrgang zeigen beide „ohne Jahrgang“. | Weniger Eingabefehler; der Unterschied steht im Editor. |
+| F-12 | Ein WebSocket-Restore ist auf 4 MiB begrenzt. | Grenze von HA; normale Bestände liegen weit darunter. |
 
 ### B.9 Paket, Entwicklung und Qualität
 
