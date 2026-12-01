@@ -336,6 +336,60 @@ Keine Attribute mit Listen.
 Restore prüft das ganze Dokument vor dem Schreiben: Format, Felder, Grenzen und doppelte
 IDs. Bei einem Fehler wird nichts geändert.
 
+#### B.8.1 Vertrag zwischen Server und Panel (Stufe 1, festgelegt 2026-12-01)
+
+Ergänzt die Tabelle oben, damit Server und Panel getrennt gebaut werden können.
+
+**Panel:** `panel_custom` mit `url_path` `wine-inventory`, Web-Komponente
+`wine-inventory-panel`, Symbol `mdi:glass-wine`, Titel „Weinkeller“ bei deutscher
+HA-Sprache, sonst „Wine cellar“, `require_admin: false`. Das Bundle ist eine einzelne
+ES-Moduldatei `custom_components/wine_inventory/frontend/wine-inventory-panel.js`. Der
+Server liefert sie unter `/wine_inventory/static/wine-inventory-panel.js` aus und hängt
+`?v=<Hash des Dateiinhalts>` an, damit kein veraltetes Bundle im Browser bleibt (T-28).
+Das Panel erhält von HA die Eigenschaften `hass`, `narrow`, `route` und `panel`.
+
+**Wein im Ergebnis:** alle Felder aus B.3 und zusätzlich `status` (`unknown`, `too_early`,
+`past_window`, `due_soon`, `ready`), berechnet für `as_of_year`. Zeitstempel als
+ISO-8601-Text in UTC.
+
+**Befehle** (`type` jeweils mit Präfix `wine_inventory/`):
+
+| Befehl | Nutzlast | Ergebnis |
+|:--|:--|:--|
+| `list` | – | `{revision, as_of_year, wines, summary}`; `wines` enthält auch Nullbestände |
+| `subscribe` | – | Ergebnis `null`, danach je Änderung ein Ereignis `{revision}` |
+| `create` | `wine` (Felder ohne `id` und Zeitstempel), optional `confirm_duplicate: true` | `{revision, wine_id}` |
+| `save` | `revision`, `wine_id`, `fields` (Teilmenge, ohne `quantity`), optional `confirm_duplicate` | `{revision}` |
+| `adjust` | `wine_id`, `delta` | `{revision, wine_id, quantity, undo: true}` |
+| `set_quantity` | `revision`, `wine_id`, `quantity` | `{revision, wine_id, quantity, undo: true}` |
+| `delete` | `revision`, `wine_id` | `{revision}` |
+| `undo` | `revision` (aus dem Ergebnis der Buchung) | `{revision, wine_id, quantity}` |
+| `export` | – | `{json, filename}`; `filename` etwa `wine-inventory-2026-12-01.json` |
+| `restore` | `revision`, `json` (Text), `confirmed: true` | `{revision}` |
+
+`summary` ist `{bottles, priority_bottles, value_cents, unvalued_bottles, active_wines}`:
+Flaschen gesamt, Flaschen mit `due_soon` oder `past_window`, Summe der bekannten Werte in
+Cent, Flaschen ohne Wert, Varianten mit Menge > 0.
+
+**Vorgaben bei `create`:** `quantity` 1–1.000 ist Pflicht; `bottle_size_ml` 750,
+`wine_type` `unknown`, `vintage_kind` `known` bei gesetztem `vintage`, sonst `unknown`;
+`maturity_source` `manual` bei gesetztem Fenster, sonst `unknown`; alle anderen Felder
+`null`.
+
+**Fehler:** über die normale WebSocket-Fehlerantwort mit den Codes aus B.8 und deutscher
+Meldung. `duplicate` trägt keine Trefferliste; das Panel ermittelt die Treffer selbst aus
+`list` nach der Regel in B.5.2. Schreibgeschützte Benutzer erhalten bei jedem
+schreibenden Befehl `forbidden`, Nicht-Administratoren bei `restore` ebenso.
+
+**Undo:** Der Server merkt sich je Benutzer nur die letzte eigene Mengenbuchung
+(`adjust`, `set_quantity`) mit der Revision danach. `undo` gelingt nur, wenn diese,
+die gesendete und die aktuelle Revision gleich sind; das Undo selbst ist nicht
+rücknehmbar. `restore` verwirft alle Undo-Einträge.
+
+**Aktion `wine_inventory.adjust`:** `delta` und entweder `wine_id` oder `name` mit
+optionalem `vintage`. Der Name wird wie bei Dubletten normalisiert; trifft er nicht
+genau eine Variante, schlägt die Aktion mit einer Meldung fehl.
+
 ### B.9 Paket, Entwicklung und Qualität
 
 **Repository-Aufbau:**
