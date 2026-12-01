@@ -1,6 +1,6 @@
 # Wine Inventory – Spezifikation 0.03
 
-Stand: 2026-12-01 · Ersetzt: Projektspezifikation v0.02, Revision 2 · Status: Entscheidungen E-01 bis E-08 getroffen (2026-11-30); Stufe 1 als 0.1.0 umgesetzt (2026-12-01), Abnahme T-24, T-26 und T-28 offen; offen bleibt Spike S-1 vor Stufe 2
+Stand: 2026-12-01 · Ersetzt: Projektspezifikation v0.02, Revision 2 · Status: Entscheidungen E-01 bis E-08 getroffen (2026-11-30); Stufe 1 als 0.1.0 umgesetzt (2026-12-01), Abnahme T-24 und T-28 offen (B.10.1); offen bleibt Spike S-1 vor Stufe 2
 
 Teil A prüft die Fassung v0.02 auf Plausibilität und Umsetzbarkeit. Teil B ist die
 überarbeitete Spezifikation. Teil C zeigt, was aus v0.02 übernommen, geändert oder
@@ -497,6 +497,17 @@ LICENSE              MIT
 | T-26 HA-Backup auf Testinstanz wiederherstellen | Bestand vollständig da |
 | T-27 1.000 Varianten | Grenzen greifen, Messwerte dokumentiert |
 | T-28 Installation über „Add from link“, Update auf nächste Version | läuft, kein veraltetes Bundle im Browser |
+
+#### B.10.1 Nachweise Stufe 1 (Stand 2026-12-01)
+
+| Tests | Nachweis |
+|:--|:--|
+| T-01 bis T-21, T-25 | automatisiert (pytest); bei T-02, T-06 und T-18 nur die Serverseite, die Panelseite in den Panel-Tests und am Gerät |
+| T-27 | automatisiert; 1.000 Varianten: Liste etwa 5 ms, Buchung unter 20 ms ohne Netz, Export 557 KiB, Anzeige im Panel etwa 115 ms |
+| T-17, T-22, T-23 | Entwicklungsinstanz mit HA 2026.11.3: Stand nach Neustart erhalten; HTML im Namen nur als Text; zweiter Tab zeigt die Buchung ohne Neuladen |
+| T-26 | Wegwerf-Kopie der Entwicklungsinstanz: Backup, danach Bestand geändert, Restore; Bestand gleich dem Stand beim Backup, Integration geladen |
+| T-24 | offen: Companion-App am Handy, besonders der Export-Download |
+| T-28 | offen: Installation über „Add from link“ und Update auf die nächste Version |
 
 **Stufe 2:**
 
