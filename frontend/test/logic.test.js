@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  changedFields,
+  emptyForm,
+  filterWines,
+  findDuplicates,
+  findSimilar,
+  formFromWine,
+  matchesSearch,
+  needsWindowQuestion,
+  parseForm,
+  rebaseForm,
+  sortWines,
+  updateForm,
+} from "../src/logic.js";
+
+const wine = (overrides = {}) => ({
+  id: "1",
+  name: "Château Exemple",
+  producer: "Domaine Fictif",
+  vintage: 2019,
+  vintage_kind: "known",
+  wine_type: "red",
+  bottle_size_ml: 750,
+  quantity: 3,
+  value_cents: 1250,
+  drink_from: 2025,
+  drink_until: 2030,
+  maturity_source: "source_text",
+  region: null,
+  grape: null,
+  note: null,
+  status: "ready",
+  ...overrides,
+});
+
+test("duplicates compare normalised name and producer, vintage and size exactly", () => {
+  const existing = [wine({ name: "Cuvée  Rouge" })];
+  const candidate = wine({ id: undefined, name: " CUVÉE rouge ", producer: "domaine fictif" });
+  assert.equal(findDuplicates(existing, candidate).length, 1);
+  assert.equal(findDuplicates(existing, { ...candidate, vintage: 2020 }).length, 0);
+  assert.equal(findDuplicates(existing, { ...candidate, bottle_size_ml: 1500 }).length, 0);
+  assert.equal(findDuplicates(existing, candidate, "1").length, 0);
+});
+
+test("case folding matches the server", () => {
+  const existing = [wine({ name: "Weiß ΟΔΟΣ" })];
+  assert.equal(findDuplicates(existing, wine({ name: "WEISS οδοσ" }), null).length, 1);
+  assert.equal(findDuplicates(existing, wine({ name: "WEIẞ οδος" }), null).length, 1);
+});
+
+test("an empty and a missing producer are the same", () => {
+  const existing = [wine({ producer: null })];
+  assert.equal(findDuplicates(existing, wine({ producer: "" }), null).length, 1);
+});
+
+test("search covers name, producer and vintage and ignores accents", () => {
+  assert.ok(matchesSearch(wine(), "chateau"));
+  assert.ok(matchesSearch(wine(), "fictif 2019"));
+  assert.ok(!matchesSearch(wine(), "2020"));
+});
+
+test("similar wines are found while typing", () => {
+  assert.deepEqual(findSimilar([wine()], { name: "c" }), []);
+  assert.equal(findSimilar([wine()], { name: "exem" }).length, 1);
+  assert.equal(findSimilar([wine()], { name: "Château Exemple Grand Vin" }).length, 1);
+  assert.equal(findSimilar([wine()], { name: "Riesling" }).length, 0);
+  assert.equal(findSimilar([wine({ name: "Ex" })], { name: "Beispiel Extra" }).length, 0);
+});
+
+test("empty stock shows only in the catalogue and when searching", () => {
+  const wines = [wine(), wine({ id: "2", name: "Leer", quantity: 0, status: "past_window" })];
+  const ids = (options) => filterWines(wines, options).map((entry) => entry.id);
+  assert.deepEqual(ids({ scope: "all" }), ["1"]);
+  assert.deepEqual(ids({ scope: "catalog" }), ["1", "2"]);
+  assert.deepEqual(ids({ scope: "all", query: "leer" }), ["2"]);
+  assert.deepEqual(ids({ scope: "priority" }), []);
+  assert.deepEqual(ids({ scope: "ready", wineType: "white" }), []);
+});
+
+test("priority sorts by status, then earliest end, then name", () => {
+  const wines = [
+    wine({ id: "unknown", status: "unknown", drink_from: null, drink_until: null }),
+    wine({ id: "early", status: "too_early", drink_until: 2035 }),
+    wine({ id: "ready-b", name: "B", status: "ready", drink_until: 2030 }),
+    wine({ id: "ready-a", name: "A", status: "ready", drink_until: 2030 }),
+    wine({ id: "ready-z", name: "Z", status: "ready", drink_until: 2029 }),
+    wine({ id: "soon", status: "due_soon", drink_until: 2027 }),
+    wine({ id: "past", status: "past_window", drink_until: 2024 }),
+  ];
+  assert.deepEqual(
+    sortWines(wines, "priority").map((entry) => entry.id),
+    ["past", "soon", "ready-z", "ready-a", "ready-b", "early", "unknown"],
+  );
+});
+
+test("vintage sort puts wines without a vintage last", () => {
+  const wines = [wine({ id: "nv", vintage: null }), wine({ id: "old", vintage: 2001 }), wine()];
+  assert.deepEqual(
+    sortWines(wines, "vintage").map((entry) => entry.id),
+    ["old", "1", "nv"],
+  );
+});
+
+test("a new wine needs only a name and a quantity", () => {
+  const { fields, quantity, errors } = parseForm(
+    { ...emptyForm(), name: " Neu " },
+    { withQuantity: true },
+  );
+  assert.deepEqual(errors, {});
+  assert.equal(quantity, 1);
+  assert.equal(fields.name, "Neu");
+  assert.equal(fields.bottle_size_ml, 750);
+  assert.equal(fields.vintage_kind, "unknown");
+  assert.equal(fields.maturity_source, "unknown");
+  assert.equal(fields.value_cents, null);
+});
+
+test("invalid input is reported per field", () => {
+  const { errors } = parseForm(
+    {
+      ...emptyForm(),
+      name: "x".repeat(161),
+      quantity: "1001",
+      vintage: "1899",
+      vintageKind: "known",
+      drinkFrom: "2030",
+      drinkUntil: "2029",
+      value: "1,234",
+    },
+    { withQuantity: true },
+  );
+  assert.deepEqual(Object.keys(errors).sort(), [
+    "drinkUntil",
+    "name",
+    "quantity",
+    "value",
+    "vintage",
+  ]);
+});
+
+test("a note may have several lines, a name may not", () => {
+  const result = parseForm({ ...emptyForm(), name: "a\nb", note: "one\r\n\ttwo" });
+  assert.equal(result.errors.name, "error_control_chars");
+  assert.equal(result.errors.note, undefined);
+  assert.equal(result.fields.note, "one\n\ttwo");
+});
+
+test("typing a vintage and choosing a vintage kind stay consistent", () => {
+  let form = updateForm(emptyForm(), "vintage", "2019");
+  assert.equal(form.vintageKind, "known");
+  assert.equal(updateForm(form, "vintage", "").vintageKind, "unknown");
+  form = updateForm(form, "vintageKind", "non_vintage");
+  assert.equal(form.vintage, "");
+});
+
+test("an untouched form changes nothing and keeps the window's origin", () => {
+  const base = wine({ bottle_size_ml: 5000, value_cents: 5 });
+  const { fields, errors } = parseForm(formFromWine(base, "de"), { baseWine: base });
+  assert.deepEqual(errors, {});
+  assert.deepEqual(changedFields(base, fields), {});
+});
+
+test("only changed fields are sent, dependent ones together", () => {
+  const base = wine();
+  const form = { ...formFromWine(base, "de"), drinkUntil: "2031" };
+  const { fields } = parseForm(form, { baseWine: base });
+  assert.deepEqual(changedFields(base, fields), {
+    drink_from: 2025,
+    drink_until: 2031,
+    maturity_source: "manual",
+  });
+});
+
+test("rebasing keeps own changes and takes over the others", () => {
+  const base = formFromWine(wine(), "de");
+  const mine = { ...base, note: "mine" };
+  const theirs = formFromWine(wine({ region: "theirs", note: "overruled" }), "de");
+  const result = rebaseForm(base, mine, theirs);
+  assert.equal(result.note, "mine");
+  assert.equal(result.region, "theirs");
+});
+
+test("the window question follows identity and type changes", () => {
+  const base = wine();
+  const ask = (changes, from = base) => {
+    const form = { ...formFromWine(from, "de"), ...changes };
+    return needsWindowQuestion(from, parseForm(form, { baseWine: from }).fields);
+  };
+  assert.ok(ask({ vintage: "2020" }));
+  assert.ok(ask({ wineType: "white" }));
+  assert.ok(ask({ size: "1500" }));
+  assert.ok(!ask({ name: "CHÂTEAU EXEMPLE" }), "only the casing");
+  assert.ok(!ask({ note: "x" }));
+  assert.ok(!ask({ vintage: "2020", drinkUntil: "2032" }), "window already edited");
+  const noWindow = wine({ drink_from: null, drink_until: null, maturity_source: "unknown" });
+  assert.ok(!ask({ vintage: "2020" }, noWindow));
+});
