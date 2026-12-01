@@ -26,14 +26,22 @@ export class InventoryError extends Error {
   /**
    * @param {string} code a server code, or connection_lost, offline,
    *   not_loaded or unknown
-   * @param {string} [detail] the server's message
+   * @param {string} [detail] the server's message (English)
+   * @param {{key?: string, placeholders?: object}} [translation] what the
+   *   server sent to name a translation of the message
    */
-  constructor(code, detail = "") {
+  constructor(code, detail = "", { key = "", placeholders = {} } = {}) {
     super(detail || code);
     this.name = "InventoryError";
     this.code = code;
     this.detail = detail;
+    this.key = key;
+    this.placeholders = placeholders;
   }
+}
+
+function plainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
 export function toInventoryError(raw) {
@@ -44,8 +52,12 @@ export function toInventoryError(raw) {
   if (rawCode === LIBRARY_CONNECTION_LOST) return new InventoryError("connection_lost");
   const code = Object.hasOwn(ALIASES, rawCode) ? ALIASES[rawCode] : rawCode;
   const detail = typeof error?.message === "string" ? error.message : "";
+  const translation = {
+    key: typeof error?.translation_key === "string" ? error.translation_key : "",
+    placeholders: plainObject(error?.translation_placeholders),
+  };
   if (SERVER_CODES.includes(code) || code === "not_loaded") {
-    return new InventoryError(code, detail);
+    return new InventoryError(code, detail, translation);
   }
   return new InventoryError("unknown", detail);
 }
@@ -56,11 +68,41 @@ export function toInventoryError(raw) {
  */
 export function toLoadError(raw) {
   const error = toInventoryError(raw);
-  return error.code === "not_found" ? new InventoryError("not_loaded", error.detail) : error;
+  return error.code === "not_found"
+    ? new InventoryError("not_loaded", error.detail, error)
+    : error;
 }
 
-/** Localised text for an error; invalid input also shows what the server said. */
+/** Placeholders that name a field or a kind of object by key. */
+const NAMED = { field: "fieldname_", subject: "subject_" };
+
+/** Keys whose text already starts with the position of the wine in the file. */
+const OWN_POSITION = new Set(["duplicate_wine_id"]);
+
+/** The text of the server's translation key, or "" if the panel has none. */
+function translatedText(t, error) {
+  const key = `exc_${error.key}`;
+  if (!error.key || !t.has(key)) return "";
+  const params = { ...error.placeholders };
+  for (const [name, prefix] of Object.entries(NAMED)) {
+    const value = params[name];
+    if (typeof value === "string" && t.has(prefix + value)) params[name] = t(prefix + value);
+  }
+  const text = t(key, params);
+  const position = error.placeholders.position;
+  return position !== undefined && !OWN_POSITION.has(error.key)
+    ? t("exc_in_wine", { position, text })
+    : text;
+}
+
+/**
+ * Localised text for an error. The server's translation key wins. Without a
+ * key the panel knows, the text of the error code is shown and, for invalid
+ * input, what the server said (in English).
+ */
 export function errorText(t, error) {
+  const translated = translatedText(t, error);
+  if (translated) return translated;
   const text = t(`server_${error.code}`);
   const showDetail = error.code === "invalid_input" || error.code === "unknown";
   return showDetail && error.detail

@@ -40,14 +40,22 @@ const SCHEMAS = {
 };
 const WRITES = ["create", "save", "adjust", "set_quantity", "delete", "undo", "restore"];
 
-function fail(code, message) {
-  throw { code, message };
+/** Rejects like the server: contract code, English message and a translation. */
+function fail(code, message, key = code, placeholders = null) {
+  throw {
+    code,
+    message,
+    translation_key: key,
+    translation_domain: "wine_inventory",
+    translation_placeholders: placeholders,
+  };
 }
 
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
 function validateWine(wine) {
-  const bad = (what) => fail("invalid_input", `Ungültige Eingabe: ${what}`);
+  const bad = (what) =>
+    fail("invalid_input", `${what}: invalid value.`, "unknown_value", { field: what });
   if (typeof wine.name !== "string" || !wine.name || wine.name.length > 160) bad("name");
   for (const [field, limit] of Object.entries(OPTIONAL_TEXT)) {
     const value = wine[field];
@@ -153,17 +161,17 @@ export class MockServer {
   }
 
   _find(id) {
-    return this.wines.find((wine) => wine.id === id) ?? fail("not_found", "Wein nicht gefunden.");
+    return this.wines.find((wine) => wine.id === id) ?? fail("not_found", "The wine was not found.", "wine_not_found");
   }
 
   _checkRevision(revision) {
-    if (revision !== this.revision) fail("conflict", "Der Bestand wurde geändert.");
+    if (revision !== this.revision) fail("conflict", "The inventory has changed in the meantime.");
   }
 
   _checkDuplicate(candidate, excludeId, confirmed) {
     const key = identityKey(candidate);
     if (!confirmed && this.wines.some((w) => w.id !== excludeId && identityKey(w) === key)) {
-      fail("duplicate", "Dieser Wein ist bereits vorhanden.");
+      fail("duplicate", "This wine variant already exists.");
     }
   }
 
@@ -197,10 +205,10 @@ export class MockServer {
       const code = this.failNext;
       this.failNext = null;
       if (code === "conflict") this._changed();
-      fail(code, `Simulierter Fehler: ${code}`);
+      fail(code, `Simulated error: ${code}`);
     }
-    if (WRITES.includes(command) && user.readOnly) fail("forbidden", "Nur Lesezugriff.");
-    if (command === "restore" && !user.is_admin) fail("forbidden", "Nur für Administratoren.");
+    if (WRITES.includes(command) && user.readOnly) fail("forbidden", "Read-only access.");
+    if (command === "restore" && !user.is_admin) fail("forbidden", "Administrators only.");
     return this[`_cmd_${command}`](payload, user);
   }
 
@@ -210,9 +218,13 @@ export class MockServer {
 
   _cmd_create({ wine, confirm_duplicate: confirmed }) {
     for (const key of Object.keys(wine)) {
-      if (!WINE_FIELDS.includes(key)) fail("invalid_input", `Unbekanntes Feld: ${key}`);
+      if (!WINE_FIELDS.includes(key)) fail("invalid_input", `Unknown field: ${key}`, "unknown_fields", { subject: "wine" });
     }
-    if (!isInt(wine.quantity, 1, 1000)) fail("invalid_input", "Menge von 1 bis 1000.");
+    if (!isInt(wine.quantity, 1, 1000)) fail("invalid_input", "Quantity: whole number from 1 to 1000 required.", "invalid_integer", {
+      field: "quantity",
+      min: 1,
+      max: 1000,
+    });
     const hasWindow = wine.drink_from !== null && wine.drink_from !== undefined;
     const record = normalizeText({
       producer: null,
@@ -240,7 +252,7 @@ export class MockServer {
   _cmd_save({ revision, wine_id: id, fields, confirm_duplicate: confirmed }) {
     for (const key of Object.keys(fields)) {
       if (key === "quantity" || !WINE_FIELDS.includes(key)) {
-        fail("invalid_input", `Feld nicht erlaubt: ${key}`);
+        fail("invalid_input", `Field not allowed: ${key}`, "unknown_fields", { subject: "change" });
       }
     }
     this._checkRevision(revision);
@@ -253,25 +265,36 @@ export class MockServer {
   }
 
   _cmd_adjust({ wine_id: id, delta }, user) {
-    if (!isInt(delta, -1000, 1000) || delta === 0) fail("invalid_input", "Ungültige Menge.");
+    if (!isInt(delta, -1000, 1000) || delta === 0) fail("invalid_input", "Invalid booking.", "invalid_delta", { maximum: 1000 });
     const wine = this._find(id);
     const quantity = wine.quantity + delta;
     if (quantity < 0 || quantity > 1000) {
-      fail("invalid_input", "Die Menge muss zwischen 0 und 1000 bleiben.");
+      fail(
+        "invalid_input",
+        quantity < 0 ? "Not enough bottles." : "At most 1000 bottles per wine.",
+        quantity < 0 ? "quantity_below_zero" : "quantity_above_maximum",
+        quantity < 0 ? { quantity: wine.quantity } : { maximum: 1000 },
+      );
     }
     return this._book(wine, quantity, user);
   }
 
   _cmd_set_quantity({ revision, wine_id: id, quantity }, user) {
     this._checkRevision(revision);
-    if (!isInt(quantity, 0, 1000)) fail("invalid_input", "Ungültige Menge.");
+    if (!isInt(quantity, 0, 1000)) {
+      fail("invalid_input", "Quantity: whole number from 0 to 1000 required.", "invalid_integer", {
+        field: "quantity",
+        min: 0,
+        max: 1000,
+      });
+    }
     return this._book(this._find(id), quantity, user);
   }
 
   _cmd_delete({ revision, wine_id: id }) {
     this._checkRevision(revision);
     const wine = this._find(id);
-    if (wine.quantity !== 0) fail("invalid_input", "Löschen nur bei Menge 0.");
+    if (wine.quantity !== 0) fail("invalid_input", "A wine can only be deleted at quantity 0.", "delete_needs_empty");
     this.wines = this.wines.filter((entry) => entry !== wine);
     return { revision: this._changed() };
   }
@@ -279,7 +302,7 @@ export class MockServer {
   _cmd_undo({ revision }, user) {
     const booking = this.lastBooking.get(user.id);
     if (!booking || booking.revision !== revision || revision !== this.revision) {
-      fail("undo_unavailable", "Rückgängig ist nicht mehr möglich.");
+      fail("undo_unavailable", "Undo is no longer possible.");
     }
     this.lastBooking.delete(user.id);
     const wine = this._find(booking.wineId);
@@ -295,22 +318,24 @@ export class MockServer {
   }
 
   _cmd_restore({ revision, json, confirmed }) {
-    if (confirmed !== true) fail("invalid_input", "Bestätigung fehlt.");
+    if (confirmed !== true) fail("invalid_input", "The restore must be confirmed.", "restore_unconfirmed");
     this._checkRevision(revision);
     let document;
     try {
       document = JSON.parse(json);
     } catch {
-      fail("invalid_input", "Kein gültiges JSON.");
+      fail("invalid_input", "Backup: not valid JSON.", "backup_not_json");
     }
     if (document?.format_version !== 1 || !Array.isArray(document.wines)) {
-      fail("invalid_input", "Unbekanntes Format.");
+      fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
     }
     const ids = new Set();
     for (const wine of document.wines) {
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {
-        fail("invalid_input", "Doppelte oder fehlende ID.");
+        fail("invalid_input", "Duplicate or missing ID.", "duplicate_wine_id", {
+          position: document.wines.indexOf(wine) + 1,
+        });
       }
       ids.add(wine.id);
     }

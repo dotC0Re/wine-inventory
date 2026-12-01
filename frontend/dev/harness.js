@@ -17,7 +17,7 @@ const user = { id: "dev", is_admin: true, readOnly: false };
 const connection = new MockConnection(server, user);
 
 const settings = {
-  language: params.get("lang") ?? "de",
+  language: params.get("lang") ?? "en",
   darkMode: params.get("theme") === "dark",
 };
 
@@ -75,7 +75,7 @@ control("other-quantity").addEventListener("click", () => {
   server.otherDevice((wine) => (wine.quantity += 1));
 });
 control("other-note").addEventListener("click", () => {
-  server.otherDevice((wine) => (wine.region = `Geändert ${new Date().toLocaleTimeString()}`));
+  server.otherDevice((wine) => (wine.region = `Changed ${new Date().toLocaleTimeString()}`));
 });
 control("fail").addEventListener("change", (event) => {
   server.failNext = event.target.value || null;
