@@ -464,6 +464,7 @@ class WineInventoryPanel extends LitElement {
     const { data, writable, connected } = store;
     const dialog = {
       add: () => html`<wine-inventory-add-dialog
+        .templateWineId=${wineId}
         .store=${store}
         .t=${t}
         .data=${data}

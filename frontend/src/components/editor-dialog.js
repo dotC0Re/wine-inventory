@@ -250,6 +250,17 @@ class WineInventoryEditorDialog extends WineFormContent {
     );
   }
 
+  /** Leaves the editor and opens the add dialog for another vintage of this wine. */
+  _newVintage() {
+    this.dispatchEvent(
+      new CustomEvent("wi-open", {
+        detail: { type: "add", wineId: this.wineId },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
   _renderDeleteQuestion() {
     const t = this.t;
     return html`
@@ -295,6 +306,14 @@ class WineInventoryEditorDialog extends WineFormContent {
         ${this.renderInput("name", t("field_name"))}
         ${this.renderInput("producer", t("field_producer"))}
         ${this.renderVintage(this.data.as_of_year)} ${this.renderDetails(windowHint)}
+        <button
+          type="button"
+          class="btn new-vintage"
+          ?disabled=${!this.canWrite}
+          @click=${this._newVintage}
+        >
+          ${t("new_vintage")}
+        </button>
         <div class="stack">
           <button
             type="button"

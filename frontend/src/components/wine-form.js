@@ -105,11 +105,12 @@ export class WineFormContent extends DialogContent {
     `;
   }
 
-  renderVintage(asOfYear) {
+  renderVintage(asOfYear, { autofocus = false } = {}) {
     const year = Number(this._form.vintage);
     const future = /^\d{4}$/.test(this._form.vintage.trim()) && year > asOfYear + 1;
     return this.renderInput("vintage", this.t("field_vintage"), {
       inputmode: "numeric",
+      autofocus,
       hint: future ? this.t("hint_future_vintage") : "",
     });
   }
