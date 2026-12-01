@@ -11,9 +11,10 @@ AI Task follows in stage 2.
 
 ## Features (stage 1)
 
-- Sidebar panel *Weinkeller* / *Wine cellar* in German and English, usable on a
-  phone (Companion app) and on the desktop, with the Home Assistant theme and
-  dark mode.
+- Sidebar panel *Wine cellar* (*Weinkeller* in German), in English with a
+  German localization that follows each user's language, usable on a phone
+  (Companion app) and on the desktop, with the Home Assistant theme and dark
+  mode.
 - One entry per wine, vintage and bottle size, with a quantity. Search, filters
   (all, priority, ready to drink, wine type, catalogue including empty entries)
   and sorting by name, vintage or priority.

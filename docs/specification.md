@@ -51,7 +51,7 @@ of a few days.
 | P-13 | low | Target system "unknown". | Known: HAOS, Core 2026.11 (Python 3.14). Ollama runs on a machine that is only switched on at times. The intended model `gemma4:26b-a4b-it-qat` reports the capability `vision` according to the Ollama API, as of 2026-11-30. |
 | P-14 | low | Vintage at most the HA local year, with exceptions for restore, undo and clocks set back (§ 5.2). | Fixed range 1900–2200. If the vintage is after next year, there is only a hint. |
 | P-15 | low | "No real stock data before release". | With export from the first version, real use is possible early and gives the most valuable feedback. |
-| P-16 | low | Status rule: a window 2027–2027 in 2026 is "Keep storing", although it is open for only one year. | Accept. The priority view also shows "starts next year" (B.5.3). |
+| P-16 | low | Status rule: a window 2027–2027 in 2026 is "Keep", although it is open for only one year. | Accept. The priority view also shows "starts next year" (B.5.3). |
 | P-17 | low | Test references to tests that do not exist (T-47–T-82), review history R-001–R-080. | New, consecutive test numbers; the history is dropped from the specification. |
 
 ### A.4 What is good and stays
@@ -188,10 +188,10 @@ matching row applies:
 | Condition | Status | Display |
 |:--|:--|:--|
 | no window | `unknown` | Unknown |
-| *y* < `drink_from` | `too_early` | Keep storing (if `drink_from` = *y* + 1: "from next year") |
+| *y* < `drink_from` | `too_early` | Keep (if `drink_from` = *y* + 1: "Keep – from next year") |
 | *y* > `drink_until` | `past_window` | Past drinking window |
 | `drink_until` ≤ *y* + 1 | `due_soon` | Drink soon |
-| otherwise | `ready` | Ready to drink |
+| otherwise | `ready` | Ready |
 
 - Priority sorts by status: past window, soon, ready, keep storing, unknown;
   within a status by earliest end, then by name. Totals count bottles, not
