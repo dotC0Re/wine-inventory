@@ -80,6 +80,15 @@ class Panel:
         assert response["error"]["code"] == code, response
         return response["error"]["message"]
 
+    async def error_response(
+        self, code: str, command: str, **payload: Any
+    ) -> dict[str, Any]:
+        """Expect this error code and return the whole error object."""
+        response = await self.send(command, **payload)
+        assert not response["success"], response
+        assert response["error"]["code"] == code, response
+        return response["error"]
+
     async def add(self, **wine: Any) -> str:
         """Create a wine and return its ID."""
         result = await self.ok(

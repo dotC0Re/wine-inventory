@@ -26,7 +26,8 @@ class StorageUnreadableError(Exception):
 def _write_failed() -> InventoryError:
     return InventoryError(
         "storage_error",
-        "Speichern fehlgeschlagen. Der gespeicherte Stand wurde neu geladen.",
+        "Saving failed. The stored state was reloaded.",
+        key="storage_error",
     )
 
 

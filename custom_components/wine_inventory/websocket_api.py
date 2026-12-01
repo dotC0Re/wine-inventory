@@ -1,7 +1,9 @@
 """WebSocket API, the contract between server and panel (B.8, B.8.1).
 
 The schemas only name the keys. Values are checked by the domain logic, so
-that every bad value is answered with ``invalid_input`` and a German message.
+that every bad value is answered with ``invalid_input`` and an English
+message. Every error also names a translation (key and placeholders) that
+clients use to show the message in the language of the user.
 """
 
 from __future__ import annotations
@@ -34,13 +36,36 @@ def can_write(user: User) -> bool:
 
 
 @callback
+def _send_error(
+    connection: websocket_api.ActiveConnection,
+    msg_id: int,
+    error: InventoryError,
+) -> None:
+    """Answer with the contract code, the English text and a translation."""
+    connection.send_error(
+        msg_id,
+        error.code,
+        error.message,
+        translation_key=error.key,
+        translation_domain=DOMAIN,
+        translation_placeholders=error.placeholders,
+    )
+
+
+@callback
 def _loaded_inventory(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg_id: int
 ) -> WineInventory | None:
     """Return the stock or answer that the integration is not loaded."""
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
-        connection.send_error(msg_id, "not_found", "Wine Inventory ist nicht geladen.")
+        _send_error(
+            connection,
+            msg_id,
+            InventoryError(
+                "not_found", "Wine Inventory is not loaded.", key="not_loaded"
+            ),
+        )
         return None
     return entries[0].runtime_data
 
@@ -62,8 +87,14 @@ def _command(
         ) -> None:
             user = connection.user
             if (write and not can_write(user)) or (admin and not user.is_admin):
-                connection.send_error(
-                    msg["id"], "forbidden", "Dafür fehlt die Berechtigung."
+                _send_error(
+                    connection,
+                    msg["id"],
+                    InventoryError(
+                        "forbidden",
+                        "You do not have permission for this.",
+                        key="forbidden",
+                    ),
                 )
                 return
             if (inventory := _loaded_inventory(hass, connection, msg["id"])) is None:
@@ -71,7 +102,7 @@ def _command(
             try:
                 result = await handler(inventory, user, msg)
             except InventoryError as err:
-                connection.send_error(msg["id"], err.code, err.message)
+                _send_error(connection, msg["id"], err)
                 return
             connection.send_result(msg["id"], result)
 
@@ -89,7 +120,12 @@ def _command(
 def _flag(msg: dict[str, Any], key: str) -> bool:
     value = msg.get(key, False)
     if not isinstance(value, bool):
-        raise InventoryError("invalid_input", f"{key}: Wahrheitswert erforderlich.")
+        raise InventoryError(
+            "invalid_input",
+            f"{key}: boolean required.",
+            key="flag_required",
+            placeholders={"field": key},
+        )
     return value
 
 

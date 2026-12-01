@@ -121,9 +121,14 @@ async def test_plus_and_minus(entry, connect) -> None:
     }
     await panel.ok("adjust", wine_id=wine_id, delta=-1)
     await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    message = await panel.error("invalid_input", "adjust", wine_id=wine_id, delta=-1)
+    error = await panel.error_response(
+        "invalid_input", "adjust", wine_id=wine_id, delta=-1
+    )
 
-    assert "Bestand ist 0" in message
+    assert error["message"] == "Not enough bottles: the stock is 0."
+    assert error["translation_key"] == "quantity_below_zero"
+    assert error["translation_domain"] == "wine_inventory"
+    assert error["translation_placeholders"] == {"quantity": 0}
     assert (await panel.wine(wine_id))["quantity"] == 0
     assert await panel.revision() == 4
 
@@ -208,6 +213,92 @@ async def test_missing_or_mistyped_payload(
 
     assert message
     assert await panel.revision() == 1
+
+
+@pytest.mark.parametrize(
+    ("command", "payload", "code", "key", "placeholders"),
+    [
+        (
+            "create",
+            {"wine": {"name": "a", "quantity": 1, "bottle_size_ml": 5}},
+            "invalid_input",
+            "invalid_integer",
+            {"field": "bottle_size_ml", "min": 50, "max": 30000},
+        ),
+        (
+            "create",
+            {"wine": {"quantity": 1}},
+            "invalid_input",
+            "field_required",
+            {"field": "name"},
+        ),
+        (
+            "create",
+            {"wine": {"name": "a" * 161, "quantity": 1}},
+            "invalid_input",
+            "text_too_long",
+            {"field": "name", "max": 160},
+        ),
+        (
+            "create",
+            {"wine": {"name": "a", "quantity": 1}, "confirm_duplicate": 1},
+            "invalid_input",
+            "flag_required",
+            {"field": "confirm_duplicate"},
+        ),
+        (
+            "save",
+            {"revision": 0, "wine_id": "{id}", "fields": {}},
+            "conflict",
+            "conflict",
+            None,
+        ),
+        ("undo", {"revision": 1}, "undo_unavailable", "undo_unavailable", None),
+        (
+            "delete",
+            {"revision": 1, "wine_id": "{id}"},
+            "invalid_input",
+            "delete_needs_empty",
+            None,
+        ),
+        (
+            "adjust",
+            {"wine_id": "nope", "delta": 1},
+            "not_found",
+            "wine_not_found",
+            None,
+        ),
+        (
+            "restore",
+            {"revision": 1, "json": "{}", "confirmed": True},
+            "invalid_input",
+            "backup_unknown_format",
+            None,
+        ),
+    ],
+)
+async def test_errors_carry_a_translation(
+    entry,
+    connect,
+    command: str,
+    payload: dict[str, Any],
+    code: str,
+    key: str,
+    placeholders: dict[str, Any] | None,
+) -> None:
+    """Every error names a translation, so the panel can localize it."""
+    panel = await connect()
+    wine_id = await panel.add()
+    payload = {
+        name: wine_id if value == "{id}" else value for name, value in payload.items()
+    }
+
+    error = await panel.error_response(code, command, **payload)
+
+    assert error["message"].isascii()
+    assert error["translation_key"] == key
+    assert error["translation_domain"] == "wine_inventory"
+    assert error.get("translation_placeholders") == placeholders
 
 
 async def test_unknown_wine(entry, connect) -> None:

@@ -16,7 +16,7 @@ ISSUE_DATA_UNAVAILABLE: Final = "data_unavailable"
 SERVICE_ADJUST: Final = "adjust"
 SERVICE_LIST: Final = "list"
 
-# Panel contract, see docs/spezifikation.md B.8.1.
+# Panel contract, see docs/specification.md B.8.1.
 PANEL_URL_PATH: Final = "wine-inventory"
 PANEL_COMPONENT: Final = "wine-inventory-panel"
 PANEL_ICON: Final = "mdi:glass-wine"

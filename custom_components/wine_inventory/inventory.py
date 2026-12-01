@@ -1,7 +1,9 @@
 """Domain logic of the wine stock, free of Home Assistant imports.
 
-Everything here follows docs/spezifikation.md B.3, B.5 and B.8.1. Error
-messages are German because the specification requires them to be.
+Everything here follows docs/specification.md B.3, B.5 and B.8.1. Error
+messages are English. Every error also carries a stable translation key and
+placeholders, so that the panel and Home Assistant can show it in the
+language of the user.
 """
 
 from __future__ import annotations
@@ -81,24 +83,27 @@ STORED_FIELDS: Final = (
     "updated_at",
 )
 
+# English names of the fields for error messages. The translation placeholders
+# carry the field key, so that every client can localize the name itself.
 _LABELS: Final = {
     "name": "Name",
-    "producer": "Erzeuger",
-    "vintage": "Jahrgang",
-    "vintage_kind": "Jahrgangsangabe",
-    "wine_type": "Weinart",
-    "bottle_size_ml": "Flaschengröße",
-    "quantity": "Menge",
-    "value_cents": "Richtwert",
-    "drink_from": "Trinkfenster-Beginn",
-    "drink_until": "Trinkfenster-Ende",
-    "maturity_source": "Herkunft des Trinkfensters",
+    "producer": "Producer",
+    "vintage": "Vintage",
+    "vintage_kind": "Vintage kind",
+    "wine_type": "Wine type",
+    "bottle_size_ml": "Bottle size",
+    "quantity": "Quantity",
+    "value_cents": "Value",
+    "drink_from": "Drinking window start",
+    "drink_until": "Drinking window end",
+    "maturity_source": "Drinking window source",
     "region": "Region",
-    "grape": "Rebsorte",
-    "note": "Notiz",
-    "added_at": "Anlagezeitpunkt",
-    "updated_at": "Änderungszeitpunkt",
+    "grape": "Grape",
+    "note": "Note",
+    "added_at": "Added at",
+    "updated_at": "Updated at",
     "revision": "Revision",
+    "wine_id": "Wine ID",
 }
 
 ANY_VINTAGE: Final = object()
@@ -110,7 +115,8 @@ class InventoryError(Exception):
     """A rejected request.
 
     ``code`` is one of the error codes of B.8. ``key`` and ``placeholders``
-    name a translation for callers that report errors in the user's language.
+    name a translation for callers that report errors in the user's language;
+    ``message`` is the English text.
     """
 
     def __init__(
@@ -118,19 +124,28 @@ class InventoryError(Exception):
         code: str,
         message: str,
         *,
-        key: str | None = None,
-        placeholders: dict[str, str] | None = None,
+        key: str,
+        placeholders: dict[str, Any] | None = None,
     ) -> None:
-        """Remember code, German message and optional translation key."""
+        """Remember code, English message and translation key."""
         super().__init__(message)
         self.code = code
         self.message = message
-        self.key = key or code
+        self.key = key
         self.placeholders = placeholders
 
 
-def _invalid(message: str, **kwargs: Any) -> InventoryError:
-    return InventoryError("invalid_input", message, **kwargs)
+def _invalid(key: str, message: str, **placeholders: Any) -> InventoryError:
+    return InventoryError(
+        "invalid_input", message, key=key, placeholders=placeholders or None
+    )
+
+
+def _field_invalid(
+    key: str, message: str, name: str, **placeholders: Any
+) -> InventoryError:
+    """Reject a value of the field ``name``; ``message`` follows its label."""
+    return _invalid(key, f"{_LABELS[name]}: {message}", field=name, **placeholders)
 
 
 # --- Single values -----------------------------------------------------------
@@ -143,8 +158,12 @@ def _is_int(value: Any) -> bool:
 
 def _int_in_range(value: Any, low: int, high: int, name: str) -> int:
     if not _is_int(value) or not low <= value <= high:
-        raise _invalid(
-            f"{_LABELS[name]}: ganze Zahl von {low} bis {high} erforderlich."
+        raise _field_invalid(
+            "invalid_integer",
+            f"whole number from {low} to {high} required.",
+            name,
+            min=low,
+            max=high,
         )
     return value
 
@@ -158,7 +177,7 @@ def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str 
     if value is None:
         return None
     if not isinstance(value, str):
-        raise _invalid(f"{_LABELS[name]}: Text erforderlich.")
+        raise _field_invalid("text_required", "text required.", name)
     if multiline:
         value = value.replace("\r\n", "\n")
     value = value.strip()
@@ -168,22 +187,26 @@ def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str 
         unicodedata.category(char) in ("Cc", "Cs") and char not in allowed
         for char in value
     ):
-        raise _invalid(f"{_LABELS[name]}: Steuerzeichen sind nicht erlaubt.")
+        raise _field_invalid(
+            "control_characters", "control characters are not allowed.", name
+        )
     if len(value) > limit:
-        raise _invalid(f"{_LABELS[name]}: höchstens {limit} Zeichen.")
+        raise _field_invalid(
+            "text_too_long", f"at most {limit} characters.", name, max=limit
+        )
     return value or None
 
 
 def _name(value: Any) -> str:
     text = _text(value, "name", MAX_TEXT)
     if text is None:
-        raise _invalid("Name: Pflichtfeld.")
+        raise _field_invalid("field_required", "required.", "name")
     return text
 
 
 def _choice(value: Any, choices: tuple[str, ...], name: str) -> str:
     if not isinstance(value, str) or value not in choices:
-        raise _invalid(f"{_LABELS[name]}: unbekannter Wert.")
+        raise _field_invalid("unknown_value", "unknown value.", name)
     return value
 
 
@@ -215,9 +238,10 @@ def validate_delta(value: Any) -> int:
     """Check the change of a relative booking."""
     if not _is_int(value) or value == 0 or abs(value) > MAX_QUANTITY:
         raise _invalid(
-            f"Buchung: ganze Zahl von -{MAX_QUANTITY} bis {MAX_QUANTITY}, "
-            "ungleich 0, erforderlich.",
-            key="invalid_delta",
+            "invalid_delta",
+            f"Booking: whole number from -{MAX_QUANTITY} to {MAX_QUANTITY}, "
+            "not 0, required.",
+            maximum=MAX_QUANTITY,
         )
     return value
 
@@ -225,7 +249,9 @@ def validate_delta(value: Any) -> int:
 def validate_revision(value: Any) -> int:
     """Check a revision sent by a client."""
     if not _is_int(value) or value < 0:
-        raise _invalid("Revision: ganze Zahl ab 0 erforderlich.")
+        raise _field_invalid(
+            "invalid_revision", "whole number from 0 required.", "revision"
+        )
     return value
 
 
@@ -235,36 +261,51 @@ def validate_fields(record: Mapping[str, Any]) -> Wine:
 
     if (result["vintage"] is not None) != (result["vintage_kind"] == "known"):
         raise _invalid(
-            "Jahrgang: genau dann angeben, wenn die Jahrgangsangabe „bekannt“ ist."
+            "vintage_mismatch",
+            'Vintage: give it exactly when the vintage kind is "known".',
         )
 
     start, end = result["drink_from"], result["drink_until"]
     if (start is None) != (end is None):
-        raise _invalid("Trinkfenster: Beginn und Ende nur gemeinsam angeben.")
+        raise _invalid(
+            "window_incomplete",
+            "Drinking window: give start and end together or not at all.",
+        )
     if start is not None and start > end:
-        raise _invalid("Trinkfenster: Der Beginn liegt nach dem Ende.")
+        raise _invalid("window_order", "Drinking window: the start is after the end.")
     if (start is None) != (result["maturity_source"] == "unknown"):
         raise _invalid(
-            "Herkunft des Trinkfensters: „unbekannt“ genau dann, "
-            "wenn kein Trinkfenster angegeben ist."
+            "window_source_mismatch",
+            'Drinking window source: "unknown" exactly when no drinking '
+            "window is given.",
         )
     return result
 
 
-def _require_known_keys(data: Any, allowed: tuple[str, ...], what: str) -> None:
+_SUBJECTS: Final = {
+    "wine": "Wine",
+    "change": "Change",
+    "stored_state": "Stored state",
+}
+
+
+def _require_known_keys(data: Any, allowed: tuple[str, ...], subject: str) -> None:
+    """Require an object with allowed keys only; ``subject`` is a _SUBJECTS key."""
+    label = _SUBJECTS[subject]
     if not isinstance(data, Mapping):
-        raise _invalid(f"{what}: Objekt erforderlich.")
+        raise _invalid("object_required", f"{label}: object required.", subject=subject)
     if set(data) - set(allowed):
-        raise _invalid(f"{what}: unbekannte oder nicht erlaubte Felder.")
+        raise _invalid(
+            "unknown_fields", f"{label}: unknown or disallowed fields.", subject=subject
+        )
 
 
 def new_wine_fields(payload: Any) -> tuple[Wine, int]:
     """Apply the defaults of B.8.1 to a new wine and validate it."""
-    _require_known_keys(payload, (*EDITABLE_FIELDS, "quantity"), "Wein")
-    if "name" not in payload:
-        raise _invalid("Name: Pflichtfeld.")
-    if "quantity" not in payload:
-        raise _invalid("Menge: Pflichtfeld.")
+    _require_known_keys(payload, (*EDITABLE_FIELDS, "quantity"), "wine")
+    for required in ("name", "quantity"):
+        if required not in payload:
+            raise _field_invalid("field_required", "required.", required)
     quantity = validate_quantity(payload["quantity"], minimum=1)
 
     record: Wine = {name: payload.get(name) for name in EDITABLE_FIELDS}
@@ -291,7 +332,9 @@ def _timestamp(value: Any, name: str) -> str:
         else:
             if parsed.utcoffset() == timedelta(0):
                 return value
-    raise _invalid(f"{_LABELS[name]}: Zeitstempel in UTC (ISO 8601) erforderlich.")
+    raise _field_invalid(
+        "invalid_timestamp", "UTC timestamp (ISO 8601) required.", name
+    )
 
 
 def _wine_id(value: Any) -> str:
@@ -303,14 +346,14 @@ def _wine_id(value: Any) -> str:
         else:
             if parsed.version == 4 and str(parsed) == value:
                 return value
-    raise _invalid("ID: UUID Version 4 erforderlich.")
+    raise _invalid("invalid_wine_id", "ID: UUID version 4 required.")
 
 
 def validate_stored_wine(data: Any) -> Wine:
     """Validate a complete wine as found in storage or in an export."""
-    _require_known_keys(data, STORED_FIELDS, "Wein")
+    _require_known_keys(data, STORED_FIELDS, "wine")
     if set(STORED_FIELDS) - set(data):
-        raise _invalid("Wein: Es fehlen Felder.")
+        raise _invalid("fields_missing", "Wine: fields are missing.")
     checked = validate_fields(data)
     checked["id"] = _wine_id(data["id"])
     checked["quantity"] = validate_quantity(data["quantity"])
@@ -319,19 +362,35 @@ def validate_stored_wine(data: Any) -> Wine:
     return {name: checked[name] for name in STORED_FIELDS}
 
 
+def _too_many_wines() -> InventoryError:
+    return _invalid(
+        "too_many_wines",
+        f"At most {MAX_WINES} wine variants are possible.",
+        maximum=MAX_WINES,
+    )
+
+
 def _validate_wine_list(items: Any) -> dict[str, Wine]:
     if not isinstance(items, list):
-        raise _invalid("Weinliste: Liste erforderlich.")
+        raise _invalid("list_required", "Wine list: list required.")
     if len(items) > MAX_WINES:
-        raise _invalid(f"Höchstens {MAX_WINES} Weinvarianten sind möglich.")
+        raise _too_many_wines()
     wines: dict[str, Wine] = {}
     for position, item in enumerate(items, start=1):
         try:
             wine = validate_stored_wine(item)
         except InventoryError as err:
-            raise _invalid(f"Wein {position}: {err.message}") from err
+            raise _invalid(
+                err.key,
+                f"Wine {position}: {err.message}",
+                **{**(err.placeholders or {}), "position": position},
+            ) from err
         if wine["id"] in wines:
-            raise _invalid(f"Wein {position}: Die ID kommt mehrfach vor.")
+            raise _invalid(
+                "duplicate_wine_id",
+                f"Wine {position}: the ID occurs more than once.",
+                position=position,
+            )
         wines[wine["id"]] = wine
     return wines
 
@@ -435,9 +494,11 @@ class Inventory:
     @classmethod
     def from_dict(cls, data: Any) -> Inventory:
         """Read a stored object, rejecting anything that is not fully valid."""
-        _require_known_keys(data, ("revision", "wines"), "Speicherstand")
+        _require_known_keys(data, ("revision", "wines"), "stored_state")
         if set(data) != {"revision", "wines"}:
-            raise _invalid("Speicherstand: Es fehlen Angaben.")
+            raise _invalid(
+                "stored_state_incomplete", "Stored state: information is missing."
+            )
         return cls(
             validate_revision(data["revision"]), _validate_wine_list(data["wines"])
         )
@@ -447,17 +508,18 @@ class Inventory:
         if validate_revision(revision) != self.revision:
             raise InventoryError(
                 "conflict",
-                "Der Bestand wurde inzwischen geändert. "
-                "Bitte prüfen und erneut bestätigen.",
+                "The inventory has changed in the meantime. "
+                "Please check and confirm again.",
+                key="conflict",
             )
 
     def get(self, wine_id: Any) -> Wine:
         """Return a wine by ID."""
         if not isinstance(wine_id, str):
-            raise _invalid("Wein-ID: Text erforderlich.")
+            raise _field_invalid("text_required", "text required.", "wine_id")
         if (wine := self.wines.get(wine_id)) is None:
             raise InventoryError(
-                "not_found", "Der Wein wurde nicht gefunden.", key="wine_not_found"
+                "not_found", "The wine was not found.", key="wine_not_found"
             )
         return wine
 
@@ -468,7 +530,7 @@ class Inventory:
             for wine_id, wine in self.wines.items()
         ):
             raise InventoryError(
-                "duplicate", "Diese Weinvariante ist bereits vorhanden."
+                "duplicate", "This wine variant already exists.", key="duplicate"
             )
 
     def create(
@@ -482,7 +544,7 @@ class Inventory:
         """Add a new wine variant."""
         fields, quantity = new_wine_fields(payload)
         if len(self.wines) >= MAX_WINES:
-            raise _invalid(f"Höchstens {MAX_WINES} Weinvarianten sind möglich.")
+            raise _too_many_wines()
         if not confirm_duplicate:
             self._check_duplicate(fields, None)
         record = {
@@ -506,7 +568,7 @@ class Inventory:
     ) -> Wine:
         """Change master data; the quantity is never touched."""
         wine = self.get(wine_id)
-        _require_known_keys(changes, EDITABLE_FIELDS, "Änderung")
+        _require_known_keys(changes, EDITABLE_FIELDS, "change")
         fields = validate_fields({**wine, **changes})
         identity_changed = duplicate_key(fields) != duplicate_key(wine)
         if identity_changed and not confirm_duplicate:
@@ -522,15 +584,15 @@ class Inventory:
         quantity = previous + delta
         if quantity < 0:
             raise _invalid(
-                f"Nicht genug Flaschen: Der Bestand ist {previous}.",
-                key="quantity_below_zero",
-                placeholders={"quantity": str(previous)},
+                "quantity_below_zero",
+                f"Not enough bottles: the stock is {previous}.",
+                quantity=previous,
             )
         if quantity > MAX_QUANTITY:
             raise _invalid(
-                f"Höchstens {MAX_QUANTITY} Flaschen je Wein sind möglich.",
-                key="quantity_above_maximum",
-                placeholders={"maximum": str(MAX_QUANTITY)},
+                "quantity_above_maximum",
+                f"At most {MAX_QUANTITY} bottles per wine are possible.",
+                maximum=MAX_QUANTITY,
             )
         wine.update(quantity=quantity, updated_at=now)
         return previous, quantity
@@ -546,13 +608,15 @@ class Inventory:
     def delete(self, wine_id: Any) -> None:
         """Remove a wine that has no bottles left."""
         if self.get(wine_id)["quantity"] > 0:
-            raise _invalid("Löschen ist nur bei Menge 0 möglich.")
+            raise _invalid(
+                "delete_needs_empty", "A wine can only be deleted at quantity 0."
+            )
         del self.wines[wine_id]
 
     def find_by_name(self, name: Any, vintage: Any = ANY_VINTAGE) -> str:
         """Return the ID of the only variant with this name (and vintage)."""
         if not isinstance(name, str) or not (wanted := normalize_text(name)):
-            raise _invalid("Name: Text erforderlich.", key="invalid_target")
+            raise _invalid("invalid_target", "Name: text required.")
         matches = [
             wine_id
             for wine_id, wine in self.wines.items()
@@ -562,16 +626,16 @@ class Inventory:
         if not matches:
             raise InventoryError(
                 "not_found",
-                "Kein Wein mit diesem Namen und Jahrgang gefunden.",
+                "No wine found with this name and vintage.",
                 key="name_not_found",
                 placeholders={"name": name},
             )
         if len(matches) > 1:
             raise _invalid(
-                f"{len(matches)} Varianten passen. Bitte die Wein-ID verwenden "
-                "oder den Jahrgang angeben.",
-                key="name_ambiguous",
-                placeholders={"name": name, "count": str(len(matches))},
+                "name_ambiguous",
+                f"{len(matches)} variants match. Use the wine ID or give the vintage.",
+                name=name,
+                count=len(matches),
             )
         return matches[0]
 
@@ -626,16 +690,19 @@ def _reject_constant(value: str) -> None:
 def parse_export(text: Any) -> dict[str, Wine]:
     """Validate a whole export document and return its wines by ID."""
     if not isinstance(text, str):
-        raise _invalid("Sicherung: JSON-Text erforderlich.")
+        raise _invalid("backup_not_text", "Backup: JSON text required.")
     try:
         document = json.loads(text, parse_constant=_reject_constant)
     except (ValueError, RecursionError) as err:
-        raise _invalid("Sicherung: kein gültiges JSON.") from err
+        raise _invalid("backup_not_json", "Backup: not valid JSON.") from err
     if not isinstance(document, dict) or set(document) != {"format_version", "wines"}:
-        raise _invalid("Sicherung: unbekanntes Format.")
+        raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
     if not _is_int(version) or version != EXPORT_FORMAT_VERSION:
-        raise _invalid("Sicherung: Diese Formatversion wird nicht unterstützt.")
+        raise _invalid(
+            "backup_unsupported_version",
+            "Backup: this format version is not supported.",
+        )
     return _validate_wine_list(document["wines"])
 
 
@@ -670,7 +737,9 @@ class UndoBook:
         entry = self._entries.get(user_id)
         if entry is None or not entry.revision == sent_revision == current_revision:
             raise InventoryError(
-                "undo_unavailable", "Rückgängig ist nicht mehr möglich."
+                "undo_unavailable",
+                "Undo is no longer possible.",
+                key="undo_unavailable",
             )
         return entry
 

@@ -1,6 +1,6 @@
 """Wine Inventory: household wine stock for Home Assistant.
 
-The behaviour is specified in docs/spezifikation.md. This module sets the
+The behaviour is specified in docs/specification.md. This module sets the
 integration up and owns the only path that changes the stock.
 """
 
@@ -133,7 +133,7 @@ class WineInventory:
                 if self._closed:
                     raise InventoryError(
                         "not_found",
-                        "Wine Inventory ist nicht geladen.",
+                        "Wine Inventory is not loaded.",
                         key="not_loaded",
                     )
                 return await change()
@@ -303,7 +303,9 @@ class WineInventory:
         """Replace the whole stock with an export."""
         if confirmed is not True:
             raise InventoryError(
-                "invalid_input", "Die Wiederherstellung muss bestätigt werden."
+                "invalid_input",
+                "The restore must be confirmed.",
+                key="restore_unconfirmed",
             )
 
         async def change() -> dict[str, Any]:

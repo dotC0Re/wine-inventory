@@ -25,14 +25,68 @@
     }
   },
   "exceptions": {
+    "backup_not_json": {
+      "message": "Backup: not valid JSON."
+    },
+    "backup_not_text": {
+      "message": "Backup: JSON text required."
+    },
+    "backup_unknown_format": {
+      "message": "Backup: unknown format."
+    },
+    "backup_unsupported_version": {
+      "message": "Backup: this format version is not supported."
+    },
+    "conflict": {
+      "message": "The inventory has changed in the meantime. Please check and confirm again."
+    },
+    "control_characters": {
+      "message": "{field}: control characters are not allowed."
+    },
     "data_unavailable": {
       "message": "The stored wine stock is missing or cannot be read."
     },
+    "delete_needs_empty": {
+      "message": "A wine can only be deleted at quantity 0."
+    },
+    "duplicate": {
+      "message": "This wine variant already exists."
+    },
+    "duplicate_wine_id": {
+      "message": "Wine {position}: the ID occurs more than once."
+    },
+    "field_required": {
+      "message": "{field}: required."
+    },
+    "fields_missing": {
+      "message": "Wine: fields are missing."
+    },
+    "flag_required": {
+      "message": "{field}: boolean required."
+    },
+    "forbidden": {
+      "message": "You do not have permission for this."
+    },
     "invalid_delta": {
-      "message": "The change must be a whole number from -1000 to 1000, but not 0."
+      "message": "The change must be a whole number from -{maximum} to {maximum}, but not 0."
+    },
+    "invalid_integer": {
+      "message": "{field}: whole number from {min} to {max} required."
+    },
+    "invalid_revision": {
+      "message": "{field}: whole number from 0 required."
     },
     "invalid_target": {
       "message": "Enter a wine name."
+    },
+    "invalid_timestamp": {
+      "message": "{field}: UTC timestamp (ISO 8601) required."
+    },
+    "invalid_wine_id": {
+      "message": "ID: UUID version 4 required."
+    },
+    "list_required": {
+      "message": "Wine list: list required."
     },
     "name_ambiguous": {
       "message": "{count} variants match {name}. Use the wine ID or add the vintage."
@@ -43,14 +97,53 @@
     "not_loaded": {
       "message": "Wine Inventory is not loaded."
     },
+    "object_required": {
+      "message": "{subject}: object required."
+    },
     "quantity_above_maximum": {
       "message": "A wine can have at most {maximum} bottles."
     },
     "quantity_below_zero": {
       "message": "Not enough bottles. The stock is {quantity}."
     },
+    "restore_unconfirmed": {
+      "message": "The restore must be confirmed."
+    },
     "storage_error": {
       "message": "Saving the wine stock failed. Nothing was changed."
+    },
+    "stored_state_incomplete": {
+      "message": "Stored state: information is missing."
+    },
+    "text_required": {
+      "message": "{field}: text required."
+    },
+    "text_too_long": {
+      "message": "{field}: at most {max} characters."
+    },
+    "too_many_wines": {
+      "message": "At most {maximum} wine variants are possible."
+    },
+    "undo_unavailable": {
+      "message": "Undo is no longer possible."
+    },
+    "unknown_fields": {
+      "message": "{subject}: unknown or disallowed fields."
+    },
+    "unknown_value": {
+      "message": "{field}: unknown value."
+    },
+    "vintage_mismatch": {
+      "message": "Vintage: give it exactly when the vintage kind is \"known\"."
+    },
+    "window_incomplete": {
+      "message": "Drinking window: give start and end together or not at all."
+    },
+    "window_order": {
+      "message": "Drinking window: the start is after the end."
+    },
+    "window_source_mismatch": {
+      "message": "Drinking window source: \"unknown\" exactly when no drinking window is given."
     },
     "wine_not_found": {
       "message": "The wine was not found."

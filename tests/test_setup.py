@@ -157,7 +157,7 @@ async def test_closed_stock_refuses_changes(hass: HomeAssistant, entry) -> None:
     old = entry.runtime_data
     assert await hass.config_entries.async_reload(entry.entry_id)
 
-    with pytest.raises(Exception, match="nicht geladen"):
+    with pytest.raises(Exception, match="not loaded"):
         await old.async_create({"name": "late", "quantity": 1})
     assert entry.runtime_data.view()["wines"] == []
 

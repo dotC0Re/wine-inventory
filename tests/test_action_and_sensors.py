@@ -1,6 +1,7 @@
 """The sensors and the action wine_inventory.adjust (B.8)."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -222,6 +223,16 @@ async def test_action_without_a_loaded_entry(hass: HomeAssistant, entry) -> None
     assert hass.states.get(BOTTLES).state == "unavailable"
 
 
+def used_exception_keys(root: Path) -> set[str]:
+    """Collect the translation keys named in the integration's source."""
+    source = "".join(path.read_text(encoding="utf-8") for path in root.glob("*.py"))
+    keys = set(re.findall(r'_(?:field_)?invalid\(\s*"(\w+)"', source))
+    keys |= set(re.findall(r'\bkey="(\w+)"', source))
+    keys |= set(re.findall(r'translation_key="(\w+)"', source))
+    # Keys that are not written out in the source.
+    return keys | {"data_unavailable", "storage_error"}
+
+
 @pytest.mark.parametrize("language", ["de", "en"])
 def test_translations_cover_the_same_keys(language: str) -> None:
     """German and English offer the same texts, and services.yaml matches."""
@@ -237,19 +248,8 @@ def test_translations_cover_the_same_keys(language: str) -> None:
         return json.loads(text)
 
     assert keys(load(language)) == keys(load("en"))
-    # Every key the action or the setup can report.
-    assert set(load(language)["exceptions"]) == {
-        "data_unavailable",
-        "invalid_delta",
-        "invalid_target",
-        "name_ambiguous",
-        "name_not_found",
-        "not_loaded",
-        "quantity_above_maximum",
-        "quantity_below_zero",
-        "storage_error",
-        "wine_not_found",
-    }
+    # Every key the action, the setup or the panel can be sent.
+    assert set(load(language)["exceptions"]) == used_exception_keys(root)
     services = (root / "services.yaml").read_text(encoding="utf-8")
     assert set(load(language)["services"]) == {"adjust", "list"}
     for service in ("adjust", "list"):
