@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-01 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; acceptance T-24 and the update part of T-28 are open (B.10.1); spike S-1 remains open before stage 2
+As of: 2026-12-02 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 remains open before stage 2
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -529,7 +529,7 @@ LICENSE              MIT
 | T-17, T-22, T-23 | development instance with HA 2026.11.3: state kept after restart; HTML in the name shown as text only; second tab shows the booking without reload |
 | T-26 | throwaway copy of the development instance: backup, then stock changed, restore; stock equal to the state at backup time, integration loaded |
 | T-24 | open: companion app on the phone, especially the export download |
-| T-28 | Installation of 0.1.1 through "Add from link" on the production HA 2026.11.3 on 2026-12-01: the Marketplace loads the integration without a restart and starts the setup; panel, sensors and a trial wine (created, booked, deleted) fine. Open: update to the next version |
+| T-28 | Installation of 0.1.1 through "Add from link" on the production HA 2026.11.3 on 2026-12-01: the Marketplace loads the integration without a restart and starts the setup; panel, sensors and a trial wine (created, booked, deleted) fine. Update from 0.1.1 to 0.1.2 through the Marketplace on the same system on 2026-12-01/02: the first click on *Update* in the dialog installed nothing, installing through the update entity did. The Marketplace then reported "restart required", and the new code (action `wine_inventory.list`) became active only after a restart of Home Assistant. Afterwards the entry was loaded, the sensors were present, `wine_inventory.list` returned a response, and the panel loaded the new bundle under a new `?v=` hash without an outdated bundle from the browser cache |
 
 **Stage 2:**
 
