@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-05 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05
+As of: 2026-12-06 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3)
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -787,7 +787,7 @@ LICENSE              MIT
 | T-24, T-40 | open: phone camera in the Companion app, the trial with 10 real purchase texts and 10 labels, a real cloud provider; checklist in `docs/testing-stage-2.md` |
 | Release | 0.2.0 released on 2026-12-05 by decision of the client ("it seems to work") after the production checks above, without waiting for T-24 and T-40; deviation from the release criterion in B.2, those tests stay open |
 
-#### B.10.3 Evidence for stage 3 (as of 2026-12-05)
+#### B.10.3 Evidence for stage 3 (as of 2026-12-06)
 
 | Tests | Evidence |
 |:--|:--|
@@ -795,9 +795,10 @@ LICENSE              MIT
 | Complete with AI | development instance with HA 2026.11.3 and Ollama `gemma4:26b-a4b-it-qat`: "Riesling Kabinett 2024" got type white, grape Riesling and window 2024–2026 with a reason in about 15 s; all three rows ticked as their fields were empty; *Apply* filled the form, *Cancel* stored nothing |
 | What goes with …? | development instance: a German dish got two suggestions with German reasons after F-21 (before: English and quoting `due_soon`); a dish that fits nothing gave "Nothing in your stock fits." |
 | Dashboard card | development instance: loaded on every page without a resource, listed in the card picker, shows the summary and the wine due soon, a wine name with HTML shown as text |
-| Open | Card on a real dashboard and on the phone; a real cloud provider |
+| Open | A real cloud provider |
 | Release | 0.3.0 released on 2026-12-05 by decision of the client directly, without a pre-release; the open tests stay open |
 | Visual design (B.6) | development instance, 375 px and desktop, light and dark: header with AI menu, summary tiles, chips with counts, filter sheet, bottle symbols in type colours, status labels; editor in sections with *Complete with AI* emphasized; card in the same look. Frontend tests 109, Python tests 443 |
+| Deployment 0.4.0 | installed by the client through the Marketplace on the production HA on 2026-12-06; panel on the phone (Companion app) and on the desktop, the card on a real dashboard, *Complete with AI* and *What goes with …?* checked by the client: "looks good" |
 
 ### B.11 Decisions
 
