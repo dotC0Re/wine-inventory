@@ -4,6 +4,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { define } from "../define.js";
 import { localeFor } from "../format.js";
+import { bottle, ICONS, icon, lookStyles, statusLabel } from "../look.js";
 import {
   cardLanguage,
   cardSize,
@@ -181,7 +182,10 @@ class WineInventoryCard extends LitElement {
         @click=${this._open}
         @keydown=${this._onKeyDown}
       >
-        <div class="title">${this._config.title ?? t("title")}</div>
+        <div class="header">
+          <span class="header-icon">${icon(ICONS.glass)}</span>
+          <span class="title">${this._config.title ?? t("title")}</span>
+        </div>
         ${this._renderBody(t)}
       </ha-card>
     `;
@@ -196,15 +200,15 @@ class WineInventoryCard extends LitElement {
     const { value, unvalued } = valueText(summary, t);
     return html`
       <div class="summary">
-        <div>
+        <div class="tile">
           <span class="number">${summary.bottles}</span>
           <span class="term">${t("bottles")}</span>
         </div>
-        <div>
+        <div class="tile ${summary.priority_bottles > 0 ? "attention" : ""}">
           <span class="number">${summary.priority_bottles}</span>
           <span class="term">${t("priority")}</span>
         </div>
-        <div>
+        <div class="tile value">
           <span class="number">${value}</span>
           <span class="term">${t("value")}</span>
           ${unvalued ? html`<span class="unvalued">${unvalued}</span>` : nothing}
@@ -224,10 +228,13 @@ class WineInventoryCard extends LitElement {
         ${wines.map(
           (wine) => html`
             <li>
+              ${bottle(wine.wine_type, "small")}
               <div class="wine">
                 <span class="name">${wine.name}</span>
-                <span class="vintage">${wine.vintage ?? t("no_vintage")}</span>
-                <span class="status ${wine.status}">${t(`status_${wine.status}`)}</span>
+                <span class="details">
+                  <span class="vintage">${wine.vintage ?? t("no_vintage")}</span>
+                  ${statusLabel(wine.status, t(`status_${wine.status}`))}
+                </span>
               </div>
               <span class="quantity">${t("quantity", { count: wine.quantity })}</span>
             </li>
@@ -237,115 +244,185 @@ class WineInventoryCard extends LitElement {
     `;
   }
 
-  static styles = css`
-    :host {
-      display: block;
-    }
+  static styles = [
+    lookStyles,
+    css`
+      :host {
+        display: block;
+        /* The card has no baseStyles of the panel; these are the theme values
+           that lookStyles and the rules below read. */
+        --wi-text: var(--primary-text-color, #212121);
+        --wi-text-2: var(--secondary-text-color, #5f5f5f);
+        --wi-primary: var(--primary-color, #03a9f4);
+        --wi-divider: var(--divider-color, rgba(0, 0, 0, 0.12));
+        --wi-error: var(--error-color, #db4437);
+        --wi-warning: var(--warning-color, #ffa600);
+        --wi-success: var(--success-color, #43a047);
+      }
 
-    ha-card {
-      height: 100%;
-      padding: 16px;
-      cursor: pointer;
-      box-sizing: border-box;
-      color: var(--primary-text-color);
-    }
+      ha-card {
+        display: block;
+        height: 100%;
+        padding: 16px;
+        cursor: pointer;
+        box-sizing: border-box;
+        color: var(--wi-text);
+        container-type: inline-size;
+      }
 
-    ha-card:focus-visible {
-      outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
-    }
+      ha-card:focus-visible {
+        outline: 2px solid var(--wi-primary);
+        outline-offset: 2px;
+      }
 
-    .title {
-      font-size: var(--ha-card-header-font-size, 1.25rem);
-      line-height: 1.3;
-      margin-bottom: 12px;
-      overflow-wrap: anywhere;
-    }
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
 
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
+      .header-icon {
+        display: inline-flex;
+        color: var(--wi-type-red);
+      }
 
-    .summary > div {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
+      .title {
+        min-width: 0;
+        font-size: var(--ha-card-header-font-size, 1.25rem);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
 
-    .number {
-      font-size: 1.25rem;
-      font-weight: 500;
-      overflow-wrap: anywhere;
-    }
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
 
-    .term,
-    .unvalued,
-    .vintage,
-    .message {
-      color: var(--secondary-text-color);
-      font-size: 0.875rem;
-    }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--wi-text) 5%, transparent);
+      }
 
-    .unvalued {
-      font-size: 0.75rem;
-    }
+      .tile.attention {
+        background: color-mix(in srgb, var(--wi-warning) 16%, transparent);
+      }
 
-    ul {
-      list-style: none;
-      margin: 12px 0 0;
-      padding: 0;
-    }
+      .number {
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
 
-    li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 0;
-      border-top: 1px solid var(--divider-color);
-    }
+      .tile.value .number {
+        font-size: 1rem;
+        line-height: 1.6;
+      }
 
-    .wine {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      column-gap: 8px;
-      min-width: 0;
-    }
+      .tile.attention .number {
+        color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
+      }
 
-    .name {
-      font-weight: 500;
-      overflow-wrap: anywhere;
-    }
+      .term,
+      .unvalued,
+      .vintage,
+      .message {
+        color: var(--wi-text-2);
+        font-size: 0.875rem;
+      }
 
-    .status {
-      flex-basis: 100%;
-      font-size: 0.875rem;
-    }
+      .unvalued {
+        font-size: 0.75rem;
+      }
 
-    .status.past_window {
-      color: var(--error-color);
-    }
+      ul {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+      }
 
-    .status.due_soon {
-      color: var(--warning-color);
-    }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0;
+        border-top: 1px solid var(--wi-divider);
+      }
 
-    .quantity {
-      flex: none;
-      font-variant-numeric: tabular-nums;
-    }
+      li:last-child {
+        padding-bottom: 0;
+      }
 
-    .message {
-      margin: 12px 0 0;
-    }
+      .wine {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
 
-    .title + .message {
-      margin-top: 0;
-    }
-  `;
+      .name {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+
+      .details {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        min-width: 0;
+      }
+
+      .quantity {
+        flex: none;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .message {
+        margin: 12px 0 0;
+      }
+
+      .header + .message {
+        margin-top: 0;
+      }
+
+      /* Narrow sections: the value gets a row of its own; in the narrowest
+         the rows leave out the bottle symbol, which the panel still shows. */
+      @container (max-width: 279px) {
+        .summary {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .tile.value {
+          grid-column: 1 / -1;
+        }
+
+        /* The status is the one word that carries the meaning; wrap it
+           rather than cut it. */
+        .wi-status {
+          white-space: normal;
+        }
+      }
+
+      @container (max-width: 199px) {
+        li > .wi-bottle {
+          display: none;
+        }
+
+        li {
+          gap: 8px;
+        }
+      }
+    `,
+  ];
 }
 
 define(CARD_TYPE, WineInventoryCard);

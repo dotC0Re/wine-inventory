@@ -32,8 +32,127 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&&`adoptedStyleSheets`in Document.prototype&&`replace`in CSSStyleSheet.prototype,n=Symbol(),r=new WeakMap,i=class{constructor(e,t,r){if(this._$cssResult$=!0,r!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o,n=this.t;if(t&&e===void 0){let t=n!==void 0&&n.length===1;t&&(e=r.get(n)),e===void 0&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),t&&r.set(n,e))}return e}toString(){return this.cssText}},a=e=>new i(typeof e==`string`?e:e+``,void 0,n),o=(e,...t)=>new i(e.length===1?e[0]:t.reduce((t,n,r)=>t+(e=>{if(!0===e._$cssResult$)return e.cssText;if(typeof e==`number`)return e;throw Error(`Value passed to 'css' function must be a 'css' function result: `+e+`. Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.`)})(n)+e[r+1],e[0]),e,n),s=(n,r)=>{if(t)n.adoptedStyleSheets=r.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let t of r){let r=document.createElement(`style`),i=e.litNonce;i!==void 0&&r.setAttribute(`nonce`,i),r.textContent=t.cssText,n.appendChild(r)}},c=t?e=>e:e=>e instanceof CSSStyleSheet?(e=>{let t=``;for(let n of e.cssRules)t+=n.cssText;return a(t)})(e):e,{is:l,defineProperty:u,getOwnPropertyDescriptor:d,getOwnPropertyNames:ee,getOwnPropertySymbols:te,getPrototypeOf:ne}=Object,f=globalThis,re=f.trustedTypes,ie=re?re.emptyScript:``,ae=f.reactiveElementPolyfillSupport,p=(e,t)=>e,m={toAttribute(e,t){switch(t){case Boolean:e=e?ie:null;break;case Object:case Array:e=e==null?e:JSON.stringify(e)}return e},fromAttribute(e,t){let n=e;switch(t){case Boolean:n=e!==null;break;case Number:n=e===null?null:Number(e);break;case Object:case Array:try{n=JSON.parse(e)}catch{n=null}}return n}},h=(e,t)=>!l(e,t),g={attribute:!0,type:String,converter:m,reflect:!1,useDefault:!1,hasChanged:h};Symbol.metadata??=Symbol(`metadata`),f.litPropertyMetadata??=new WeakMap;var _=class extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??=[]).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=g){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){let n=Symbol(),r=this.getPropertyDescriptor(e,n,t);r!==void 0&&u(this.prototype,e,r)}}static getPropertyDescriptor(e,t,n){let{get:r,set:i}=d(this.prototype,e)??{get(){return this[t]},set(e){this[t]=e}};return{get:r,set(t){let a=r?.call(this);i?.call(this,t),this.requestUpdate(e,a,n)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??g}static _$Ei(){if(this.hasOwnProperty(p(`elementProperties`)))return;let e=ne(this);e.finalize(),e.l!==void 0&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(p(`finalized`)))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(p(`properties`))){let e=this.properties,t=[...ee(e),...te(e)];for(let n of t)this.createProperty(n,e[n])}let e=this[Symbol.metadata];if(e!==null){let t=litPropertyMetadata.get(e);if(t!==void 0)for(let[e,n]of t)this.elementProperties.set(e,n)}this._$Eh=new Map;for(let[e,t]of this.elementProperties){let n=this._$Eu(e,t);n!==void 0&&this._$Eh.set(n,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){let t=[];if(Array.isArray(e)){let n=new Set(e.flat(1/0).reverse());for(let e of n)t.unshift(c(e))}else e!==void 0&&t.push(c(e));return t}static _$Eu(e,t){let n=t.attribute;return!1===n?void 0:typeof n==`string`?n:typeof e==`string`?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??=new Set).add(e),this.renderRoot!==void 0&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){let e=new Map,t=this.constructor.elementProperties;for(let n of t.keys())this.hasOwnProperty(n)&&(e.set(n,this[n]),delete this[n]);e.size>0&&(this._$Ep=e)}createRenderRoot(){let e=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return s(e,this.constructor.elementStyles),e}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,n){this._$AK(e,n)}_$ET(e,t){let n=this.constructor.elementProperties.get(e),r=this.constructor._$Eu(e,n);if(r!==void 0&&!0===n.reflect){let i=(n.converter?.toAttribute===void 0?m:n.converter).toAttribute(t,n.type);this._$Em=e,i==null?this.removeAttribute(r):this.setAttribute(r,i),this._$Em=null}}_$AK(e,t){let n=this.constructor,r=n._$Eh.get(e);if(r!==void 0&&this._$Em!==r){let e=n.getPropertyOptions(r),i=typeof e.converter==`function`?{fromAttribute:e.converter}:e.converter?.fromAttribute===void 0?m:e.converter;this._$Em=r;let a=i.fromAttribute(t,e.type);this[r]=a??this._$Ej?.get(r)??a,this._$Em=null}}requestUpdate(e,t,n,r=!1,i){if(e!==void 0){let a=this.constructor;if(!1===r&&(i=this[e]),n??=a.getPropertyOptions(e),!((n.hasChanged??h)(i,t)||n.useDefault&&n.reflect&&i===this._$Ej?.get(e)&&!this.hasAttribute(a._$Eu(e,n))))return;this.C(e,t,n)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(e,t,{useDefault:n,reflect:r,wrapped:i},a){n&&!(this._$Ej??=new Map).has(e)&&(this._$Ej.set(e,a??t??this[e]),!0!==i||a!==void 0)||(this._$AL.has(e)||(this.hasUpdated||n||(t=void 0),this._$AL.set(e,t)),!0===r&&this._$Em!==e&&(this._$Eq??=new Set).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let e=this.scheduleUpdate();return e!=null&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[e,t]of this._$Ep)this[e]=t;this._$Ep=void 0}let e=this.constructor.elementProperties;if(e.size>0)for(let[t,n]of e){let{wrapped:e}=n,r=this[t];!0!==e||this._$AL.has(t)||r===void 0||this.C(t,void 0,n,r)}}let e=!1,t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(e=>e.hostUpdate?.()),this.update(t)):this._$EM()}catch(t){throw e=!1,this._$EM(),t}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(e){}firstUpdated(e){}};_.elementStyles=[],_.shadowRootOptions={mode:`open`},_[p(`elementProperties`)]=new Map,_[p(`finalized`)]=new Map,ae?.({ReactiveElement:_}),(f.reactiveElementVersions??=[]).push(`2.1.2`);var v=globalThis,y=e=>e,b=v.trustedTypes,x=b?b.createPolicy(`lit-html`,{createHTML:e=>e}):void 0,S=`$lit$`,C=`lit$${Math.random().toFixed(9).slice(2)}$`,w=`?`+C,oe=`<${w}>`,T=document,E=()=>T.createComment(``),D=e=>e===null||typeof e!=`object`&&typeof e!=`function`,O=Array.isArray,se=e=>O(e)||typeof e?.[Symbol.iterator]==`function`,k=`[ 	
-\f\r]`,A=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,ce=/-->/g,j=/>/g,M=RegExp(`>|${k}(?:([^\\s"'>=/]+)(${k}*=${k}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,`g`),N=/'/g,P=/"/g,F=/^(?:script|style|textarea|title)$/i,I=(e=>(t,...n)=>({_$litType$:e,strings:t,values:n}))(1),L=Symbol.for(`lit-noChange`),R=Symbol.for(`lit-nothing`),z=new WeakMap,B=T.createTreeWalker(T,129);function V(e,t){if(!O(e)||!e.hasOwnProperty(`raw`))throw Error(`invalid template strings array`);return x===void 0?t:x.createHTML(t)}var le=(e,t)=>{let n=e.length-1,r=[],i,a=t===2?`<svg>`:t===3?`<math>`:``,o=A;for(let t=0;t<n;t++){let n=e[t],s,c,l=-1,u=0;for(;u<n.length&&(o.lastIndex=u,c=o.exec(n),c!==null);)u=o.lastIndex,o===A?c[1]===`!--`?o=ce:c[1]===void 0?c[2]===void 0?c[3]!==void 0&&(o=M):(F.test(c[2])&&(i=RegExp(`</`+c[2],`g`)),o=M):o=j:o===M?c[0]===`>`?(o=i??A,l=-1):c[1]===void 0?l=-2:(l=o.lastIndex-c[2].length,s=c[1],o=c[3]===void 0?M:c[3]===`"`?P:N):o===P||o===N?o=M:o===ce||o===j?o=A:(o=M,i=void 0);let d=o===M&&e[t+1].startsWith(`/>`)?` `:``;a+=o===A?n+oe:l>=0?(r.push(s),n.slice(0,l)+S+n.slice(l)+C+d):n+C+(l===-2?t:d)}return[V(e,a+(e[n]||`<?>`)+(t===2?`</svg>`:t===3?`</math>`:``)),r]},H=class e{constructor({strings:t,_$litType$:n},r){let i;this.parts=[];let a=0,o=0,s=t.length-1,c=this.parts,[l,u]=le(t,n);if(this.el=e.createElement(l,r),B.currentNode=this.el.content,n===2||n===3){let e=this.el.content.firstChild;e.replaceWith(...e.childNodes)}for(;(i=B.nextNode())!==null&&c.length<s;){if(i.nodeType===1){if(i.hasAttributes())for(let e of i.getAttributeNames())if(e.endsWith(S)){let t=u[o++],n=i.getAttribute(e).split(C),r=/([.?@])?(.*)/.exec(t);c.push({type:1,index:a,name:r[2],strings:n,ctor:r[1]===`.`?de:r[1]===`?`?fe:r[1]===`@`?pe:G}),i.removeAttribute(e)}else e.startsWith(C)&&(c.push({type:6,index:a}),i.removeAttribute(e));if(F.test(i.tagName)){let e=i.textContent.split(C),t=e.length-1;if(t>0){i.textContent=b?b.emptyScript:``;for(let n=0;n<t;n++)i.append(e[n],E()),B.nextNode(),c.push({type:2,index:++a});i.append(e[t],E())}}}else if(i.nodeType===8){if(i.data===w)c.push({type:2,index:a});else{let e=-1;for(;(e=i.data.indexOf(C,e+1))!==-1;)c.push({type:7,index:a}),e+=C.length-1}}a++}}static createElement(e,t){let n=T.createElement(`template`);return n.innerHTML=e,n}};function U(e,t,n=e,r){if(t===L)return t;let i=r===void 0?n._$Cl:n._$Co?.[r],a=D(t)?void 0:t._$litDirective$;return i?.constructor!==a&&(i?._$AO?.(!1),a===void 0?i=void 0:(i=new a(e),i._$AT(e,n,r)),r===void 0?n._$Cl=i:(n._$Co??=[])[r]=i),i!==void 0&&(t=U(e,i._$AS(e,t.values),i,r)),t}var ue=class{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){let{el:{content:t},parts:n}=this._$AD,r=(e?.creationScope??T).importNode(t,!0);B.currentNode=r;let i=B.nextNode(),a=0,o=0,s=n[0];for(;s!==void 0;){if(a===s.index){let t;s.type===2?t=new W(i,i.nextSibling,this,e):s.type===1?t=new s.ctor(i,s.name,s.strings,this,e):s.type===6&&(t=new me(i,this,e)),this._$AV.push(t),s=n[++o]}a!==s?.index&&(i=B.nextNode(),a++)}return B.currentNode=T,r}p(e){let t=0;for(let n of this._$AV)n!==void 0&&(n.strings===void 0?n._$AI(e[t]):(n._$AI(e,n,t),t+=n.strings.length-2)),t++}},W=class e{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,n,r){this.type=2,this._$AH=R,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=n,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode,t=this._$AM;return t!==void 0&&e?.nodeType===11&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=U(this,e,t),D(e)?e===R||e==null||e===``?(this._$AH!==R&&this._$AR(),this._$AH=R):e!==this._$AH&&e!==L&&this._(e):e._$litType$===void 0?e.nodeType===void 0?se(e)?this.k(e):this._(e):this.T(e):this.$(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==R&&D(this._$AH)?this._$AA.nextSibling.data=e:this.T(T.createTextNode(e)),this._$AH=e}$(e){let{values:t,_$litType$:n}=e,r=typeof n==`number`?this._$AC(e):(n.el===void 0&&(n.el=H.createElement(V(n.h,n.h[0]),this.options)),n);if(this._$AH?._$AD===r)this._$AH.p(t);else{let e=new ue(r,this),n=e.u(this.options);e.p(t),this.T(n),this._$AH=e}}_$AC(e){let t=z.get(e.strings);return t===void 0&&z.set(e.strings,t=new H(e)),t}k(t){O(this._$AH)||(this._$AH=[],this._$AR());let n=this._$AH,r,i=0;for(let a of t)i===n.length?n.push(r=new e(this.O(E()),this.O(E()),this,this.options)):r=n[i],r._$AI(a),i++;i<n.length&&(this._$AR(r&&r._$AB.nextSibling,i),n.length=i)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){let t=y(e).nextSibling;y(e).remove(),e=t}}setConnected(e){this._$AM===void 0&&(this._$Cv=e,this._$AP?.(e))}},G=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,n,r,i){this.type=1,this._$AH=R,this._$AN=void 0,this.element=e,this.name=t,this._$AM=r,this.options=i,n.length>2||n[0]!==``||n[1]!==``?(this._$AH=Array(n.length-1).fill(new String),this.strings=n):this._$AH=R}_$AI(e,t=this,n,r){let i=this.strings,a=!1;if(i===void 0)e=U(this,e,t,0),a=!D(e)||e!==this._$AH&&e!==L,a&&(this._$AH=e);else{let r=e,o,s;for(e=i[0],o=0;o<i.length-1;o++)s=U(this,r[n+o],t,o),s===L&&(s=this._$AH[o]),a||=!D(s)||s!==this._$AH[o],s===R?e=R:e!==R&&(e+=(s??``)+i[o+1]),this._$AH[o]=s}a&&!r&&this.j(e)}j(e){e===R?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??``)}},de=class extends G{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===R?void 0:e}},fe=class extends G{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==R)}},pe=class extends G{constructor(e,t,n,r,i){super(e,t,n,r,i),this.type=5}_$AI(e,t=this){if((e=U(this,e,t,0)??R)===L)return;let n=this._$AH,r=e===R&&n!==R||e.capture!==n.capture||e.once!==n.once||e.passive!==n.passive,i=e!==R&&(n===R||r);r&&this.element.removeEventListener(this.name,this,n),i&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){typeof this._$AH==`function`?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}},me=class{constructor(e,t,n){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=n}get _$AU(){return this._$AM._$AU}_$AI(e){U(this,e)}};(0,v.litHtmlPolyfillSupport)?.(H,W),(v.litHtmlVersions??=[]).push(`3.3.3`);var he=(e,t,n)=>{let r=n?.renderBefore??t,i=r._$litPart$;if(i===void 0){let e=n?.renderBefore??null;r._$litPart$=i=new W(t.insertBefore(E(),e),e,void 0,n??{})}return i._$AI(e),i},K=globalThis,q=class extends _{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let e=super.createRenderRoot();return this.renderOptions.renderBefore??=e.firstChild,e}update(e){let t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=he(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return L}};q._$litElement$=!0,q.finalized=!0,K.litElementHydrateSupport?.({LitElement:q}),(0,K.litElementPolyfillSupport)?.({LitElement:q}),(K.litElementVersions??=[]).push(`4.2.2`);function ge(e,t){customElements.get(e)||customElements.define(e,t)}function J(e){return e===`de`?`de-DE`:`en-GB`}function _e(e,t){return new Intl.NumberFormat(J(t),{style:`currency`,currency:`EUR`,maximumFractionDigits:0}).format(e/100)}var ve=new Set([`due_soon`,`past_window`]),Y={past_window:0,due_soon:1,ready:2,too_early:3,unknown:4};function ye(e,t,n=`de-DE`){let r=new Intl.Collator(n,{sensitivity:`base`,numeric:!0}),i=(e,t)=>e===t?0:e===null?1:t===null?-1:e-t,a=(e,t)=>r.compare(e.name,t.name)||i(e.vintage,t.vintage)||r.compare(e.producer??``,t.producer??``)||e.bottle_size_ml-t.bottle_size_ml,o={name:a,vintage:(e,t)=>i(e.vintage,t.vintage)||a(e,t),priority:(e,t)=>Y[e.status]-Y[t.status]||i(e.drink_until,t.drink_until)||a(e,t)}[t];return[...e].sort(o)}var be=`/wine-inventory`,X={en:{title:`Wine cellar`,bottles:`Bottles`,priority:`Priority`,value:`Value`,value_approx:`approx. {amount}`,value_unvalued:`({count} without value)`,value_unknown:`unknown`,no_vintage:`no vintage`,quantity:`{count} ×`,status_past_window:`Past drinking window`,status_due_soon:`Drink soon`,nothing_due:`Nothing needs drinking soon.`,loading:`Loading …`,not_loaded:`Wine Inventory is not loaded.`,load_failed:`The wine cellar could not be loaded.`,open_panel:`Open the wine cellar`,option_title:`Title (optional)`,option_max_items:`Wines to drink soon (0–10)`},de:{title:`Weinkeller`,bottles:`Flaschen`,priority:`Priorität`,value:`Wert`,value_approx:`ca. {amount}`,value_unvalued:`({count} ohne Wert)`,value_unknown:`unbekannt`,no_vintage:`ohne Jahrgang`,quantity:`{count} ×`,status_past_window:`Trinkfenster überschritten`,status_due_soon:`Bald trinken`,nothing_due:`Nichts muss bald getrunken werden.`,loading:`Wird geladen …`,not_loaded:`Wine Inventory ist nicht geladen.`,load_failed:`Der Weinkeller konnte nicht geladen werden.`,open_panel:`Weinkeller öffnen`,option_title:`Titel (optional)`,option_max_items:`Bald zu trinkende Weine (0–10)`}};function Z(e){return String(e??``).toLowerCase().split(`-`)[0]===`de`?`de`:`en`}function Q(e){let t=X[e]??X.en,n=(e,n={})=>(t[e]??X.en[e]??e).replace(/\{(\w+)\}/g,(e,t)=>Object.hasOwn(n,t)?String(n[t]):e);return n.lang=X[e]?e:`en`,n}function xe(e){if(typeof e!=`object`||!e||Array.isArray(e))throw Error(`Invalid configuration`);let{title:t,max_items:n}=e;if(t!=null&&typeof t!=`string`)throw Error(`title must be text`);if(n!=null&&!(Number.isInteger(n)&&n>=0&&n<=10))throw Error(`max_items must be a whole number from 0 to 10`);return{...e,title:typeof t==`string`&&t.trim()!==``?t.trim():null,max_items:n??3}}function Se(e){return 2+Math.max(e.max_items,1)}function Ce(e,t,n=`en-GB`){return!Array.isArray(e)||t<=0?[]:ye(e.filter(e=>e.quantity>0&&ve.has(e.status)),`priority`,n).slice(0,t)}function we(e,t){let n=`–`;e.bottles>0&&e.unvalued_bottles>=e.bottles?n=t(`value_unknown`):e.bottles>0&&(n=t(`value_approx`,{amount:_e(e.value_cents,t.lang)}));let r=e.unvalued_bottles>0?t(`value_unvalued`,{count:e.unvalued_bottles}):null;return{value:n,unvalued:r}}function Te(e){let t=e?.error??e;return t?.code===`unknown_command`||t?.code===`not_found`&&t?.translation_key===`not_loaded`?`not_loaded`:`load_failed`}var $=`wine-inventory-card`;function Ee(){return Q(Z(document.documentElement.lang))}ge($,class extends q{static properties={_config:{state:!0},_lang:{state:!0},_data:{state:!0},_error:{state:!0}};static getConfigForm(){return{schema:[{name:`title`,selector:{text:{}}},{name:`max_items`,selector:{number:{min:0,max:10,step:1,mode:`box`}}}],computeLabel:e=>Ee()(`option_${e.name}`)}}static getStubConfig(){return{}}constructor(){super(),this._config=xe({}),this._lang=`en`,this._data=null,this._error=null,this._hass=null,this._connection=null,this._session=0,this._loads=0,this._unsubscribe=null,this._onReady=null,this._onVisibility=()=>{document.visibilityState===`visible`&&this._load(this._session)}}setConfig(e){this._config=xe(e)}getCardSize(){return Se(this._config)}set hass(e){this._hass=e,this._lang=Z(e?.locale?.language??e?.language),this.isConnected&&e?.connection!==this._connection&&this._start()}get hass(){return this._hass}connectedCallback(){super.connectedCallback(),this._hass&&this._start()}disconnectedCallback(){super.disconnectedCallback(),this._stop()}_start(){this._stop();let e=this._hass?.connection;if(!e)return;this._connection=e;let t=++this._session;this._load(t),e.subscribeMessage(()=>this._load(t),{type:`wine_inventory/subscribe`}).then(e=>{t===this._session?this._unsubscribe=e:this._release(e)}).catch(()=>{}),this._onReady=()=>this._load(t),e.addEventListener(`ready`,this._onReady),document.addEventListener(`visibilitychange`,this._onVisibility)}_stop(){this._session+=1,this._unsubscribe&&this._release(this._unsubscribe),this._unsubscribe=null,this._connection&&this._onReady&&this._connection.removeEventListener(`ready`,this._onReady),this._onReady=null,this._connection=null,document.removeEventListener(`visibilitychange`,this._onVisibility)}_release(e){Promise.resolve().then(e).catch(()=>{})}async _load(e){if(e!==this._session||!this._connection)return;let t=++this._loads;try{let n=await this._connection.sendMessagePromise({type:`wine_inventory/list`});if(e!==this._session||t!==this._loads)return;this._data=n,this._error=null}catch(n){if(e!==this._session||t!==this._loads)return;this._error=Te(n),this._error===`not_loaded`&&(this._data=null)}}_open(){history.pushState(null,``,be),window.dispatchEvent(new CustomEvent(`location-changed`,{detail:{replace:!1}}))}_onKeyDown(e){(e.key===`Enter`||e.key===` `)&&(e.preventDefault(),this._open())}render(){let e=Q(this._lang);return I`
+var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&&`adoptedStyleSheets`in Document.prototype&&`replace`in CSSStyleSheet.prototype,n=Symbol(),r=new WeakMap,i=class{constructor(e,t,r){if(this._$cssResult$=!0,r!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o,n=this.t;if(t&&e===void 0){let t=n!==void 0&&n.length===1;t&&(e=r.get(n)),e===void 0&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),t&&r.set(n,e))}return e}toString(){return this.cssText}},a=e=>new i(typeof e==`string`?e:e+``,void 0,n),o=(e,...t)=>new i(e.length===1?e[0]:t.reduce((t,n,r)=>t+(e=>{if(!0===e._$cssResult$)return e.cssText;if(typeof e==`number`)return e;throw Error(`Value passed to 'css' function must be a 'css' function result: `+e+`. Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.`)})(n)+e[r+1],e[0]),e,n),s=(n,r)=>{if(t)n.adoptedStyleSheets=r.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let t of r){let r=document.createElement(`style`),i=e.litNonce;i!==void 0&&r.setAttribute(`nonce`,i),r.textContent=t.cssText,n.appendChild(r)}},c=t?e=>e:e=>e instanceof CSSStyleSheet?(e=>{let t=``;for(let n of e.cssRules)t+=n.cssText;return a(t)})(e):e,{is:l,defineProperty:u,getOwnPropertyDescriptor:d,getOwnPropertyNames:ee,getOwnPropertySymbols:te,getPrototypeOf:ne}=Object,f=globalThis,p=f.trustedTypes,re=p?p.emptyScript:``,ie=f.reactiveElementPolyfillSupport,m=(e,t)=>e,h={toAttribute(e,t){switch(t){case Boolean:e=e?re:null;break;case Object:case Array:e=e==null?e:JSON.stringify(e)}return e},fromAttribute(e,t){let n=e;switch(t){case Boolean:n=e!==null;break;case Number:n=e===null?null:Number(e);break;case Object:case Array:try{n=JSON.parse(e)}catch{n=null}}return n}},g=(e,t)=>!l(e,t),_={attribute:!0,type:String,converter:h,reflect:!1,useDefault:!1,hasChanged:g};Symbol.metadata??=Symbol(`metadata`),f.litPropertyMetadata??=new WeakMap;var v=class extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??=[]).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=_){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){let n=Symbol(),r=this.getPropertyDescriptor(e,n,t);r!==void 0&&u(this.prototype,e,r)}}static getPropertyDescriptor(e,t,n){let{get:r,set:i}=d(this.prototype,e)??{get(){return this[t]},set(e){this[t]=e}};return{get:r,set(t){let a=r?.call(this);i?.call(this,t),this.requestUpdate(e,a,n)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??_}static _$Ei(){if(this.hasOwnProperty(m(`elementProperties`)))return;let e=ne(this);e.finalize(),e.l!==void 0&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(m(`finalized`)))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(m(`properties`))){let e=this.properties,t=[...ee(e),...te(e)];for(let n of t)this.createProperty(n,e[n])}let e=this[Symbol.metadata];if(e!==null){let t=litPropertyMetadata.get(e);if(t!==void 0)for(let[e,n]of t)this.elementProperties.set(e,n)}this._$Eh=new Map;for(let[e,t]of this.elementProperties){let n=this._$Eu(e,t);n!==void 0&&this._$Eh.set(n,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){let t=[];if(Array.isArray(e)){let n=new Set(e.flat(1/0).reverse());for(let e of n)t.unshift(c(e))}else e!==void 0&&t.push(c(e));return t}static _$Eu(e,t){let n=t.attribute;return!1===n?void 0:typeof n==`string`?n:typeof e==`string`?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??=new Set).add(e),this.renderRoot!==void 0&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){let e=new Map,t=this.constructor.elementProperties;for(let n of t.keys())this.hasOwnProperty(n)&&(e.set(n,this[n]),delete this[n]);e.size>0&&(this._$Ep=e)}createRenderRoot(){let e=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return s(e,this.constructor.elementStyles),e}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,n){this._$AK(e,n)}_$ET(e,t){let n=this.constructor.elementProperties.get(e),r=this.constructor._$Eu(e,n);if(r!==void 0&&!0===n.reflect){let i=(n.converter?.toAttribute===void 0?h:n.converter).toAttribute(t,n.type);this._$Em=e,i==null?this.removeAttribute(r):this.setAttribute(r,i),this._$Em=null}}_$AK(e,t){let n=this.constructor,r=n._$Eh.get(e);if(r!==void 0&&this._$Em!==r){let e=n.getPropertyOptions(r),i=typeof e.converter==`function`?{fromAttribute:e.converter}:e.converter?.fromAttribute===void 0?h:e.converter;this._$Em=r;let a=i.fromAttribute(t,e.type);this[r]=a??this._$Ej?.get(r)??a,this._$Em=null}}requestUpdate(e,t,n,r=!1,i){if(e!==void 0){let a=this.constructor;if(!1===r&&(i=this[e]),n??=a.getPropertyOptions(e),!((n.hasChanged??g)(i,t)||n.useDefault&&n.reflect&&i===this._$Ej?.get(e)&&!this.hasAttribute(a._$Eu(e,n))))return;this.C(e,t,n)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(e,t,{useDefault:n,reflect:r,wrapped:i},a){n&&!(this._$Ej??=new Map).has(e)&&(this._$Ej.set(e,a??t??this[e]),!0!==i||a!==void 0)||(this._$AL.has(e)||(this.hasUpdated||n||(t=void 0),this._$AL.set(e,t)),!0===r&&this._$Em!==e&&(this._$Eq??=new Set).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let e=this.scheduleUpdate();return e!=null&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[e,t]of this._$Ep)this[e]=t;this._$Ep=void 0}let e=this.constructor.elementProperties;if(e.size>0)for(let[t,n]of e){let{wrapped:e}=n,r=this[t];!0!==e||this._$AL.has(t)||r===void 0||this.C(t,void 0,n,r)}}let e=!1,t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(e=>e.hostUpdate?.()),this.update(t)):this._$EM()}catch(t){throw e=!1,this._$EM(),t}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(e){}firstUpdated(e){}};v.elementStyles=[],v.shadowRootOptions={mode:`open`},v[m(`elementProperties`)]=new Map,v[m(`finalized`)]=new Map,ie?.({ReactiveElement:v}),(f.reactiveElementVersions??=[]).push(`2.1.2`);var y=globalThis,b=e=>e,x=y.trustedTypes,S=x?x.createPolicy(`lit-html`,{createHTML:e=>e}):void 0,C=`$lit$`,w=`lit$${Math.random().toFixed(9).slice(2)}$`,T=`?`+w,ae=`<${T}>`,E=document,D=()=>E.createComment(``),O=e=>e===null||typeof e!=`object`&&typeof e!=`function`,k=Array.isArray,oe=e=>k(e)||typeof e?.[Symbol.iterator]==`function`,A=`[ 	
+\f\r]`,j=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,M=/-->/g,N=/>/g,P=RegExp(`>|${A}(?:([^\\s"'>=/]+)(${A}*=${A}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,`g`),F=/'/g,se=/"/g,I=/^(?:script|style|textarea|title)$/i,L=e=>(t,...n)=>({_$litType$:e,strings:t,values:n}),R=L(1),ce=L(2),z=Symbol.for(`lit-noChange`),B=Symbol.for(`lit-nothing`),V=new WeakMap,H=E.createTreeWalker(E,129);function U(e,t){if(!k(e)||!e.hasOwnProperty(`raw`))throw Error(`invalid template strings array`);return S===void 0?t:S.createHTML(t)}var le=(e,t)=>{let n=e.length-1,r=[],i,a=t===2?`<svg>`:t===3?`<math>`:``,o=j;for(let t=0;t<n;t++){let n=e[t],s,c,l=-1,u=0;for(;u<n.length&&(o.lastIndex=u,c=o.exec(n),c!==null);)u=o.lastIndex,o===j?c[1]===`!--`?o=M:c[1]===void 0?c[2]===void 0?c[3]!==void 0&&(o=P):(I.test(c[2])&&(i=RegExp(`</`+c[2],`g`)),o=P):o=N:o===P?c[0]===`>`?(o=i??j,l=-1):c[1]===void 0?l=-2:(l=o.lastIndex-c[2].length,s=c[1],o=c[3]===void 0?P:c[3]===`"`?se:F):o===se||o===F?o=P:o===M||o===N?o=j:(o=P,i=void 0);let d=o===P&&e[t+1].startsWith(`/>`)?` `:``;a+=o===j?n+ae:l>=0?(r.push(s),n.slice(0,l)+C+n.slice(l)+w+d):n+w+(l===-2?t:d)}return[U(e,a+(e[n]||`<?>`)+(t===2?`</svg>`:t===3?`</math>`:``)),r]},W=class e{constructor({strings:t,_$litType$:n},r){let i;this.parts=[];let a=0,o=0,s=t.length-1,c=this.parts,[l,u]=le(t,n);if(this.el=e.createElement(l,r),H.currentNode=this.el.content,n===2||n===3){let e=this.el.content.firstChild;e.replaceWith(...e.childNodes)}for(;(i=H.nextNode())!==null&&c.length<s;){if(i.nodeType===1){if(i.hasAttributes())for(let e of i.getAttributeNames())if(e.endsWith(C)){let t=u[o++],n=i.getAttribute(e).split(w),r=/([.?@])?(.*)/.exec(t);c.push({type:1,index:a,name:r[2],strings:n,ctor:r[1]===`.`?de:r[1]===`?`?fe:r[1]===`@`?pe:q}),i.removeAttribute(e)}else e.startsWith(w)&&(c.push({type:6,index:a}),i.removeAttribute(e));if(I.test(i.tagName)){let e=i.textContent.split(w),t=e.length-1;if(t>0){i.textContent=x?x.emptyScript:``;for(let n=0;n<t;n++)i.append(e[n],D()),H.nextNode(),c.push({type:2,index:++a});i.append(e[t],D())}}}else if(i.nodeType===8){if(i.data===T)c.push({type:2,index:a});else{let e=-1;for(;(e=i.data.indexOf(w,e+1))!==-1;)c.push({type:7,index:a}),e+=w.length-1}}a++}}static createElement(e,t){let n=E.createElement(`template`);return n.innerHTML=e,n}};function G(e,t,n=e,r){if(t===z)return t;let i=r===void 0?n._$Cl:n._$Co?.[r],a=O(t)?void 0:t._$litDirective$;return i?.constructor!==a&&(i?._$AO?.(!1),a===void 0?i=void 0:(i=new a(e),i._$AT(e,n,r)),r===void 0?n._$Cl=i:(n._$Co??=[])[r]=i),i!==void 0&&(t=G(e,i._$AS(e,t.values),i,r)),t}var ue=class{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){let{el:{content:t},parts:n}=this._$AD,r=(e?.creationScope??E).importNode(t,!0);H.currentNode=r;let i=H.nextNode(),a=0,o=0,s=n[0];for(;s!==void 0;){if(a===s.index){let t;s.type===2?t=new K(i,i.nextSibling,this,e):s.type===1?t=new s.ctor(i,s.name,s.strings,this,e):s.type===6&&(t=new me(i,this,e)),this._$AV.push(t),s=n[++o]}a!==s?.index&&(i=H.nextNode(),a++)}return H.currentNode=E,r}p(e){let t=0;for(let n of this._$AV)n!==void 0&&(n.strings===void 0?n._$AI(e[t]):(n._$AI(e,n,t),t+=n.strings.length-2)),t++}},K=class e{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,n,r){this.type=2,this._$AH=B,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=n,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode,t=this._$AM;return t!==void 0&&e?.nodeType===11&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=G(this,e,t),O(e)?e===B||e==null||e===``?(this._$AH!==B&&this._$AR(),this._$AH=B):e!==this._$AH&&e!==z&&this._(e):e._$litType$===void 0?e.nodeType===void 0?oe(e)?this.k(e):this._(e):this.T(e):this.$(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==B&&O(this._$AH)?this._$AA.nextSibling.data=e:this.T(E.createTextNode(e)),this._$AH=e}$(e){let{values:t,_$litType$:n}=e,r=typeof n==`number`?this._$AC(e):(n.el===void 0&&(n.el=W.createElement(U(n.h,n.h[0]),this.options)),n);if(this._$AH?._$AD===r)this._$AH.p(t);else{let e=new ue(r,this),n=e.u(this.options);e.p(t),this.T(n),this._$AH=e}}_$AC(e){let t=V.get(e.strings);return t===void 0&&V.set(e.strings,t=new W(e)),t}k(t){k(this._$AH)||(this._$AH=[],this._$AR());let n=this._$AH,r,i=0;for(let a of t)i===n.length?n.push(r=new e(this.O(D()),this.O(D()),this,this.options)):r=n[i],r._$AI(a),i++;i<n.length&&(this._$AR(r&&r._$AB.nextSibling,i),n.length=i)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){let t=b(e).nextSibling;b(e).remove(),e=t}}setConnected(e){this._$AM===void 0&&(this._$Cv=e,this._$AP?.(e))}},q=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,n,r,i){this.type=1,this._$AH=B,this._$AN=void 0,this.element=e,this.name=t,this._$AM=r,this.options=i,n.length>2||n[0]!==``||n[1]!==``?(this._$AH=Array(n.length-1).fill(new String),this.strings=n):this._$AH=B}_$AI(e,t=this,n,r){let i=this.strings,a=!1;if(i===void 0)e=G(this,e,t,0),a=!O(e)||e!==this._$AH&&e!==z,a&&(this._$AH=e);else{let r=e,o,s;for(e=i[0],o=0;o<i.length-1;o++)s=G(this,r[n+o],t,o),s===z&&(s=this._$AH[o]),a||=!O(s)||s!==this._$AH[o],s===B?e=B:e!==B&&(e+=(s??``)+i[o+1]),this._$AH[o]=s}a&&!r&&this.j(e)}j(e){e===B?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??``)}},de=class extends q{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===B?void 0:e}},fe=class extends q{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==B)}},pe=class extends q{constructor(e,t,n,r,i){super(e,t,n,r,i),this.type=5}_$AI(e,t=this){if((e=G(this,e,t,0)??B)===z)return;let n=this._$AH,r=e===B&&n!==B||e.capture!==n.capture||e.once!==n.once||e.passive!==n.passive,i=e!==B&&(n===B||r);r&&this.element.removeEventListener(this.name,this,n),i&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){typeof this._$AH==`function`?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}},me=class{constructor(e,t,n){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=n}get _$AU(){return this._$AM._$AU}_$AI(e){G(this,e)}};(0,y.litHtmlPolyfillSupport)?.(W,K),(y.litHtmlVersions??=[]).push(`3.3.3`);var he=(e,t,n)=>{let r=n?.renderBefore??t,i=r._$litPart$;if(i===void 0){let e=n?.renderBefore??null;r._$litPart$=i=new K(t.insertBefore(D(),e),e,void 0,n??{})}return i._$AI(e),i},J=globalThis,Y=class extends v{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let e=super.createRenderRoot();return this.renderOptions.renderBefore??=e.firstChild,e}update(e){let t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=he(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return z}};Y._$litElement$=!0,Y.finalized=!0,J.litElementHydrateSupport?.({LitElement:Y}),(0,J.litElementPolyfillSupport)?.({LitElement:Y}),(J.litElementVersions??=[]).push(`4.2.2`);function ge(e,t){customElements.get(e)||customElements.define(e,t)}function X(e){return e===`de`?`de-DE`:`en-GB`}function _e(e,t){return new Intl.NumberFormat(X(t),{style:`currency`,currency:`EUR`,maximumFractionDigits:0}).format(e/100)}var Z={menu:`M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z`,more:`M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z`,plus:`M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z`,minus:`M5 11h14v2H5z`,search:`M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z`,filter:`M3 5h18v2H3zm3 6h12v2H6zm4 6h4v2h-4z`,close:`M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6 10.6 12 5 6.4z`,sparkles:`M10 2l1.8 4.9L16.7 9l-4.9 1.8L10 15.7 8.2 10.8 3.3 9l4.9-1.9zm8 10 .9 2.4 2.4.9-2.4.9L18 18.6l-.9-2.4-2.4-.9 2.4-.9zM6 15l.7 1.8 1.8.7-1.8.7L6 20l-.7-1.8-1.8-.7 1.8-.7z`,text:`M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 9v2h10v-2zm0 4v2h10v-2zm0-8v2h6V7z`,camera:`M4 6h3.2l1.8-2h6l1.8 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm8 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z`,glass:`M6 2h12v6a6 6 0 0 1-5 5.92V20h4v2H7v-2h4v-6.08A6 6 0 0 1 6 8zm2 2v3h8V4z`,bottle:`M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zM9 13v5h6v-5z`,bottleSparkling:`M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zm.5 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm3-1.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm-.5 3.8a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z`},ve=(e,t)=>R`<svg
+    class="wi-icon"
+    viewBox="0 0 24 24"
+    role=${t?`img`:`presentation`}
+    aria-label=${t??``}
+    aria-hidden=${t?`false`:`true`}
+  >
+    ${ce`<path fill-rule="evenodd" d=${e}></path>`}
+  </svg>`,ye=(e,t=`normal`)=>R`<span class="wi-bottle ${t}" data-type=${e??`unknown`} aria-hidden="true"
+    >${ve(e===`sparkling`?Z.bottleSparkling:Z.bottle)}</span
+  >`,be=o`
+  :host {
+    --wi-type-red: #b3263e;
+    --wi-type-white: #d4a72c;
+    --wi-type-rose: #e2708a;
+    --wi-type-sparkling: #c9b458;
+    --wi-type-dessert: #e08a1e;
+    --wi-type-fortified: #9a3f62;
+    --wi-type-orange: #e0702a;
+    --wi-type-other: #7e8a97;
+    --wi-type-unknown: var(--wi-text-2, #727272);
+  }
+
+  .wi-icon {
+    width: 24px;
+    height: 24px;
+    flex: none;
+    fill: currentColor;
+  }
+
+  .wi-bottle {
+    --wi-type: var(--wi-type-unknown);
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--wi-type) 16%, transparent);
+    color: var(--wi-type);
+  }
+
+  .wi-bottle.small {
+    width: 32px;
+    height: 32px;
+  }
+
+  .wi-bottle.small .wi-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .wi-bottle[data-type="red"] {
+    --wi-type: var(--wi-type-red);
+  }
+  .wi-bottle[data-type="white"] {
+    --wi-type: var(--wi-type-white);
+  }
+  .wi-bottle[data-type="rose"] {
+    --wi-type: var(--wi-type-rose);
+  }
+  .wi-bottle[data-type="sparkling"] {
+    --wi-type: var(--wi-type-sparkling);
+  }
+  .wi-bottle[data-type="dessert"] {
+    --wi-type: var(--wi-type-dessert);
+  }
+  .wi-bottle[data-type="fortified"] {
+    --wi-type: var(--wi-type-fortified);
+  }
+  .wi-bottle[data-type="orange"] {
+    --wi-type: var(--wi-type-orange);
+  }
+  .wi-bottle[data-type="other"] {
+    --wi-type: var(--wi-type-other);
+  }
+  .wi-bottle[data-type="unknown"] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--wi-divider, rgba(0, 0, 0, 0.12));
+  }
+
+  /* Status label: tinted with the status colour, text mixed towards the
+     theme's text colour so that it stays readable in light and dark mode. */
+  .wi-status {
+    --wi-state: var(--wi-text-2, #727272);
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--wi-state) 16%, transparent);
+    color: color-mix(in srgb, var(--wi-state) 70%, var(--wi-text, #212121));
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wi-status[data-status="ready"] {
+    --wi-state: var(--wi-success, #43a047);
+  }
+  .wi-status[data-status="due_soon"] {
+    --wi-state: var(--wi-warning, #ffa600);
+  }
+  .wi-status[data-status="past_window"] {
+    --wi-state: var(--wi-error, #db4437);
+  }
+  .wi-status[data-status="too_early"] {
+    --wi-state: var(--wi-primary, #03a9f4);
+  }
+  .wi-status[data-status="unknown"] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--wi-divider, rgba(0, 0, 0, 0.12));
+    color: var(--wi-text-2, #727272);
+    font-weight: 400;
+  }
+`,xe=(e,t)=>R`<span class="wi-status" data-status=${e}>${t}</span>`,Se=new Set([`due_soon`,`past_window`]),Ce={past_window:0,due_soon:1,ready:2,too_early:3,unknown:4};function we(e,t,n=`de-DE`){let r=new Intl.Collator(n,{sensitivity:`base`,numeric:!0}),i=(e,t)=>e===t?0:e===null?1:t===null?-1:e-t,a=(e,t)=>r.compare(e.name,t.name)||i(e.vintage,t.vintage)||r.compare(e.producer??``,t.producer??``)||e.bottle_size_ml-t.bottle_size_ml,o={name:a,vintage:(e,t)=>i(e.vintage,t.vintage)||a(e,t),priority:(e,t)=>Ce[e.status]-Ce[t.status]||i(e.drink_until,t.drink_until)||a(e,t)}[t];return[...e].sort(o)}var Te=`/wine-inventory`,Q={en:{title:`Wine cellar`,bottles:`Bottles`,priority:`Priority`,value:`Value`,value_approx:`approx. {amount}`,value_unvalued:`({count} without value)`,value_unknown:`unknown`,no_vintage:`no vintage`,quantity:`{count} ×`,status_past_window:`Past drinking window`,status_due_soon:`Drink soon`,nothing_due:`Nothing needs drinking soon.`,loading:`Loading …`,not_loaded:`Wine Inventory is not loaded.`,load_failed:`The wine cellar could not be loaded.`,open_panel:`Open the wine cellar`,option_title:`Title (optional)`,option_max_items:`Wines to drink soon (0–10)`},de:{title:`Weinkeller`,bottles:`Flaschen`,priority:`Priorität`,value:`Wert`,value_approx:`ca. {amount}`,value_unvalued:`({count} ohne Wert)`,value_unknown:`unbekannt`,no_vintage:`ohne Jahrgang`,quantity:`{count} ×`,status_past_window:`Trinkfenster überschritten`,status_due_soon:`Bald trinken`,nothing_due:`Nichts muss bald getrunken werden.`,loading:`Wird geladen …`,not_loaded:`Wine Inventory ist nicht geladen.`,load_failed:`Der Weinkeller konnte nicht geladen werden.`,open_panel:`Weinkeller öffnen`,option_title:`Titel (optional)`,option_max_items:`Bald zu trinkende Weine (0–10)`}};function Ee(e){return String(e??``).toLowerCase().split(`-`)[0]===`de`?`de`:`en`}function De(e){let t=Q[e]??Q.en,n=(e,n={})=>(t[e]??Q.en[e]??e).replace(/\{(\w+)\}/g,(e,t)=>Object.hasOwn(n,t)?String(n[t]):e);return n.lang=Q[e]?e:`en`,n}function Oe(e){if(typeof e!=`object`||!e||Array.isArray(e))throw Error(`Invalid configuration`);let{title:t,max_items:n}=e;if(t!=null&&typeof t!=`string`)throw Error(`title must be text`);if(n!=null&&!(Number.isInteger(n)&&n>=0&&n<=10))throw Error(`max_items must be a whole number from 0 to 10`);return{...e,title:typeof t==`string`&&t.trim()!==``?t.trim():null,max_items:n??3}}function ke(e){return 2+Math.max(e.max_items,1)}function Ae(e,t,n=`en-GB`){return!Array.isArray(e)||t<=0?[]:we(e.filter(e=>e.quantity>0&&Se.has(e.status)),`priority`,n).slice(0,t)}function je(e,t){let n=`–`;e.bottles>0&&e.unvalued_bottles>=e.bottles?n=t(`value_unknown`):e.bottles>0&&(n=t(`value_approx`,{amount:_e(e.value_cents,t.lang)}));let r=e.unvalued_bottles>0?t(`value_unvalued`,{count:e.unvalued_bottles}):null;return{value:n,unvalued:r}}function Me(e){let t=e?.error??e;return t?.code===`unknown_command`||t?.code===`not_found`&&t?.translation_key===`not_loaded`?`not_loaded`:`load_failed`}var $=`wine-inventory-card`;function Ne(){return De(Ee(document.documentElement.lang))}ge($,class extends Y{static properties={_config:{state:!0},_lang:{state:!0},_data:{state:!0},_error:{state:!0}};static getConfigForm(){return{schema:[{name:`title`,selector:{text:{}}},{name:`max_items`,selector:{number:{min:0,max:10,step:1,mode:`box`}}}],computeLabel:e=>Ne()(`option_${e.name}`)}}static getStubConfig(){return{}}constructor(){super(),this._config=Oe({}),this._lang=`en`,this._data=null,this._error=null,this._hass=null,this._connection=null,this._session=0,this._loads=0,this._unsubscribe=null,this._onReady=null,this._onVisibility=()=>{document.visibilityState===`visible`&&this._load(this._session)}}setConfig(e){this._config=Oe(e)}getCardSize(){return ke(this._config)}set hass(e){this._hass=e,this._lang=Ee(e?.locale?.language??e?.language),this.isConnected&&e?.connection!==this._connection&&this._start()}get hass(){return this._hass}connectedCallback(){super.connectedCallback(),this._hass&&this._start()}disconnectedCallback(){super.disconnectedCallback(),this._stop()}_start(){this._stop();let e=this._hass?.connection;if(!e)return;this._connection=e;let t=++this._session;this._load(t),e.subscribeMessage(()=>this._load(t),{type:`wine_inventory/subscribe`}).then(e=>{t===this._session?this._unsubscribe=e:this._release(e)}).catch(()=>{}),this._onReady=()=>this._load(t),e.addEventListener(`ready`,this._onReady),document.addEventListener(`visibilitychange`,this._onVisibility)}_stop(){this._session+=1,this._unsubscribe&&this._release(this._unsubscribe),this._unsubscribe=null,this._connection&&this._onReady&&this._connection.removeEventListener(`ready`,this._onReady),this._onReady=null,this._connection=null,document.removeEventListener(`visibilitychange`,this._onVisibility)}_release(e){Promise.resolve().then(e).catch(()=>{})}async _load(e){if(e!==this._session||!this._connection)return;let t=++this._loads;try{let n=await this._connection.sendMessagePromise({type:`wine_inventory/list`});if(e!==this._session||t!==this._loads)return;this._data=n,this._error=null}catch(n){if(e!==this._session||t!==this._loads)return;this._error=Me(n),this._error===`not_loaded`&&(this._data=null)}}_open(){history.pushState(null,``,Te),window.dispatchEvent(new CustomEvent(`location-changed`,{detail:{replace:!1}}))}_onKeyDown(e){(e.key===`Enter`||e.key===` `)&&(e.preventDefault(),this._open())}render(){let e=De(this._lang);return R`
       <ha-card
         role="link"
         tabindex="0"
@@ -41,146 +160,219 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         @click=${this._open}
         @keydown=${this._onKeyDown}
       >
-        <div class="title">${this._config.title??e(`title`)}</div>
+        <div class="header">
+          <span class="header-icon">${ve(Z.glass)}</span>
+          <span class="title">${this._config.title??e(`title`)}</span>
+        </div>
         ${this._renderBody(e)}
       </ha-card>
-    `}_renderBody(e){if(this._error===`not_loaded`)return I`<p class="message">${e(`not_loaded`)}</p>`;if(!this._data)return I`<p class="message">${e(this._error??`loading`)}</p>`;let t=this._data.summary,{value:n,unvalued:r}=we(t,e);return I`
+    `}_renderBody(e){if(this._error===`not_loaded`)return R`<p class="message">${e(`not_loaded`)}</p>`;if(!this._data)return R`<p class="message">${e(this._error??`loading`)}</p>`;let t=this._data.summary,{value:n,unvalued:r}=je(t,e);return R`
       <div class="summary">
-        <div>
+        <div class="tile">
           <span class="number">${t.bottles}</span>
           <span class="term">${e(`bottles`)}</span>
         </div>
-        <div>
+        <div class="tile ${t.priority_bottles>0?`attention`:``}">
           <span class="number">${t.priority_bottles}</span>
           <span class="term">${e(`priority`)}</span>
         </div>
-        <div>
+        <div class="tile value">
           <span class="number">${n}</span>
           <span class="term">${e(`value`)}</span>
-          ${r?I`<span class="unvalued">${r}</span>`:R}
+          ${r?R`<span class="unvalued">${r}</span>`:B}
         </div>
       </div>
       ${this._renderDue(e)}
-      ${this._error?I`<p class="message">${e(this._error)}</p>`:R}
-    `}_renderDue(e){if(this._config.max_items===0)return R;let t=Ce(this._data.wines,this._config.max_items,J(e.lang));return t.length===0?I`<p class="message">${e(`nothing_due`)}</p>`:I`
+      ${this._error?R`<p class="message">${e(this._error)}</p>`:B}
+    `}_renderDue(e){if(this._config.max_items===0)return B;let t=Ae(this._data.wines,this._config.max_items,X(e.lang));return t.length===0?R`<p class="message">${e(`nothing_due`)}</p>`:R`
       <ul>
-        ${t.map(t=>I`
+        ${t.map(t=>R`
             <li>
+              ${ye(t.wine_type,`small`)}
               <div class="wine">
                 <span class="name">${t.name}</span>
-                <span class="vintage">${t.vintage??e(`no_vintage`)}</span>
-                <span class="status ${t.status}">${e(`status_${t.status}`)}</span>
+                <span class="details">
+                  <span class="vintage">${t.vintage??e(`no_vintage`)}</span>
+                  ${xe(t.status,e(`status_${t.status}`))}
+                </span>
               </div>
               <span class="quantity">${e(`quantity`,{count:t.quantity})}</span>
             </li>
           `)}
       </ul>
-    `}static styles=o`
-    :host {
-      display: block;
-    }
+    `}static styles=[be,o`
+      :host {
+        display: block;
+        /* The card has no baseStyles of the panel; these are the theme values
+           that lookStyles and the rules below read. */
+        --wi-text: var(--primary-text-color, #212121);
+        --wi-text-2: var(--secondary-text-color, #5f5f5f);
+        --wi-primary: var(--primary-color, #03a9f4);
+        --wi-divider: var(--divider-color, rgba(0, 0, 0, 0.12));
+        --wi-error: var(--error-color, #db4437);
+        --wi-warning: var(--warning-color, #ffa600);
+        --wi-success: var(--success-color, #43a047);
+      }
 
-    ha-card {
-      height: 100%;
-      padding: 16px;
-      cursor: pointer;
-      box-sizing: border-box;
-      color: var(--primary-text-color);
-    }
+      ha-card {
+        display: block;
+        height: 100%;
+        padding: 16px;
+        cursor: pointer;
+        box-sizing: border-box;
+        color: var(--wi-text);
+        container-type: inline-size;
+      }
 
-    ha-card:focus-visible {
-      outline: 2px solid var(--primary-color);
-      outline-offset: 2px;
-    }
+      ha-card:focus-visible {
+        outline: 2px solid var(--wi-primary);
+        outline-offset: 2px;
+      }
 
-    .title {
-      font-size: var(--ha-card-header-font-size, 1.25rem);
-      line-height: 1.3;
-      margin-bottom: 12px;
-      overflow-wrap: anywhere;
-    }
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
 
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
+      .header-icon {
+        display: inline-flex;
+        color: var(--wi-type-red);
+      }
 
-    .summary > div {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
+      .title {
+        min-width: 0;
+        font-size: var(--ha-card-header-font-size, 1.25rem);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
 
-    .number {
-      font-size: 1.25rem;
-      font-weight: 500;
-      overflow-wrap: anywhere;
-    }
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
 
-    .term,
-    .unvalued,
-    .vintage,
-    .message {
-      color: var(--secondary-text-color);
-      font-size: 0.875rem;
-    }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--wi-text) 5%, transparent);
+      }
 
-    .unvalued {
-      font-size: 0.75rem;
-    }
+      .tile.attention {
+        background: color-mix(in srgb, var(--wi-warning) 16%, transparent);
+      }
 
-    ul {
-      list-style: none;
-      margin: 12px 0 0;
-      padding: 0;
-    }
+      .number {
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
 
-    li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 0;
-      border-top: 1px solid var(--divider-color);
-    }
+      .tile.value .number {
+        font-size: 1rem;
+        line-height: 1.6;
+      }
 
-    .wine {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      column-gap: 8px;
-      min-width: 0;
-    }
+      .tile.attention .number {
+        color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
+      }
 
-    .name {
-      font-weight: 500;
-      overflow-wrap: anywhere;
-    }
+      .term,
+      .unvalued,
+      .vintage,
+      .message {
+        color: var(--wi-text-2);
+        font-size: 0.875rem;
+      }
 
-    .status {
-      flex-basis: 100%;
-      font-size: 0.875rem;
-    }
+      .unvalued {
+        font-size: 0.75rem;
+      }
 
-    .status.past_window {
-      color: var(--error-color);
-    }
+      ul {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0;
+      }
 
-    .status.due_soon {
-      color: var(--warning-color);
-    }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 0;
+        border-top: 1px solid var(--wi-divider);
+      }
 
-    .quantity {
-      flex: none;
-      font-variant-numeric: tabular-nums;
-    }
+      li:last-child {
+        padding-bottom: 0;
+      }
 
-    .message {
-      margin: 12px 0 0;
-    }
+      .wine {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
 
-    .title + .message {
-      margin-top: 0;
-    }
-  `}),window.customCards=window.customCards??[],window.customCards.some(e=>e.type===$)||window.customCards.push({type:$,name:`Wine Inventory`,description:`Bottles, priority, value and the wines to drink soon.`,preview:!0,documentationURL:`https://github.com/dotC0Re/wine-inventory`});
+      .name {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+
+      .details {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        min-width: 0;
+      }
+
+      .quantity {
+        flex: none;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .message {
+        margin: 12px 0 0;
+      }
+
+      .header + .message {
+        margin-top: 0;
+      }
+
+      /* Narrow sections: the value gets a row of its own; in the narrowest
+         the rows leave out the bottle symbol, which the panel still shows. */
+      @container (max-width: 279px) {
+        .summary {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .tile.value {
+          grid-column: 1 / -1;
+        }
+
+        /* The status is the one word that carries the meaning; wrap it
+           rather than cut it. */
+        .wi-status {
+          white-space: normal;
+        }
+      }
+
+      @container (max-width: 199px) {
+        li > .wi-bottle {
+          display: none;
+        }
+
+        li {
+          gap: 8px;
+        }
+      }
+    `]}),window.customCards=window.customCards??[],window.customCards.some(e=>e.type===$)||window.customCards.push({type:$,name:`Wine Inventory`,description:`Bottles, priority, value and the wines to drink soon.`,preview:!0,documentationURL:`https://github.com/dotC0Re/wine-inventory`});
