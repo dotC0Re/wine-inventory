@@ -1,7 +1,7 @@
 // Sidebar panel of Wine Inventory. Home Assistant creates the element and sets
 // `hass`, `narrow`, `route` and `panel` (spec B.8.1).
 
-import { LitElement, html, nothing, svg } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import "./components/add-dialog.js";
@@ -9,6 +9,7 @@ import "./components/capture-dialog.js";
 import "./components/data-dialog.js";
 import "./components/dialog.js";
 import "./components/editor-dialog.js";
+import "./components/filter-sheet.js";
 import "./components/import-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
@@ -18,31 +19,13 @@ import { define } from "./define.js";
 import { errorText } from "./errors.js";
 import { formatEurosRounded, localeFor } from "./format.js";
 import { languageFor, translator } from "./i18n.js";
-import { WINE_TYPES, filterWines, sortWines } from "./logic.js";
+import { filterWines, sortWines } from "./logic.js";
+import { ICONS, bottle, icon, lookStyles, statusLabel } from "./look.js";
+import { DEFAULT_SORT, SCOPES, scopeCounts, sheetChanged } from "./main-view.js";
 import { panelStyles } from "./panel-styles.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
-import { describeStatus, describeWine } from "./text.js";
-
-const SCOPES = ["all", "priority", "ready", "catalog"];
-const SORT_ORDERS = ["name", "vintage", "priority"];
-
-const MENU_PATH = "M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z";
-// Drawn for this panel: a sheet of text and a camera.
-const TEXT_PATH =
-  "M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 9v2h10v-2zm0 4v2h10v-2zm0-8v2h6V7z";
-const CAMERA_PATH =
-  "M4 6h3.2l1.8-2h6l1.8 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm8 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z";
-// A wine glass.
-const GLASS_PATH =
-  "M6 2h12v6a6 6 0 0 1-5 5.92V20h4v2H7v-2h4v-6.08A6 6 0 0 1 6 8zm2 2v3h8V4z";
-const MORE_PATH =
-  "M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z";
-
-const icon = (path) =>
-  html`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    ${svg`<path fill-rule="evenodd" d=${path}></path>`}
-  </svg>`;
+import { describeWine, statusText, windowText } from "./text.js";
 
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
 function viewKey(hass, narrow) {
@@ -65,9 +48,10 @@ class WineInventoryPanel extends LitElement {
     _wineType: { state: true },
     _sort: { state: true },
     _dialog: { state: true },
+    _aiMenuOpen: { state: true },
   };
 
-  static styles = [baseStyles, formStyles, panelStyles];
+  static styles = [baseStyles, formStyles, lookStyles, panelStyles];
 
   constructor() {
     super();
@@ -75,8 +59,14 @@ class WineInventoryPanel extends LitElement {
     this._query = "";
     this._scope = "all";
     this._wineType = "";
-    this._sort = "name";
+    this._sort = DEFAULT_SORT;
     this._dialog = null;
+    this._aiMenuOpen = false;
+    this._onOutsidePointer = (event) => {
+      if (!event.composedPath().includes(this.renderRoot.querySelector(".ai"))) {
+        this._aiMenuOpen = false;
+      }
+    };
     this._dialogCount = 0;
     this._opener = null;
     this._hass = undefined;
@@ -131,12 +121,25 @@ class WineInventoryPanel extends LitElement {
     this._resizeObserver?.disconnect();
     this._store.detach();
     this._dialog = null;
+    this._aiMenuOpen = false;
+    window.removeEventListener("pointerdown", this._onOutsidePointer, true);
     super.disconnectedCallback();
   }
 
   willUpdate(changed) {
     if (changed.has("narrow")) this._updateView();
     this.lang = this._t.lang;
+    // The AI menu closes when no entry is left, e.g. when the connection drops.
+    if (this._aiMenuOpen && (!this._store.writable || this._aiEntries().length === 0)) {
+      this._aiMenuOpen = false;
+    }
+  }
+
+  updated(changed) {
+    if (changed.has("_aiMenuOpen")) {
+      const method = this._aiMenuOpen ? "addEventListener" : "removeEventListener";
+      window[method]("pointerdown", this._onOutsidePointer, true);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -178,26 +181,30 @@ class WineInventoryPanel extends LitElement {
     return html`
       <header class="appbar">
         <div class="appbar-row">
-          ${showMenu
-            ? html`<button
-                type="button"
-                class="icon-button menu"
-                aria-label=${t("open_menu")}
-                @click=${this._toggleSidebar}
-              >
-                ${icon(MENU_PATH)}
-              </button>`
-            : nothing}
+          ${
+            showMenu
+              ? html`<button
+                  type="button"
+                  class="icon-button menu"
+                  aria-label=${t("open_menu")}
+                  @click=${this._toggleSidebar}
+                >
+                  ${icon(ICONS.menu)}
+                </button>`
+              : nothing
+          }
           <h1>${t("title")}</h1>
-          ${this._renderCaptureButtons()}
           <button
             type="button"
-            class="btn add"
+            class="icon-button add"
+            aria-label=${t("add")}
+            title=${t("add")}
             ?disabled=${!this._store.writable}
             @click=${() => this._openDialog("add")}
           >
-            <span aria-hidden="true">+</span> ${t("add")}
+            ${icon(ICONS.plus)}
           </button>
+          ${this._renderAiMenu()}
           <button
             type="button"
             class="icon-button data"
@@ -206,32 +213,123 @@ class WineInventoryPanel extends LitElement {
             ?disabled=${!this._store.data}
             @click=${() => this._openDialog("data")}
           >
-            ${icon(MORE_PATH)}
+            ${icon(ICONS.more)}
           </button>
         </div>
       </header>
     `;
   }
 
-  /** "From text" and "Photo" only when an AI entity is set up (B.2, B.8.3). */
-  _renderCaptureButtons() {
+  /**
+   * Entries of the AI menu: "From text" and "Photo" only when an AI entity is
+   * set up (B.2, B.8.3), "What goes with …?" only when it can work (B.8.4).
+   */
+  _aiEntries() {
     const t = this._t;
-    const modes = captureModes(this._store.settings);
-    const button = (type, path, label) =>
-      html`<button
+    const store = this._store;
+    const modes = captureModes(store.settings);
+    const entries = [];
+    if (modes.text) entries.push({ type: "text", path: ICONS.text, label: t("capture_text") });
+    if (modes.photo) entries.push({ type: "photo", path: ICONS.camera, label: t("capture_photo") });
+    if (store.data && canPair(store.settings, store.data.wines)) {
+      entries.push({ type: "pair", path: ICONS.glass, label: t("pair_button") });
+    }
+    return entries;
+  }
+
+  _renderAiMenu() {
+    const t = this._t;
+    const entries = this._aiEntries();
+    if (entries.length === 0) return nothing;
+    return html`<div class="ai" @keydown=${this._onAiMenuKey}>
+      <button
         type="button"
-        class="btn capture ${type}"
-        aria-label=${label}
-        title=${label}
+        class="icon-button ai-button"
+        aria-label=${t("ai_menu")}
+        title=${t("ai_menu")}
+        aria-haspopup="menu"
+        aria-expanded=${this._aiMenuOpen ? "true" : "false"}
+        aria-controls="ai-menu"
         ?disabled=${!this._store.writable}
-        @click=${() => this._openDialog(type)}
+        @click=${() => this._toggleAiMenu()}
       >
-        ${icon(path)}<span class="label">${label}</span>
-      </button>`;
-    return html`
-      ${modes.text ? button("text", TEXT_PATH, t("capture_text")) : nothing}
-      ${modes.photo ? button("photo", CAMERA_PATH, t("capture_photo")) : nothing}
-    `;
+        ${icon(ICONS.sparkles)}
+      </button>
+      ${
+        this._aiMenuOpen
+          ? html`<div class="ai-popup" id="ai-menu" role="menu" aria-label=${t("ai_menu")}>
+              ${entries.map(
+                (entry) =>
+                  html`<button
+                    type="button"
+                    class="menu-item ${entry.type}"
+                    role="menuitem"
+                    tabindex="-1"
+                    @click=${() => this._chooseAi(entry.type)}
+                  >
+                    ${icon(entry.path)}<span>${entry.label}</span>
+                  </button>`,
+              )}
+            </div>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  async _toggleAiMenu(focus = "first") {
+    this._aiMenuOpen = !this._aiMenuOpen;
+    if (!this._aiMenuOpen) return;
+    await this.updateComplete;
+    const items = this._aiItems();
+    (focus === "last" ? items.at(-1) : items[0])?.focus();
+  }
+
+  _aiItems() {
+    return [...this.renderRoot.querySelectorAll(".menu-item")];
+  }
+
+  _closeAiMenu(refocus) {
+    this._aiMenuOpen = false;
+    if (refocus) this.renderRoot.querySelector(".ai-button")?.focus();
+  }
+
+  _chooseAi(type) {
+    // The menu button, not the vanishing entry, gets the focus back later.
+    this._closeAiMenu(true);
+    this._openDialog(type);
+  }
+
+  /** Menu keys (WAI-ARIA menu button pattern). */
+  _onAiMenuKey(event) {
+    const onButton = event.target.classList.contains("ai-button");
+    if (onButton) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (!this._aiMenuOpen) this._toggleAiMenu(event.key === "ArrowUp" ? "last" : "first");
+      } else if (event.key === "Escape" && this._aiMenuOpen) {
+        event.preventDefault();
+        this._closeAiMenu(true);
+      }
+      return;
+    }
+    const items = this._aiItems();
+    const index = items.indexOf(event.target);
+    if (index < 0) return;
+    const move = {
+      ArrowDown: (index + 1) % items.length,
+      ArrowUp: (index - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (move !== undefined) {
+      event.preventDefault();
+      items[move].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      this._closeAiMenu(true);
+    } else if (event.key === "Tab") {
+      this._closeAiMenu(false);
+    }
   }
 
   _renderBanners() {
@@ -241,10 +339,12 @@ class WineInventoryPanel extends LitElement {
     if (!store.connected) {
       banners.push(html`<p class="notice">${t("connection_lost")}</p>`);
     } else if (store.data && store.loadError) {
-      banners.push(html`<div class="notice error banner">
-        <span>${t("outdated")} ${errorText(t, store.loadError)}</span>
-        <button type="button" class="btn" @click=${() => store.retry()}>${t("retry")}</button>
-      </div>`);
+      banners.push(
+        html`<div class="notice error banner">
+          <span>${t("outdated")} ${errorText(t, store.loadError)}</span>
+          <button type="button" class="btn" @click=${() => store.retry()}>${t("retry")}</button>
+        </div>`,
+      );
     } else if (store.data && store.stale) {
       banners.push(html`<p class="notice">${t("reloading")}</p>`);
     }
@@ -260,105 +360,85 @@ class WineInventoryPanel extends LitElement {
     else if (summary.bottles > 0) {
       value = t("value_approx", { amount: formatEurosRounded(summary.value_cents, t.lang) });
     }
+    const priority = summary.priority_bottles;
     return html`
-      <div class="card summary">
-        <div class="bottles">
+      <div class="summary">
+        <div class="tile bottles">
           <span class="term">${t("summary_bottles")}</span>
           <span class="number">${summary.bottles}</span>
         </div>
         <button
           type="button"
-          class="priority"
+          class="tile priority ${priority > 0 ? "attention" : ""}"
           aria-pressed=${this._scope === "priority" ? "true" : "false"}
           @click=${() => {
             this._scope = this._scope === "priority" ? "all" : "priority";
           }}
         >
           <span class="term">${t("summary_priority")}</span>
-          <span class="number">${summary.priority_bottles}</span>
+          <span class="number">${priority}</span>
         </button>
-        <div class="value">
+        <div class="tile value">
           <span class="term">${t("summary_value")}</span>
           <span class="number">${value}</span>
-          ${summary.unvalued_bottles > 0
-            ? html`<span class="unvalued"
-                >${t("value_unvalued", { count: summary.unvalued_bottles })}</span
-              >`
-            : nothing}
+          ${
+            summary.unvalued_bottles > 0
+              ? html`<span class="unvalued"
+                  >${t("value_unvalued", { count: summary.unvalued_bottles })}</span
+                >`
+              : nothing
+          }
         </div>
       </div>
     `;
   }
 
-  /**
-   * "What goes with …?" (B.8.4) sits in the main view below the summary, not in
-   * the app bar, which on a phone has no room for a fourth action with a label.
-   */
-  _renderPairButton() {
-    const t = this._t;
-    if (!canPair(this._store.settings, this._store.data.wines)) return nothing;
-    return html`<div class="ai-actions">
-      <button
-        type="button"
-        class="btn pair"
-        ?disabled=${!this._store.writable}
-        @click=${() => this._openDialog("pair")}
-      >
-        ${icon(GLASS_PATH)}<span>${t("pair_button")}</span>
-      </button>
-    </div>`;
-  }
-
   _renderControls() {
     const t = this._t;
+    const counts = scopeCounts(this._store.data.wines, {
+      query: this._query,
+      wineType: this._wineType,
+    });
+    const changed = sheetChanged({ wineType: this._wineType, sort: this._sort });
     return html`
-      <input
-        type="search"
-        class="search"
-        aria-label=${t("search")}
-        placeholder=${t("search_placeholder")}
-        autocomplete="off"
-        enterkeyhint="search"
-        .value=${this._query}
-        @input=${(event) => (this._query = event.target.value)}
-      />
+      <div class="search-row">
+        <div class="search-field">
+          ${icon(ICONS.search)}
+          <input
+            type="search"
+            class="search"
+            aria-label=${t("search")}
+            placeholder=${t("search_placeholder")}
+            autocomplete="off"
+            enterkeyhint="search"
+            .value=${this._query}
+            @input=${(event) => (this._query = event.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          class="icon-button filter ${changed ? "changed" : ""}"
+          aria-label=${t(changed ? "filter_sheet_changed" : "filter_sheet")}
+          title=${t("filter_sheet")}
+          aria-haspopup="dialog"
+          @click=${() => this._openDialog("filter")}
+        >
+          ${icon(ICONS.filter)}${changed ? html`<span class="dot"></span>` : nothing}
+        </button>
+      </div>
       <div class="chips" role="group" aria-label=${t("filter_label")}>
         ${SCOPES.map(
-          (scope) => html`<button
-            type="button"
-            class="btn chip"
-            data-scope=${scope}
-            aria-pressed=${this._scope === scope ? "true" : "false"}
-            @click=${() => (this._scope = scope)}
-          >
-            ${t(`filter_${scope}`)}
-          </button>`,
+          (scope) =>
+            html`<button
+              type="button"
+              class="chip"
+              data-scope=${scope}
+              aria-pressed=${this._scope === scope ? "true" : "false"}
+              @click=${() => (this._scope = scope)}
+            >
+              <span>${t(`filter_${scope}`)}</span><span class="chip-count">${counts[scope]}</span>
+            </button>`,
         )}
-      </div>
-      <div class="selects">
-        <label>
-          ${t("type_filter")}
-          <select class="type" @change=${(event) => (this._wineType = event.target.value)}>
-            <option value="" ?selected=${this._wineType === ""}>${t("type_all")}</option>
-            ${WINE_TYPES.map(
-              (type) =>
-                html`<option value=${type} ?selected=${this._wineType === type}>
-                  ${t(`type_${type}`)}
-                </option>`,
-            )}
-          </select>
-        </label>
-        <label>
-          ${t("sort")}
-          <select class="sort" @change=${(event) => (this._sort = event.target.value)}>
-            ${SORT_ORDERS.map(
-              (order) =>
-                html`<option value=${order} ?selected=${this._sort === order}>
-                  ${t(`sort_${order}`)}
-                </option>`,
-            )}
-          </select>
-        </label>
       </div>
     `;
   }
@@ -367,14 +447,19 @@ class WineInventoryPanel extends LitElement {
     const t = this._t;
     const store = this._store;
     const label = wineLabel(wine);
+    const windowLabel = windowText(t, wine);
     return html`
       <li class="row ${wine.quantity === 0 ? "out-of-stock" : ""}" data-id=${wine.id}>
         <button type="button" class="info" @click=${() => this._openDialog("edit", wine.id)}>
-          <span class="name">${wine.name}</span>
-          <span class="meta">${describeWine(t, wine)}</span>
-          <span class="status ${wine.status}"
-            >${describeStatus(t, wine, store.data.as_of_year)}</span
-          >
+          ${bottle(wine.wine_type)}
+          <span class="text">
+            <span class="name">${wine.name}</span>
+            <span class="meta">${describeWine(t, wine)}</span>
+            <span class="status-line">
+              ${statusLabel(wine.status, statusText(t, wine, store.data.as_of_year))}
+              ${windowLabel ? html`<span class="window">${windowLabel}</span>` : nothing}
+            </span>
+          </span>
         </button>
         <div class="stepper">
           <button
@@ -419,10 +504,9 @@ class WineInventoryPanel extends LitElement {
     );
     if (wines.length === 0) {
       const unfiltered = this._scope === "all" && !this._query.trim() && !this._wineType;
-      let key = "no_matches";
-      if (all.length === 0) key = "empty";
-      else if (unfiltered) key = "empty_stock";
-      return html`<p class="empty secondary">${t(key)}</p>`;
+      if (all.length === 0) return this._renderInvite("empty", "empty_invite");
+      if (unfiltered) return this._renderInvite("empty_stock");
+      return html`<p class="empty secondary">${t("no_matches")}</p>`;
     }
     return html`
       <p class="count secondary" aria-live="polite">${t.count("result_count", wines.length)}</p>
@@ -434,6 +518,24 @@ class WineInventoryPanel extends LitElement {
         )}
       </ul>
     `;
+  }
+
+  /** Empty stock: an invitation to add a wine instead of an empty list. */
+  _renderInvite(key, hintKey) {
+    const t = this._t;
+    return html`<div class="invite">
+      ${bottle("red")}
+      <p class="invite-title">${t(key)}</p>
+      ${hintKey ? html`<p class="secondary">${t(hintKey)}</p>` : nothing}
+      <button
+        type="button"
+        class="btn primary invite-add"
+        ?disabled=${!this._store.writable}
+        @click=${() => this._openDialog("add")}
+      >
+        ${icon(ICONS.plus)}<span>${t("add")}</span>
+      </button>
+    </div>`;
   }
 
   _renderNoData() {
@@ -477,35 +579,39 @@ class WineInventoryPanel extends LitElement {
     // The live region stays in the page, so that new messages are announced.
     return html`
       <div class="toast-area" role="status">
-        ${message
-          ? html`<div
-              class="toast ${message.error ? "error" : ""}"
-              @pointerenter=${() => store.holdMessage(true)}
-              @pointerleave=${() => store.holdMessage(false)}
-              @focusin=${() => store.holdMessage(true)}
-              @focusout=${() => store.holdMessage(false)}
-            >
-              <span class="text">${this._messageText(message)}</span>
-              ${message.undoRevision === undefined
-                ? nothing
-                : html`<button
-                    type="button"
-                    class="btn undo"
-                    ?disabled=${!store.writable}
-                    @click=${() => store.undo(message)}
-                  >
-                    ${t("undo")}
-                  </button>`}
-              <button
-                type="button"
-                class="icon-button dismiss"
-                aria-label=${t("dismiss")}
-                @click=${() => store.clearMessage()}
+        ${
+          message
+            ? html`<div
+                class="toast ${message.error ? "error" : ""}"
+                @pointerenter=${() => store.holdMessage(true)}
+                @pointerleave=${() => store.holdMessage(false)}
+                @focusin=${() => store.holdMessage(true)}
+                @focusout=${() => store.holdMessage(false)}
               >
-                ×
-              </button>
-            </div>`
-          : nothing}
+                <span class="text">${this._messageText(message)}</span>
+                ${
+                  message.undoRevision === undefined
+                    ? nothing
+                    : html`<button
+                        type="button"
+                        class="btn undo"
+                        ?disabled=${!store.writable}
+                        @click=${() => store.undo(message)}
+                      >
+                        ${t("undo")}
+                      </button>`
+                }
+                <button
+                  type="button"
+                  class="icon-button dismiss"
+                  aria-label=${t("dismiss")}
+                  @click=${() => store.clearMessage()}
+                >
+                  ×
+                </button>
+              </div>`
+            : nothing
+        }
       </div>
     `;
   }
@@ -517,59 +623,79 @@ class WineInventoryPanel extends LitElement {
     const t = this._t;
     const { data, writable, connected } = store;
     const dialog = {
-      add: () => html`<wine-inventory-add-dialog
-        .templateWineId=${wineId}
-        .store=${store}
-        .t=${t}
-        .data=${data}
-        .writable=${writable}
-        .connected=${connected}
-      ></wine-inventory-add-dialog>`,
-      edit: () => html`<wine-inventory-editor-dialog
-        .store=${store}
-        .t=${t}
-        .data=${data}
-        .writable=${writable}
-        .connected=${connected}
-        .wineId=${wineId}
-        .settings=${store.settings}
-        .hass=${this._hass}
-      ></wine-inventory-editor-dialog>`,
-      quantity: () => html`<wine-inventory-quantity-dialog
-        .store=${store}
-        .t=${t}
-        .data=${data}
-        .writable=${writable}
-        .connected=${connected}
-        .wineId=${wineId}
-      ></wine-inventory-quantity-dialog>`,
-      pair: () => html`<wine-inventory-pair-dialog
-        .store=${store}
-        .t=${t}
-        .data=${data}
-        .writable=${writable}
-        .connected=${connected}
-        .settings=${store.settings}
-        .hass=${this._hass}
-      ></wine-inventory-pair-dialog>`,
+      add: () =>
+        html`<wine-inventory-add-dialog
+          .templateWineId=${wineId}
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+        ></wine-inventory-add-dialog>`,
+      edit: () =>
+        html`<wine-inventory-editor-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineId=${wineId}
+          .settings=${store.settings}
+          .hass=${this._hass}
+        ></wine-inventory-editor-dialog>`,
+      quantity: () =>
+        html`<wine-inventory-quantity-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineId=${wineId}
+        ></wine-inventory-quantity-dialog>`,
+      pair: () =>
+        html`<wine-inventory-pair-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .settings=${store.settings}
+          .hass=${this._hass}
+        ></wine-inventory-pair-dialog>`,
       text: () => this._renderCapture("text"),
       photo: () => this._renderCapture("photo"),
-      import: () => html`<wine-inventory-import-dialog
-        .store=${store}
-        .t=${t}
-        .data=${data}
-        .writable=${writable}
-        .connected=${connected}
-        .result=${payload}
-      ></wine-inventory-import-dialog>`,
-      data: () => html`<wine-inventory-data-dialog
-        .store=${store}
-        .t=${t}
-        .data=${data}
-        .writable=${writable}
-        .connected=${connected}
-        .isAdmin=${Boolean(this._hass?.user?.is_admin)}
-      ></wine-inventory-data-dialog>`,
+      import: () =>
+        html`<wine-inventory-import-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .result=${payload}
+        ></wine-inventory-import-dialog>`,
+      filter: () =>
+        html`<wine-inventory-filter-sheet
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineType=${this._wineType}
+          .sort=${this._sort}
+          @wi-filter=${(event) => {
+            this._wineType = event.detail.wineType;
+            this._sort = event.detail.sort;
+          }}
+        ></wine-inventory-filter-sheet>`,
+      data: () =>
+        html`<wine-inventory-data-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .isAdmin=${Boolean(this._hass?.user?.is_admin)}
+        ></wine-inventory-data-dialog>`,
     }[type]();
     return html`<div
       class="dialog-host"
@@ -600,10 +726,13 @@ class WineInventoryPanel extends LitElement {
       ${this._renderAppBar()}
       <main>
         ${this._renderBanners()}
-        ${this._store.data
-          ? html`${this._renderSummary()} ${this._renderPairButton()} ${this._renderControls()}
-            ${this._renderList()}`
-          : this._renderNoData()}
+        ${
+          this._store.data
+            ? html`${this._renderSummary()}
+              ${this._store.data.wines.length > 0 ? this._renderControls() : nothing}
+              ${this._renderList()}`
+            : this._renderNoData()
+        }
       </main>
       ${this._renderMessage()} ${this._renderDialog()}
     `;

@@ -1,0 +1,142 @@
+// Wine type and sort order of the main view (spec B.6, "Visual design"). A
+// choice applies at once; the sheet only reports it with `wi-filter`.
+
+import { css, html } from "lit";
+import { define } from "../define.js";
+import { WINE_TYPES } from "../logic.js";
+import { bottle, lookStyles } from "../look.js";
+import { DEFAULT_SORT, SORT_ORDERS, sheetChanged } from "../main-view.js";
+import { baseStyles, formStyles } from "../styles.js";
+import { DialogContent } from "./base.js";
+
+class WineInventoryFilterSheet extends DialogContent {
+  static properties = {
+    wineType: { type: String },
+    sort: { type: String },
+  };
+
+  static styles = [
+    baseStyles,
+    formStyles,
+    lookStyles,
+    css`
+      .options {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: 4px 12px;
+      }
+
+      .option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 2px 8px 2px 4px;
+        border-radius: 8px;
+        font-size: 1rem;
+        color: var(--wi-text);
+        cursor: pointer;
+      }
+
+      .option:has(input:checked) {
+        background: color-mix(in srgb, var(--wi-primary) 12%, transparent);
+        font-weight: 500;
+      }
+
+      .option input {
+        flex: none;
+        width: 20px;
+        min-height: 20px;
+        height: 20px;
+        margin: 0;
+        accent-color: var(--wi-primary);
+      }
+
+      .option .all {
+        width: 32px;
+        height: 32px;
+        flex: none;
+      }
+    `,
+  ];
+
+  constructor() {
+    super();
+    this.wineType = "";
+    this.sort = DEFAULT_SORT;
+  }
+
+  _emit(change) {
+    const detail = { wineType: this.wineType, sort: this.sort, ...change };
+    this.wineType = detail.wineType;
+    this.sort = detail.sort;
+    this.dispatchEvent(new CustomEvent("wi-filter", { detail, bubbles: true, composed: true }));
+  }
+
+  _option(name, value, checked, label, symbol) {
+    return html`<label class="option">
+      <input
+        type="radio"
+        name=${name}
+        .value=${value}
+        .checked=${checked}
+        ?data-autofocus=${checked && name === "type"}
+        @change=${() => this._emit(name === "type" ? { wineType: value } : { sort: value })}
+      />
+      ${symbol}<span>${label}</span>
+    </label>`;
+  }
+
+  render() {
+    const t = this.t;
+    return this.renderFrame(
+      t("filter_sheet"),
+      html`<div class="stack">
+        <fieldset>
+          <legend>${t("type_filter")}</legend>
+          <div class="options">
+            ${this._option(
+              "type",
+              "",
+              this.wineType === "",
+              t("type_all"),
+              html`<span class="all" aria-hidden="true"></span>`,
+            )}
+            ${WINE_TYPES.map((type) =>
+              this._option(
+                "type",
+                type,
+                this.wineType === type,
+                t(`type_${type}`),
+                bottle(type, "small"),
+              ),
+            )}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>${t("sort")}</legend>
+          <div class="options">
+            ${SORT_ORDERS.map((order) =>
+              this._option("sort", order, this.sort === order, t(`sort_${order}`)),
+            )}
+          </div>
+        </fieldset>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn start reset"
+            ?disabled=${!sheetChanged({ wineType: this.wineType, sort: this.sort })}
+            @click=${() => this._emit({ wineType: "", sort: DEFAULT_SORT })}
+          >
+            ${t("filter_reset")}
+          </button>
+          <button type="button" class="btn primary done" @click=${() => this.close()}>
+            ${t("filter_done")}
+          </button>
+        </div>
+      </div>`,
+    );
+  }
+}
+
+define("wine-inventory-filter-sheet", WineInventoryFilterSheet);

@@ -396,6 +396,14 @@ export const STRINGS = {
     subject_wine: "Wine",
     subject_change: "Change",
     subject_stored_state: "Stored state",
+
+    // Main view (visual design)
+    ai_menu: "AI actions",
+    filter_sheet: "Wine type and sorting",
+    filter_sheet_changed: "Wine type and sorting (changed)",
+    filter_reset: "Reset",
+    filter_done: "Done",
+    empty_invite: "Add the first bottle to start your inventory.",
   },
   de: {
     title: "Weinkeller",
@@ -801,6 +809,14 @@ export const STRINGS = {
     subject_wine: "Wein",
     subject_change: "Änderung",
     subject_stored_state: "Speicherstand",
+
+    // Main view (visual design)
+    ai_menu: "KI-Aktionen",
+    filter_sheet: "Weinart und Sortierung",
+    filter_sheet_changed: "Weinart und Sortierung (geändert)",
+    filter_reset: "Zurücksetzen",
+    filter_done: "Fertig",
+    empty_invite: "Füge die erste Flasche hinzu, um mit dem Bestand zu beginnen.",
   },
 };
 
