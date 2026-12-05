@@ -761,6 +761,16 @@ LICENSE              MIT
 | T-24, T-40 | open: phone camera in the Companion app, the trial with 10 real purchase texts and 10 labels, a real cloud provider; checklist in `docs/testing-stage-2.md` |
 | Release | 0.2.0 released on 2026-12-05 by decision of the client ("it seems to work") after the production checks above, without waiting for T-24 and T-40; deviation from the release criterion in B.2, those tests stay open |
 
+#### B.10.3 Evidence for stage 3 (as of 2026-12-05)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_advice.py`, `tests/test_card.py`): payload checks, sanitizing, every error key, fallback, read-only users, nothing but the named fields sent, the 300 cap in priority order, the reason language (F-21), card loading and removal; frontend tests for the selection logic and the card logic. 443 Python and 105 frontend tests pass |
+| Complete with AI | development instance with HA 2026.11.3 and Ollama `gemma4:26b-a4b-it-qat`: "Riesling Kabinett 2024" got type white, grape Riesling and window 2024–2026 with a reason in about 15 s; all three rows ticked as their fields were empty; *Apply* filled the form, *Cancel* stored nothing |
+| What goes with …? | development instance: a German dish got two suggestions with German reasons after F-21 (before: English and quoting `due_soon`); a dish that fits nothing gave "Nothing in your stock fits." |
+| Dashboard card | development instance: loaded on every page without a resource, listed in the card picker, shows the summary and the wine due soon, a wine name with HTML shown as text |
+| Open | Card on a real dashboard and on the phone; a real cloud provider |
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.

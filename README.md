@@ -60,6 +60,37 @@ the integration's options.
 The integration talks to no AI provider itself, needs no API key and has no
 extra dependencies.
 
+## AI advice (stage 3)
+
+Both use the same AI Task entity and fallback as AI capture.
+
+- **Complete with AI:** a button in the editor of every wine. The AI suggests
+  producer (only when empty), wine type, region, grape and a drinking window
+  with a short reason. You tick per field what to take over; empty fields are
+  ticked, fields that already have a value are not. Nothing is saved before
+  *Save*; a window taken over is marked as *AI estimate*. The suggestions come
+  from the model's own knowledge, not from a web search, and can be wrong.
+  Only name, producer, vintage, type, size, region and grape are sent; never
+  note, value or quantity.
+- **What goes with …?:** describe a dish, and the AI picks up to three wines
+  from your stock, preferring wines that should be drunk soon. It sends name,
+  producer, vintage, type, region, grape and status of the wines in stock.
+  Suggestions only; nothing is booked.
+
+## Dashboard card
+
+The integration loads the card *Wine Inventory* on every dashboard by itself;
+no resource has to be added. Add it from the card picker, or in YAML:
+
+```yaml
+type: custom:wine-inventory-card
+title: Wine cellar # optional
+max_items: 3 # 0–10 wines to drink soon
+```
+
+It shows bottles, priority bottles and value, and the wines to drink soon. A
+tap opens the panel.
+
 ## Installation
 
 Settings → Marketplace → *Add from link* →
