@@ -134,6 +134,19 @@ export const panelStyles = css`
     color: var(--wi-text-2);
   }
 
+  .ai-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ai-actions .pair svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+
   .summary .number {
     font-size: 1.25rem;
     font-weight: 500;
