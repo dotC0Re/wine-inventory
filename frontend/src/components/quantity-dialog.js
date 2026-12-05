@@ -3,8 +3,8 @@
 import { html, nothing } from "lit";
 import { define } from "../define.js";
 import { parseInteger } from "../format.js";
+import { ICONS, icon } from "../look.js";
 import { wineLabel } from "../store.js";
-import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";
 
 class WineInventoryQuantityDialog extends DialogContent {
@@ -108,11 +108,11 @@ class WineInventoryQuantityDialog extends DialogContent {
       t("quantity_title"),
       html`
         <div class="stack">
-          <div>
-            <p>${wine.name}</p>
-            <p class="secondary">${describeWine(t, wine)}</p>
-            <p>${t("stock_line", { bottles: t.count("bottles", wine.quantity) })}</p>
-          </div>
+          ${this.renderWineLine(wine, {
+            extra: html`<span class="stock"
+              >${t("stock_line", { bottles: t.count("bottles", wine.quantity) })}</span
+            >`,
+          })}
           ${this.renderStatus()}
           <form
             class="multi"
@@ -122,7 +122,7 @@ class WineInventoryQuantityDialog extends DialogContent {
               this._book(1);
             }}
           >
-            <h3>${t("multi_title")}</h3>
+            <h3 class="section-title">${t("multi_title")}</h3>
             ${this._renderCount(
               "count",
               t("multi_count"),
@@ -141,7 +141,7 @@ class WineInventoryQuantityDialog extends DialogContent {
                 style="order: 2"
                 ?disabled=${!this.canWrite}
               >
-                ${t("multi_add")}
+                ${icon(ICONS.plus)} ${t("multi_add")}
               </button>
               <button
                 type="button"
@@ -150,12 +150,12 @@ class WineInventoryQuantityDialog extends DialogContent {
                 ?disabled=${!this.canWrite || wine.quantity === 0}
                 @click=${() => this._book(-1)}
               >
-                ${t("multi_remove")}
+                ${icon(ICONS.minus)} ${t("multi_remove")}
               </button>
             </div>
           </form>
           <form class="set" novalidate @submit=${this._setQuantity}>
-            <h3>${t("set_title")}</h3>
+            <h3 class="section-title">${t("set_title")}</h3>
             ${this._renderCount(
               "target",
               t("set_label"),

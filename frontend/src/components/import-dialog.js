@@ -15,6 +15,7 @@ import {
   targetCandidates,
 } from "../importing.js";
 import { COMMON_SIZES_ML, CUSTOM_SIZE, WINE_TYPES, updateForm } from "../logic.js";
+import { ICONS, bottle, icon } from "../look.js";
 import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";
 
@@ -58,16 +59,31 @@ class WineInventoryImportDialog extends DialogContent {
       .item-head {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
+        gap: 12px;
       }
 
-      .remove {
-        width: 44px;
-        height: 44px;
-        padding: 0;
-        font-size: 1.4rem;
-        line-height: 1;
+      .item-head .about {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .item-head .meta {
+        font-size: 0.875rem;
+        color: var(--wi-text-2);
+      }
+
+      .btn.remove {
+        margin: -6px -6px -6px 0;
+        color: var(--wi-text-2);
+      }
+
+      .target {
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--wi-text) 4%, transparent);
       }
 
       .unrecognized input,
@@ -408,12 +424,16 @@ class WineInventoryImportDialog extends DialogContent {
                 </select>
               </div>
               ${target
-                ? html`<p class="stock">
-                    ${t("import_stock_change", {
-                      from: target.quantity,
-                      to: quantity === null ? "?" : target.quantity + quantity,
+                ? html`<div class="target">
+                    ${this.renderWineLine(target, {
+                      extra: html`<span class="stock">
+                        ${t("import_stock_change", {
+                          from: target.quantity,
+                          to: quantity === null ? "?" : target.quantity + quantity,
+                        })}
+                      </span>`,
                     })}
-                  </p>`
+                  </div>`
                 : nothing}
               <label class="toggle">
                 <input
@@ -457,16 +477,22 @@ class WineInventoryImportDialog extends DialogContent {
     return html`
       <li class="item ${invalid ? "invalid" : ""}" data-key=${entry.key}>
         <div class="item-head">
-          <h3>${t("import_item", { item: position })}</h3>
+          ${bottle(entry.form.wineType, "small")}
+          <div class="about">
+            <h3>${t("import_item", { item: position })}</h3>
+            ${entry.form.name.trim()
+              ? html`<span class="meta">${entry.form.name}</span>`
+              : nothing}
+          </div>
           <button
             type="button"
-            class="btn remove"
+            class="btn text icon-only remove"
             aria-label=${t("import_remove", { item: position })}
             title=${t("import_remove", { item: position })}
             ?disabled=${this._busy}
             @click=${() => this._remove(entry.key)}
           >
-            ×
+            ${icon(ICONS.close)}
           </button>
         </div>
         ${this._renderFields(entry)} ${this._renderChoice(entry, candidates)}

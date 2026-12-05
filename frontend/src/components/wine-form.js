@@ -115,61 +115,103 @@ export class WineFormContent extends DialogContent {
     });
   }
 
-  renderDetails(windowHint = "") {
-    const t = this.t;
+  /** A part of the form with a small heading (spec B.6). */
+  renderSection(name, title, content) {
     return html`
-      <details
-        ?open=${this._detailsOpen}
-        @toggle=${(event) => (this._detailsOpen = event.target.open)}
-      >
-        <summary>${t("more_fields")}</summary>
-        <div class="stack">
+      <section class="section ${name}" aria-labelledby="${name}-title">
+        <h3 class="section-title" id="${name}-title">${title}</h3>
+        ${content}
+      </section>
+    `;
+  }
+
+  renderVintageKind() {
+    const t = this.t;
+    return this.renderSelect("vintageKind", t("field_vintage_kind"), [
+      ["known", t("vintage_kind_known")],
+      ["non_vintage", t("vintage_kind_non_vintage")],
+      ["unknown", t("vintage_kind_unknown")],
+    ]);
+  }
+
+  /**
+   * Everything beyond name, producer and vintage, in three sections: details,
+   * drinking window and value, note. `collapsible` puts them under "More
+   * details" (add dialog); `vintageKind` adds the vintage kind to the details
+   * when the identity section does not show it.
+   */
+  renderDetails(windowHint = "", { collapsible = true, vintageKind = true } = {}) {
+    const t = this.t;
+    const sections = html`
+      ${this.renderSection(
+        "details-section",
+        t("section_details"),
+        html`
           <div class="columns">
-            ${this.renderSelect("size", t("field_size"), [
-              ...COMMON_SIZES_ML.map((ml) => [String(ml), formatSize(ml, t.lang)]),
-              [CUSTOM_SIZE, t("size_custom")],
-            ])}
-            ${this._form.size === CUSTOM_SIZE
-              ? this.renderInput("customSize", t("field_custom_size"), { inputmode: "numeric" })
-              : nothing}
-          </div>
-          <div class="columns">
-            ${this.renderSelect("vintageKind", t("field_vintage_kind"), [
-              ["known", t("vintage_kind_known")],
-              ["non_vintage", t("vintage_kind_non_vintage")],
-              ["unknown", t("vintage_kind_unknown")],
-            ])}
             ${this.renderSelect(
               "wineType",
               t("field_type"),
               WINE_TYPES.map((type) => [type, t(`type_${type}`)]),
             )}
+            ${this.renderSelect("size", t("field_size"), [
+              ...COMMON_SIZES_ML.map((ml) => [String(ml), formatSize(ml, t.lang)]),
+              [CUSTOM_SIZE, t("size_custom")],
+            ])}
           </div>
-          ${this.renderInput("value", t("field_value"), { inputmode: "decimal" })}
+          ${this._form.size === CUSTOM_SIZE || vintageKind
+            ? html`<div class="columns">
+                ${this._form.size === CUSTOM_SIZE
+                  ? this.renderInput("customSize", t("field_custom_size"), {
+                      inputmode: "numeric",
+                    })
+                  : nothing}
+                ${vintageKind ? this.renderVintageKind() : nothing}
+              </div>`
+            : nothing}
+          <div class="columns">
+            ${this.renderInput("region", t("field_region"))}
+            ${this.renderInput("grape", t("field_grape"))}
+          </div>
+        `,
+      )}
+      ${this.renderSection(
+        "window-section",
+        t("section_window_value"),
+        html`
           <fieldset>
-            <legend>${t("field_window")}</legend>
+            <legend class="visually-hidden">${t("field_window")}</legend>
             <div class="columns">
               ${this.renderInput("drinkFrom", t("field_drink_from"), { inputmode: "numeric" })}
               ${this.renderInput("drinkUntil", t("field_drink_until"), {
                 inputmode: "numeric",
               })}
             </div>
-            ${windowHint ? html`<span class="hint">${windowHint}</span>` : nothing}
+            ${windowHint ? html`<span class="hint window-hint">${windowHint}</span>` : nothing}
           </fieldset>
-          ${this.renderInput("region", t("field_region"))}
-          ${this.renderInput("grape", t("field_grape"))}
-          <div class="field">
-            <label for="note">${t("field_note")}</label>
-            <textarea
-              id="note"
-              rows="3"
-              aria-invalid=${this._errors.note ? "true" : "false"}
-              .value=${live(this._form.note)}
-              @input=${(event) => this._set("note", event.target.value)}
-            ></textarea>
-            ${this._errorFor("note")}
-          </div>
-        </div>
+          ${this.renderInput("value", t("field_value"), { inputmode: "decimal" })}
+        `,
+      )}
+      <section class="section note-section">
+        <label class="section-title" for="note">${t("field_note")}</label>
+        <textarea
+          id="note"
+          rows="3"
+          aria-invalid=${this._errors.note ? "true" : "false"}
+          aria-describedby=${this._errors.note ? "note-error" : nothing}
+          .value=${live(this._form.note)}
+          @input=${(event) => this._set("note", event.target.value)}
+        ></textarea>
+        ${this._errorFor("note")}
+      </section>
+    `;
+    if (!collapsible) return sections;
+    return html`
+      <details
+        ?open=${this._detailsOpen}
+        @toggle=${(event) => (this._detailsOpen = event.target.open)}
+      >
+        <summary>${t("more_fields")}</summary>
+        <div class="stack">${sections}</div>
       </details>
     `;
   }

@@ -15,6 +15,7 @@ import {
 import { entityName, fallbackOffer } from "../capture.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
+import { ICONS, bottle, icon, statusLabel } from "../look.js";
 import {
   changedFields,
   findDuplicates,
@@ -81,35 +82,6 @@ class WineInventoryEditorDialog extends WineFormContent {
 
       .suggestion .label {
         font-weight: 500;
-      }
-
-      .progress {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 8px 0;
-      }
-
-      .spinner {
-        flex: none;
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--wi-divider);
-        border-top-color: var(--wi-primary);
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .spinner {
-          animation-duration: 3s;
-        }
       }
     `,
   ];
@@ -267,8 +239,6 @@ class WineInventoryEditorDialog extends WineFormContent {
       this._aiWindow = aiWindow;
       this._aiReason = reason;
     }
-    // Type, window, region and grape sit in the collapsed part of the form.
-    if ([...chosen].some((field) => field !== "producer")) this._detailsOpen = true;
     this._enrich = null;
     this._goTo("form", ".enrich");
     this._notice = this.t("enrich_applied");
@@ -313,7 +283,6 @@ class WineInventoryEditorDialog extends WineFormContent {
   async _answerWindow(answer) {
     this._windowAnswered = true;
     if (answer === "change") {
-      this._detailsOpen = true;
       this._goTo("form", "#drinkFrom");
       return;
     }
@@ -382,13 +351,11 @@ class WineInventoryEditorDialog extends WineFormContent {
           ? html`<ul class="matches">
                 ${matches.map(
                   (wine) => html`<li>
-                    <div class="about">
-                      ${wine.name}
-                      <span class="secondary">
-                        ${describeWine(t, wine)} ·
-                        ${t("similar_stock", { count: wine.quantity })}
-                      </span>
-                    </div>
+                    ${this.renderWineLine(wine, {
+                      meta: `${describeWine(t, wine)} · ${t("similar_stock", {
+                        count: wine.quantity,
+                      })}`,
+                    })}
                     <button type="button" class="btn open" @click=${() => this._open(wine)}>
                       ${t("duplicate_open_existing")}
                     </button>
@@ -447,7 +414,7 @@ class WineInventoryEditorDialog extends WineFormContent {
     return html`
       <div class="stack">
         <p>${t("delete_text", { wine: this._label })}</p>
-        <p class="secondary">${describeWine(t, this._base.wine)}</p>
+        ${this.renderWineLine(this._currentWine ?? this._base.wine)}
         ${this.renderStatus()}
         <div class="actions sticky">
           <button
@@ -487,35 +454,54 @@ class WineInventoryEditorDialog extends WineFormContent {
         : `${t("window_origin", { source: t("source_ai_estimate") })}.`;
       windowHint = `${origin} ${t("window_origin_changed")}`;
     }
+    const wine = current ?? this._base.wine;
     return html`
       <form novalidate @submit=${this._submit}>
-        <p class="secondary">${t("stock_line", { bottles: t.count("bottles", quantity) })}</p>
-        ${this.renderInput("name", t("field_name"))}
-        ${this.renderInput("producer", t("field_producer"))}
-        ${this.renderVintage(this.data.as_of_year)}
-        ${canEnrich(this.settings, this._form)
-          ? html`<button
-              type="button"
-              class="btn enrich"
-              ?disabled=${!this.canWrite}
-              @click=${() => this._askEnrich("primary")}
-            >
-              ${t("enrich_button")}
-            </button>`
-          : nothing}
-        ${this.renderDetails(windowHint)}
-        <button
-          type="button"
-          class="btn new-vintage"
-          ?disabled=${!this.canWrite}
-          @click=${this._newVintage}
-        >
-          ${t("new_vintage")}
-        </button>
-        <div class="stack">
+        <div class="wine-head">
+          ${bottle(wine.wine_type)}
+          <div class="about">
+            <p class="name">${wine.name}</p>
+            <p class="meta">${describeWine(t, wine)}</p>
+            <p class="meta stock">${t("stock_line", { bottles: t.count("bottles", quantity) })}</p>
+            ${statusLabel(wine.status, this.statusText(wine))}
+          </div>
+        </div>
+        ${this.renderSection(
+          "identity-section",
+          t("section_wine"),
+          html`
+            ${this.renderInput("name", t("field_name"))}
+            ${this.renderInput("producer", t("field_producer"))}
+            <div class="columns">
+              ${this.renderVintage(this.data.as_of_year)} ${this.renderVintageKind()}
+            </div>
+            ${canEnrich(this.settings, this._form)
+              ? html`<div>
+                  <button
+                    type="button"
+                    class="btn tinted enrich"
+                    ?disabled=${!this.canWrite}
+                    @click=${() => this._askEnrich("primary")}
+                  >
+                    ${icon(ICONS.sparkles)} ${t("enrich_button")}
+                  </button>
+                </div>`
+              : nothing}
+          `,
+        )}
+        ${this.renderDetails(windowHint, { collapsible: false, vintageKind: false })}
+        <div class="quiet">
           <button
             type="button"
-            class="btn danger delete"
+            class="btn text new-vintage"
+            ?disabled=${!this.canWrite}
+            @click=${this._newVintage}
+          >
+            ${icon(ICONS.plus)} ${t("new_vintage")}
+          </button>
+          <button
+            type="button"
+            class="btn text danger delete"
             aria-describedby=${quantity > 0 ? "delete-hint" : nothing}
             ?disabled=${!this.canWrite || quantity > 0}
             @click=${() => {

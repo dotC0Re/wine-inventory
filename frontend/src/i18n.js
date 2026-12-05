@@ -404,6 +404,11 @@ export const STRINGS = {
     filter_reset: "Reset",
     filter_done: "Done",
     empty_invite: "Add the first bottle to start your inventory.",
+
+    // Dialogs (visual design)
+    section_wine: "Wine",
+    section_details: "Details",
+    section_window_value: "Drinking window and value",
   },
   de: {
     title: "Weinkeller",
@@ -817,6 +822,11 @@ export const STRINGS = {
     filter_reset: "Zurücksetzen",
     filter_done: "Fertig",
     empty_invite: "Füge die erste Flasche hinzu, um mit dem Bestand zu beginnen.",
+
+    // Dialogs (visual design)
+    section_wine: "Wein",
+    section_details: "Details",
+    section_window_value: "Trinkfenster und Wert",
   },
 };
 

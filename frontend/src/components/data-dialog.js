@@ -124,7 +124,7 @@ class WineInventoryDataDialog extends DialogContent {
     return html`
       <div class="stack">
         <section class="stack">
-          <h3>${t("export_title")}</h3>
+          <h3 class="section-title">${t("export_title")}</h3>
           <p>${t("export_text")}</p>
           <button
             type="button"
@@ -136,7 +136,7 @@ class WineInventoryDataDialog extends DialogContent {
           </button>
         </section>
         <section class="stack">
-          <h3>${t("restore_title")}</h3>
+          <h3 class="section-title">${t("restore_title")}</h3>
           ${this.isAdmin
             ? html`
                 <p>${t("restore_text")}</p>
