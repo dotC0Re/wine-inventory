@@ -5,10 +5,13 @@ import { LitElement, html, nothing, svg } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import "./components/add-dialog.js";
+import "./components/capture-dialog.js";
 import "./components/data-dialog.js";
 import "./components/dialog.js";
 import "./components/editor-dialog.js";
+import "./components/import-dialog.js";
 import "./components/quantity-dialog.js";
+import { captureModes } from "./capture.js";
 import { define } from "./define.js";
 import { errorText } from "./errors.js";
 import { formatEurosRounded, localeFor } from "./format.js";
@@ -23,12 +26,17 @@ const SCOPES = ["all", "priority", "ready", "catalog"];
 const SORT_ORDERS = ["name", "vintage", "priority"];
 
 const MENU_PATH = "M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z";
+// Drawn for this panel: a sheet of text and a camera.
+const TEXT_PATH =
+  "M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 9v2h10v-2zm0 4v2h10v-2zm0-8v2h6V7z";
+const CAMERA_PATH =
+  "M4 6h3.2l1.8-2h6l1.8 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm8 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z";
 const MORE_PATH =
   "M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z";
 
 const icon = (path) =>
   html`<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    ${svg`<path d=${path}></path>`}
+    ${svg`<path fill-rule="evenodd" d=${path}></path>`}
   </svg>`;
 
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
@@ -129,10 +137,10 @@ class WineInventoryPanel extends LitElement {
   // -------------------------------------------------------------------------
   // Actions
 
-  _openDialog(type, wineId = null) {
+  _openDialog(type, wineId = null, payload = null) {
     if (!this._dialog) this._opener = this.renderRoot.activeElement;
     this._dialogCount += 1;
-    this._dialog = { type, wineId, key: this._dialogCount };
+    this._dialog = { type, wineId, payload, key: this._dialogCount };
   }
 
   async _closeDialog() {
@@ -176,6 +184,7 @@ class WineInventoryPanel extends LitElement {
               </button>`
             : nothing}
           <h1>${t("title")}</h1>
+          ${this._renderCaptureButtons()}
           <button
             type="button"
             class="btn add"
@@ -196,6 +205,27 @@ class WineInventoryPanel extends LitElement {
           </button>
         </div>
       </header>
+    `;
+  }
+
+  /** "From text" and "Photo" only when an AI entity is set up (B.2, B.8.3). */
+  _renderCaptureButtons() {
+    const t = this._t;
+    const modes = captureModes(this._store.settings);
+    const button = (type, path, label) =>
+      html`<button
+        type="button"
+        class="btn capture ${type}"
+        aria-label=${label}
+        title=${label}
+        ?disabled=${!this._store.writable}
+        @click=${() => this._openDialog(type)}
+      >
+        ${icon(path)}<span class="label">${label}</span>
+      </button>`;
+    return html`
+      ${modes.text ? button("text", TEXT_PATH, t("capture_text")) : nothing}
+      ${modes.photo ? button("photo", CAMERA_PATH, t("capture_photo")) : nothing}
     `;
   }
 
@@ -458,7 +488,7 @@ class WineInventoryPanel extends LitElement {
 
   _renderDialog() {
     if (!this._dialog || !this._store.data) return nothing;
-    const { type, wineId, key } = this._dialog;
+    const { type, wineId, payload, key } = this._dialog;
     const store = this._store;
     const t = this._t;
     const { data, writable, connected } = store;
@@ -487,6 +517,16 @@ class WineInventoryPanel extends LitElement {
         .connected=${connected}
         .wineId=${wineId}
       ></wine-inventory-quantity-dialog>`,
+      text: () => this._renderCapture("text"),
+      photo: () => this._renderCapture("photo"),
+      import: () => html`<wine-inventory-import-dialog
+        .store=${store}
+        .t=${t}
+        .data=${data}
+        .writable=${writable}
+        .connected=${connected}
+        .result=${payload}
+      ></wine-inventory-import-dialog>`,
       data: () => html`<wine-inventory-data-dialog
         .store=${store}
         .t=${t}
@@ -499,10 +539,25 @@ class WineInventoryPanel extends LitElement {
     return html`<div
       class="dialog-host"
       @wi-close=${this._closeDialog}
-      @wi-open=${(event) => this._openDialog(event.detail.type, event.detail.wineId)}
+      @wi-open=${(event) =>
+        this._openDialog(event.detail.type, event.detail.wineId, event.detail.payload)}
     >
       ${keyed(key, dialog)}
     </div>`;
+  }
+
+  _renderCapture(kind) {
+    const store = this._store;
+    return html`<wine-inventory-capture-dialog
+      .store=${store}
+      .t=${this._t}
+      .data=${store.data}
+      .writable=${store.writable}
+      .connected=${store.connected}
+      .kind=${kind}
+      .settings=${store.settings}
+      .hass=${this._hass}
+    ></wine-inventory-capture-dialog>`;
   }
 
   render() {
