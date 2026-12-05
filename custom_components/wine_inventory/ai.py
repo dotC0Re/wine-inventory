@@ -148,13 +148,13 @@ _MAGIC: Final = {
 }
 
 
-def _invalid(key: str, message: str, **placeholders: Any) -> InventoryError:
+def invalid(key: str, message: str, **placeholders: Any) -> InventoryError:
     return InventoryError(
         "invalid_input", message, key=key, placeholders=placeholders or None
     )
 
 
-def _ai_unavailable() -> InventoryError:
+def ai_unavailable() -> InventoryError:
     return InventoryError(
         "ai_unavailable",
         "The AI is not available. Try again later or enter the wine by hand.",
@@ -162,7 +162,7 @@ def _ai_unavailable() -> InventoryError:
     )
 
 
-def _answer_unusable() -> InventoryError:
+def answer_unusable() -> InventoryError:
     return InventoryError(
         "ai_unavailable",
         "The answer of the AI could not be used. Enter the wine by hand.",
@@ -210,27 +210,27 @@ def settings(hass: HomeAssistant) -> dict[str, Any]:
 # --- Input ---------------------------------------------------------------------
 
 
-def _entity(hass: HomeAssistant, choice: Any) -> str:
+def entity_for(hass: HomeAssistant, choice: Any) -> str:
     """Return the configured entity for ``primary`` or ``fallback``."""
     if not isinstance(choice, str) or choice not in ENTITY_CHOICES:
-        raise _invalid("unknown_value", "AI entity: unknown value.", field="ai_entity")
+        raise invalid("unknown_value", "AI entity: unknown value.", field="ai_entity")
     entity_id = _options(hass).get(ENTITY_CHOICES[choice])
     if entity_id:
         return entity_id
     if choice == "fallback":
-        raise _invalid(
+        raise invalid(
             "fallback_not_configured", "No fallback AI Task entity is set up."
         )
-    raise _invalid("ai_not_configured", "No AI Task entity is set up.")
+    raise invalid("ai_not_configured", "No AI Task entity is set up.")
 
 
 def _text(value: Any) -> str:
     if not isinstance(value, str):
-        raise _invalid("text_required", "Text: text required.", field="text")
+        raise invalid("text_required", "Text: text required.", field="text")
     if not value.strip():
-        raise _invalid("field_required", "Text: required.", field="text")
+        raise invalid("field_required", "Text: required.", field="text")
     if len(value) > MAX_TEXT_LENGTH:
-        raise _invalid(
+        raise invalid(
             "text_too_long",
             f"Text: at most {MAX_TEXT_LENGTH} characters.",
             field="text",
@@ -247,7 +247,7 @@ def _image(value: Any, number: int) -> Image:
         and value["mime_type"] in _MAGIC
         and isinstance(value["data"], str)
     ):
-        raise _invalid(
+        raise invalid(
             "image_invalid",
             f"Photo {number}: a JPEG, PNG or WebP image is required.",
             item=number,
@@ -257,7 +257,7 @@ def _image(value: Any, number: int) -> Image:
     try:
         data = base64.b64decode(value["data"], validate=True)
     except (binascii.Error, ValueError) as err:
-        raise _invalid(
+        raise invalid(
             "image_invalid",
             f"Photo {number}: a JPEG, PNG or WebP image is required.",
             item=number,
@@ -265,7 +265,7 @@ def _image(value: Any, number: int) -> Image:
     if len(data) > MAX_IMAGE_BYTES:
         raise _image_too_large(number)
     if not _MAGIC[value["mime_type"]](data):
-        raise _invalid(
+        raise invalid(
             "image_invalid",
             f"Photo {number}: a JPEG, PNG or WebP image is required.",
             item=number,
@@ -274,7 +274,7 @@ def _image(value: Any, number: int) -> Image:
 
 
 def _image_too_large(number: int) -> InventoryError:
-    return _invalid(
+    return invalid(
         "image_too_large",
         f"Photo {number}: at most {MAX_IMAGE_BYTES // (1024 * 1024)} MiB.",
         item=number,
@@ -288,7 +288,7 @@ def parse_input(text: Any, images: Any) -> tuple[str | None, list[Image] | None]
         images is not None
         and (not isinstance(images, list) or not 1 <= len(images) <= MAX_IMAGES)
     ):
-        raise _invalid(
+        raise invalid(
             "analyze_input",
             f"Send either a text or one to {MAX_IMAGES} photos.",
             max=MAX_IMAGES,
@@ -337,7 +337,7 @@ def instructions(text: str | None) -> str:
 # --- Answer --------------------------------------------------------------------
 
 
-def _whole(value: Any, pattern: re.Pattern[str] = _DIGITS) -> int | None:
+def whole_number(value: Any, pattern: re.Pattern[str] = _DIGITS) -> int | None:
     """Read a whole number from digits as text or from a JSON number.
 
     Numbers are asked for as text; JSON numbers without a fraction are still
@@ -355,7 +355,7 @@ def _whole(value: Any, pattern: re.Pattern[str] = _DIGITS) -> int | None:
     return None
 
 
-def _single_line(value: Any) -> Any:
+def single_line(value: Any) -> Any:
     """Collapse whitespace, line breaks included, in texts of the AI."""
     return " ".join(value.split()) if isinstance(value, str) else value
 
@@ -417,18 +417,18 @@ def sanitize_item(raw: Any) -> dict[str, Any] | None:
         return default
 
     try:
-        name = validate_field("name", _single_line(given["name"]))
+        name = validate_field("name", single_line(given["name"]))
     except InventoryError:
         return None
 
     wine: dict[str, Any] = {"name": name}
-    wine["producer"] = take("producer", "producer", _single_line(given["producer"]))
+    wine["producer"] = take("producer", "producer", single_line(given["producer"]))
 
     non_vintage = given["non_vintage"]
     if given["vintage"] is None and non_vintage is True:
         vintage = None  # a non-vintage wine has no year to recognize
     else:
-        vintage = take("vintage", "vintage", _whole(given["vintage"]))
+        vintage = take("vintage", "vintage", whole_number(given["vintage"]))
     if non_vintage is not None and not isinstance(non_vintage, bool):
         dropped.append("non_vintage")
         non_vintage = None
@@ -453,14 +453,14 @@ def sanitize_item(raw: Any) -> dict[str, Any] | None:
     wine["bottle_size_ml"] = take(
         "bottle_size_ml",
         "bottle_size_ml",
-        _whole(given["bottle_size_ml"], _BOTTLE_SIZE),
+        whole_number(given["bottle_size_ml"], _BOTTLE_SIZE),
         DEFAULT_BOTTLE_ML,
     )
-    wine["region"] = take("region", "region", _single_line(given["region"]))
-    wine["grape"] = take("grape", "grape", _single_line(given["grape"]))
+    wine["region"] = take("region", "region", single_line(given["region"]))
+    wine["grape"] = take("grape", "grape", single_line(given["grape"]))
 
-    start = take("drink_from", "drink_from", _whole(given["drink_from"]))
-    end = take("drink_until", "drink_until", _whole(given["drink_until"]))
+    start = take("drink_from", "drink_from", whole_number(given["drink_from"]))
+    end = take("drink_until", "drink_until", whole_number(given["drink_until"]))
     if start is None or end is None or start > end:
         # A window needs both years in order (B.3); half a window is unusable.
         for part, value in (("drink_from", start), ("drink_until", end)):
@@ -475,7 +475,7 @@ def sanitize_item(raw: Any) -> dict[str, Any] | None:
     if wine["value_cents"] is None:
         dropped.append("price_per_bottle")
 
-    quantity = _whole(given["quantity"])
+    quantity = whole_number(given["quantity"])
     if quantity is None or not 1 <= quantity <= MAX_QUANTITY:
         quantity = 1
         dropped.append("quantity")
@@ -487,51 +487,76 @@ def sanitize_item(raw: Any) -> dict[str, Any] | None:
     return {"wine": wine, "quantity": quantity, "dropped": dropped}
 
 
-def _answer_data(response: Any) -> Mapping[str, Any]:
+def answer_data(response: Any) -> Mapping[str, Any]:
+    """Return the answered object; JSON text is parsed, anything else unusable."""
     data = response.get("data") if isinstance(response, Mapping) else None
     if isinstance(data, str):
         try:
             data = json.loads(data)
         except ValueError:
             data = None
-    if not isinstance(data, Mapping) or not isinstance(data.get("items"), list):
-        raise _answer_unusable()
+    if not isinstance(data, Mapping):
+        raise answer_unusable()
     return data
 
 
 # --- Command -------------------------------------------------------------------
 
 
-async def _async_generate(
+@callback
+def ensure_available(hass: HomeAssistant, entity_id: str) -> None:
+    """Refuse a call when the entity or the ``ai_task`` action is missing."""
+    state = hass.states.get(entity_id)
+    if (
+        state is None
+        or state.state == STATE_UNAVAILABLE
+        or not hass.services.has_service(AI_TASK_DOMAIN, AI_TASK_SERVICE)
+    ):
+        raise ai_unavailable()
+
+
+async def async_generate_data(
     hass: HomeAssistant,
     entity_id: str,
-    text: str | None,
-    images: list[Image] | None,
+    data: Mapping[str, Any],
+    *,
     context: Context,
-) -> Any:
-    """Call the AI Task; photos exist only inside this call."""
-    data: dict[str, Any] = {
-        "task_name": TASK_NAME,
-        "entity_id": entity_id,
-        "instructions": instructions(text),
-        "structure": structure(photos=images is not None),
-    }
+    images: list[Image] | None = None,
+) -> Mapping[str, Any]:
+    """Call the AI Task within the time limit and return the answered object.
+
+    ``data`` holds ``task_name``, ``instructions`` and ``structure``. Photos
+    exist only inside this call. Every failure is reported the same way, and
+    only the type of an exception is logged: messages of the AI or its
+    provider may quote the input.
+    """
+    payload: dict[str, Any] = {**data, "entity_id": entity_id}
 
     async def call() -> Any:
         return await hass.services.async_call(
             AI_TASK_DOMAIN,
             AI_TASK_SERVICE,
-            data,
+            payload,
             blocking=True,
             context=context,
             return_response=True,
         )
 
-    if images is None:
-        return await call()
-    async with image_attachments(hass, images) as attachments:
-        data["attachments"] = attachments
-        return await call()
+    try:
+        async with asyncio.timeout(AI_TIMEOUT):
+            if images is None:
+                response = await call()
+            else:
+                async with image_attachments(hass, images) as attachments:
+                    payload["attachments"] = attachments
+                    response = await call()
+    except TimeoutError as err:
+        _LOGGER.warning("%s did not answer within %s s", entity_id, AI_TIMEOUT)
+        raise ai_unavailable() from err
+    except Exception as err:
+        _LOGGER.warning("%s failed: %s", entity_id, type(err).__name__)
+        raise ai_unavailable() from None
+    return answer_data(response)
 
 
 async def async_analyze(
@@ -544,36 +569,28 @@ async def async_analyze(
 ) -> dict[str, Any]:
     """Return editable suggestions from a text or photos; stores nothing."""
     hass = inventory.hass
-    entity_id = _entity(hass, ai_entity)
+    entity_id = entity_for(hass, ai_entity)
     text, photos = parse_input(text, images)
 
-    state = hass.states.get(entity_id)
-    if (
-        state is None
-        or state.state == STATE_UNAVAILABLE
-        or not hass.services.has_service(AI_TASK_DOMAIN, AI_TASK_SERVICE)
-    ):
-        raise _ai_unavailable()
+    ensure_available(hass, entity_id)
     if photos is not None and not _supports_attachments(hass, entity_id):
-        raise _invalid("photo_not_supported", "This AI Task entity cannot read photos.")
+        raise invalid("photo_not_supported", "This AI Task entity cannot read photos.")
 
-    try:
-        async with asyncio.timeout(AI_TIMEOUT):
-            response = await _async_generate(
-                hass, entity_id, text, photos, Context(user_id=user_id)
-            )
-    except TimeoutError as err:
-        _LOGGER.warning("%s did not answer within %s s", entity_id, AI_TIMEOUT)
-        raise _ai_unavailable() from err
-    except Exception as err:
-        # Any failure of the AI is reported the same way. Log only the type:
-        # messages of the AI or its provider may quote the input.
-        _LOGGER.warning("%s failed: %s", entity_id, type(err).__name__)
-        raise _ai_unavailable() from None
-
-    data = _answer_data(response)
+    data = await async_generate_data(
+        hass,
+        entity_id,
+        {
+            "task_name": TASK_NAME,
+            "instructions": instructions(text),
+            "structure": structure(photos=photos is not None),
+        },
+        context=Context(user_id=user_id),
+        images=photos,
+    )
+    if not isinstance(data.get("items"), list):
+        raise answer_unusable()
     if images is not None and data.get("is_wine_label") is False:
-        raise _invalid("not_a_label", "The photo does not show a wine label.")
+        raise invalid("not_a_label", "The photo does not show a wine label.")
 
     answered = data["items"]
     items: list[dict[str, Any]] = []
