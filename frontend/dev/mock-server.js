@@ -40,6 +40,8 @@ const SCHEMAS = {
   restore: [["revision", "json", "confirmed"], []],
   settings: [[], []],
   analyze: [["ai_entity"], ["text", "images"]],
+  enrich: [["wine", "ai_entity"], []],
+  pair: [["dish", "ai_entity"], []],
   import: [["items"], []],
 };
 const WRITES = [
@@ -52,7 +54,20 @@ const WRITES = [
   "restore",
   "analyze",
   "import",
+  "enrich",
+  "pair",
 ];
+const ENRICH_FIELDS = [
+  "name",
+  "producer",
+  "vintage",
+  "vintage_kind",
+  "wine_type",
+  "bottle_size_ml",
+  "region",
+  "grape",
+];
+const AI_COMMANDS = ["analyze", "enrich", "pair"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Rejects like the server: contract code, English message and a translation. */
@@ -152,6 +167,30 @@ export class MockServer {
     this.analyzeDelay = 1500;
     /** Builds the suggestions of `analyze`; replace it to test other answers. */
     this.suggest = () => ({ items: sampleSuggestions(this.year), skipped: 1 });
+    /** Builds the answer of `enrich`; replace it to test other answers. */
+    this.enrichAnswer = (wine) => {
+      const from = wine.vintage ? Math.max(wine.vintage + 2, this.year - 1) : this.year;
+      return {
+        suggestions: {
+          producer: wine.producer ? null : "Weingut Beispiel",
+          wine_type: "white",
+          region: "Mosel, Germany",
+          grape: "Riesling",
+          drink_from: from,
+          drink_until: from + 8,
+        },
+        reason: "A Riesling of this kind keeps well for about ten years.",
+        dropped: [],
+      };
+    };
+    /** Builds the suggestions of `pair` from the wines in stock. */
+    this.pairAnswer = (stock) =>
+      stock.slice(0, 3).map((wine, index) => ({
+        wine_id: wine.id,
+        reason: ["Fresh acidity cuts the fat.", "Due soon and fits well.", "A safe choice."][
+          index
+        ],
+      }));
     this.reset(wines);
   }
 
@@ -274,11 +313,7 @@ export class MockServer {
     if (!["primary", "fallback"].includes(attempt)) {
       fail("invalid_input", "AI entity: unknown value.", "unknown_value", { field: "ai_entity" });
     }
-    const entity = attempt === "primary" ? this.ai.ai_entity : this.ai.ai_fallback_entity;
-    if (!entity) {
-      if (attempt === "primary") fail("invalid_input", "No AI is set up.", "ai_not_configured");
-      fail("invalid_input", "No fallback AI is set up.", "fallback_not_configured");
-    }
+    const entity = this._aiEntity(attempt);
     if (text !== undefined) {
       const length = [...String(text)].length;
       if (typeof text !== "string" || length < 1 || length > 65536) {
@@ -320,6 +355,57 @@ export class MockServer {
       })),
       skipped,
     };
+  }
+
+  /** The entity for an attempt, or the error of B.8.3. */
+  _aiEntity(attempt) {
+    if (!["primary", "fallback"].includes(attempt)) {
+      fail("invalid_input", "AI entity: unknown value.", "unknown_value", { field: "ai_entity" });
+    }
+    const entity = attempt === "primary" ? this.ai.ai_entity : this.ai.ai_fallback_entity;
+    if (!entity) {
+      if (attempt === "primary") fail("invalid_input", "No AI is set up.", "ai_not_configured");
+      fail("invalid_input", "No fallback AI is set up.", "fallback_not_configured");
+    }
+    return entity;
+  }
+
+  _cmd_enrich({ wine, ai_entity: attempt }) {
+    const keys = Object.keys(wine ?? {});
+    if (!keys.includes("name") || keys.some((key) => !ENRICH_FIELDS.includes(key))) {
+      fail("invalid_input", "Wine: unknown or disallowed fields.", "unknown_fields", {
+        subject: "wine",
+      });
+    }
+    validateWine({ ...withDefaults({ ...wine }), quantity: 0 });
+    const entity = this._aiEntity(attempt);
+    if (this.aiDown.has(attempt)) {
+      fail("ai_unavailable", "The AI is not available.", "ai_unavailable");
+    }
+    const answer = this.enrichAnswer(wine, attempt);
+    if (Object.values(answer.suggestions).every((value) => value === null)) {
+      fail("invalid_input", "The AI found no supplementary data.", "no_suggestions");
+    }
+    return { entity_id: entity, ...answer };
+  }
+
+  _cmd_pair({ dish, ai_entity: attempt }) {
+    const text = typeof dish === "string" ? dish.trim() : "";
+    if (text === "" || [...text].length > 500) {
+      fail("invalid_input", "Describe the dish in 1 to 500 characters.", "dish_invalid");
+    }
+    const entity = this._aiEntity(attempt);
+    const rank = { past_window: 0, due_soon: 1, ready: 2, too_early: 3, unknown: 4 };
+    const stock = this._list()
+      .wines.filter((wine) => wine.quantity > 0)
+      .sort((a, b) => rank[a.status] - rank[b.status]);
+    if (stock.length === 0) {
+      fail("invalid_input", "There are no wines in stock.", "no_stock");
+    }
+    if (this.aiDown.has(attempt)) {
+      fail("ai_unavailable", "The AI is not available.", "ai_unavailable");
+    }
+    return { entity_id: entity, suggestions: this.pairAnswer(stock, text) };
   }
 
   _cmd_import({ items }, user) {
@@ -553,7 +639,8 @@ export class MockConnection extends EventTarget {
   }
 
   sendMessagePromise(message) {
-    const delay = message.type === `${PREFIX}analyze` ? this.server.analyzeDelay : this.latency;
+    const ai = AI_COMMANDS.some((command) => message.type === PREFIX + command);
+    const delay = ai ? this.server.analyzeDelay : this.latency;
     return this._deliver(() => this.server.handle(message, this.user), delay);
   }
 
