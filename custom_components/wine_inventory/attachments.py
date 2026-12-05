@@ -1,15 +1,33 @@
 """Hand label photos to an AI Task as attachments (B.7, spike S-1).
 
-Placeholder until spike S-1 settles the way; the interface is fixed in B.8.3.
+Way a of spike S-1, see `docs/spike-s1.md`. Each image gets a random,
+unguessable identifier under the integration's own media source
+(`media_source.py`), which knows it only inside the `async with` block.
+
+`ai_task` resolves a media source to a file path (`PlayMedia.path`) that the AI
+provider reads. That path points to an anonymous in-memory file (`memfd`)
+through `/proc/self/fd`, so the photo never touches the disk. Hosts without
+`memfd` (not Linux) get a private temporary file instead, deleted when the
+block ends.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import mimetypes
+import os
+import secrets
+import tempfile
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
+from pathlib import Path
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util.hass_dict import HassKey
+
+from .const import DOMAIN
+
+_PROC_FD = Path("/proc/self/fd")
 
 
 @dataclass(frozen=True)
@@ -18,6 +36,63 @@ class Image:
 
     mime_type: str
     data: bytes
+
+
+@dataclass(frozen=True)
+class ServedImage:
+    """An image the media source serves while its block runs."""
+
+    mime_type: str
+    path: Path
+
+
+# Identifier -> image; filled only while an `image_attachments` block runs.
+DATA_SERVED_IMAGES: HassKey[dict[str, ServedImage]] = HassKey(f"{DOMAIN}_images")
+
+
+def _memfd_supported() -> bool:
+    """Return whether in-memory files can be read back through a path."""
+    return hasattr(os, "memfd_create") and _PROC_FD.is_dir()
+
+
+def _write_all(fd: int, data: bytes) -> None:
+    """Write all bytes, also when the system writes only a part at a time."""
+    view = memoryview(data)
+    while view:
+        view = view[os.write(fd, view) :]
+
+
+def _in_memory_file(data: bytes) -> tuple[Path, Callable[[], None]]:
+    """Put the image into an anonymous in-memory file and return its path."""
+    fd = os.memfd_create(f"{DOMAIN}_image", os.MFD_CLOEXEC)
+    try:
+        _write_all(fd, data)
+    except BaseException:
+        os.close(fd)
+        raise
+    return _PROC_FD / str(fd), lambda: os.close(fd)
+
+
+def _temporary_file(data: bytes, mime_type: str) -> tuple[Path, Callable[[], None]]:
+    """Put the image into a private temporary file and return its path."""
+    suffix = mimetypes.guess_extension(mime_type, strict=False) or ""
+    fd, name = tempfile.mkstemp(prefix=f"{DOMAIN}_", suffix=suffix)
+    path = Path(name)
+    try:
+        _write_all(fd, data)
+    except BaseException:
+        os.close(fd)
+        path.unlink(missing_ok=True)
+        raise
+    os.close(fd)
+    return path, lambda: path.unlink(missing_ok=True)
+
+
+def _hold(image: Image) -> tuple[Path, Callable[[], None]]:
+    """Make the image readable through a path; return it and how to discard it."""
+    if _memfd_supported():
+        return _in_memory_file(image.data)
+    return _temporary_file(image.data, image.mime_type)
 
 
 @asynccontextmanager
@@ -30,5 +105,29 @@ async def image_attachments(
     are reachable only inside the `async with` block and discarded afterwards,
     also on errors.
     """
-    raise NotImplementedError("Spike S-1 has not settled the way yet.")
-    yield []  # pragma: no cover
+    served = hass.data.setdefault(DATA_SERVED_IMAGES, {})
+    identifiers: list[str] = []
+    discards: list[Callable[[], None]] = []
+    try:
+        attachments: list[dict[str, str]] = []
+        for image in images:
+            # Small, in-memory work (or one short write on hosts without memfd);
+            # done here so that a cancellation cannot leave a file behind.
+            path, discard = _hold(image)
+            discards.append(discard)
+            identifier = secrets.token_urlsafe(32)
+            served[identifier] = ServedImage(image.mime_type, path)
+            identifiers.append(identifier)
+            attachments.append(
+                {
+                    "media_content_id": f"media-source://{DOMAIN}/{identifier}",
+                    "media_content_type": image.mime_type,
+                }
+            )
+        yield attachments
+    finally:
+        for identifier in identifiers:
+            served.pop(identifier, None)
+        for discard in discards:
+            with suppress(OSError):
+                discard()
