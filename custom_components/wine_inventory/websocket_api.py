@@ -1,4 +1,4 @@
-"""WebSocket API, the contract between server and panel (B.8, B.8.1, B.8.3).
+"""WebSocket API, the contract between server and panel (B.8, B.8.1, B.8.3, B.8.4).
 
 The schemas only name the keys. Values are checked by the domain logic, so
 that every bad value is answered with ``invalid_input`` and an English
@@ -19,7 +19,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from . import ai
+from . import advice, ai
 from .const import DOMAIN, SIGNAL_CHANGED
 from .inventory import InventoryError
 
@@ -245,6 +245,32 @@ async def ws_import(
     return await inventory.async_import(msg.get("items"), user_id=user.id)
 
 
+@_command("enrich", "wine", "ai_entity", write=True)
+async def ws_enrich(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Suggest supplementary data for one wine; nothing is stored."""
+    return await advice.async_enrich(
+        inventory,
+        wine=msg.get("wine"),
+        ai_entity=msg.get("ai_entity"),
+        user_id=user.id,
+    )
+
+
+@_command("pair", "dish", "ai_entity", write=True)
+async def ws_pair(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Suggest wines in stock for a dish; nothing is stored."""
+    return await advice.async_pair(
+        inventory,
+        dish=msg.get("dish"),
+        ai_entity=msg.get("ai_entity"),
+        user_id=user.id,
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
 @callback
 def ws_subscribe(
@@ -273,7 +299,7 @@ def ws_subscribe(
 
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
-    """Register all commands of stages 1 and 2."""
+    """Register all commands of stages 1 to 3."""
     for command in (
         ws_list,
         ws_subscribe,
@@ -288,5 +314,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_settings,
         ws_analyze,
         ws_import,
+        ws_enrich,
+        ws_pair,
     ):
         websocket_api.async_register_command(hass, command)
