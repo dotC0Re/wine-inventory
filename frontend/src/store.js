@@ -349,6 +349,19 @@ export class InventoryStore {
     return this._send("analyze", payload);
   }
 
+  /**
+   * Asks the AI for supplementary data of one wine (B.8.4). Changes nothing;
+   * the editor offers the suggestions for its form.
+   */
+  async enrich(payload) {
+    return this._send("enrich", payload);
+  }
+
+  /** Asks the AI which wines in stock go with a dish (B.8.4). Changes nothing. */
+  async pair(payload) {
+    return this._send("pair", payload);
+  }
+
   /** Imports the confirmed items in one change; offers undo like a booking. */
   async importItems(items, bottles) {
     const result = await this._change("import", { items });

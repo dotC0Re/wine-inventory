@@ -10,7 +10,9 @@ import "./components/data-dialog.js";
 import "./components/dialog.js";
 import "./components/editor-dialog.js";
 import "./components/import-dialog.js";
+import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
+import { canPair } from "./assist.js";
 import { captureModes } from "./capture.js";
 import { define } from "./define.js";
 import { errorText } from "./errors.js";
@@ -31,6 +33,9 @@ const TEXT_PATH =
   "M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 9v2h10v-2zm0 4v2h10v-2zm0-8v2h6V7z";
 const CAMERA_PATH =
   "M4 6h3.2l1.8-2h6l1.8 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm8 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z";
+// A wine glass.
+const GLASS_PATH =
+  "M6 2h12v6a6 6 0 0 1-5 5.92V20h4v2H7v-2h4v-6.08A6 6 0 0 1 6 8zm2 2v3h8V4z";
 const MORE_PATH =
   "M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z";
 
@@ -285,6 +290,25 @@ class WineInventoryPanel extends LitElement {
     `;
   }
 
+  /**
+   * "What goes with …?" (B.8.4) sits in the main view below the summary, not in
+   * the app bar, which on a phone has no room for a fourth action with a label.
+   */
+  _renderPairButton() {
+    const t = this._t;
+    if (!canPair(this._store.settings, this._store.data.wines)) return nothing;
+    return html`<div class="ai-actions">
+      <button
+        type="button"
+        class="btn pair"
+        ?disabled=${!this._store.writable}
+        @click=${() => this._openDialog("pair")}
+      >
+        ${icon(GLASS_PATH)}<span>${t("pair_button")}</span>
+      </button>
+    </div>`;
+  }
+
   _renderControls() {
     const t = this._t;
     return html`
@@ -508,6 +532,8 @@ class WineInventoryPanel extends LitElement {
         .writable=${writable}
         .connected=${connected}
         .wineId=${wineId}
+        .settings=${store.settings}
+        .hass=${this._hass}
       ></wine-inventory-editor-dialog>`,
       quantity: () => html`<wine-inventory-quantity-dialog
         .store=${store}
@@ -517,6 +543,15 @@ class WineInventoryPanel extends LitElement {
         .connected=${connected}
         .wineId=${wineId}
       ></wine-inventory-quantity-dialog>`,
+      pair: () => html`<wine-inventory-pair-dialog
+        .store=${store}
+        .t=${t}
+        .data=${data}
+        .writable=${writable}
+        .connected=${connected}
+        .settings=${store.settings}
+        .hass=${this._hass}
+      ></wine-inventory-pair-dialog>`,
       text: () => this._renderCapture("text"),
       photo: () => this._renderCapture("photo"),
       import: () => html`<wine-inventory-import-dialog
@@ -566,7 +601,8 @@ class WineInventoryPanel extends LitElement {
       <main>
         ${this._renderBanners()}
         ${this._store.data
-          ? html`${this._renderSummary()} ${this._renderControls()} ${this._renderList()}`
+          ? html`${this._renderSummary()} ${this._renderPairButton()} ${this._renderControls()}
+            ${this._renderList()}`
           : this._renderNoData()}
       </main>
       ${this._renderMessage()} ${this._renderDialog()}
