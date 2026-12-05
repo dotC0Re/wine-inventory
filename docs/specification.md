@@ -658,6 +658,16 @@ LICENSE              MIT
 | T-39 Invalid AI answer (wrong types, invented fields) | discarded or marked |
 | T-40 Trial with 10 real purchase texts and 10 labels | hit rate and time saved documented; release by the client |
 
+#### B.10.2 Evidence for stage 2 (as of 2026-12-05)
+
+| Tests | Evidence |
+|:--|:--|
+| T-31 to T-35, T-37 to T-39 | automated (pytest, fake `ai_task.generate_data`); panel logic in the frontend tests |
+| T-31, T-33, T-35, T-38 | development instance with HA 2026.11.3 and Ollama `gemma4:26b-a4b-it-qat` (`think: false`): a synthetic order text with three wines, a per-liter note, shipping and an injected instruction gave three correct suggestions with the quantities from the text, the known wine as an addition; import 11 → 22 bottles, undo back to 11 with the new wines removed |
+| T-36 | development instance: synthetic label (1 photo, 60 KiB) read completely in 2.2 s with the model loaded; a picture without a label gave `not_a_label` in 0.7 s; no image files left in `/tmp` or the media folders |
+| T-37 | development instance: fallback through HA's OpenAI integration pointed at Ollama answered in 38 s; the panel asks before using it |
+| T-24, T-36 with real labels, T-40 | open: phone camera in the Companion app, real labels and purchase texts, a real cloud provider; checklist in `docs/testing-stage-2.md` |
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.

@@ -1,13 +1,14 @@
 # Wine Inventory for Home Assistant
 
 A small, local wine inventory for a household: what is in stock, how many
-bottles, and when they should be drunk. Stage 1 is entry by hand; AI-assisted
-entry from a pasted order confirmation or a label photo through Home Assistant's
-AI Task follows in stage 2.
+bottles, and when they should be drunk. Wines are entered by hand, or with
+AI help from a pasted order confirmation or a label photo through Home
+Assistant's AI Task.
 
-> **Status:** 0.1.3, stage 1 of the specification
-> ([docs/specification.md](docs/specification.md)). Young software;
-> keep an export of your data.
+> **Status:** 0.1.3 is the current release (stage 1). Stage 2, AI capture, is
+> on `main` and in testing ([docs/testing-stage-2.md](docs/testing-stage-2.md)).
+> Specification: [docs/specification.md](docs/specification.md). Young
+> software; keep an export of your data.
 
 ## Features (stage 1)
 
@@ -30,6 +31,34 @@ AI Task follows in stage 2.
   and the actions `wine_inventory.adjust` and `wine_inventory.list` for
   automations, scripts and notifications.
 - A blueprint for a monthly drinking reminder on your phone.
+
+## AI capture (stage 2)
+
+*From text* and *Photo* appear in the panel once an AI Task entity is chosen in
+the integration's options.
+
+- **From text:** paste an order confirmation, invoice or web page (copied text,
+  no PDF). Nothing is sent before you press *Analyze*.
+- **Photo:** front label, optionally the back label. The photos are scaled down
+  in the browser and used for this one request only.
+- **Preview:** every suggestion is editable. Fields the AI could not read are
+  marked, known wines are offered as an addition, and nothing is stored before
+  *Import*. The import is one change that you can undo.
+
+### Setup
+
+1. Set up an AI Task entity in Home Assistant, for example with the **Ollama**
+   integration and a vision model such as `gemma4:26b-a4b-it-qat`. In the AI
+   Task settings of the Ollama entry, switch *think* off: with thinking on, a
+   label takes 30–70 s instead of a few seconds and is read worse.
+2. Settings → Devices & services → *Wine Inventory* → configure: choose the
+   *AI Task entity* and, optionally, a *fallback* entity (typically a cloud
+   service) for when the computer running Ollama is off.
+3. The fallback is never used on its own: after a failed request the panel
+   asks first and names the entity.
+
+The integration talks to no AI provider itself, needs no API key and has no
+extra dependencies.
 
 ## Installation
 
@@ -56,7 +85,17 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Nothing is sent to external services in stage 1.
+Without AI capture, nothing leaves Home Assistant. With AI capture, the
+pasted text or the photos go to the chosen AI Task entity, and only after you
+press *Analyze*. With a cloud entity they leave your network; remove address
+and customer number from the text first. The integration stores and logs
+neither texts nor photos. Photos are held in memory during the request and
+never written to disk. Two things are outside the integration:
+
+- With debug logging for `homeassistant.components.websocket_api` switched on,
+  Home Assistant itself logs every incoming message, pasted texts included.
+- The `ai_task` integration keeps the request in its in-memory chat log for a
+  short time.
 
 ## Action `wine_inventory.adjust`
 
