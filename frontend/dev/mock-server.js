@@ -40,8 +40,8 @@ const SCHEMAS = {
   restore: [["revision", "json", "confirmed"], []],
   settings: [[], []],
   analyze: [["ai_entity"], ["text", "images"]],
-  enrich: [["wine", "ai_entity"], []],
-  pair: [["dish", "ai_entity"], []],
+  enrich: [["wine", "ai_entity"], ["language"]],
+  pair: [["dish", "ai_entity"], ["language"]],
   import: [["items"], []],
 };
 const WRITES = [
