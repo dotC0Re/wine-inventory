@@ -293,6 +293,29 @@ needs no API keys and no AI library.
 Way a is to be demonstrated with Ollama (`gemma4:26b-a4b-it-qat`) and a cloud provider,
 including runtime and recognition quality on 10 labels.
 
+**Result of spike S-1 (2026-12-05, details in `docs/spike-s1.md`):** way a works on HA
+2026.10 and 2026.11. The integration has its own media source; each photo gets a random
+identifier that resolves only during the one call and points to an in-memory file
+(`memfd`, a private temporary file on hosts without it). Nothing is written to disk, and
+the media browser shows only an empty "Wine Inventory" folder. HA 2026.11 would copy a
+media source that returns bytes into a temporary file kept for at least 5 minutes; the
+media source therefore deliberately serves a path only. Measured with synthetic labels and
+`gemma4:26b-a4b-it-qat` already loaded:
+
+- Native Ollama AI Task with `think: false`: about 8 s for one photo, 16 s for front and
+  back. With thinking on (the default) 33–74 s and worse recognition; loading the model adds
+  15–35 s, so thinking plus loading can exceed the 60 s timeout. The user documentation
+  therefore recommends `think: false`.
+- Every field of the structure must be required, and numbers are asked for as text and
+  parsed by the server: optional fields made the model leave out name and producer,
+  numeric fields made it invent values.
+- HA's OpenAI integration pointed at Ollama's OpenAI-compatible API (environment variable
+  `OPENAI_BASE_URL`, development instance only): works with a dummy key, 21–43 s per call
+  because the model always thinks on this path. It serves as the fallback entity for T-37
+  in the development instance; it does not replace a test with a real cloud provider.
+
+Still open: a real cloud provider and the recognition quality on 10 real labels (T-40).
+
 **Reference HomeCave** (`Maartenwiese/HomeCave`, MIT, reviewed on 2026-12-01 in v0.9.8):
 an integration for wine lovers with SQLite, direct calls to Gemini or Claude
 with its own API key, stored photos, storage locations, tasting log and
