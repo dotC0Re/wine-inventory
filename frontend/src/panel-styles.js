@@ -166,7 +166,7 @@ export const panelStyles = css`
     font-size: 1.125rem;
   }
 
-  .tile .unvalued {
+  .tile .sub {
     font-size: 0.8125rem;
     color: var(--wi-text-2);
   }

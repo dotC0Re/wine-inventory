@@ -21,7 +21,7 @@ import { formatEurosRounded, localeFor } from "./format.js";
 import { languageFor, translator } from "./i18n.js";
 import { filterWines, sortWines } from "./logic.js";
 import { ICONS, bottle, icon, lookStyles, statusLabel } from "./look.js";
-import { DEFAULT_SORT, SCOPES, scopeCounts, sheetChanged } from "./main-view.js";
+import { DEFAULT_SORT, SCOPES, priorityWineCount, scopeCounts, sheetChanged } from "./main-view.js";
 import { panelStyles } from "./panel-styles.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
@@ -361,6 +361,7 @@ class WineInventoryPanel extends LitElement {
       value = t("value_approx", { amount: formatEurosRounded(summary.value_cents, t.lang) });
     }
     const priority = summary.priority_bottles;
+    const priorityWines = priority > 0 ? priorityWineCount(this._store.data.wines) : 0;
     return html`
       <div class="summary">
         <div class="tile bottles">
@@ -377,13 +378,18 @@ class WineInventoryPanel extends LitElement {
         >
           <span class="term">${t("summary_priority")}</span>
           <span class="number">${priority}</span>
+          ${
+            priority > 0
+              ? html`<span class="sub">${t.count("summary_priority_wines", priorityWines)}</span>`
+              : nothing
+          }
         </button>
         <div class="tile value">
           <span class="term">${t("summary_value")}</span>
           <span class="number">${value}</span>
           ${
             summary.unvalued_bottles > 0
-              ? html`<span class="unvalued"
+              ? html`<span class="sub"
                   >${t("value_unvalued", { count: summary.unvalued_bottles })}</span
                 >`
               : nothing

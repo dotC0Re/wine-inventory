@@ -16,6 +16,14 @@ export function scopeCounts(wines, { query = "", wineType = "" } = {}) {
   );
 }
 
+/**
+ * Number of wines behind the priority tile's bottles: the entries the
+ * priority chip shows without search and wine type (spec B.6).
+ */
+export function priorityWineCount(wines) {
+  return filterWines(wines, { scope: "priority" }).length;
+}
+
 /** Whether the filter sheet holds a choice other than the default. */
 export function sheetChanged({ wineType = "", sort = DEFAULT_SORT } = {}) {
   return wineType !== "" || sort !== DEFAULT_SORT;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "../src/i18n.js";
-import { scopeCounts, sheetChanged } from "../src/main-view.js";
+import { priorityWineCount, scopeCounts, sheetChanged } from "../src/main-view.js";
 import { describeStatus, statusText, windowText } from "../src/text.js";
 
 const wine = (overrides = {}) => ({
@@ -72,4 +72,13 @@ test("status word and window are separate and still add up to the old text", () 
   const open = wine({ status: "unknown", drink_from: null, drink_until: null });
   assert.equal(windowText(t, open), "");
   assert.equal(describeStatus(t, open, 2026), t("status_unknown"));
+});
+
+test("the priority tile counts the wines of the priority chip, empty ones left out", () => {
+  const withEmpty = [...wines, wine({ id: "6", name: "Gone", quantity: 0, status: "due_soon" })];
+  assert.equal(priorityWineCount(withEmpty), 2);
+  assert.equal(priorityWineCount(withEmpty), scopeCounts(withEmpty).priority);
+  const t = translator("de");
+  assert.equal(t.count("summary_priority_wines", 1), "in 1 Wein");
+  assert.equal(t.count("summary_priority_wines", 2), "in 2 Weinen");
 });

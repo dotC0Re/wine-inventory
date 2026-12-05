@@ -249,7 +249,10 @@ header colour, so the panel keeps following the HA theme. Shared building blocks
   text*, *Photo* and *What goes with …?* (entries only as available), the data menu. The
   title must not be cut off at 375 px.
 - **Summary:** three tiles (bottles, priority, value); the priority tile tinted with the
-  warning colour when > 0 and acting as the *Priority* filter.
+  warning colour when > 0 and acting as the *Priority* filter. Tiles count bottles, chips
+  count entries; so that both agree, the priority tile adds "in N wines" below its
+  bottles, N being the count of the *Priority* chip without search and wine type
+  (added on 2026-12-06).
 - **Search and filters:** the search field with a filter button; one horizontally
   scrollable row of scope chips with counts; wine type and sorting move into a filter
   sheet opened by the button (a dot on the button while a non-default choice is active).
@@ -839,7 +842,10 @@ wrong stock. This confirms R-07, undo and the interchangeable bookings (P-01).
 | V-06 | Front and back label in one request (B.7). | Tessvine | 2 |
 | V-08 | "What goes with …?": dish as text, the AI Task picks up to three wines from the active stock, preferring wines with `due_soon` and `past_window`. Only name, producer, vintage, type, region, grape and status are sent; for cloud entities B.7 applies. Suggestion only, no booking. | HomeCave, Tessvine, Wine Tracker | 3 |
 
-**Deferred:** counters in the filters and status icon (V-02), CSV export already in
+**Done with the visual design:** counters in the filters and status labels (V-02), in 0.4.0
+(B.6).
+
+**Deferred:** CSV export already in
 stage 1 and CSV import through the stage 2 preview (V-05), Assist examples (V-09, follows
 from V-03), "reserved" with a note (V-10), opened bottle (V-11).
 
