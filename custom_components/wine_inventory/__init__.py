@@ -57,6 +57,7 @@ from .const import (
     STATIC_URL,
 )
 from .inventory import (
+    ANY_LOCATION,
     ANY_VINTAGE,
     STATUSES,
     WINE_TYPES,
@@ -66,6 +67,7 @@ from .inventory import (
     UndoBook,
     UndoEntry,
     export_json,
+    normalize_text,
     parse_export,
 )
 from .storage import InventoryStorage, StorageUnreadableError
@@ -126,7 +128,7 @@ class WineInventory:
         return self._stock.summary(_local_year())
 
     def export(self) -> dict[str, str]:
-        """Return the stock in export format 1 and a file name for it."""
+        """Return the stock in export format 2 and a file name for it."""
         return {
             "json": export_json(self._stock),
             "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
@@ -225,11 +227,13 @@ class WineInventory:
         wine_id: Any = None,
         name: str | None = None,
         vintage: Any = ANY_VINTAGE,
+        location: Any = ANY_LOCATION,
         user_id: str | None = None,
     ) -> dict[str, Any]:
         """Add or remove bottles; no revision check (B.4).
 
-        The wine is given by ID or by name. A booking with a ``user_id`` can be
+        The wine is given by ID or by name, optionally narrowed by vintage and
+        storage place (B.8.5). A booking with a ``user_id`` can be
         undone by that user.
         """
 
@@ -237,7 +241,7 @@ class WineInventory:
             target = (
                 wine_id
                 if name is None
-                else self._stock.find_by_name(name, vintage=vintage)
+                else self._stock.find_by_name(name, vintage=vintage, location=location)
             )
             draft = self._stock.copy()
             previous, quantity = draft.adjust(target, delta, now=_now())
@@ -382,9 +386,10 @@ def _whole_number(value: Any) -> int:
     raise vol.Invalid("expected a whole number")
 
 
-def _vintage_needs_name(data: dict[str, Any]) -> dict[str, Any]:
-    if "vintage" in data and "name" not in data:
-        raise vol.Invalid("vintage can only be used together with name")
+def _narrowing_needs_name(data: dict[str, Any]) -> dict[str, Any]:
+    for key in ("vintage", "location"):
+        if key in data and "name" not in data:
+            raise vol.Invalid(f"{key} can only be used together with name")
     return data
 
 
@@ -395,11 +400,12 @@ ADJUST_SCHEMA: Final = vol.All(
             vol.Optional("wine_id"): cv.string,
             vol.Optional("name"): cv.string,
             vol.Optional("vintage"): vol.Any(None, _whole_number),
+            vol.Optional("location"): cv.string,
         }
     ),
     cv.has_at_least_one_key("wine_id", "name"),
     cv.has_at_most_one_key("wine_id", "name"),
-    _vintage_needs_name,
+    _narrowing_needs_name,
 )
 
 
@@ -424,6 +430,7 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
             wine_id=call.data.get("wine_id"),
             name=call.data.get("name"),
             vintage=call.data.get("vintage", ANY_VINTAGE),
+            location=call.data.get("location", ANY_LOCATION),
         )
     except InventoryError as err:
         error = (
@@ -445,6 +452,8 @@ LIST_SCHEMA: Final = vol.Schema(
         vol.Optional("status"): vol.All(cv.ensure_list, [vol.In(STATUSES)]),
         vol.Optional("wine_type"): vol.All(cv.ensure_list, [vol.In(WINE_TYPES)]),
         vol.Optional("in_stock", default=True): cv.boolean,
+        # Compared like a name (B.5.2); empty lists the wines without a place.
+        vol.Optional("location"): cv.string,
     }
 )
 
@@ -458,12 +467,14 @@ async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
     view = inventory.view()
     statuses = set(call.data.get("status") or STATUSES)
     types = set(call.data.get("wine_type") or WINE_TYPES)
+    place = normalize_text(call.data["location"]) if "location" in call.data else None
     wines = [
         wine
         for wine in view["wines"]
         if wine["status"] in statuses
         and wine["wine_type"] in types
         and (wine["quantity"] > 0 or not call.data["in_stock"])
+        and (place is None or normalize_text(wine["location"]) == place)
     ]
     return {
         "as_of_year": view["as_of_year"],

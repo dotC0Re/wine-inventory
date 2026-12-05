@@ -26,6 +26,11 @@ adjust:
           min: 1900
           max: 2200
           mode: box
+    location:
+      required: false
+      example: "Cellar"
+      selector:
+        text:
 list:
   fields:
     status:
@@ -63,3 +68,8 @@ list:
       default: true
       selector:
         boolean:
+    location:
+      required: false
+      example: "Cellar"
+      selector:
+        text:
