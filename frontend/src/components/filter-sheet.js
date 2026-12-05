@@ -1,17 +1,25 @@
-// Wine type and sort order of the main view (spec B.6, "Visual design"). A
-// choice applies at once; the sheet only reports it with `wi-filter`.
+// Wine type, storage place and sort order of the main view (spec B.6, "Visual
+// design", B.8.5). A choice applies at once; the sheet only reports it with
+// `wi-filter`.
 
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import { define } from "../define.js";
-import { WINE_TYPES } from "../logic.js";
+import { NO_LOCATION, WINE_TYPES } from "../logic.js";
 import { bottle, lookStyles } from "../look.js";
 import { DEFAULT_SORT, SORT_ORDERS, sheetChanged } from "../main-view.js";
 import { baseStyles, formStyles } from "../styles.js";
 import { DialogContent } from "./base.js";
 
+/** The filter state key each group of choices sets. */
+const KEYS = { type: "wineType", location: "location", sort: "sort" };
+
 class WineInventoryFilterSheet extends DialogContent {
   static properties = {
     wineType: { type: String },
+    /** A place, NO_LOCATION or "" for all places. */
+    location: { type: String },
+    /** The places in use; the place choice is hidden without any. */
+    locations: { attribute: false },
     sort: { type: String },
   };
 
@@ -63,12 +71,15 @@ class WineInventoryFilterSheet extends DialogContent {
   constructor() {
     super();
     this.wineType = "";
+    this.location = "";
+    this.locations = [];
     this.sort = DEFAULT_SORT;
   }
 
   _emit(change) {
-    const detail = { wineType: this.wineType, sort: this.sort, ...change };
+    const detail = { wineType: this.wineType, location: this.location, sort: this.sort, ...change };
     this.wineType = detail.wineType;
+    this.location = detail.location;
     this.sort = detail.sort;
     this.dispatchEvent(new CustomEvent("wi-filter", { detail, bubbles: true, composed: true }));
   }
@@ -81,10 +92,24 @@ class WineInventoryFilterSheet extends DialogContent {
         .value=${value}
         .checked=${checked}
         ?data-autofocus=${checked && name === "type"}
-        @change=${() => this._emit(name === "type" ? { wineType: value } : { sort: value })}
+        @change=${() => this._emit({ [KEYS[name]]: value })}
       />
       ${symbol}<span>${label}</span>
     </label>`;
+  }
+
+  _renderLocations() {
+    const t = this.t;
+    return html`<fieldset>
+      <legend>${t("field_location")}</legend>
+      <div class="options">
+        ${this._option("location", "", this.location === "", t("location_all"))}
+        ${this.locations.map((place) =>
+          this._option("location", place, this.location === place, place),
+        )}
+        ${this._option("location", NO_LOCATION, this.location === NO_LOCATION, t("location_none"))}
+      </div>
+    </fieldset>`;
   }
 
   render() {
@@ -113,6 +138,7 @@ class WineInventoryFilterSheet extends DialogContent {
             )}
           </div>
         </fieldset>
+        ${this.locations.length ? this._renderLocations() : nothing}
         <fieldset>
           <legend>${t("sort")}</legend>
           <div class="options">
@@ -125,8 +151,12 @@ class WineInventoryFilterSheet extends DialogContent {
           <button
             type="button"
             class="btn start reset"
-            ?disabled=${!sheetChanged({ wineType: this.wineType, sort: this.sort })}
-            @click=${() => this._emit({ wineType: "", sort: DEFAULT_SORT })}
+            ?disabled=${!sheetChanged({
+              wineType: this.wineType,
+              location: this.location,
+              sort: this.sort,
+            })}
+            @click=${() => this._emit({ wineType: "", location: "", sort: DEFAULT_SORT })}
           >
             ${t("filter_reset")}
           </button>

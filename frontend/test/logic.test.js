@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  NO_LOCATION,
+  atLocation,
   changedFields,
   emptyForm,
   filterWines,
@@ -14,6 +16,7 @@ import {
   rebaseForm,
   sortWines,
   updateForm,
+  usedLocations,
 } from "../src/logic.js";
 
 const wine = (overrides = {}) => ({
@@ -32,6 +35,7 @@ const wine = (overrides = {}) => ({
   region: null,
   grape: null,
   note: null,
+  location: null,
   status: "ready",
   ...overrides,
 });
@@ -229,4 +233,76 @@ test("newVintageForm keeps an uncommon size and saves once a vintage is entered"
   assert.equal(fields.drink_from, null);
   assert.equal(fields.maturity_source, "unknown");
   assert.equal(quantity, 1);
+});
+
+test("search also matches the storage place", () => {
+  const fridge = wine({ location: "Kühlschrank" });
+  assert.ok(matchesSearch(fridge, "kuhlschrank"));
+  assert.ok(matchesSearch(fridge, "exemple kühl"));
+  assert.ok(!matchesSearch(wine(), "kühlschrank"));
+});
+
+test("places compare like names; without place matches empty ones", () => {
+  const cellar = wine({ location: "Keller  Nord" });
+  assert.ok(atLocation(cellar, " keller nord"));
+  assert.ok(!atLocation(cellar, "Keller"));
+  assert.ok(!atLocation(cellar, NO_LOCATION));
+  assert.ok(atLocation(wine(), NO_LOCATION));
+  assert.ok(!atLocation(wine(), "Keller"));
+});
+
+test("the place filter narrows the list in every scope", () => {
+  const wines = [
+    wine({ id: "1", location: "Keller" }),
+    wine({ id: "2", location: "keller" }),
+    wine({ id: "3", location: "Kühlschrank" }),
+    wine({ id: "4" }),
+    wine({ id: "5", location: "Keller", quantity: 0 }),
+  ];
+  const ids = (options) => filterWines(wines, options).map((entry) => entry.id);
+  assert.deepEqual(ids({ location: "KELLER" }), ["1", "2"]);
+  assert.deepEqual(ids({ location: "Keller", scope: "catalog" }), ["1", "2", "5"]);
+  assert.deepEqual(ids({ location: NO_LOCATION }), ["4"]);
+  assert.deepEqual(ids({ location: "" }), ["1", "2", "3", "4"]);
+  assert.deepEqual(ids({ location: "Keller", query: "kühl" }), []);
+});
+
+test("place suggestions come from all variants, by frequency, then alphabetically", () => {
+  const wines = [
+    wine({ location: "Regal" }),
+    wine({ location: "Keller", quantity: 0 }),
+    wine({ location: "keller" }),
+    wine({ location: " Keller " }),
+    wine({ location: "Kühlschrank" }),
+    wine({ location: "Regal" }),
+    wine({ location: "Abstellraum" }),
+    wine({}),
+    wine({ location: "" }),
+  ];
+  assert.deepEqual(usedLocations(wines), ["Keller", "Regal", "Abstellraum", "Kühlschrank"]);
+  assert.deepEqual(usedLocations([wine()]), []);
+});
+
+test("the place is trimmed, empty becomes null, at most 60 characters", () => {
+  const form = { ...emptyForm(), name: "X" };
+  assert.equal(parseForm({ ...form, location: "  Keller " }).fields.location, "Keller");
+  assert.equal(parseForm({ ...form, location: "   " }).fields.location, null);
+  assert.equal(parseForm(form).fields.location, null);
+  const long = parseForm({ ...form, location: "x".repeat(61) });
+  assert.equal(long.errors.location, "error_location_too_long");
+  assert.equal(parseForm({ ...form, location: "ü".repeat(60) }).errors.location, undefined);
+  assert.equal(parseForm({ ...form, location: "a	b" }).errors.location, "error_control_chars");
+});
+
+test("the place goes through the form and only a changed one is saved", () => {
+  const stored = wine({ location: "Keller" });
+  const form = formFromWine(stored, "en");
+  assert.equal(form.location, "Keller");
+  assert.deepEqual(changedFields(stored, parseForm(form, { baseWine: stored }).fields), {});
+  const moved = parseForm({ ...form, location: "" }, { baseWine: stored }).fields;
+  assert.deepEqual(changedFields(stored, moved), { location: null });
+  assert.equal(newVintageForm(stored, "en").location, "Keller");
+  const theirs = formFromWine(wine({ location: "Regal" }), "en");
+  assert.equal(rebaseForm(form, form, theirs).location, "Regal");
+  assert.equal(rebaseForm(form, { ...form, location: "Mine" }, theirs).location, "Mine");
 });

@@ -7,7 +7,7 @@ import { WINE_TYPES, identityKey, normalizeIdentity } from "../src/logic.js";
 import { sampleSuggestions } from "./sample-wines.js";
 
 const PREFIX = "wine_inventory/";
-const OPTIONAL_TEXT = { producer: 160, region: 160, grape: 160, note: 500 };
+const OPTIONAL_TEXT = { producer: 160, region: 160, grape: 160, note: 500, location: 60 };
 const WINE_FIELDS = [
   "name",
   "producer",
@@ -23,6 +23,7 @@ const WINE_FIELDS = [
   "region",
   "grape",
   "note",
+  "location",
 ];
 const SOURCES = ["unknown", "manual", "source_text", "ai_estimate"];
 
@@ -131,6 +132,7 @@ function withDefaults(wine) {
     region: null,
     grape: null,
     note: null,
+    location: null,
     ...wine,
   });
 }
@@ -209,6 +211,7 @@ export class MockServer {
       region: null,
       grape: null,
       note: null,
+      location: null,
       added_at: now,
       updated_at: now,
       ...wine,
@@ -560,7 +563,7 @@ export class MockServer {
 
   _cmd_export() {
     return {
-      json: JSON.stringify({ format_version: 1, wines: this.wines }, null, 2),
+      json: JSON.stringify({ format_version: 2, wines: this.wines }, null, 2),
       filename: `wine-inventory-${new Date().toISOString().slice(0, 10)}.json`,
     };
   }
@@ -574,8 +577,12 @@ export class MockServer {
     } catch {
       fail("invalid_input", "Backup: not valid JSON.", "backup_not_json");
     }
-    if (document?.format_version !== 1 || !Array.isArray(document.wines)) {
+    if (![1, 2].includes(document?.format_version) || !Array.isArray(document.wines)) {
       fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
+    }
+    // Format 1 has no storage place (B.8.5).
+    if (document.format_version === 1) {
+      for (const wine of document.wines) wine.location ??= null;
     }
     const ids = new Set();
     for (const wine of document.wines) {

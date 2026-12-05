@@ -25,7 +25,7 @@ import {
   rebaseForm,
 } from "../logic.js";
 import { wineLabel } from "../store.js";
-import { describeWine } from "../text.js";
+import { describeVariant, describeWine } from "../text.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryEditorDialog extends WineFormContent {
@@ -352,7 +352,7 @@ class WineInventoryEditorDialog extends WineFormContent {
                 ${matches.map(
                   (wine) => html`<li>
                     ${this.renderWineLine(wine, {
-                      meta: `${describeWine(t, wine)} · ${t("similar_stock", {
+                      meta: `${describeVariant(t, wine)} · ${t("similar_stock", {
                         count: wine.quantity,
                       })}`,
                     })}

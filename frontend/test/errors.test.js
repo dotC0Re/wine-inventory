@@ -180,7 +180,7 @@ test("every field and object name of the server is known in both languages", () 
   const fields = [
     ...["name", "producer", "vintage", "vintage_kind", "wine_type", "bottle_size_ml"],
     ...["quantity", "value_cents", "drink_from", "drink_until", "maturity_source"],
-    ...["region", "grape", "note", "added_at", "updated_at", "revision", "wine_id"],
+    ...["region", "grape", "note", "location", "added_at", "updated_at", "revision", "wine_id"],
     ...["confirm_duplicate", "confirmed"],
   ];
   for (const lang of ["en", "de"]) {

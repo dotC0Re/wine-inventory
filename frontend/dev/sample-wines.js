@@ -13,6 +13,7 @@ export function sampleWines(year) {
       drink_until: year + 4,
       region: "Musterland",
       grape: "Riesling",
+      location: "Fridge",
     },
     {
       name: "Château Exemple",
@@ -24,6 +25,7 @@ export function sampleWines(year) {
       drink_from: year - 4,
       drink_until: year + 1,
       maturity_source: "source_text",
+      location: "Cellar",
     },
     {
       name: "Rosso Inventato",

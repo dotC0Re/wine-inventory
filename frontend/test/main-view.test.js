@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "../src/i18n.js";
-import { priorityWineCount, scopeCounts, sheetChanged } from "../src/main-view.js";
-import { describeStatus, statusText, windowText } from "../src/text.js";
+import { NO_LOCATION, usedLocations } from "../src/logic.js";
+import { activeLocation, priorityWineCount, scopeCounts, sheetChanged } from "../src/main-view.js";
+import { describeStatus, describeVariant, statusText, windowText } from "../src/text.js";
 
 const wine = (overrides = {}) => ({
   id: "1",
@@ -81,4 +82,59 @@ test("the priority tile counts the wines of the priority chip, empty ones left o
   const t = translator("de");
   assert.equal(t.count("summary_priority_wines", 1), "in 1 Wein");
   assert.equal(t.count("summary_priority_wines", 2), "in 2 Weinen");
+});
+
+test("scope counts follow the storage place", () => {
+  const placed = [
+    wine({ id: "1", location: "Keller" }),
+    wine({ id: "2", location: "Keller", status: "due_soon" }),
+    wine({ id: "3", location: "Kühlschrank", quantity: 0 }),
+    wine({ id: "4", location: null }),
+  ];
+  assert.deepEqual(scopeCounts(placed, { location: "keller" }), {
+    all: 2,
+    priority: 1,
+    ready: 1,
+    catalog: 2,
+  });
+  assert.deepEqual(scopeCounts(placed, { location: "Kühlschrank" }), {
+    all: 0,
+    priority: 0,
+    ready: 0,
+    catalog: 1,
+  });
+  assert.deepEqual(scopeCounts(placed, { location: NO_LOCATION }), {
+    all: 1,
+    priority: 0,
+    ready: 1,
+    catalog: 1,
+  });
+});
+
+test("a place filter counts as a change of the sheet", () => {
+  assert.equal(sheetChanged({ location: "" }), false);
+  assert.equal(sheetChanged({ location: "Keller" }), true);
+  assert.equal(sheetChanged({ location: NO_LOCATION }), true);
+});
+
+test("a chosen place that no longer exists falls back to all", () => {
+  const places = usedLocations([wine({ id: "1", location: "Keller", quantity: 0 }), wine()]);
+  // The choice keeps the spelling the sheet shows, so its option stays checked.
+  assert.equal(activeLocation(places, "KELLER"), "Keller");
+  assert.equal(activeLocation(places, "Regal"), "");
+  assert.equal(activeLocation(places, NO_LOCATION), NO_LOCATION);
+  assert.equal(activeLocation(places, ""), "");
+  // Without any place the choice is hidden, so no place filter may remain.
+  assert.equal(activeLocation(usedLocations([wine()]), NO_LOCATION), "");
+  assert.equal(activeLocation([], "Keller"), "");
+});
+
+test("the row's secondary line ends with the storage place", () => {
+  const t = translator("de");
+  assert.equal(describeVariant(t, wine({ location: "Keller" })), "2019 · Domaine Fictif · Keller");
+  assert.equal(describeVariant(t, wine({ location: null })), "2019 · Domaine Fictif");
+  assert.equal(
+    describeVariant(t, wine({ vintage: null, producer: null, location: "Keller" })),
+    `${t("no_vintage")} · Keller`,
+  );
 });

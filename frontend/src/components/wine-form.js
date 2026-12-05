@@ -2,8 +2,8 @@
 
 import { html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-import { formatSize } from "../format.js";
-import { COMMON_SIZES_ML, CUSTOM_SIZE, WINE_TYPES, updateForm } from "../logic.js";
+import { formatSize, localeFor } from "../format.js";
+import { COMMON_SIZES_ML, CUSTOM_SIZE, WINE_TYPES, updateForm, usedLocations } from "../logic.js";
 import { DialogContent } from "./base.js";
 
 /** Fields inside the collapsed part; an error there has to open it. */
@@ -15,6 +15,7 @@ const DETAIL_FIELDS = [
   "drinkUntil",
   "region",
   "grape",
+  "location",
   "note",
 ];
 
@@ -64,7 +65,7 @@ export class WineFormContent extends DialogContent {
       : nothing;
   }
 
-  renderInput(field, label, { inputmode = "text", autofocus = false, hint = "" } = {}) {
+  renderInput(field, label, { inputmode = "text", autofocus = false, hint = "", list = "" } = {}) {
     const invalid = Boolean(this._errors[field]);
     return html`
       <div class="field">
@@ -75,6 +76,7 @@ export class WineFormContent extends DialogContent {
           type="text"
           inputmode=${inputmode}
           autocomplete="off"
+          list=${list || nothing}
           ?data-autofocus=${autofocus}
           aria-invalid=${invalid ? "true" : "false"}
           aria-describedby=${invalid ? `${field}-error` : nothing}
@@ -125,6 +127,21 @@ export class WineFormContent extends DialogContent {
     `;
   }
 
+  /** Storage place with the places already in use as suggestions (B.8.5). */
+  renderLocation() {
+    const places = usedLocations(this.data?.wines ?? [], localeFor(this.t.lang));
+    return html`
+      ${this.renderInput("location", this.t("field_location"), {
+        list: places.length ? "location-options" : "",
+      })}
+      ${places.length
+        ? html`<datalist id="location-options">
+            ${places.map((place) => html`<option value=${place}></option>`)}
+          </datalist>`
+        : nothing}
+    `;
+  }
+
   renderVintageKind() {
     const t = this.t;
     return this.renderSelect("vintageKind", t("field_vintage_kind"), [
@@ -172,6 +189,7 @@ export class WineFormContent extends DialogContent {
             ${this.renderInput("region", t("field_region"))}
             ${this.renderInput("grape", t("field_grape"))}
           </div>
+          ${this.renderLocation()}
         `,
       )}
       ${this.renderSection(

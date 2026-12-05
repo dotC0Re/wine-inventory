@@ -14,6 +14,11 @@ export function describeWine(t, wine) {
     .join(" · ");
 }
 
+/** As describeWine, plus the storage place (spec B.8.5): rows and duplicate matches. */
+export function describeVariant(t, wine) {
+  return [describeWine(t, wine), wine.location].filter(Boolean).join(" · ");
+}
+
 /** The status as a word; "ready next year" when the window opens next year. */
 export function statusText(t, wine, asOfYear) {
   return wine.status === "too_early" && wine.drink_from === asOfYear + 1

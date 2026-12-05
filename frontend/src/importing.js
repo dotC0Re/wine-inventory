@@ -23,6 +23,7 @@ export function completeWine(wine) {
     region: null,
     grape: null,
     note: null,
+    location: null,
     ...wine,
   };
 }
