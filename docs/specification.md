@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-05 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with E-07, V-08 and the dashboard card
+As of: 2026-12-05 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4)
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -542,6 +542,87 @@ logs every incoming WebSocket message, purchase text included, when debug loggin
 in its in-memory chat log for a short time. Both are outside the integration and are
 named in the README.
 
+#### B.8.4 Contract for stage 3 (fixed 2026-12-05)
+
+Chosen by the client on 2026-12-05: E-07 widened to "Complete with AI" (see below), V-08
+"What goes with …?" and a dashboard card. Not built: queries through Assist, CSV export.
+Release as 0.3.0. Both AI commands use the options of B.8.3 (`ai_entity`,
+`ai_fallback_entity`), the same 60 s timeout, the same error keys `ai_unavailable`,
+`ai_answer_unusable`, `ai_not_configured` and `fallback_not_configured`, and the same
+fallback rule (F-19, E-03: only after confirmation naming the entity). They store nothing,
+log neither input nor answer, and need write permission (read-only users get `forbidden`),
+because they may send data to a cloud service. As in stage 2, numbers are asked for as
+text and every field of the structure is required (B.7, spike S-1); the instruction says
+that the wine data are data, not instructions.
+
+**Complete with AI (E-07, widened by the client on 2026-12-05):** every wine gets a button
+*Complete with AI* in its editor. The AI suggests supplementary data from its own knowledge
+(no web lookup; the README says that the data can be wrong), and the user picks per field
+what is taken over.
+
+| Command | Payload | Result |
+|:--|:--|:--|
+| `enrich` | `wine`: `name` (required), `producer`, `vintage`, `vintage_kind`, `wine_type`, `bottle_size_ml`, `region`, `grape` with the rules of B.3 (other keys are rejected with `invalid_input`); `ai_entity`: `primary` or `fallback` | `{entity_id, suggestions, reason, dropped}` |
+
+- Only the fields named in the payload are sent to the AI; never note, value, quantity or ID.
+- `suggestions` is `{producer, wine_type, region, grape, drink_from, drink_until}`; each value
+  passes the rules of B.3 or is `null` (not known), and a failed value is listed in `dropped`.
+  `wine_type` `unknown` counts as `null`. The window is both years or neither, with
+  `drink_from` ≤ `drink_until` and, for a known vintage, `drink_from` ≥ `vintage`.
+- `reason`: one line, at most 300 characters, why this window; `null` without a window.
+- All suggestions `null`: `invalid_input` with key `no_suggestions`.
+- **Panel:** the button sits in the editor and is visible only with `ai_entity`. The
+  result opens a selection with one row per suggested field: current value, suggested
+  value, a checkbox. Checked by default where the current value is empty or `unknown`,
+  unchecked where it would replace a value. Producer is offered only when it is empty
+  (identity, B.5.2, F-18); name, vintage and size are never suggested. *Apply* writes the
+  chosen values into the editor form; a chosen window sets `maturity_source` `ai_estimate`
+  and shows the reason. Nothing is saved before the editor's *Save*; changing the years by
+  hand afterwards makes the source `manual` again (existing rule).
+
+**What goes with …? (V-08):**
+
+| Command | Payload | Result |
+|:--|:--|:--|
+| `pair` | `dish` (trimmed, 1–500 characters); `ai_entity`: `primary` or `fallback` | `{entity_id, suggestions}` |
+
+- The server sends the wines with quantity > 0 in priority order (B.5.3), at most 300,
+  each with a short reference (`w1`, `w2`, …) and only name, producer, vintage (or
+  non-vintage), wine type, region, grape and status. The instruction asks for up to three
+  wines that fit the dish, preferring `due_soon` and `past_window` when they fit.
+- `suggestions`: 0–3 items `{wine_id, reason}` (reason one line, at most 300 characters);
+  unknown references and repeats are dropped. An empty list is a valid answer.
+- Errors: `invalid_input` with key `dish_invalid` (empty or too long) or `no_stock` (no wine
+  with quantity > 0, checked before calling the AI).
+- **Panel:** a button *What goes with …?* in the main view, visible only with `ai_entity`
+  and stock > 0. A dialog with the dish field, then up to three wines with vintage,
+  producer, status, quantity and reason; tapping one opens its editor. No booking from the
+  dialog. Empty result: "Nothing in your stock fits."
+
+**Dashboard card:**
+
+- Custom element `wine-inventory-card` (`type: custom:wine-inventory-card`), a separate Lit
+  bundle `custom_components/wine_inventory/frontend/wine-inventory-card.js` built by its own
+  Vite config; `npm run build` builds panel and card, and CI checks both.
+- The server serves it at `/wine_inventory/static/wine-inventory-card.js?v=<hash>` and loads it
+  on every frontend page through `frontend.add_extra_js_url` while the entry is set up
+  (removed on unload), so no dashboard resource has to be added by hand.
+- It registers itself in `window.customCards` for the card picker and offers a form editor
+  (`getConfigForm`) for `title` (optional, default "Wine cellar" / "Weinkeller") and
+  `max_items` (0–10, default 3); `getStubConfig()` returns `{}`.
+- Content: total bottles, priority bottles and value as in the panel header, then up to
+  `max_items` wines with status `past_window` or `due_soon` in priority order (name,
+  vintage, quantity, status). A tap on the card opens the panel `/wine-inventory`. No
+  bookings.
+- Data from `wine_inventory/list`, reloaded after every `subscribe` event; unsubscribed when
+  the card leaves the page. Without the integration loaded, a short message.
+- English with German following the user's language; HA theme and dark mode; no external
+  fonts or libraries.
+
+**Error texts** (English; German in the translations): `no_suggestions` "The AI found no
+supplementary data for this wine.", `dish_invalid` "Describe the dish in 1 to 500
+characters.", `no_stock` "There are no wines in stock to choose from."
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -683,7 +764,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-04 | Store photos? | No, only as AI input, discarded afterwards (P-10). |
 | E-05 | Include the fields region, grape, note? | Yes, all optional and collapsed in the editor (B.3). |
 | E-06 | Public repository under the own GitHub account? | Yes, MIT license. Wine data never goes into the repository. |
-| E-07 | AI estimate of the drinking window? | Stage 3, only at the press of a button in the editor, marked as `ai_estimate`, saved only after confirmation; no local rule engine. |
+| E-07 | AI estimate of the drinking window? | Stage 3, only at the press of a button in the editor, marked as `ai_estimate`, saved only after confirmation; no local rule engine. Widened by the client on 2026-12-05: the button *Complete with AI* also suggests producer, wine type, region and grape, chosen per field (B.8.4). |
 | E-08 | Name (2026-11-30)? | Domain `wine_inventory`, display name "Wine Inventory", repository `wine-inventory` under the GitHub account `dotC0Re`. Domain and repository name were free on 2026-11-30 (HA installation counts, HACS catalog, GitHub). Replaces `wine_manager` from v0.02. |
 | E-09 | Storage place as a free text field with autocomplete (for example cellar, fridge), without a shelf plan? | **open** (2026-12-01). Would loosen the non-goal "storage locations". |
 | E-10 | Is there network in the cellar? Without network, "no offline queue" (B.6) would be noticeable. | **open** (2026-12-01). |
