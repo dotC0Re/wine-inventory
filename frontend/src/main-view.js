@@ -1,19 +1,32 @@
 // Filter and sort choices of the panel's main view (spec B.6, "Visual design").
 
-import { filterWines } from "./logic.js";
+import { NO_LOCATION, atLocation, filterWines } from "./logic.js";
 
 export const SCOPES = ["all", "priority", "ready", "catalog"];
 export const SORT_ORDERS = ["name", "vintage", "priority"];
 export const DEFAULT_SORT = "name";
 
 /**
- * Number of entries each scope chip would show with the current search and
- * wine type, so that a chip's count matches the list it leads to.
+ * Number of entries each scope chip would show with the current search, wine
+ * type and storage place, so that a chip's count matches the list it leads to.
  */
-export function scopeCounts(wines, { query = "", wineType = "" } = {}) {
+export function scopeCounts(wines, { query = "", wineType = "", location = "" } = {}) {
   return Object.fromEntries(
-    SCOPES.map((scope) => [scope, filterWines(wines, { query, scope, wineType }).length]),
+    SCOPES.map((scope) => [
+      scope,
+      filterWines(wines, { query, scope, wineType, location }).length,
+    ]),
   );
+}
+
+/**
+ * The storage place filter that applies: a chosen place that no longer exists,
+ * or any choice while no variant has a place, falls back to all ("").
+ */
+export function activeLocation(wines, location) {
+  if (!location || !wines.some((wine) => wine.location)) return "";
+  if (location === NO_LOCATION) return location;
+  return wines.some((wine) => atLocation(wine, location)) ? location : "";
 }
 
 /**
@@ -25,6 +38,6 @@ export function priorityWineCount(wines) {
 }
 
 /** Whether the filter sheet holds a choice other than the default. */
-export function sheetChanged({ wineType = "", sort = DEFAULT_SORT } = {}) {
-  return wineType !== "" || sort !== DEFAULT_SORT;
+export function sheetChanged({ wineType = "", sort = DEFAULT_SORT, location = "" } = {}) {
+  return wineType !== "" || sort !== DEFAULT_SORT || location !== "";
 }
