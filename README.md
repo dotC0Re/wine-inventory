@@ -24,6 +24,9 @@ Assistant's AI Task.
   undo your own last booking.
 - Drinking window with a computed status (too early, ready, drink soon, past
   the window) and an approximate value of the stock.
+- An optional storage place per entry (for example *Cellar* or *Fridge*). The
+  same wine in two places is two entries: create the second one through the
+  duplicate dialog with *create as a separate variant*.
 - Duplicates are shown, never merged automatically. *Add as new vintage* in the
   editor creates the next vintage of a wine with its details already filled in.
 - JSON export for everyone, restore for administrators. The previous state is
@@ -72,7 +75,7 @@ Both use the same AI Task entity and fallback as AI capture.
   *Save*; a window taken over is marked as *AI estimate*. The suggestions come
   from the model's own knowledge, not from a web search, and can be wrong.
   Only name, producer, vintage, type, size, region and grape are sent; never
-  note, value or quantity.
+  note, storage place, value or quantity.
 - **What goes with …?:** describe a dish, and the AI picks up to three wines
   from your stock, preferring wines that should be drunk soon. It sends name,
   producer, vintage, type, region, grape and status of the wines in stock.
@@ -117,6 +120,12 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
+Exports use format 2, which includes the storage place. Exports of 0.4.x
+(format 1) can still be restored; their wines get no storage place. Version
+0.5.0 updates the stored data on its first start, and going back to 0.4.x
+afterwards is not supported: 0.4.x does not start with the updated data. Make
+an export before updating.
+
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you
 press *Analyze*. With a cloud entity they leave your network; remove address
@@ -139,7 +148,9 @@ data:
   delta: -1
 ```
 
-Use `wine_id` instead of `name` and `vintage` when the name is not unique.
+`vintage` and `location` (the storage place; an empty text means "without a
+place") narrow the name down. Use `wine_id` instead when the name is still not
+unique.
 
 ## Action `wine_inventory.list`
 
@@ -151,6 +162,7 @@ action: wine_inventory.list
 data:
   status: [due_soon, past_window]
   wine_type: [red]
+  location: Cellar # an empty text lists the wines without a storage place
 response_variable: cellar
 ```
 

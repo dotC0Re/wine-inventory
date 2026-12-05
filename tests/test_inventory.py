@@ -65,6 +65,7 @@ def test_create_with_name_and_quantity_only() -> None:
         "region": None,
         "grape": None,
         "note": None,
+        "location": None,
         "added_at": NOW,
         "updated_at": NOW,
     }
@@ -109,6 +110,9 @@ def test_empty_optional_text_becomes_null_and_note_keeps_lines() -> None:
         {"grape": "x" * 161},
         {"note": "x" * 501},
         {"note": "a\x07b"},
+        {"location": "x" * 61},
+        {"location": "a\nb"},
+        {"location": 5},
         {"vintage": 1899},
         {"vintage": 2201},
         {"vintage": 2020.0},
@@ -508,6 +512,7 @@ def sample_stock() -> Inventory:
         region="Region",
         grape="Grape",
         note="Line one\nLine two „quoted“",
+        location="Cellar, shelf 2",
     )
     add(stock, name="Sparse", vintage_kind="non_vintage")
     empty = add(stock, name="Empty")
@@ -516,13 +521,13 @@ def sample_stock() -> Inventory:
 
 
 def test_export_round_trip() -> None:
-    """T-15: export format 1 restores the same stock, empty wines included."""
+    """T-15: export format 2 restores the same stock, empty wines included."""
     stock = sample_stock()
 
     text = export_json(stock)
     document = json.loads(text)
 
-    assert document["format_version"] == 1
+    assert document["format_version"] == 2
     assert set(document) == {"format_version", "wines"}
     assert all(tuple(wine) == STORED_FIELDS for wine in document["wines"])
     assert parse_export(text) == stock.wines
@@ -549,7 +554,9 @@ def _set(key: str, value: Any):
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda d: d.__setitem__("format_version", 2),
+        lambda d: d.__setitem__("format_version", 3),
+        lambda d: d.__setitem__("format_version", 0),
+        lambda d: d.__setitem__("format_version", "2"),
         lambda d: d.__setitem__("format_version", "1"),
         lambda d: d.__setitem__("format_version", True),
         lambda d: d.pop("format_version"),
@@ -558,6 +565,9 @@ def _set(key: str, value: Any):
         lambda d: d["wines"].append("wine"),
         lambda d: d["wines"].append(dict(d["wines"][0])),  # duplicate ID
         lambda d: d["wines"][0].pop("note"),
+        lambda d: d["wines"][0].pop("location"),
+        _set("location", "x" * 61),
+        _set("location", "Cellar\nFridge"),
         _set("status", "ready"),
         _set("id", "1"),
         _set("id", str(uuid.uuid1())),
@@ -647,3 +657,105 @@ def test_copy_is_independent() -> None:
 
     assert stock.wines[wine_id]["quantity"] == 1
     assert draft.wines[wine_id]["quantity"] == 6
+
+
+# --- Storage place (B.8.5) ---------------------------------------------------
+
+
+def test_location_is_one_short_line() -> None:
+    """Trimmed, empty becomes null, at most 60 characters on one line."""
+    stock = Inventory()
+    placed = add(stock, name="Placed", location="  Cellar  ")
+    blank = add(stock, name="Blank", location="   ")
+    longest = add(stock, name="Longest", location="x" * 60)
+
+    assert stock.wines[placed]["location"] == "Cellar"
+    assert stock.wines[blank]["location"] is None
+    assert stock.wines[longest]["location"] == "x" * 60
+
+    stock.save(placed, {"location": "Fridge"}, now=LATER)
+    assert stock.wines[placed]["location"] == "Fridge"
+    stock.save(placed, {"location": ""}, now=LATER)
+    assert stock.wines[placed]["location"] is None
+    error = rejected(
+        "invalid_input", stock.save, placed, {"location": "x" * 61}, now=LATER
+    )
+    assert (error.key, error.placeholders) == (
+        "text_too_long",
+        {"field": "location", "max": 60},
+    )
+    error = rejected(
+        "invalid_input", stock.save, placed, {"location": "a\nb"}, now=LATER
+    )
+    assert error.key == "control_characters"
+    assert stock.wines[placed]["location"] is None
+
+
+def test_location_is_not_part_of_the_duplicate_key() -> None:
+    """E-09: the same wine in a second place is a confirmed separate variant."""
+    stock = Inventory()
+    cellar = add(stock, name="Twin", vintage=2020, location="Cellar")
+
+    rejected("duplicate", add, stock, name="twin", vintage=2020, location="Fridge")
+    fridge = add(
+        stock, confirm_duplicate=True, name="Twin", vintage=2020, location="Fridge"
+    )
+    assert stock.find_duplicate(stock.wines[fridge], fridge) == cellar
+
+    # Moving a wine to another place does not change its identity.
+    stock.save(fridge, {"location": "Cellar"}, now=LATER)
+    assert stock.wines[fridge]["location"] == "Cellar"
+
+
+def test_find_by_name_with_location() -> None:
+    """The place narrows the name like the vintage; empty means no place."""
+    stock = Inventory()
+    cellar = add(stock, name="Twin", vintage=2020, location="Keller Süd")
+    fridge = add(
+        stock, confirm_duplicate=True, name="Twin", vintage=2020, location="Fridge"
+    )
+    loose = add(stock, confirm_duplicate=True, name="Twin", vintage=2020)
+
+    assert stock.find_by_name("twin", location=" keller  SÜD ") == cellar
+    assert stock.find_by_name("twin", 2020, location="fridge") == fridge
+    assert stock.find_by_name("twin", location="") == loose
+    assert stock.find_by_name("twin", location="  ") == loose
+    error = rejected("invalid_input", stock.find_by_name, "twin", 2020)
+    assert error.key == "name_ambiguous"
+    assert "storage place" in error.message
+    rejected("not_found", stock.find_by_name, "twin", location="Garage")
+    rejected("not_found", stock.find_by_name, "twin", 2019, location="Fridge")
+    rejected("invalid_input", stock.find_by_name, "twin", location=5)
+
+
+def _format_1(stock: Inventory) -> dict[str, Any]:
+    """Write the stock the way 0.4.x exported it."""
+    document = json.loads(export_json(stock))
+    document["format_version"] = 1
+    for wine in document["wines"]:
+        del wine["location"]
+    return document
+
+
+def test_restore_of_format_1() -> None:
+    """B.8.5: an older export is read and every wine gets no place."""
+    stock = sample_stock()
+    document = _format_1(stock)
+
+    wines = parse_export(json.dumps(document))
+
+    assert all(tuple(wine) == STORED_FIELDS for wine in wines.values())
+    assert all(wine["location"] is None for wine in wines.values())
+    assert {key: {**wine, "location": None} for key, wine in stock.wines.items()} == (
+        wines
+    )
+
+
+def test_format_1_knows_no_location() -> None:
+    """A place in a format 1 document is an unknown field."""
+    document = _format_1(sample_stock())
+    document["wines"][1]["location"] = None
+
+    error = rejected("invalid_input", parse_export, json.dumps(document))
+    assert error.key == "unknown_fields"
+    assert error.placeholders["position"] == 2

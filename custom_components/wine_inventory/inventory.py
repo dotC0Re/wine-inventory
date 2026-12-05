@@ -26,9 +26,11 @@ MAX_BOTTLE_ML: Final = 30_000
 DEFAULT_BOTTLE_ML: Final = 750
 MAX_TEXT: Final = 160
 MAX_NOTE: Final = 500
+MAX_LOCATION: Final = 60
 MAX_IMPORT_ITEMS: Final = 100
 
-EXPORT_FORMAT_VERSION: Final = 1
+# Export writes format 2 (with the storage place); restore also reads 1 (B.8.5).
+EXPORT_FORMAT_VERSION: Final = 2
 
 VINTAGE_KINDS: Final = ("known", "non_vintage", "unknown")
 WINE_TYPES: Final = (
@@ -62,6 +64,7 @@ EDITABLE_FIELDS: Final = (
     "region",
     "grape",
     "note",
+    "location",
 )
 # Order of the fields in storage and export.
 STORED_FIELDS: Final = (
@@ -80,9 +83,12 @@ STORED_FIELDS: Final = (
     "region",
     "grape",
     "note",
+    "location",
     "added_at",
     "updated_at",
 )
+# Stored fields of export format 1, written before the storage place existed.
+FORMAT_1_FIELDS: Final = tuple(name for name in STORED_FIELDS if name != "location")
 
 # English names of the fields for error messages. The translation placeholders
 # carry the field key, so that every client can localize the name itself.
@@ -102,6 +108,7 @@ _LABELS: Final = {
     "region": "Region",
     "grape": "Grape",
     "note": "Note",
+    "location": "Storage place",
     "added_at": "Added at",
     "updated_at": "Updated at",
     "revision": "Revision",
@@ -109,6 +116,7 @@ _LABELS: Final = {
 }
 
 ANY_VINTAGE: Final = object()
+ANY_LOCATION: Final = object()
 
 Wine = dict[str, Any]
 
@@ -228,6 +236,7 @@ _FIELD_VALIDATORS: Final[dict[str, Callable[[Any], Any]]] = {
     "region": lambda v: _text(v, "region", MAX_TEXT),
     "grape": lambda v: _text(v, "grape", MAX_TEXT),
     "note": lambda v: _text(v, "note", MAX_NOTE, multiline=True),
+    "location": lambda v: _text(v, "location", MAX_LOCATION),
 }
 
 
@@ -377,7 +386,8 @@ def _too_many_wines() -> InventoryError:
     )
 
 
-def _validate_wine_list(items: Any) -> dict[str, Wine]:
+def _validate_wine_list(items: Any, *, format_1: bool = False) -> dict[str, Wine]:
+    """Validate stored wines; ``format_1`` reads them without a storage place."""
     if not isinstance(items, list):
         raise _invalid("list_required", "Wine list: list required.")
     if len(items) > MAX_WINES:
@@ -385,6 +395,9 @@ def _validate_wine_list(items: Any) -> dict[str, Wine]:
     wines: dict[str, Wine] = {}
     for position, item in enumerate(items, start=1):
         try:
+            if format_1:
+                require_known_keys(item, FORMAT_1_FIELDS, "wine")
+                item = {**item, "location": None}
             wine = validate_stored_wine(item)
         except InventoryError as err:
             raise _invalid(
@@ -700,27 +713,40 @@ class Inventory:
             else:
                 self.wines[wine_id] = {**wine, "updated_at": now}
 
-    def find_by_name(self, name: Any, vintage: Any = ANY_VINTAGE) -> str:
-        """Return the ID of the only variant with this name (and vintage)."""
+    def find_by_name(
+        self, name: Any, vintage: Any = ANY_VINTAGE, location: Any = ANY_LOCATION
+    ) -> str:
+        """Return the ID of the only variant with this name (vintage, place).
+
+        ``location`` is compared like a name (B.5.2); an empty text matches
+        the wines without a storage place (B.8.5).
+        """
         if not isinstance(name, str) or not (wanted := normalize_text(name)):
             raise _invalid("invalid_target", "Name: text required.")
+        if location is not ANY_LOCATION and not (
+            location is None or isinstance(location, str)
+        ):
+            raise _field_invalid("text_required", "text required.", "location")
+        place = None if location is ANY_LOCATION else normalize_text(location)
         matches = [
             wine_id
             for wine_id, wine in self.wines.items()
             if normalize_text(wine["name"]) == wanted
             and (vintage is ANY_VINTAGE or wine["vintage"] == vintage)
+            and (place is None or normalize_text(wine["location"]) == place)
         ]
         if not matches:
             raise InventoryError(
                 "not_found",
-                "No wine found with this name and vintage.",
+                "No wine found with this name, vintage and storage place.",
                 key="name_not_found",
                 placeholders={"name": name},
             )
         if len(matches) > 1:
             raise _invalid(
                 "name_ambiguous",
-                f"{len(matches)} variants match. Use the wine ID or give the vintage.",
+                f"{len(matches)} variants match. Use the wine ID or give the "
+                "vintage or the storage place.",
                 name=name,
                 count=len(matches),
             )
@@ -759,7 +785,7 @@ class Inventory:
 
 
 def export_json(inventory: Inventory) -> str:
-    """Return the stock in export format 1."""
+    """Return the stock in export format 2 (B.8.5)."""
     return json.dumps(
         {
             "format_version": EXPORT_FORMAT_VERSION,
@@ -785,12 +811,12 @@ def parse_export(text: Any) -> dict[str, Wine]:
     if not isinstance(document, dict) or set(document) != {"format_version", "wines"}:
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
-    if not _is_int(version) or version != EXPORT_FORMAT_VERSION:
+    if not _is_int(version) or version not in (1, EXPORT_FORMAT_VERSION):
         raise _invalid(
             "backup_unsupported_version",
             "Backup: this format version is not supported.",
         )
-    return _validate_wine_list(document["wines"])
+    return _validate_wine_list(document["wines"], format_1=version == 1)
 
 
 # --- Undo --------------------------------------------------------------------

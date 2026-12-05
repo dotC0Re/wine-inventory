@@ -139,10 +139,10 @@
       "message": "Weinliste: Liste erforderlich."
     },
     "name_ambiguous": {
-      "message": "{count} Varianten passen zu {name}. Bitte die Wein-ID verwenden oder den Jahrgang ergänzen."
+      "message": "{count} Varianten passen zu {name}. Bitte die Wein-ID verwenden oder den Jahrgang oder den Lagerort ergänzen."
     },
     "name_not_found": {
-      "message": "Kein Wein mit dem Namen {name} und diesem Jahrgang gefunden."
+      "message": "Kein Wein mit dem Namen {name}, diesem Jahrgang und diesem Lagerort gefunden."
     },
     "no_stock": {
       "message": "Es sind keine Weine im Bestand, aus denen gewählt werden kann."
@@ -237,6 +237,10 @@
         "vintage": {
           "name": "Jahrgang",
           "description": "Grenzt den Namen auf einen Jahrgang ein."
+        },
+        "location": {
+          "name": "Lagerort",
+          "description": "Grenzt den Namen auf einen Lagerort ein; leer für Weine ohne Lagerort."
         }
       }
     },
@@ -255,6 +259,10 @@
         "in_stock": {
           "name": "Nur vorhandene",
           "description": "Nur Weine mit mindestens einer Flasche."
+        },
+        "location": {
+          "name": "Lagerort",
+          "description": "Nur Weine an diesem Lagerort; leerer Text für Weine ohne Lagerort. Weglassen für alle."
         }
       }
     }

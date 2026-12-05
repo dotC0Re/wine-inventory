@@ -139,10 +139,10 @@
       "message": "Wine list: list required."
     },
     "name_ambiguous": {
-      "message": "{count} variants match {name}. Use the wine ID or add the vintage."
+      "message": "{count} variants match {name}. Use the wine ID or add the vintage or the storage place."
     },
     "name_not_found": {
-      "message": "No wine found with the name {name} and this vintage."
+      "message": "No wine found with the name {name}, this vintage and this storage place."
     },
     "no_stock": {
       "message": "There are no wines in stock to choose from."
@@ -237,6 +237,10 @@
         "vintage": {
           "name": "Vintage",
           "description": "Narrows the name down to one vintage."
+        },
+        "location": {
+          "name": "Storage place",
+          "description": "Narrows the name down to one storage place; empty for wines without a place."
         }
       }
     },
@@ -255,6 +259,10 @@
         "in_stock": {
           "name": "In stock only",
           "description": "Only wines with at least one bottle."
+        },
+        "location": {
+          "name": "Storage place",
+          "description": "Only wines in this storage place; empty text for wines without a place. Leave out for all."
         }
       }
     }

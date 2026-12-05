@@ -481,7 +481,7 @@ def sanitize_item(raw: Any) -> dict[str, Any] | None:
         dropped.append("quantity")
 
     try:
-        validate_fields({**wine, "note": None})
+        validate_fields({**wine, "note": None, "location": None})
     except InventoryError:  # pragma: no cover - every field was checked above
         return None
     return {"wine": wine, "quantity": quantity, "dropped": dropped}
