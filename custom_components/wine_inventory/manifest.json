@@ -1,10 +1,17 @@
 {
   "domain": "wine_inventory",
   "name": "Wine Inventory",
+  "after_dependencies": ["ai_task"],
   "categories": ["productivity_information"],
   "codeowners": ["@dotC0Re"],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "dependencies": [
+    "frontend",
+    "http",
+    "media_source",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/dotC0Re/wine-inventory",
   "integration_type": "service",
   "iot_class": "calculated",

@@ -430,6 +430,76 @@ Where the specification was open or the implementation deliberately deviates:
 | F-11 | Values accept comma or point, without thousands separators. Unknown vintage and non-vintage both show "non-vintage". | Fewer input errors; the difference is visible in the editor. |
 | F-12 | A WebSocket restore is limited to 4 MiB. | HA limit; normal stocks are far below it. |
 
+#### B.8.3 Contract for stage 2 (fixed 2026-12-05)
+
+Supplements B.7 and B.8 so that server, panel and spike S-1 can be built separately.
+Deviation from the table in B.8: photos travel inside `analyze` as `images` instead of a
+separately uploaded `image_id`. Two scaled-down photos (about 1,600 px, JPEG) are well
+below the WebSocket limit (F-12), and no upload endpoint or image store with a lifetime is
+needed.
+
+**Options** (options flow, administrators only): `ai_entity` (an `ai_task` entity, required
+for stage 2) and `ai_fallback_entity` (optional, a different `ai_task` entity). Without
+`ai_entity` the panel shows neither "From text" nor "Photo".
+
+**Commands:**
+
+| Command | Payload | Result | Who |
+|:--|:--|:--|:--|
+| `settings` | – | `{ai_entity, ai_fallback_entity, photo: {primary, fallback}}`; entity IDs or `null`; `photo.*` is `true` when that entity supports attachments | all |
+| `analyze` | exactly one of `text` (1–65,536 characters) or `images` (1–2 items `{mime_type, data}`, `image/jpeg`, `image/png` or `image/webp`, `data` base64, each at most 2 MiB decoded); `ai_entity`: `primary` or `fallback` | `{entity_id, items, skipped}` | write |
+| `import` | `items` (1–100), each either `{wine_id, add, fields?}` or `{wine}` | `{revision, wine_ids, undo: true}` | write |
+
+**`analyze`:** calls `ai_task.generate_data` with the structure from B.7, a fixed English
+instruction and a timeout of 60 s. Text and images go to the AI only; they are not
+stored, not logged and not part of any error message. For `images`, the first one is the
+front label, the second one the back label; the structure additionally asks for
+`is_wine_label`, and if it is `false` for all images the result is the error
+`invalid_input` with key `not_a_label`. How the images reach the AI as `attachments` is
+settled by spike S-1 (B.7); the server uses the helper `image_attachments` in
+`attachments.py`, which yields the attachments for one call and discards the images
+afterwards.
+
+Each item in `items` is a suggestion, never stored:
+
+```json
+{"wine": {"name": "…", "producer": null, "vintage": 2019, "vintage_kind": "known",
+          "wine_type": "red", "bottle_size_ml": 750, "region": null, "grape": null,
+          "drink_from": null, "drink_until": null, "maturity_source": "unknown",
+          "value_cents": 1290},
+ "quantity": 6, "match_wine_id": "…" , "dropped": ["price_per_bottle"]}
+```
+
+- `wine` contains only fields that passed the rules of B.3; a field that fails them becomes
+  `null` (or the default) and its name from the B.7 structure is listed in `dropped`. An item
+  without a usable `name` is left out entirely and counted in the top-level `skipped`.
+- `quantity` 1–1,000; missing or invalid becomes 1 and is listed in `dropped`.
+- `price_per_bottle` (euros) becomes `value_cents`.
+- A window found in the text or on a label gets `maturity_source` `source_text`.
+- `match_wine_id` is the existing wine (including zero stock) with the same duplicate key
+  (B.5.2), otherwise `null`.
+- Errors: `ai_unavailable` with key `ai_unavailable` (entity missing or unavailable, error from
+  the AI, timeout) or key `ai_answer_unusable` (no usable structure); `invalid_input` with
+  keys `ai_not_configured`, `fallback_not_configured`, `photo_not_supported`,
+  `text_too_long`, `image_invalid`, `image_too_large`, `not_a_label`. The panel offers the
+  fallback only after `ai_unavailable` and only after confirmation (E-03).
+
+**`import`:** one change under the lock (B.4), all or nothing (T-34):
+
+- `{wine_id, add, fields?}`: adds `add` (1–1,000) bottles to an existing wine. `fields`
+  is an optional subset as for `save` (without `quantity`) and is applied only when the
+  user chose to overwrite; otherwise master data, value and window stay (T-32).
+- `{wine}`: creates a wine as `create` does, with `quantity` ≥ 1. A duplicate of an existing
+  wine or of another new item in the same import is rejected with `duplicate`; the panel
+  turns it into an addition first.
+- Any invalid item rejects the whole import; the error placeholders name the item number
+  (`item`, counted from 1).
+- `wine_ids` lists the affected wines in the order of `items`.
+- **Undo** (B.5.5): the import is the user's last quantity booking. `undo` restores the
+  touched wines to their state before the import and removes the wines it created, as long
+  as the revision is unchanged. The result of `undo` is then `{revision, wine_id: null,
+  quantity: null, imported: true}`.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
