@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, UrlManager
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -22,9 +23,11 @@ def stub_frontend(hass: HomeAssistant) -> None:
     """Treat the frontend as loaded.
 
     Its web assets are not installed for tests. Registering a panel only needs
-    the in-memory panel list, which works without setting up the component.
+    the in-memory panel list, which works without setting up the component;
+    the card needs the list of extra modules.
     """
     hass.config.components.add("frontend")
+    hass.data[DATA_EXTRA_MODULE_URL] = UrlManager(lambda *_: None, [])
 
 
 @pytest.fixture(autouse=True)
@@ -33,6 +36,15 @@ def bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "wine-inventory-panel.js"
     path.write_text("// test bundle\n", encoding="utf-8")
     monkeypatch.setattr("custom_components.wine_inventory.BUNDLE_PATH", path)
+    return path
+
+
+@pytest.fixture(autouse=True)
+def card_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Stand in for the card bundle, which is built separately."""
+    path = tmp_path / "wine-inventory-card.js"
+    path.write_text("// test card\n", encoding="utf-8")
+    monkeypatch.setattr("custom_components.wine_inventory.CARD_BUNDLE_PATH", path)
     return path
 
 

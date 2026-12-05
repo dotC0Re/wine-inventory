@@ -41,6 +41,8 @@ from homeassistant.util import dt as dt_util
 
 from . import websocket_api
 from .const import (
+    CARD_COMPONENT,
+    CARD_STATIC_URL,
     CONF_CREATE_EMPTY,
     DOMAIN,
     ISSUE_DATA_UNAVAILABLE,
@@ -73,6 +75,7 @@ _LOGGER = logging.getLogger(__name__)
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS: Final = [Platform.SENSOR]
 BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{PANEL_COMPONENT}.js"
+CARD_BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{CARD_COMPONENT}.js"
 
 type WineInventoryConfigEntry = ConfigEntry[WineInventory]
 
@@ -487,7 +490,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
     # The URL changes with the content, so browsers may cache the file.
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(STATIC_URL, str(BUNDLE_PATH), True)]
+        [
+            StaticPathConfig(STATIC_URL, str(BUNDLE_PATH), True),
+            StaticPathConfig(CARD_STATIC_URL, str(CARD_BUNDLE_PATH), True),
+        ]
     )
     return True
 
@@ -560,6 +566,19 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
     )
 
 
+async def _async_register_card(
+    hass: HomeAssistant, entry: WineInventoryConfigEntry
+) -> None:
+    """Load the dashboard card on every frontend page while set up (B.8.4)."""
+    digest = await hass.async_add_executor_job(_bundle_hash, CARD_BUNDLE_PATH)
+    if digest is None:
+        _LOGGER.error("Card not registered, bundle is missing: %s", CARD_BUNDLE_PATH)
+        return
+    url = f"{CARD_STATIC_URL}?v={digest}"
+    frontend.add_extra_js_url(hass, url)
+    entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, url))
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: WineInventoryConfigEntry
 ) -> bool:
@@ -570,6 +589,7 @@ async def async_setup_entry(
     entry.runtime_data = WineInventory(hass, storage, stock)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_panel(hass)
+    await _async_register_card(hass, entry)
     return True
 
 
