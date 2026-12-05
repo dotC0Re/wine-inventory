@@ -3,6 +3,7 @@
 
 import { LitElement, css, html } from "lit";
 import { define } from "../define.js";
+import { ICONS, icon, lookStyles } from "../look.js";
 import { baseStyles } from "../styles.js";
 
 class WineInventoryDialog extends LitElement {
@@ -11,11 +12,19 @@ class WineInventoryDialog extends LitElement {
     closeLabel: { type: String },
     /** Set while a request runs, so the dialog cannot vanish under it. */
     locked: { type: Boolean },
+    /** Set once the body is scrolled, to separate it from the header. */
+    _scrolled: { state: true },
   };
 
   static styles = [
     baseStyles,
+    lookStyles,
     css`
+      :host {
+        /* Inherited by the slotted content, which aligns to it. */
+        --wi-pad: 20px;
+      }
+
       dialog {
         width: min(560px, calc(100vw - 32px));
         max-height: calc(100vh - 48px);
@@ -45,28 +54,42 @@ class WineInventoryDialog extends LitElement {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 8px 8px 8px 16px;
-        border-bottom: 1px solid var(--wi-divider);
+        padding: 12px 8px 4px var(--wi-pad);
+        border-bottom: 1px solid transparent;
+        transition: border-color 0.15s;
+      }
+
+      header.scrolled {
+        border-bottom-color: var(--wi-divider);
       }
 
       h2 {
         flex: 1;
         min-width: 0;
         margin: 0;
-        font-size: 1.15rem;
-        font-weight: 500;
+        font-size: 1.25rem;
+        font-weight: 400;
+        line-height: 1.3;
         overflow-wrap: anywhere;
       }
 
       .close {
+        display: inline-flex;
         flex: none;
+        align-items: center;
+        justify-content: center;
         width: 44px;
         height: 44px;
+        padding: 0;
         border: 0;
         border-radius: 50%;
         background: none;
-        font-size: 1.6rem;
-        line-height: 1;
+        color: var(--wi-text-2);
+      }
+
+      .close:hover:not(:disabled) {
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        color: var(--wi-text);
       }
 
       .body {
@@ -74,10 +97,14 @@ class WineInventoryDialog extends LitElement {
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
-        padding: 16px;
+        padding: 8px var(--wi-pad) var(--wi-pad);
       }
 
       @media (max-width: 600px) {
+        :host {
+          --wi-pad: 16px;
+        }
+
         dialog {
           width: 100vw;
           max-width: 100vw;
@@ -103,6 +130,11 @@ class WineInventoryDialog extends LitElement {
   disconnectedCallback() {
     this._dialog?.close();
     super.disconnectedCallback();
+  }
+
+  _onScroll(event) {
+    const scrolled = event.target.scrollTop > 0;
+    if (scrolled !== this._scrolled) this._scrolled = scrolled;
   }
 
   get _dialog() {
@@ -134,19 +166,20 @@ class WineInventoryDialog extends LitElement {
         @cancel=${this._onCancel}
         @close=${this._onNativeClose}
       >
-        <header>
+        <header class=${this._scrolled ? "scrolled" : ""}>
           <h2 id="heading">${this.heading}</h2>
           <button
             type="button"
             class="close"
             aria-label=${this.closeLabel}
+            title=${this.closeLabel}
             ?disabled=${this.locked}
             @click=${this._requestClose}
           >
-            ×
+            ${icon(ICONS.close)}
           </button>
         </header>
-        <div class="body"><slot></slot></div>
+        <div class="body" @scroll=${this._onScroll}><slot></slot></div>
       </dialog>
     `;
   }
