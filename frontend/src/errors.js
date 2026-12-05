@@ -101,6 +101,13 @@ function translatedText(t, error) {
  * input, what the server said (in English).
  */
 export function errorText(t, error) {
+  const item = error.placeholders?.item;
+  const text = codeText(t, error);
+  // An import names the item it rejects, counted from 1 (B.8.3).
+  return item === undefined ? text : t("exc_in_item", { item, text });
+}
+
+function codeText(t, error) {
   const translated = translatedText(t, error);
   if (translated) return translated;
   const text = t(`server_${error.code}`);

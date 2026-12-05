@@ -27,8 +27,9 @@ beforeEach(async () => {
 
 afterEach(() => store.detach());
 
-test("subscribes before the first list", () => {
-  assert.deepEqual(commands(0), ["subscribe", "list"]);
+test("subscribes before the first list, then loads the AI settings", () => {
+  assert.deepEqual(commands(0), ["subscribe", "list", "settings"]);
+  assert.equal(store.settings.ai_entity, "ai_task.local_ai");
   assert.ok(store.writable);
   assert.equal(store.data.wines[0].quantity, 6);
 });
@@ -68,7 +69,7 @@ test("nothing is sent or queued while the connection is down", async () => {
   connection.reconnect();
   assert.ok(!store.writable, "still outdated until the list is back");
   await settle();
-  assert.deepEqual(commands(from), ["subscribe", "list"]);
+  assert.deepEqual(commands(from), ["subscribe", "list", "settings"]);
   assert.ok(store.writable);
   assert.equal(connection.subscriptionCount, 1);
 });
@@ -112,4 +113,61 @@ test("a refresh requested during a load causes one more load", async () => {
   const from = server.log.length;
   await Promise.all([store.refresh(), store.refresh(), store.refresh()]);
   assert.deepEqual(commands(from), ["list", "list"]);
+});
+
+test("without the settings command there is no AI capture", async () => {
+  server.failNext = "unknown_command";
+  await store.loadSettings();
+  assert.equal(store.settings, null);
+});
+
+test("analyze changes nothing and returns suggestions with matches", async () => {
+  server.analyzeDelay = 2;
+  server.suggest = () => ({
+    items: [{ wine: { name: "Test", producer: null, vintage: null, bottle_size_ml: 750 }, quantity: 2, dropped: [] }],
+    skipped: 0,
+  });
+  const revision = store.data.revision;
+  const result = await store.analyze({ text: "2 x Test", ai_entity: "primary" });
+  assert.equal(result.entity_id, "ai_task.local_ai");
+  assert.equal(result.items[0].match_wine_id, store.data.wines[0].id);
+  assert.equal(server.revision, revision);
+});
+
+test("an unavailable AI is reported as ai_unavailable", async () => {
+  server.analyzeDelay = 2;
+  server.aiDown.add("primary");
+  await assert.rejects(store.analyze({ text: "x", ai_entity: "primary" }), {
+    code: "ai_unavailable",
+  });
+});
+
+test("an import is one change and can be undone as a whole", async () => {
+  const wine = store.data.wines[0];
+  await store.importItems(
+    [
+      { wine_id: wine.id, add: 3 },
+      { wine: { name: "Neu", quantity: 2 } },
+    ],
+    5,
+  );
+  assert.equal(store.data.wines.find((entry) => entry.id === wine.id).quantity, 9);
+  assert.equal(store.data.wines.length, 2);
+  assert.equal(store.message.key, "toast_imported");
+  assert.equal(store.message.count, 2);
+  assert.equal(store.message.bottles, 5);
+  await store.undo(store.message);
+  assert.equal(store.message.key, "toast_import_undone");
+  assert.equal(store.data.wines.length, 1);
+  assert.equal(store.data.wines[0].quantity, 6);
+});
+
+test("a duplicate in an import names the item and changes nothing", async () => {
+  const revision = store.data.revision;
+  await assert.rejects(
+    store.importItems([{ wine: { name: "Anders", quantity: 1 } }, { wine: { name: "test", quantity: 1 } }], 2),
+    (error) => error.code === "duplicate" && error.placeholders.item === 2,
+  );
+  assert.equal(store.data.revision, revision);
+  assert.equal(store.data.wines.length, 1);
 });

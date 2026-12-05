@@ -24,8 +24,14 @@ const settings = {
 const panel = document.createElement("wine-inventory-panel");
 const narrowQuery = matchMedia("(max-width: 870px)");
 
+const states = {
+  "ai_task.local_ai": { attributes: { friendly_name: "Local AI" } },
+  "ai_task.cloud_ai": { attributes: { friendly_name: "Cloud AI" } },
+};
+
 function makeHass() {
   return {
+    states,
     language: settings.language,
     themes: { darkMode: settings.darkMode },
     user,
@@ -81,6 +87,30 @@ control("fail").addEventListener("change", (event) => {
   server.failNext = event.target.value || null;
   event.target.value = "";
 });
+const AI_SETUPS = {
+  both: ["ai_task.local_ai", "ai_task.cloud_ai", true, true],
+  primary: ["ai_task.local_ai", null, true, false],
+  "no-photo": ["ai_task.local_ai", "ai_task.cloud_ai", false, true],
+  "fallback-no-photo": ["ai_task.local_ai", "ai_task.cloud_ai", true, false],
+  none: [null, null, false, false],
+};
+control("ai").addEventListener("change", (event) => {
+  const [primary, fallback, photoPrimary, photoFallback] = AI_SETUPS[event.target.value];
+  server.ai = {
+    ai_entity: primary,
+    ai_fallback_entity: fallback,
+    photo: { primary: photoPrimary, fallback: photoFallback },
+  };
+  // The panel reads the settings again on the next visibility change or
+  // reconnect; this does it at once.
+  panel._store.loadSettings();
+});
+for (const attempt of ["primary", "fallback"]) {
+  control(`${attempt}-down`).addEventListener("change", (event) => {
+    if (event.target.checked) server.aiDown.add(attempt);
+    else server.aiDown.delete(attempt);
+  });
+}
 control("dataset").addEventListener("change", (event) => {
   const sets = {
     sample: () => sampleWines(year),
