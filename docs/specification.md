@@ -666,7 +666,7 @@ LICENSE              MIT
 | T-31, T-33, T-35, T-38 | development instance with HA 2026.11.3 and Ollama `gemma4:26b-a4b-it-qat` (`think: false`): a synthetic order text with three wines, a per-liter note, shipping and an injected instruction gave three correct suggestions with the quantities from the text, the known wine as an addition; import 11 → 22 bottles, undo back to 11 with the new wines removed |
 | T-36 | development instance: synthetic label (1 photo, 60 KiB) read completely in 2.2 s with the model loaded; a picture without a label gave `not_a_label` in 0.7 s; no image files left in `/tmp` or the media folders |
 | T-37 | development instance: fallback through HA's OpenAI integration pointed at Ollama answered in 38 s; the panel asks before using it |
-| Deployment | 0.2.0-beta.1 installed by the client through the Marketplace on the production HA 2026.11.3 on 2026-12-05, followed by a restart; the installed files equal the release tag and HA serves the new panel bundle. AI Task entity not yet configured there |
+| Deployment | 0.2.0-beta.1 installed by the client through the Marketplace on the production HA 2026.11.3 on 2026-12-05, followed by a restart; the installed files equal the release tag and HA serves the new panel bundle. The AI options there were not checked |
 | T-24, T-36 with real labels, T-40 | open: phone camera in the Companion app, real labels and purchase texts, a real cloud provider; checklist in `docs/testing-stage-2.md` |
 
 ### B.11 Decisions
