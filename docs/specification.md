@@ -667,7 +667,8 @@ LICENSE              MIT
 | T-36 | development instance: synthetic label (1 photo, 60 KiB) read completely in 2.2 s with the model loaded; a picture without a label gave `not_a_label` in 0.7 s; no image files left in `/tmp` or the media folders |
 | T-37 | development instance: fallback through HA's OpenAI integration pointed at Ollama answered in 38 s; the panel asks before using it |
 | Deployment | 0.2.0-beta.1 installed by the client through the Marketplace on the production HA 2026.11.3 on 2026-12-05, followed by a restart; the installed files equal the release tag and HA serves the new panel bundle. Then the Ollama integration was set up there with an AI Task subentry (`gemma4:26b-a4b-it-qat`, thinking off, keep alive 300 s) and chosen as `ai_entity`, without a fallback. The panel shows *From text* and *Photo*; a synthetic text was analyzed in 14.5 s (model loading included) and a synthetic label in 2.2 s, both correct, nothing imported |
-| T-24, T-36 with real labels, T-40 | open: phone camera in the Companion app, real labels and purchase texts, a real cloud provider; checklist in `docs/testing-stage-2.md` |
+| T-36 with real labels | production HA: passed, reported by the client on 2026-12-05 |
+| T-24, T-40 | open: phone camera in the Companion app, the trial with 10 real purchase texts and 10 labels, a real cloud provider; checklist in `docs/testing-stage-2.md` |
 
 ### B.11 Decisions
 
