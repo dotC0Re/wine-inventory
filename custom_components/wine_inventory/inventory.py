@@ -26,6 +26,7 @@ MAX_BOTTLE_ML: Final = 30_000
 DEFAULT_BOTTLE_ML: Final = 750
 MAX_TEXT: Final = 160
 MAX_NOTE: Final = 500
+MAX_IMPORT_ITEMS: Final = 100
 
 EXPORT_FORMAT_VERSION: Final = 1
 
@@ -93,6 +94,7 @@ _LABELS: Final = {
     "wine_type": "Wine type",
     "bottle_size_ml": "Bottle size",
     "quantity": "Quantity",
+    "add": "Addition",
     "value_cents": "Value",
     "drink_from": "Drinking window start",
     "drink_until": "Drinking window end",
@@ -227,6 +229,11 @@ _FIELD_VALIDATORS: Final[dict[str, Callable[[Any], Any]]] = {
     "grape": lambda v: _text(v, "grape", MAX_TEXT),
     "note": lambda v: _text(v, "note", MAX_NOTE, multiline=True),
 }
+
+
+def validate_field(name: str, value: Any) -> Any:
+    """Check one editable field on its own (B.3)."""
+    return _FIELD_VALIDATORS[name](value)
 
 
 def validate_quantity(value: Any, *, minimum: int = 0) -> int:
@@ -523,12 +530,22 @@ class Inventory:
             )
         return wine
 
-    def _check_duplicate(self, candidate: Wine, own_id: str | None) -> None:
+    def find_duplicate(
+        self, candidate: Mapping[str, Any], own_id: str | None = None
+    ) -> str | None:
+        """Return the ID of a wine with the same duplicate key (B.5.2)."""
         key = duplicate_key(candidate)
-        if any(
-            wine_id != own_id and duplicate_key(wine) == key
-            for wine_id, wine in self.wines.items()
-        ):
+        return next(
+            (
+                wine_id
+                for wine_id, wine in self.wines.items()
+                if wine_id != own_id and duplicate_key(wine) == key
+            ),
+            None,
+        )
+
+    def _check_duplicate(self, candidate: Wine, own_id: str | None) -> None:
+        if self.find_duplicate(candidate, own_id) is not None:
             raise InventoryError(
                 "duplicate", "This wine variant already exists.", key="duplicate"
             )
@@ -612,6 +629,76 @@ class Inventory:
                 "delete_needs_empty", "A wine can only be deleted at quantity 0."
             )
         del self.wines[wine_id]
+
+    def import_items(
+        self, items: Any, *, now: str, new_id: Callable[[], str]
+    ) -> tuple[list[str], dict[str, Wine | None]]:
+        """Apply a bulk import (B.8.3), all or nothing.
+
+        Returns the affected wine IDs in the order of ``items`` and the state
+        of every touched wine before the import, ``None`` for created ones.
+        A failing item is reported with its number, counted from 1.
+        """
+        if not isinstance(items, list) or not 1 <= len(items) <= MAX_IMPORT_ITEMS:
+            raise _invalid(
+                "import_items",
+                f"Import: 1 to {MAX_IMPORT_ITEMS} items required.",
+                maximum=MAX_IMPORT_ITEMS,
+            )
+        wine_ids: list[str] = []
+        previous: dict[str, Wine | None] = {}
+        for number, item in enumerate(items, start=1):
+            try:
+                wine_id = self._import_item(item, now=now, new_id=new_id, seen=previous)
+            except InventoryError as err:
+                raise InventoryError(
+                    err.code,
+                    f"Item {number}: {err.message}",
+                    key=err.key,
+                    placeholders={**(err.placeholders or {}), "item": number},
+                ) from err
+            wine_ids.append(wine_id)
+        return wine_ids, previous
+
+    def _import_item(
+        self,
+        item: Any,
+        *,
+        now: str,
+        new_id: Callable[[], str],
+        seen: dict[str, Wine | None],
+    ) -> str:
+        """Apply one import item; remember the state before the first touch."""
+        if isinstance(item, Mapping) and set(item) == {"wine"}:
+            wine_id = new_id()
+            self.create(item["wine"], wine_id=wine_id, now=now)
+            seen[wine_id] = None
+            return wine_id
+        if not (
+            isinstance(item, Mapping)
+            and {"wine_id", "add"} <= set(item) <= {"wine_id", "add", "fields"}
+        ):
+            raise _invalid(
+                "import_item_invalid",
+                "send either wine_id and add (with optional fields), or wine.",
+            )
+        add = _int_in_range(item["add"], 1, MAX_QUANTITY, "add")
+        wine = self.get(item["wine_id"])
+        wine_id = wine["id"]
+        if wine_id not in seen:
+            seen[wine_id] = dict(wine)
+        if item.get("fields") is not None:
+            self.save(wine_id, item["fields"], now=now)
+        self.adjust(wine_id, add, now=now)
+        return wine_id
+
+    def revert(self, previous: Mapping[str, Wine | None], *, now: str) -> None:
+        """Put wines back to an earlier state; ``None`` removes a wine."""
+        for wine_id, wine in previous.items():
+            if wine is None:
+                self.wines.pop(wine_id, None)
+            else:
+                self.wines[wine_id] = {**wine, "updated_at": now}
 
     def find_by_name(self, name: Any, vintage: Any = ANY_VINTAGE) -> str:
         """Return the ID of the only variant with this name (and vintage)."""
@@ -718,20 +805,32 @@ class UndoEntry:
     revision: int
 
 
+@dataclass(frozen=True)
+class ImportUndoEntry:
+    """A bulk import as the last quantity booking of one user (B.8.3).
+
+    ``previous`` holds every touched wine as it was before the import, and
+    ``None`` for the wines the import created.
+    """
+
+    previous: Mapping[str, Wine | None]
+    revision: int
+
+
 class UndoBook:
     """Remember each user's last quantity booking, in memory only (B.5.5)."""
 
     def __init__(self) -> None:
         """Start without any entries."""
-        self._entries: dict[str, UndoEntry] = {}
+        self._entries: dict[str, UndoEntry | ImportUndoEntry] = {}
 
-    def record(self, user_id: str, entry: UndoEntry) -> None:
+    def record(self, user_id: str, entry: UndoEntry | ImportUndoEntry) -> None:
         """Replace the user's entry with a newer booking."""
         self._entries[user_id] = entry
 
     def lookup(
         self, user_id: str, sent_revision: Any, current_revision: int
-    ) -> UndoEntry:
+    ) -> UndoEntry | ImportUndoEntry:
         """Return the entry if nothing has changed since that booking."""
         sent_revision = validate_revision(sent_revision)
         entry = self._entries.get(user_id)

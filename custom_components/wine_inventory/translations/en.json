@@ -67,6 +67,12 @@
     "forbidden": {
       "message": "You do not have permission for this."
     },
+    "import_item_invalid": {
+      "message": "Item {item}: send either wine_id and add (with optional fields), or wine."
+    },
+    "import_items": {
+      "message": "Import: 1 to {maximum} items required."
+    },
     "invalid_delta": {
       "message": "The change must be a whole number from -{maximum} to {maximum}, but not 0."
     },

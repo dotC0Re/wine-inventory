@@ -1,4 +1,4 @@
-"""WebSocket API, the contract between server and panel (B.8, B.8.1).
+"""WebSocket API, the contract between server and panel (B.8, B.8.1, B.8.3).
 
 The schemas only name the keys. Values are checked by the domain logic, so
 that every bad value is answered with ``invalid_input`` and an English
@@ -214,6 +214,14 @@ async def ws_restore(
     )
 
 
+@_command("import", "items", write=True)
+async def ws_import(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Add and create wines in one change."""
+    return await inventory.async_import(msg.get("items"), user_id=user.id)
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe"})
 @callback
 def ws_subscribe(
@@ -242,7 +250,7 @@ def ws_subscribe(
 
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
-    """Register all commands of stage 1."""
+    """Register all commands of stages 1 and 2."""
     for command in (
         ws_list,
         ws_subscribe,
@@ -254,5 +262,6 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_undo,
         ws_export,
         ws_restore,
+        ws_import,
     ):
         websocket_api.async_register_command(hass, command)

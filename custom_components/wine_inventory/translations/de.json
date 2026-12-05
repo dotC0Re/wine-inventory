@@ -67,6 +67,12 @@
     "forbidden": {
       "message": "Dafür fehlt die Berechtigung."
     },
+    "import_item_invalid": {
+      "message": "Position {item}: entweder wine_id und add (optional mit fields) oder wine senden."
+    },
+    "import_items": {
+      "message": "Import: 1 bis {maximum} Positionen erforderlich."
+    },
     "invalid_delta": {
       "message": "Die Änderung muss eine ganze Zahl von -{maximum} bis {maximum} sein, aber nicht 0."
     },
