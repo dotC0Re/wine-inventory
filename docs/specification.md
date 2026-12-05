@@ -240,6 +240,32 @@ price never overwrites an existing value.
   then the data is reloaded. There is no offline queue.
 - **SHOULD** Manual capture of a new wine in under 30 seconds.
 
+**Visual design (chosen by the client on 2026-12-05, for 0.4.0):** direction "HA polish"
+with the wine-type colours and bottle symbols of the direction "wine character"; no own
+header colour, so the panel keeps following the HA theme. Shared building blocks are in
+`frontend/src/look.js`.
+
+- **Header:** title, *Add* as an icon button, one AI menu (sparkles icon) with *From
+  text*, *Photo* and *What goes with …?* (entries only as available), the data menu. The
+  title must not be cut off at 375 px.
+- **Summary:** three tiles (bottles, priority, value); the priority tile tinted with the
+  warning colour when > 0 and acting as the *Priority* filter.
+- **Search and filters:** the search field with a filter button; one horizontally
+  scrollable row of scope chips with counts; wine type and sorting move into a filter
+  sheet opened by the button (a dot on the button while a non-default choice is active).
+- **Rows:** bottle symbol tinted in the colour of the wine type (sparkling with
+  bubbles, unknown as an outline), name, vintage and producer, the status as a tinted
+  label, the stepper unchanged in size (44 px).
+- **Empty stock:** an invitation with the bottle symbol and *Add* instead of an empty list.
+- **Editor and dialogs:** sections with headings; *Complete with AI* as the emphasized
+  action with the sparkles icon; *Add as new vintage* and *Delete* quiet at the end;
+  the same bottle symbols and status labels wherever wines are listed.
+- **Card:** the same tiles, bottle symbols and status labels as the panel.
+- Type colours are fixed mid tones (red, white, rosé, sparkling, dessert, fortified,
+  orange, other) that read on light and dark backgrounds; status colours come from the
+  theme (success, warning, error, primary). Colour is never the only carrier: the type
+  is also in the text, the status is a word.
+
 ### B.7 AI capture (stage 2)
 
 **Principle:** The integration does not talk to any AI provider directly. It calls the
