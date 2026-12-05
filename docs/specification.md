@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-05 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4)
+As of: 2026-12-05 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3)
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -770,6 +770,7 @@ LICENSE              MIT
 | What goes with …? | development instance: a German dish got two suggestions with German reasons after F-21 (before: English and quoting `due_soon`); a dish that fits nothing gave "Nothing in your stock fits." |
 | Dashboard card | development instance: loaded on every page without a resource, listed in the card picker, shows the summary and the wine due soon, a wine name with HTML shown as text |
 | Open | Card on a real dashboard and on the phone; a real cloud provider |
+| Release | 0.3.0 released on 2026-12-05 by decision of the client directly, without a pre-release; the open tests stay open |
 
 ### B.11 Decisions
 
