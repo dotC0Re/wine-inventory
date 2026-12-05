@@ -396,6 +396,10 @@ export const STRINGS = {
     subject_wine: "Wine",
     subject_change: "Change",
     subject_stored_state: "Stored state",
+    // Dialogs (visual design)
+    section_wine: "Wine",
+    section_details: "Details",
+    section_window_value: "Drinking window and value",
   },
   de: {
     title: "Weinkeller",
@@ -801,6 +805,10 @@ export const STRINGS = {
     subject_wine: "Wein",
     subject_change: "Änderung",
     subject_stored_state: "Speicherstand",
+    // Dialogs (visual design)
+    section_wine: "Wein",
+    section_details: "Details",
+    section_window_value: "Trinkfenster und Wert",
   },
 };
 

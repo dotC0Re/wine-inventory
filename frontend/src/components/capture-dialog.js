@@ -14,6 +14,7 @@ import {
 } from "../capture.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
+import { ICONS, icon } from "../look.js";
 import { PhotoError, decodePhoto, renderPhoto } from "../photo.js";
 import { DialogContent } from "./base.js";
 
@@ -79,35 +80,6 @@ class WineInventoryCaptureDialog extends DialogContent {
       .photo .placeholder {
         padding: 16px 0;
         text-align: center;
-      }
-
-      .progress {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 8px 0;
-      }
-
-      .spinner {
-        flex: none;
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--wi-divider);
-        border-top-color: var(--wi-primary);
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .spinner {
-          animation-duration: 3s;
-        }
       }
     `,
   ];
@@ -359,7 +331,7 @@ class WineInventoryCaptureDialog extends DialogContent {
             ?data-autofocus=${slot === "front"}
             @click=${() => this._pick(slot, true)}
           >
-            ${t("photo_take")}
+            ${icon(ICONS.camera)} ${t("photo_take")}
           </button>
           <button type="button" class="btn choose" @click=${() => this._pick(slot, false)}>
             ${t("photo_choose")}
@@ -412,7 +384,7 @@ class WineInventoryCaptureDialog extends DialogContent {
               <p>${t("ai_manual_hint")}</p>
               <div>
                 <button type="button" class="btn add-manually" @click=${this._openManual}>
-                  ${t("ai_manual_button")}
+                  ${icon(ICONS.plus)} ${t("ai_manual_button")}
                 </button>
               </div>
             </div>`
@@ -425,7 +397,7 @@ class WineInventoryCaptureDialog extends DialogContent {
             ?disabled=${!this.writable || !this._ready}
             @click=${() => this._analyze("primary")}
           >
-            ${t("analyze")}
+            ${icon(ICONS.sparkles)} ${t("analyze")}
           </button>
         </div>
       </div>

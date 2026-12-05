@@ -8,7 +8,8 @@ import { MAX_DISH_CHARS, dishSendable, pairPayload, pairResults } from "../assis
 import { entityName, fallbackOffer, textLength } from "../capture.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
-import { describeStatus, describeWine } from "../text.js";
+import { ICONS, icon } from "../look.js";
+import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";
 
 class WineInventoryPairDialog extends DialogContent {
@@ -39,8 +40,8 @@ class WineInventoryPairDialog extends DialogContent {
       .pairing {
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
-        gap: 2px;
+        align-items: stretch;
+        gap: 8px;
         width: 100%;
         min-height: 44px;
         padding: 10px 12px;
@@ -54,45 +55,17 @@ class WineInventoryPairDialog extends DialogContent {
         overflow-wrap: anywhere;
       }
 
-      .pairing .name {
-        font-weight: 500;
+      .pairing:hover {
+        border-color: color-mix(in srgb, var(--wi-primary) 50%, var(--wi-divider));
       }
 
+      /* Aligned with the text next to the bottle symbol. */
       .pairing .reason {
-        margin-top: 4px;
+        padding-inline-start: 44px;
       }
 
       .dish {
         overflow-wrap: anywhere;
-      }
-
-      .progress {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 8px 0;
-      }
-
-      .spinner {
-        flex: none;
-        width: 32px;
-        height: 32px;
-        border: 3px solid var(--wi-divider);
-        border-top-color: var(--wi-primary);
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .spinner {
-          animation-duration: 3s;
-        }
       }
     `,
   ];
@@ -218,7 +191,7 @@ class WineInventoryPairDialog extends DialogContent {
             class="btn primary suggest"
             ?disabled=${!this.writable || !dishSendable(this._dish)}
           >
-            ${t("pair_suggest")}
+            ${icon(ICONS.sparkles)} ${t("pair_suggest")}
           </button>
         </div>
       </form>
@@ -272,6 +245,15 @@ class WineInventoryPairDialog extends DialogContent {
     `;
   }
 
+  /** Drinking window and its origin, next to the status label. */
+  _windowText(wine) {
+    const t = this.t;
+    if (wine.drink_from === null) return nothing;
+    const parts = [`${wine.drink_from}–${wine.drink_until}`];
+    if (wine.maturity_source !== "unknown") parts.push(t(`source_${wine.maturity_source}`));
+    return html`<span class="meta window">${parts.join(" · ")}</span>`;
+  }
+
   _renderResult() {
     const t = this.t;
     const { entity, dish, suggestions } = this._answer;
@@ -290,13 +272,10 @@ class WineInventoryPairDialog extends DialogContent {
                       data-id=${wine.id}
                       @click=${() => this._openWine(wine.id)}
                     >
-                      <span class="name">${wine.name}</span>
-                      <span class="secondary">
-                        ${describeWine(t, wine)} · ${t.count("bottles", wine.quantity)}
-                      </span>
-                      <span class="secondary">
-                        ${describeStatus(t, wine, this.data.as_of_year)}
-                      </span>
+                      ${this.renderWineLine(wine, {
+                        meta: `${describeWine(t, wine)} · ${t.count("bottles", wine.quantity)}`,
+                        extra: this._windowText(wine),
+                      })}
                       ${reason ? html`<span class="reason">${reason}</span>` : nothing}
                     </button>
                   </li>`,

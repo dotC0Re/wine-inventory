@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { define } from "../define.js";
 import { formatSize, parseInteger } from "../format.js";
+import { ICONS, icon } from "../look.js";
 import {
   CUSTOM_SIZE,
   emptyForm,
@@ -83,12 +84,9 @@ class WineInventoryAddDialog extends WineFormContent {
         ${wines.map(
           (wine) => html`
             <li>
-              <div class="about">
-                ${wine.name}
-                <span class="secondary">
-                  ${describeWine(t, wine)} · ${t("similar_stock", { count: wine.quantity })}
-                </span>
-              </div>
+              ${this.renderWineLine(wine, {
+                meta: `${describeWine(t, wine)} · ${t("similar_stock", { count: wine.quantity })}`,
+              })}
               <button
                 type="button"
                 class="btn take-over"
@@ -154,38 +152,44 @@ class WineInventoryAddDialog extends WineFormContent {
     const fromWine = this._prefilled;
     return html`
       <form novalidate @submit=${this._submit}>
-        ${this.renderInput("name", t("field_name"), { autofocus: !fromWine })}
-        ${similar.length
-          ? html`<section class="stack similar" aria-live="polite">
-              <h3 class="secondary">${t("similar_title")}</h3>
-              ${this._renderMatches(similar)}
-            </section>`
-          : nothing}
-        ${this.renderInput("producer", t("field_producer"))}
-        <div class="columns">
-          ${this.renderVintage(this.data?.as_of_year, { autofocus: fromWine })}
-          ${this.renderInput("quantity", t("field_quantity"), { inputmode: "numeric" })}
-        </div>
-        <div class="size-line">
-          <span>${t("size_line", { size: size ? formatSize(size, t.lang) : "–" })}</span>
-          <button
-            type="button"
-            class="btn"
-            @click=${() => {
-              this._detailsOpen = true;
-              this.focusLater("#size");
-            }}
-          >
-            ${t("change")}
-          </button>
-        </div>
+        ${this.renderSection(
+          "identity-section",
+          t("section_wine"),
+          html`
+            ${this.renderInput("name", t("field_name"), { autofocus: !fromWine })}
+            ${similar.length
+              ? html`<section class="stack similar" aria-live="polite">
+                  <h4 class="similar-title">${t("similar_title")}</h4>
+                  ${this._renderMatches(similar)}
+                </section>`
+              : nothing}
+            ${this.renderInput("producer", t("field_producer"))}
+            <div class="columns">
+              ${this.renderVintage(this.data?.as_of_year, { autofocus: fromWine })}
+              ${this.renderInput("quantity", t("field_quantity"), { inputmode: "numeric" })}
+            </div>
+            <div class="size-line">
+              <span>${t("size_line", { size: size ? formatSize(size, t.lang) : "–" })}</span>
+              <button
+                type="button"
+                class="btn text"
+                @click=${() => {
+                  this._detailsOpen = true;
+                  this.focusLater("#size");
+                }}
+              >
+                ${t("change")}
+              </button>
+            </div>
+          `,
+        )}
         ${this.renderDetails()} ${this.renderStatus()}
         <div class="actions sticky">
           <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
             ${t("cancel")}
           </button>
           <button type="submit" class="btn primary" ?disabled=${!this.canWrite}>
-            ${t("add_submit")}
+            ${icon(ICONS.plus)} ${t("add_submit")}
           </button>
         </div>
       </form>
