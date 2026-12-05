@@ -5,7 +5,7 @@ bottles, and when they should be drunk. Wines are entered by hand, or with
 AI help from a pasted order confirmation or a label photo through Home
 Assistant's AI Task.
 
-> **Status:** 0.5.0 is the current release (stage 3 with Complete with AI,
+> **Status:** 0.5.1 is the current release (stage 3 with Complete with AI,
 > What goes with …?, a dashboard card, the visual design and a storage place per
 > entry; test checklist for the AI capture of stage 2 in
 > [docs/testing-stage-2.md](docs/testing-stage-2.md)).
@@ -30,8 +30,8 @@ Assistant's AI Task.
   duplicate dialog with *create as a separate variant*.
 - Duplicates are shown, never merged automatically. *Add as new vintage* in the
   editor creates the next vintage of a wine with its details already filled in.
-- JSON export for everyone, restore for administrators. The previous state is
-  kept before every restore.
+- JSON export for everyone, restore for administrators, both in the ⋮ menu of
+  the panel. The previous state is kept before every restore.
 - Sensors `sensor.wine_inventory_bottles` and `sensor.wine_inventory_priority`,
   and the actions `wine_inventory.adjust` and `wine_inventory.list` for
   automations, scripts and notifications.
