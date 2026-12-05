@@ -797,6 +797,7 @@ LICENSE              MIT
 | Dashboard card | development instance: loaded on every page without a resource, listed in the card picker, shows the summary and the wine due soon, a wine name with HTML shown as text |
 | Open | Card on a real dashboard and on the phone; a real cloud provider |
 | Release | 0.3.0 released on 2026-12-05 by decision of the client directly, without a pre-release; the open tests stay open |
+| Visual design (B.6) | development instance, 375 px and desktop, light and dark: header with AI menu, summary tiles, chips with counts, filter sheet, bottle symbols in type colours, status labels; editor in sections with *Complete with AI* emphasized; card in the same look. Frontend tests 109, Python tests 443 |
 
 ### B.11 Decisions
 
