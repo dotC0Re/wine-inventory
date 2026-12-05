@@ -3,6 +3,9 @@
 The sidebar panel `wine-inventory-panel` (Lit, plain JavaScript). It talks to the
 integration as fixed in `docs/specification.md`, B.8 and B.8.1.
 
+The dashboard card `wine-inventory-card` (B.8.4) lives in `src/card/` and is a
+second bundle with its own build config, `vite.card.config.js`.
+
 ```sh
 npm ci
 npm test        # rules, formats, translations and the connection handling

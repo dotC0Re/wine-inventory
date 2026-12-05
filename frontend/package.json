@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --config vite.dev.config.js",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.card.config.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
