@@ -500,6 +500,25 @@ Each item in `items` is a suggestion, never stored:
   as the revision is unchanged. The result of `undo` is then `{revision, wine_id: null,
   quantity: null, imported: true}`.
 
+**Rulings while building stage 2 (2026-12-05):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-13 | Additional error keys: `analyze_input` (neither or both of text and photos, or not 1–2 photos), `import_items` (not 1–100 items), `import_item_invalid` (an item of the wrong shape). Photo errors name the photo number (`item`). | Clear messages for malformed requests; same pattern as stage 1. |
+| F-14 | A price of 0 and a drinking window with only one year count as not recognized and are listed in `dropped`. More than 100 answered wines: the rest count as `skipped`. An answer that is JSON text instead of an object is parsed. | Models often answer 0 or half a window for "unknown"; B.3 needs both years. |
+| F-15 | Two additions to the same wine in one import are allowed and add up. Two new items for the same wine block the import in the panel; nothing is merged automatically. | Additions are harmless; merging new wines would be a guess. |
+| F-16 | The panel shrinks each photo to about 1 MiB (1,600 px, JPEG quality 0.85 down to 0.5) and refuses photos above 2 MiB. | HA closes the WebSocket connection for messages above 4 MiB; two photos at the server limit of 2 MiB would exceed it after base64. |
+| F-17 | No cropping in the photo dialog, only rotating and removing. | Rotation covers the common case; cropping adds much UI for little gain on a phone. |
+| F-18 | "Overwrite master data" on an addition sends only recognized values that differ: type, value, drinking window, region and grape; never name, producer, vintage, size or note, and an empty value never clears a known one. | Identity fields define the variant (B.5.2); the AI must not erase what the user entered. |
+| F-19 | The panel offers the fallback after `ai_unavailable` and after `ai_answer_unusable`, always with confirmation naming the entity (E-03). | An unusable answer from the local model is the typical reason to try the second one. |
+| F-20 | The options apply on the next command without reloading the entry. | A reload would discard the undo entries. |
+
+**Privacy notes:** the integration never logs text or image data. Home Assistant itself
+logs every incoming WebSocket message, purchase text included, when debug logging for
+`homeassistant.components.websocket_api` is switched on, and `ai_task` keeps the request
+in its in-memory chat log for a short time. Both are outside the integration and are
+named in the README.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
