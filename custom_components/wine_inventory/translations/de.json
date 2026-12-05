@@ -81,6 +81,9 @@
     "delete_needs_empty": {
       "message": "Löschen ist nur bei Menge 0 möglich."
     },
+    "dish_invalid": {
+      "message": "Bitte das Gericht in 1 bis 500 Zeichen beschreiben."
+    },
     "duplicate": {
       "message": "Diese Weinvariante ist bereits vorhanden."
     },
@@ -140,6 +143,12 @@
     },
     "name_not_found": {
       "message": "Kein Wein mit dem Namen {name} und diesem Jahrgang gefunden."
+    },
+    "no_stock": {
+      "message": "Es sind keine Weine im Bestand, aus denen gewählt werden kann."
+    },
+    "no_suggestions": {
+      "message": "Die KI hat keine ergänzenden Angaben zu diesem Wein gefunden."
     },
     "not_a_label": {
       "message": "Das Foto zeigt kein Weinetikett."

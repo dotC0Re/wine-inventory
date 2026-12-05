@@ -81,6 +81,9 @@
     "delete_needs_empty": {
       "message": "A wine can only be deleted at quantity 0."
     },
+    "dish_invalid": {
+      "message": "Describe the dish in 1 to 500 characters."
+    },
     "duplicate": {
       "message": "This wine variant already exists."
     },
@@ -140,6 +143,12 @@
     },
     "name_not_found": {
       "message": "No wine found with the name {name} and this vintage."
+    },
+    "no_stock": {
+      "message": "There are no wines in stock to choose from."
+    },
+    "no_suggestions": {
+      "message": "The AI found no supplementary data for this wine."
     },
     "not_a_label": {
       "message": "The photo does not show a wine label."

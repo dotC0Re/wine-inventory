@@ -296,7 +296,7 @@ _SUBJECTS: Final = {
 }
 
 
-def _require_known_keys(data: Any, allowed: tuple[str, ...], subject: str) -> None:
+def require_known_keys(data: Any, allowed: tuple[str, ...], subject: str) -> None:
     """Require an object with allowed keys only; ``subject`` is a _SUBJECTS key."""
     label = _SUBJECTS[subject]
     if not isinstance(data, Mapping):
@@ -309,7 +309,7 @@ def _require_known_keys(data: Any, allowed: tuple[str, ...], subject: str) -> No
 
 def new_wine_fields(payload: Any) -> tuple[Wine, int]:
     """Apply the defaults of B.8.1 to a new wine and validate it."""
-    _require_known_keys(payload, (*EDITABLE_FIELDS, "quantity"), "wine")
+    require_known_keys(payload, (*EDITABLE_FIELDS, "quantity"), "wine")
     for required in ("name", "quantity"):
         if required not in payload:
             raise _field_invalid("field_required", "required.", required)
@@ -358,7 +358,7 @@ def _wine_id(value: Any) -> str:
 
 def validate_stored_wine(data: Any) -> Wine:
     """Validate a complete wine as found in storage or in an export."""
-    _require_known_keys(data, STORED_FIELDS, "wine")
+    require_known_keys(data, STORED_FIELDS, "wine")
     if set(STORED_FIELDS) - set(data):
         raise _invalid("fields_missing", "Wine: fields are missing.")
     checked = validate_fields(data)
@@ -501,7 +501,7 @@ class Inventory:
     @classmethod
     def from_dict(cls, data: Any) -> Inventory:
         """Read a stored object, rejecting anything that is not fully valid."""
-        _require_known_keys(data, ("revision", "wines"), "stored_state")
+        require_known_keys(data, ("revision", "wines"), "stored_state")
         if set(data) != {"revision", "wines"}:
             raise _invalid(
                 "stored_state_incomplete", "Stored state: information is missing."
@@ -585,7 +585,7 @@ class Inventory:
     ) -> Wine:
         """Change master data; the quantity is never touched."""
         wine = self.get(wine_id)
-        _require_known_keys(changes, EDITABLE_FIELDS, "change")
+        require_known_keys(changes, EDITABLE_FIELDS, "change")
         fields = validate_fields({**wine, **changes})
         identity_changed = duplicate_key(fields) != duplicate_key(wine)
         if identity_changed and not confirm_duplicate:

@@ -226,7 +226,7 @@ async def test_action_without_a_loaded_entry(hass: HomeAssistant, entry) -> None
 def used_exception_keys(root: Path) -> set[str]:
     """Collect the translation keys named in the integration's source."""
     source = "".join(path.read_text(encoding="utf-8") for path in root.glob("*.py"))
-    keys = set(re.findall(r'_(?:field_)?invalid\(\s*"(\w+)"', source))
+    keys = set(re.findall(r'\b_?(?:field_)?invalid\(\s*"(\w+)"', source))
     keys |= set(re.findall(r'\bkey="(\w+)"', source))
     keys |= set(re.findall(r'translation_key="(\w+)"', source))
     # Keys that are not written out in the source.
