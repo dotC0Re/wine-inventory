@@ -5,7 +5,9 @@ export const STRINGS = {
     title: "Wine cellar",
     open_menu: "Open sidebar",
     add: "Add",
-    data_menu: "Data and backup",
+    more_menu: "More actions",
+    restore_menu: "Restore from backup …",
+    settings_menu: "Integration settings",
     capture_text: "From text",
     capture_photo: "Photo",
 
@@ -169,13 +171,9 @@ export const STRINGS = {
     set_label: "New stock",
     set_submit: "Set quantity",
 
-    data_title: "Data and backup",
-    export_title: "Export",
-    export_text: "Downloads the whole inventory as a JSON file.",
     export_button: "Download export",
-    restore_title: "Restore",
+    restore_title: "Restore from backup",
     restore_text: "Replaces the whole inventory with the contents of an export file.",
-    restore_admin_only: "Only administrators can restore.",
     restore_file: "Choose export file",
     restore_confirm_title: "Replace inventory?",
     restore_confirm_text:
@@ -421,7 +419,9 @@ export const STRINGS = {
     title: "Weinkeller",
     open_menu: "Seitenleiste öffnen",
     add: "Hinzufügen",
-    data_menu: "Daten und Sicherung",
+    more_menu: "Weitere Aktionen",
+    restore_menu: "Sicherung wiederherstellen …",
+    settings_menu: "Integration einstellen",
     capture_text: "Aus Text",
     capture_photo: "Foto",
 
@@ -585,13 +585,9 @@ export const STRINGS = {
     set_label: "Neuer Bestand",
     set_submit: "Menge setzen",
 
-    data_title: "Daten und Sicherung",
-    export_title: "Export",
-    export_text: "Lädt den gesamten Bestand als JSON-Datei herunter.",
     export_button: "Export herunterladen",
-    restore_title: "Wiederherstellen",
+    restore_title: "Sicherung wiederherstellen",
     restore_text: "Ersetzt den gesamten Bestand durch den Inhalt einer Exportdatei.",
-    restore_admin_only: "Wiederherstellen ist Administratoren vorbehalten.",
     restore_file: "Exportdatei auswählen",
     restore_confirm_title: "Bestand ersetzen?",
     restore_confirm_text:

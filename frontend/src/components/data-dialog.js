@@ -1,13 +1,14 @@
-// Export for everyone, restore for administrators only. The server checks both.
+// Restore from an export, for administrators; the panel offers it only to them
+// and the server checks it again. The export itself is an entry of the panel's
+// "more" menu (spec B.6).
 
 import { css, html, nothing } from "lit";
-import { MAX_RESTORE_BYTES, downloadText, inspectExport } from "../backup.js";
+import { MAX_RESTORE_BYTES, inspectExport } from "../backup.js";
 import { define } from "../define.js";
 import { DialogContent } from "./base.js";
 
 class WineInventoryDataDialog extends DialogContent {
   static properties = {
-    isAdmin: { attribute: false },
     /** The chosen file waiting for confirmation, or null. */
     _file: { state: true },
     _fileError: { state: true },
@@ -16,11 +17,6 @@ class WineInventoryDataDialog extends DialogContent {
   static styles = [
     ...DialogContent.styles,
     css`
-      section + section {
-        padding-top: 14px;
-        border-top: 1px solid var(--wi-divider);
-      }
-
       input[type="file"] {
         padding: 9px 12px;
       }
@@ -31,15 +27,6 @@ class WineInventoryDataDialog extends DialogContent {
     super();
     this._file = null;
     this._fileError = "";
-  }
-
-  async _export() {
-    const done = await this.send(async () => {
-      const { json, filename } = await this.store.export();
-      downloadText(filename, json);
-      this.store.showMessage({ key: "toast_exported", params: { filename } });
-    });
-    if (done) this.close();
   }
 
   async _choose(event) {
@@ -119,43 +106,24 @@ class WineInventoryDataDialog extends DialogContent {
     `;
   }
 
-  _renderMenu() {
+  _renderChoice() {
     const t = this.t;
     return html`
       <div class="stack">
-        <section class="stack">
-          <h3 class="section-title">${t("export_title")}</h3>
-          <p>${t("export_text")}</p>
-          <button
-            type="button"
-            class="btn primary export"
-            ?disabled=${!this.connected || this._busy}
-            @click=${this._export}
-          >
-            ${t("export_button")}
-          </button>
-        </section>
-        <section class="stack">
-          <h3 class="section-title">${t("restore_title")}</h3>
-          ${this.isAdmin
-            ? html`
-                <p>${t("restore_text")}</p>
-                <div class="field">
-                  <label for="restore-file">${t("restore_file")}</label>
-                  <input
-                    id="restore-file"
-                    type="file"
-                    accept=".json,application/json"
-                    ?disabled=${!this.canWrite}
-                    @change=${this._choose}
-                  />
-                  ${this._fileError
-                    ? html`<span class="field-error" role="alert">${t(this._fileError)}</span>`
-                    : nothing}
-                </div>
-              `
-            : html`<p class="secondary">${t("restore_admin_only")}</p>`}
-        </section>
+        <p>${t("restore_text")}</p>
+        <div class="field">
+          <label for="restore-file">${t("restore_file")}</label>
+          <input
+            id="restore-file"
+            type="file"
+            accept=".json,application/json"
+            ?disabled=${!this.canWrite}
+            @change=${this._choose}
+          />
+          ${this._fileError
+            ? html`<span class="field-error" role="alert">${t(this._fileError)}</span>`
+            : nothing}
+        </div>
         ${this.renderStatus()}
       </div>
     `;
@@ -163,8 +131,8 @@ class WineInventoryDataDialog extends DialogContent {
 
   render() {
     return this.renderFrame(
-      this.t(this._file ? "restore_confirm_title" : "data_title"),
-      this._file ? this._renderConfirmation() : this._renderMenu(),
+      this.t(this._file ? "restore_confirm_title" : "restore_title"),
+      this._file ? this._renderConfirmation() : this._renderChoice(),
     );
   }
 }

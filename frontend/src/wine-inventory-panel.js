@@ -14,6 +14,7 @@ import "./components/import-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
 import { canPair } from "./assist.js";
+import { downloadText } from "./backup.js";
 import { captureModes } from "./capture.js";
 import { define } from "./define.js";
 import { errorText } from "./errors.js";
@@ -25,6 +26,7 @@ import {
   DEFAULT_SORT,
   SCOPES,
   activeLocation,
+  moreEntries,
   priorityWineCount,
   scopeCounts,
   sheetChanged,
@@ -33,6 +35,9 @@ import { panelStyles } from "./panel-styles.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
 import { describeVariant, statusText, windowText } from "./text.js";
+
+/** The integration's page in the Home Assistant settings, for its options. */
+const SETTINGS_PATH = "/config/integrations/integration/wine_inventory";
 
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
 function viewKey(hass, narrow) {
@@ -56,7 +61,8 @@ class WineInventoryPanel extends LitElement {
     _location: { state: true },
     _sort: { state: true },
     _dialog: { state: true },
-    _aiMenuOpen: { state: true },
+    /** The open header menu: "ai", "more" or null. */
+    _menu: { state: true },
   };
 
   static styles = [baseStyles, formStyles, lookStyles, panelStyles];
@@ -72,11 +78,10 @@ class WineInventoryPanel extends LitElement {
     this._places = [];
     this._sort = DEFAULT_SORT;
     this._dialog = null;
-    this._aiMenuOpen = false;
+    this._menu = null;
     this._onOutsidePointer = (event) => {
-      if (!event.composedPath().includes(this.renderRoot.querySelector(".ai"))) {
-        this._aiMenuOpen = false;
-      }
+      const host = this.renderRoot.querySelector(`.menu-host.${this._menu}`);
+      if (!event.composedPath().includes(host)) this._menu = null;
     };
     this._dialogCount = 0;
     this._opener = null;
@@ -132,7 +137,7 @@ class WineInventoryPanel extends LitElement {
     this._resizeObserver?.disconnect();
     this._store.detach();
     this._dialog = null;
-    this._aiMenuOpen = false;
+    this._menu = null;
     window.removeEventListener("pointerdown", this._onOutsidePointer, true);
     super.disconnectedCallback();
   }
@@ -143,15 +148,16 @@ class WineInventoryPanel extends LitElement {
     // The places in use; a chosen place that no longer exists falls back to all.
     this._places = usedLocations(this._store.data?.wines ?? [], localeFor(this._t.lang));
     if (this._store.data) this._location = activeLocation(this._places, this._location);
-    // The AI menu closes when no entry is left, e.g. when the connection drops.
-    if (this._aiMenuOpen && (!this._store.writable || this._aiEntries().length === 0)) {
-      this._aiMenuOpen = false;
+    // A menu closes when no entry is left, e.g. when the connection drops.
+    if (this._menu === "ai" && (!this._store.writable || this._aiEntries().length === 0)) {
+      this._menu = null;
     }
+    if (this._menu === "more" && this._moreEntries().length === 0) this._menu = null;
   }
 
   updated(changed) {
-    if (changed.has("_aiMenuOpen")) {
-      const method = this._aiMenuOpen ? "addEventListener" : "removeEventListener";
+    if (changed.has("_menu")) {
+      const method = this._menu ? "addEventListener" : "removeEventListener";
       window[method]("pointerdown", this._onOutsidePointer, true);
     }
   }
@@ -218,17 +224,7 @@ class WineInventoryPanel extends LitElement {
           >
             ${icon(ICONS.plus)}
           </button>
-          ${this._renderAiMenu()}
-          <button
-            type="button"
-            class="icon-button data"
-            aria-label=${t("data_menu")}
-            title=${t("data_menu")}
-            ?disabled=${!this._store.data}
-            @click=${() => this._openDialog("data")}
-          >
-            ${icon(ICONS.more)}
-          </button>
+          ${this._renderAiMenu()} ${this._renderMoreMenu()}
         </div>
       </header>
     `;
@@ -253,25 +249,85 @@ class WineInventoryPanel extends LitElement {
 
   _renderAiMenu() {
     const t = this._t;
-    const entries = this._aiEntries();
+    return this._renderMenu("ai", {
+      label: t("ai_menu"),
+      path: ICONS.sparkles,
+      entries: this._aiEntries(),
+      disabled: !this._store.writable,
+      choose: (type) => this._openDialog(type),
+    });
+  }
+
+  /**
+   * Entries of the "more" menu (spec B.6): export with data, restore and the
+   * integration's settings for administrators only.
+   */
+  _moreEntries() {
+    const t = this._t;
+    const details = {
+      export: { path: ICONS.download, label: t("export_button") },
+      restore: { path: ICONS.upload, label: t("restore_menu") },
+      settings: { path: ICONS.settings, label: t("settings_menu") },
+    };
+    return moreEntries({
+      hasData: Boolean(this._store.data),
+      isAdmin: Boolean(this._hass?.user?.is_admin),
+    }).map((type) => ({ type, ...details[type] }));
+  }
+
+  _renderMoreMenu() {
+    return this._renderMenu("more", {
+      label: this._t("more_menu"),
+      path: ICONS.more,
+      entries: this._moreEntries(),
+      disabled: false,
+      choose: (type) => this._chooseMore(type),
+    });
+  }
+
+  _chooseMore(type) {
+    if (type === "export") this._export();
+    else if (type === "restore") this._openDialog("restore");
+    else if (type === "settings") this._navigate(SETTINGS_PATH);
+  }
+
+  async _export() {
+    try {
+      const { json, filename } = await this._store.export();
+      downloadText(filename, json);
+      this._store.showMessage({ key: "toast_exported", params: { filename } });
+    } catch (error) {
+      this._store.showError(error);
+    }
+  }
+
+  /** Navigation inside Home Assistant without reloading the page. */
+  _navigate(path) {
+    history.pushState(null, "", path);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  }
+
+  /** A menu button with a popup list (WAI-ARIA menu button pattern). */
+  _renderMenu(name, { label, path, entries, disabled, choose }) {
     if (entries.length === 0) return nothing;
-    return html`<div class="ai" @keydown=${this._onAiMenuKey}>
+    const open = this._menu === name;
+    return html`<div class="menu-host ${name}" @keydown=${(event) => this._onMenuKey(event, name)}>
       <button
         type="button"
-        class="icon-button ai-button"
-        aria-label=${t("ai_menu")}
-        title=${t("ai_menu")}
+        class="icon-button menu-button"
+        aria-label=${label}
+        title=${label}
         aria-haspopup="menu"
-        aria-expanded=${this._aiMenuOpen ? "true" : "false"}
-        aria-controls="ai-menu"
-        ?disabled=${!this._store.writable}
-        @click=${() => this._toggleAiMenu()}
+        aria-expanded=${open ? "true" : "false"}
+        aria-controls="${name}-menu"
+        ?disabled=${disabled}
+        @click=${() => this._toggleMenu(name)}
       >
-        ${icon(ICONS.sparkles)}
+        ${icon(path)}
       </button>
       ${
-        this._aiMenuOpen
-          ? html`<div class="ai-popup" id="ai-menu" role="menu" aria-label=${t("ai_menu")}>
+        open
+          ? html`<div class="menu-popup" id="${name}-menu" role="menu" aria-label=${label}>
               ${entries.map(
                 (entry) =>
                   html`<button
@@ -279,7 +335,11 @@ class WineInventoryPanel extends LitElement {
                     class="menu-item ${entry.type}"
                     role="menuitem"
                     tabindex="-1"
-                    @click=${() => this._chooseAi(entry.type)}
+                    @click=${() => {
+                      // The menu button, not the vanishing entry, gets the focus back later.
+                      this._closeMenu(name, true);
+                      choose(entry.type);
+                    }}
                   >
                     ${icon(entry.path)}<span>${entry.label}</span>
                   </button>`,
@@ -290,43 +350,37 @@ class WineInventoryPanel extends LitElement {
     </div>`;
   }
 
-  async _toggleAiMenu(focus = "first") {
-    this._aiMenuOpen = !this._aiMenuOpen;
-    if (!this._aiMenuOpen) return;
+  async _toggleMenu(name, focus = "first") {
+    this._menu = this._menu === name ? null : name;
+    if (this._menu !== name) return;
     await this.updateComplete;
-    const items = this._aiItems();
+    const items = this._menuItems(name);
     (focus === "last" ? items.at(-1) : items[0])?.focus();
   }
 
-  _aiItems() {
-    return [...this.renderRoot.querySelectorAll(".menu-item")];
+  _menuItems(name) {
+    return [...this.renderRoot.querySelectorAll(`.menu-host.${name} .menu-item`)];
   }
 
-  _closeAiMenu(refocus) {
-    this._aiMenuOpen = false;
-    if (refocus) this.renderRoot.querySelector(".ai-button")?.focus();
-  }
-
-  _chooseAi(type) {
-    // The menu button, not the vanishing entry, gets the focus back later.
-    this._closeAiMenu(true);
-    this._openDialog(type);
+  _closeMenu(name, refocus) {
+    if (this._menu === name) this._menu = null;
+    if (refocus) this.renderRoot.querySelector(`.menu-host.${name} .menu-button`)?.focus();
   }
 
   /** Menu keys (WAI-ARIA menu button pattern). */
-  _onAiMenuKey(event) {
-    const onButton = event.target.classList.contains("ai-button");
-    if (onButton) {
+  _onMenuKey(event, name) {
+    const open = this._menu === name;
+    if (event.target.classList.contains("menu-button")) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
-        if (!this._aiMenuOpen) this._toggleAiMenu(event.key === "ArrowUp" ? "last" : "first");
-      } else if (event.key === "Escape" && this._aiMenuOpen) {
+        if (!open) this._toggleMenu(name, event.key === "ArrowUp" ? "last" : "first");
+      } else if (event.key === "Escape" && open) {
         event.preventDefault();
-        this._closeAiMenu(true);
+        this._closeMenu(name, true);
       }
       return;
     }
-    const items = this._aiItems();
+    const items = this._menuItems(name);
     const index = items.indexOf(event.target);
     if (index < 0) return;
     const move = {
@@ -340,9 +394,9 @@ class WineInventoryPanel extends LitElement {
       items[move].focus();
     } else if (event.key === "Escape") {
       event.preventDefault();
-      this._closeAiMenu(true);
+      this._closeMenu(name, true);
     } else if (event.key === "Tab") {
-      this._closeAiMenu(false);
+      this._closeMenu(name, false);
     }
   }
 
@@ -721,14 +775,13 @@ class WineInventoryPanel extends LitElement {
             this._sort = event.detail.sort;
           }}
         ></wine-inventory-filter-sheet>`,
-      data: () =>
+      restore: () =>
         html`<wine-inventory-data-dialog
           .store=${store}
           .t=${t}
           .data=${data}
           .writable=${writable}
           .connected=${connected}
-          .isAdmin=${Boolean(this._hass?.user?.is_admin)}
         ></wine-inventory-data-dialog>`,
     }[type]();
     return html`<div

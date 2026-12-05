@@ -247,8 +247,12 @@ header colour, so the panel keeps following the HA theme. Shared building blocks
 `frontend/src/look.js`.
 
 - **Header:** title, *Add* as an icon button, one AI menu (sparkles icon) with *From
-  text*, *Photo* and *What goes with …?* (entries only as available), the data menu. The
-  title must not be cut off at 375 px.
+  text*, *Photo* and *What goes with …?* (entries only as available), and a *More actions*
+  menu (⋮) with *Download export* (everyone, downloads at once), *Restore from backup …*
+  (administrators; opens the restore dialog) and *Integration settings* (administrators;
+  opens the integration's page in the HA settings). Both icons open real menus, never an
+  action directly (changed on 2026-12-06 at the client's request; before, ⋮ opened the
+  "Data and backup" dialog at once). The title must not be cut off at 375 px.
 - **Summary:** three tiles (bottles, priority, value); the priority tile tinted with the
   warning colour when > 0 and acting as the *Priority* filter. Tiles count bottles, chips
   count entries; so that both agree, the priority tile adds "in N wines" below its

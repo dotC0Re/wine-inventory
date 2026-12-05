@@ -58,17 +58,17 @@ export const panelStyles = css`
     outline-color: currentColor;
   }
 
-  /* AI menu: a menu button with a popup list. */
-  .ai {
+  /* Header menus (AI and more): a menu button with a popup list. */
+  .menu-host {
     position: relative;
     flex: none;
   }
 
-  .ai-button[aria-expanded="true"] {
+  .menu-button[aria-expanded="true"] {
     background: color-mix(in srgb, currentColor 14%, transparent);
   }
 
-  .ai-popup {
+  .menu-popup {
     position: absolute;
     top: calc(100% + 4px);
     right: 0;
@@ -96,6 +96,10 @@ export const panelStyles = css`
     text-align: left;
   }
 
+  .menu-item span {
+    white-space: nowrap;
+  }
+
   .menu-item .wi-icon {
     color: var(--wi-text-2);
   }
@@ -105,7 +109,7 @@ export const panelStyles = css`
     background: color-mix(in srgb, var(--wi-primary) 12%, transparent);
   }
 
-  .appbar .ai-popup :focus-visible {
+  .appbar .menu-popup :focus-visible {
     outline: 2px solid var(--wi-primary);
     outline-offset: -2px;
   }

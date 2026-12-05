@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "../src/i18n.js";
 import { NO_LOCATION, usedLocations } from "../src/logic.js";
-import { activeLocation, priorityWineCount, scopeCounts, sheetChanged } from "../src/main-view.js";
+import {
+  activeLocation,
+  moreEntries,
+  priorityWineCount,
+  scopeCounts,
+  sheetChanged,
+} from "../src/main-view.js";
 import { describeStatus, describeVariant, statusText, windowText } from "../src/text.js";
 
 const wine = (overrides = {}) => ({
@@ -137,4 +143,11 @@ test("the row's secondary line ends with the storage place", () => {
     describeVariant(t, wine({ vintage: null, producer: null, location: "Keller" })),
     `${t("no_vintage")} · Keller`,
   );
+});
+
+test("the more menu offers export to everyone, restore and settings to administrators", () => {
+  assert.deepEqual(moreEntries({ hasData: true }), ["export"]);
+  assert.deepEqual(moreEntries({ hasData: true, isAdmin: true }), ["export", "restore", "settings"]);
+  assert.deepEqual(moreEntries({ isAdmin: true }), ["settings"]);
+  assert.deepEqual(moreEntries(), []);
 });

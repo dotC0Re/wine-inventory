@@ -40,6 +40,18 @@ export function priorityWineCount(wines) {
   return filterWines(wines, { scope: "priority" }).length;
 }
 
+/**
+ * Entries of the header's "more" menu (spec B.6): export once data is loaded,
+ * restore with data and the integration's settings for administrators only.
+ */
+export function moreEntries({ hasData = false, isAdmin = false } = {}) {
+  const entries = [];
+  if (hasData) entries.push("export");
+  if (hasData && isAdmin) entries.push("restore");
+  if (isAdmin) entries.push("settings");
+  return entries;
+}
+
 /** Whether the filter sheet holds a choice other than the default. */
 export function sheetChanged({ wineType = "", sort = DEFAULT_SORT, location = "" } = {}) {
   return wineType !== "" || sort !== DEFAULT_SORT || location !== "";
