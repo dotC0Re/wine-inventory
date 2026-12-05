@@ -19,6 +19,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from . import ai
 from .const import DOMAIN, SIGNAL_CHANGED
 from .inventory import InventoryError
 
@@ -214,6 +215,28 @@ async def ws_restore(
     )
 
 
+@_command("settings")
+async def ws_settings(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the AI Task entities and whether they can read photos."""
+    return ai.settings(inventory.hass)
+
+
+@_command("analyze", "text", "images", "ai_entity", write=True)
+async def ws_analyze(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Turn a text or label photos into suggestions; nothing is stored."""
+    return await ai.async_analyze(
+        inventory,
+        text=msg.get("text"),
+        images=msg.get("images"),
+        ai_entity=msg.get("ai_entity"),
+        user_id=user.id,
+    )
+
+
 @_command("import", "items", write=True)
 async def ws_import(
     inventory: WineInventory, user: User, msg: dict[str, Any]
@@ -262,6 +285,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_undo,
         ws_export,
         ws_restore,
+        ws_settings,
+        ws_analyze,
         ws_import,
     ):
         websocket_api.async_register_command(hass, command)

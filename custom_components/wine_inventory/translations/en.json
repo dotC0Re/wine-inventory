@@ -14,6 +14,26 @@
       "single_instance_allowed": "Already configured. Only a single configuration possible."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI capture",
+        "description": "Choose the AI Task entity that reads purchase texts and label photos. The fallback is only used after a confirmation for each request, for example when the computer that runs the first one is off.",
+        "data": {
+          "ai_entity": "AI Task entity",
+          "ai_fallback_entity": "Fallback AI Task entity"
+        },
+        "data_description": {
+          "ai_entity": "Without it, the panel offers no capture from text or photo.",
+          "ai_fallback_entity": "Optional, a different entity, typically a cloud service."
+        }
+      }
+    },
+    "error": {
+      "fallback_without_primary": "Choose the AI Task entity first.",
+      "same_entity": "The fallback must be a different entity."
+    }
+  },
   "entity": {
     "sensor": {
       "bottles": {
@@ -25,6 +45,18 @@
     }
   },
   "exceptions": {
+    "ai_answer_unusable": {
+      "message": "The answer of the AI could not be used. Enter the wine by hand."
+    },
+    "ai_not_configured": {
+      "message": "No AI Task entity is set up."
+    },
+    "ai_unavailable": {
+      "message": "The AI is not available. Try again later or enter the wine by hand."
+    },
+    "analyze_input": {
+      "message": "Send either a text or one to {max} photos."
+    },
     "backup_not_json": {
       "message": "Backup: not valid JSON."
     },
@@ -55,6 +87,9 @@
     "duplicate_wine_id": {
       "message": "Wine {position}: the ID occurs more than once."
     },
+    "fallback_not_configured": {
+      "message": "No fallback AI Task entity is set up."
+    },
     "field_required": {
       "message": "{field}: required."
     },
@@ -66,6 +101,12 @@
     },
     "forbidden": {
       "message": "You do not have permission for this."
+    },
+    "image_invalid": {
+      "message": "Photo {item}: a JPEG, PNG or WebP image is required."
+    },
+    "image_too_large": {
+      "message": "Photo {item}: at most {max_mib} MiB."
     },
     "import_item_invalid": {
       "message": "Item {item}: send either wine_id and add (with optional fields), or wine."
@@ -100,11 +141,17 @@
     "name_not_found": {
       "message": "No wine found with the name {name} and this vintage."
     },
+    "not_a_label": {
+      "message": "The photo does not show a wine label."
+    },
     "not_loaded": {
       "message": "Wine Inventory is not loaded."
     },
     "object_required": {
       "message": "{subject}: object required."
+    },
+    "photo_not_supported": {
+      "message": "This AI Task entity cannot read photos."
     },
     "quantity_above_maximum": {
       "message": "A wine can have at most {maximum} bottles."

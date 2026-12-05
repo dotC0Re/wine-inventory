@@ -23,3 +23,7 @@ PANEL_ICON: Final = "mdi:glass-wine"
 PANEL_TITLE_DE: Final = "Weinkeller"
 PANEL_TITLE_EN: Final = "Wine cellar"
 STATIC_URL: Final = f"/{DOMAIN}/static/{PANEL_COMPONENT}.js"
+
+# Options for stage 2, see docs/specification.md B.8.3.
+CONF_AI_ENTITY: Final = "ai_entity"
+CONF_AI_FALLBACK_ENTITY: Final = "ai_fallback_entity"
