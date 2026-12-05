@@ -63,6 +63,10 @@ MAX_DISH: Final = 500
 MAX_PAIR_WINES: Final = 300
 MAX_PAIRINGS: Final = 3
 
+# Languages a reason can be asked in; anything else gets English. Only these
+# fixed names enter the instruction, never the value sent by the client.
+REASON_LANGUAGES: Final = {"en": "English", "de": "German"}
+
 # Every field is required and numbers are asked for as text (spike S-1, B.7).
 _TEXT: Final = {"text": {}}
 
@@ -98,8 +102,8 @@ orange or other; unknown when you do not know.
 - drink_from, drink_until: the first and last year of the drinking window you \
 estimate for this wine and vintage. Give both or neither; drink_from is not \
 before the vintage and not after drink_until.
-- reason: one short sentence on why you estimate this drinking window; "" \
-without a window.
+- reason: one short sentence in {language} on why you estimate this drinking \
+window; "" without a window. Do not name field names in it.
 
 The wine is the JSON object between the two marker lines.
 ----- BEGIN WINE -----
@@ -122,7 +126,9 @@ dish as well as others. Return an empty list when no wine fits.
 
 Each entry in suggestions:
 - ref: the ref of the wine in the list.
-- reason: one short sentence on why it fits the dish.
+- reason: one short sentence in {language} on why it fits the dish. Do not \
+name refs, status codes or field names in it; say for example "should be \
+drunk soon" instead of a status code.
 
 The status of a wine: past_window is past its drinking window, due_soon \
 should be drunk soon, ready is ready to drink, too_early is better kept, \
@@ -221,9 +227,15 @@ def enrich_structure() -> dict[str, Any]:
     }
 
 
-def enrich_instructions(wine: Mapping[str, Any]) -> str:
+def reason_language(value: Any) -> str:
+    """Return the language name for the reasons; English when unknown."""
+    code = value.strip().lower() if isinstance(value, str) else ""
+    return REASON_LANGUAGES.get(code.split("-")[0], REASON_LANGUAGES["en"])
+
+
+def enrich_instructions(wine: Mapping[str, Any], language: str = "English") -> str:
     """Return the fixed instruction with the wine as marked data."""
-    return _ENRICH_RULES.format(wine=_json(enrich_input(wine)))
+    return _ENRICH_RULES.format(wine=_json(enrich_input(wine)), language=language)
 
 
 def sanitize_enrichment(
@@ -293,7 +305,12 @@ def sanitize_enrichment(
 
 
 async def async_enrich(
-    inventory: WineInventory, *, wine: Any, ai_entity: Any, user_id: str
+    inventory: WineInventory,
+    *,
+    wine: Any,
+    ai_entity: Any,
+    user_id: str,
+    language: Any = None,
 ) -> dict[str, Any]:
     """Suggest supplementary data for one wine; stores nothing."""
     hass = inventory.hass
@@ -305,7 +322,7 @@ async def async_enrich(
         entity_id,
         {
             "task_name": ENRICH_TASK_NAME,
-            "instructions": enrich_instructions(checked),
+            "instructions": enrich_instructions(checked, reason_language(language)),
             "structure": enrich_structure(),
         },
         context=Context(user_id=user_id),
@@ -368,9 +385,12 @@ def pair_structure() -> dict[str, Any]:
     }
 
 
-def pair_instructions(dish: str, refs: Mapping[str, Mapping[str, Any]]) -> str:
+def pair_instructions(
+    dish: str, refs: Mapping[str, Mapping[str, Any]], language: str = "English"
+) -> str:
     """Return the fixed instruction with dish and wines as marked data."""
     return _PAIR_RULES.format(
+        language=language,
         dish=_json(dish),
         wines="\n".join(_json(pair_entry(ref, wine)) for ref, wine in refs.items()),
     )
@@ -401,7 +421,12 @@ def sanitize_pairings(
 
 
 async def async_pair(
-    inventory: WineInventory, *, dish: Any, ai_entity: Any, user_id: str
+    inventory: WineInventory,
+    *,
+    dish: Any,
+    ai_entity: Any,
+    user_id: str,
+    language: Any = None,
 ) -> dict[str, Any]:
     """Suggest up to three wines in stock for a dish; stores nothing."""
     hass = inventory.hass
@@ -416,7 +441,7 @@ async def async_pair(
         entity_id,
         {
             "task_name": PAIR_TASK_NAME,
-            "instructions": pair_instructions(checked, refs),
+            "instructions": pair_instructions(checked, refs, reason_language(language)),
             "structure": pair_structure(),
         },
         context=Context(user_id=user_id),

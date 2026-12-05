@@ -136,7 +136,7 @@ class WineInventoryPairDialog extends DialogContent {
     this._goTo("asking", ".stop");
     let result;
     try {
-      result = await this.store.pair(payload);
+      result = await this.store.pair({ ...payload, language: this.t.lang });
     } catch (raw) {
       if (request !== this._request || !this.isConnected) return;
       const error = toInventoryError(raw);

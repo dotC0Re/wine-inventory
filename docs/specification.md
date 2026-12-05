@@ -562,7 +562,7 @@ what is taken over.
 
 | Command | Payload | Result |
 |:--|:--|:--|
-| `enrich` | `wine`: `name` (required), `producer`, `vintage`, `vintage_kind`, `wine_type`, `bottle_size_ml`, `region`, `grape` with the rules of B.3 (other keys are rejected with `invalid_input`); `ai_entity`: `primary` or `fallback` | `{entity_id, suggestions, reason, dropped}` |
+| `enrich` | `wine`: `name` (required), `producer`, `vintage`, `vintage_kind`, `wine_type`, `bottle_size_ml`, `region`, `grape` with the rules of B.3 (other keys are rejected with `invalid_input`); `ai_entity`: `primary` or `fallback`; optional `language` (F-21) | `{entity_id, suggestions, reason, dropped}` |
 
 - Only the fields named in the payload are sent to the AI; never note, value, quantity or ID.
 - `suggestions` is `{producer, wine_type, region, grape, drink_from, drink_until}`; each value
@@ -584,7 +584,7 @@ what is taken over.
 
 | Command | Payload | Result |
 |:--|:--|:--|
-| `pair` | `dish` (trimmed, 1–500 characters); `ai_entity`: `primary` or `fallback` | `{entity_id, suggestions}` |
+| `pair` | `dish` (trimmed, 1–500 characters); `ai_entity`: `primary` or `fallback`; optional `language` (F-21) | `{entity_id, suggestions}` |
 
 - The server sends the wines with quantity > 0 in priority order (B.5.3), at most 300,
   each with a short reference (`w1`, `w2`, …) and only name, producer, vintage (or
@@ -618,6 +618,15 @@ what is taken over.
   the card leaves the page. Without the integration loaded, a short message.
 - English with German following the user's language; HA theme and dark mode; no external
   fonts or libraries.
+
+**Rulings while building stage 3 (2026-12-05):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-21 | Both commands take an optional `language` (the panel sends its own, `en` or `de`); the AI writes every `reason` in it and names no references, status codes or field names. Only the fixed names "English" and "German" enter the instruction; anything else means English. | In the first test with a German UI, the reason came in English and quoted `due_soon`. |
+| F-22 | In the `enrich` payload, `null` for an optional field counts as not given; `vintage_kind` follows from `vintage` when missing. A `reason` over 300 characters is cut to 299 characters plus "…". An answer with none of the fields is `ai_answer_unusable`; only empty or invalid values give `no_suggestions`. | The panel always sends all eight fields; a long reason is still useful. |
+| F-23 | *What goes with …?* is a labelled button below the summary, not in the header. Suggestions equal to the form's current value get no row; with no row left, the dialog says that the AI suggests nothing beyond what is filled in. | At 375 px the header has no room for a fifth item. |
+| F-24 | The card shows "Nothing needs drinking soon." without due wines, reloads when the page becomes visible again or the connection returns, and writes the value like the panel ("approx. €…"). | The status changes with the year without a change event. |
 
 **Error texts** (English; German in the translations): `no_suggestions` "The AI found no
 supplementary data for this wine.", `dish_invalid` "Describe the dish in 1 to 500

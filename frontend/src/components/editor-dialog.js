@@ -223,7 +223,7 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._goTo("enriching", ".stop");
     let result;
     try {
-      result = await this.store.enrich(payload);
+      result = await this.store.enrich({ ...payload, language: this.t.lang });
     } catch (raw) {
       if (request !== this._request || !this.isConnected) return;
       const error = toInventoryError(raw);

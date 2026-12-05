@@ -245,7 +245,7 @@ async def ws_import(
     return await inventory.async_import(msg.get("items"), user_id=user.id)
 
 
-@_command("enrich", "wine", "ai_entity", write=True)
+@_command("enrich", "wine", "ai_entity", "language", write=True)
 async def ws_enrich(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
@@ -255,10 +255,11 @@ async def ws_enrich(
         wine=msg.get("wine"),
         ai_entity=msg.get("ai_entity"),
         user_id=user.id,
+        language=msg.get("language"),
     )
 
 
-@_command("pair", "dish", "ai_entity", write=True)
+@_command("pair", "dish", "ai_entity", "language", write=True)
 async def ws_pair(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
@@ -268,6 +269,7 @@ async def ws_pair(
         dish=msg.get("dish"),
         ai_entity=msg.get("ai_entity"),
         user_id=user.id,
+        language=msg.get("language"),
     )
 
 
