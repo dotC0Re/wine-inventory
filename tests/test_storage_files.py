@@ -153,3 +153,84 @@ async def test_flow_without_a_file(hass: HomeAssistant) -> None:
     )
 
     assert result["step_id"] == "user"
+
+
+# --- Storage place (B.8.5) ---------------------------------------------------
+
+OLD_WINE = {
+    "id": "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b",
+    "name": "Old Red",
+    "producer": None,
+    "vintage": 2018,
+    "vintage_kind": "known",
+    "wine_type": "red",
+    "bottle_size_ml": 750,
+    "quantity": 4,
+    "value_cents": None,
+    "drink_from": None,
+    "drink_until": None,
+    "maturity_source": "unknown",
+    "region": None,
+    "grape": None,
+    "note": "Kept",
+    "added_at": "2026-12-01T10:00:00+00:00",
+    "updated_at": "2026-12-01T10:00:00+00:00",
+}
+
+
+def write_file(data_file: Path, version: int, minor_version: int, data: Any) -> str:
+    """Write a Store file as an older or newer release would."""
+    text = json.dumps(
+        {
+            "version": version,
+            "minor_version": minor_version,
+            "key": "wine_inventory.data",
+            "data": data,
+        }
+    )
+    data_file.parent.mkdir(parents=True, exist_ok=True)
+    data_file.write_text(text, encoding="utf-8")
+    return text
+
+
+async def test_minor_version_1_is_migrated(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """Every wine gets no place; nothing else changes, the revision included."""
+    write_file(data_file, 1, 1, {"revision": 7, "wines": [OLD_WINE]})
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.LOADED
+    content = json.loads(data_file.read_text(encoding="utf-8"))
+    assert (content["version"], content["minor_version"]) == (1, 2)
+    assert content["data"] == {
+        "revision": 7,
+        "wines": [{**OLD_WINE, "location": None}],
+    }
+    view = entry.runtime_data.view()
+    assert view["revision"] == 7
+    assert view["wines"][0]["location"] is None
+    assert view["wines"][0]["note"] == "Kept"
+
+
+@pytest.mark.parametrize(
+    ("version", "minor_version", "data"),
+    [
+        (2, 1, {"revision": 1, "wines": []}),
+        (1, 3, {"revision": 1, "wines": []}),
+        (1, 1, {"revision": 1, "wines": [{**OLD_WINE, "quantity": -1}]}),
+    ],
+    ids=["newer major", "newer minor", "invalid wine"],
+)
+async def test_unusable_versions_are_left_alone(
+    hass: HomeAssistant, data_file: Path, version: int, minor_version: int, data: Any
+) -> None:
+    """A newer or broken file stops the setup and is not rewritten."""
+    text = write_file(data_file, version, minor_version, data)
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
+    assert data_file.read_text(encoding="utf-8") == text

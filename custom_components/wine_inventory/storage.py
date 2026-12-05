@@ -17,6 +17,8 @@ from .inventory import Inventory, InventoryError
 STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"
 STORAGE_VERSION: Final = 1
+# 2 adds the storage place to every wine (B.8.5).
+STORAGE_MINOR_VERSION: Final = 2
 
 
 class StorageUnreadableError(Exception):
@@ -40,8 +42,43 @@ class _CheckedStore(Store[dict[str, Any]]):
     """
 
     def __init__(self, hass: HomeAssistant, key: str) -> None:
-        super().__init__(hass, STORAGE_VERSION, key, atomic_writes=True)
+        super().__init__(
+            hass,
+            STORAGE_VERSION,
+            key,
+            atomic_writes=True,
+            minor_version=STORAGE_MINOR_VERSION,
+        )
         self._failure: Exception | None = None
+
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: Any
+    ) -> Any:
+        """Bring older data of major version 1 up to date.
+
+        Home Assistant refuses a newer major version before calling this. A
+        newer minor version is refused here as well, so that the file is not
+        rewritten under an older version number. Home Assistant writes the
+        result at once, so it is checked first: unusable data is left alone.
+        """
+        if old_major_version != STORAGE_VERSION or (
+            old_minor_version > STORAGE_MINOR_VERSION
+        ):
+            raise StorageUnreadableError(
+                f"Unsupported storage version {old_major_version}.{old_minor_version}"
+            )
+        if old_minor_version < 2 and isinstance(old_data, dict):
+            wines = old_data.get("wines")
+            if isinstance(wines, list):
+                old_data = {
+                    **old_data,
+                    "wines": [
+                        {**wine, "location": None} if isinstance(wine, dict) else wine
+                        for wine in wines
+                    ],
+                }
+        Inventory.from_dict(old_data)
+        return old_data
 
     async def _async_write_data(self, data: dict[str, Any]) -> None:
         try:

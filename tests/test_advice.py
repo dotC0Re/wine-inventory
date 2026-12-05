@@ -377,6 +377,8 @@ async def test_enrich_json_text_answer(fake: FakeAITask, connect) -> None:
         ({"name": "x", "wine_type": "pink"}, "unknown_value", {"field": "wine_type"}),
         ({"name": "x", "bottle_size_ml": 10}, "invalid_integer", None),
         ({"name": "x", "grape": 5}, "text_required", {"field": "grape"}),
+        # B.8.5: the AI never sees the storage place.
+        ({**RIESLING, "location": "Cellar"}, "unknown_fields", {"subject": "wine"}),
     ],
 )
 async def test_enrich_invalid_wine(
@@ -805,3 +807,24 @@ async def test_missing_action(hass: HomeAssistant, fake: FakeAITask, connect) ->
 
     await panel.error("ai_unavailable", "enrich", wine=RIESLING, ai_entity="primary")
     await panel.error("ai_unavailable", "pair", dish="Fish", ai_entity="primary")
+
+
+async def test_pair_never_sends_or_returns_the_place(
+    fake: FakeAITask, connect, freezer
+) -> None:
+    """B.8.5: the place stays out of the instructions and the result."""
+    panel = await connect()
+    freezer.move_to("2026-06-01 12:00:00+00:00")
+    wine_id = await panel.add(
+        name="Placed Red", location="Vault Nine", drink_from=2022, drink_until=2032
+    )
+    fake.answer = {"suggestions": [{"ref": "w1", "reason": "Fits."}]}
+
+    result = await panel.ok("pair", dish="Stew", ai_entity="primary")
+
+    assert result["suggestions"] == [{"wine_id": wine_id, "reason": "Fits."}]
+    assert sent_wines(fake.last) == [
+        {"ref": "w1", "name": "Placed Red", "status": "ready"}
+    ]
+    assert "Vault Nine" not in fake.last["instructions"]
+    assert "location" not in fake.last["instructions"]
