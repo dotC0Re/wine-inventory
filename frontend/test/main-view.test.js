@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { translator } from "../src/i18n.js";
+import { scopeCounts, sheetChanged } from "../src/main-view.js";
+import { describeStatus, statusText, windowText } from "../src/text.js";
+
+const wine = (overrides = {}) => ({
+  id: "1",
+  name: "Château Exemple",
+  producer: "Domaine Fictif",
+  vintage: 2019,
+  wine_type: "red",
+  bottle_size_ml: 750,
+  quantity: 3,
+  drink_from: 2025,
+  drink_until: 2030,
+  maturity_source: "source_text",
+  status: "ready",
+  ...overrides,
+});
+
+const wines = [
+  wine({ id: "1" }),
+  wine({ id: "2", name: "Riesling", wine_type: "white", status: "due_soon" }),
+  wine({ id: "3", name: "Old Port", wine_type: "fortified", status: "past_window" }),
+  wine({ id: "4", name: "Empty Rosé", wine_type: "rose", quantity: 0, status: "ready" }),
+  wine({ id: "5", name: "Young Red", status: "too_early" }),
+];
+
+test("scope counts match the list each chip leads to", () => {
+  assert.deepEqual(scopeCounts(wines), { all: 4, priority: 2, ready: 1, catalog: 5 });
+});
+
+test("scope counts follow the search and the wine type", () => {
+  assert.deepEqual(scopeCounts(wines, { wineType: "red" }), {
+    all: 2,
+    priority: 0,
+    ready: 1,
+    catalog: 2,
+  });
+  // While searching, "all" shows empty stock too (spec B.5.1).
+  assert.deepEqual(scopeCounts(wines, { query: "rosé" }), {
+    all: 1,
+    priority: 0,
+    ready: 0,
+    catalog: 1,
+  });
+  assert.deepEqual(scopeCounts([]), { all: 0, priority: 0, ready: 0, catalog: 0 });
+});
+
+test("the filter sheet counts as changed only away from the defaults", () => {
+  assert.equal(sheetChanged({ wineType: "", sort: "name" }), false);
+  assert.equal(sheetChanged({}), false);
+  assert.equal(sheetChanged({ wineType: "white", sort: "name" }), true);
+  assert.equal(sheetChanged({ wineType: "", sort: "priority" }), true);
+});
+
+test("status word and window are separate and still add up to the old text", () => {
+  const t = translator("en");
+  const ready = wine();
+  assert.equal(statusText(t, ready, 2026), t("status_ready"));
+  assert.equal(windowText(t, ready), `2025–2030 · ${t("source_source_text")}`);
+  assert.equal(
+    describeStatus(t, ready, 2026),
+    `${t("status_ready")} · 2025–2030 · ${t("source_source_text")}`,
+  );
+
+  const nextYear = wine({ status: "too_early", drink_from: 2027, maturity_source: "unknown" });
+  assert.equal(statusText(t, nextYear, 2026), t("status_too_early_next"));
+  assert.equal(windowText(t, nextYear), "2027–2030");
+
+  const open = wine({ status: "unknown", drink_from: null, drink_until: null });
+  assert.equal(windowText(t, open), "");
+  assert.equal(describeStatus(t, open, 2026), t("status_unknown"));
+});

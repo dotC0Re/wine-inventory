@@ -14,14 +14,22 @@ export function describeWine(t, wine) {
     .join(" · ");
 }
 
-/** Status, drinking window and where the window comes from (spec B.5.3). */
-export function describeStatus(t, wine, asOfYear) {
-  const status =
-    wine.status === "too_early" && wine.drink_from === asOfYear + 1
-      ? t("status_too_early_next")
-      : t(`status_${wine.status}`);
-  if (wine.drink_from === null) return status;
-  const parts = [status, `${wine.drink_from}–${wine.drink_until}`];
+/** The status as a word; "ready next year" when the window opens next year. */
+export function statusText(t, wine, asOfYear) {
+  return wine.status === "too_early" && wine.drink_from === asOfYear + 1
+    ? t("status_too_early_next")
+    : t(`status_${wine.status}`);
+}
+
+/** Drinking window and where it comes from; empty without a window. */
+export function windowText(t, wine) {
+  if (wine.drink_from === null) return "";
+  const parts = [`${wine.drink_from}–${wine.drink_until}`];
   if (wine.maturity_source !== "unknown") parts.push(t(`source_${wine.maturity_source}`));
   return parts.join(" · ");
+}
+
+/** Status, drinking window and where the window comes from (spec B.5.3). */
+export function describeStatus(t, wine, asOfYear) {
+  return [statusText(t, wine, asOfYear), windowText(t, wine)].filter(Boolean).join(" · ");
 }
