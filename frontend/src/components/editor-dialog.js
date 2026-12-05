@@ -1,8 +1,20 @@
 // Editor for a wine's master data. It never changes the quantity. Everything it
-// sends carries the revision the form is based on (spec B.4).
+// sends carries the revision the form is based on (spec B.4). "Complete with AI"
+// (B.8.4) only fills the form; nothing is saved before Save.
 
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import {
+  applyEnrichment,
+  canEnrich,
+  enrichPayload,
+  enrichRows,
+  keepsAiWindow,
+  reasonText,
+  withWindowSource,
+} from "../assist.js";
+import { entityName, fallbackOffer } from "../capture.js";
 import { define } from "../define.js";
+import { errorText, toInventoryError } from "../errors.js";
 import {
   changedFields,
   findDuplicates,
@@ -18,10 +30,89 @@ import { WineFormContent } from "./wine-form.js";
 class WineInventoryEditorDialog extends WineFormContent {
   static properties = {
     wineId: { attribute: false },
-    /** form, window, duplicate or delete */
+    settings: { attribute: false },
+    hass: { attribute: false },
+    /** form, window, duplicate, delete, enriching, enrich_fallback or enrich */
     _step: { state: true },
     _gone: { state: true },
+    /** The selection of "Complete with AI": rows, chosen fields, entity, reason. */
+    _enrich: { state: true },
+    _enrichAttempt: { state: true },
+    _enrichFailure: { state: true },
   };
+
+  static styles = [
+    ...WineFormContent.styles,
+    css`
+      .suggestions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .suggestion {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid var(--wi-divider);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      .suggestion input {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        margin: 0;
+      }
+
+      .suggestion .about {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .suggestion .label {
+        font-weight: 500;
+      }
+
+      .progress {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 8px 0;
+      }
+
+      .spinner {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border: 3px solid var(--wi-divider);
+        border-top-color: var(--wi-primary);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .spinner {
+          animation-duration: 3s;
+        }
+      }
+    `,
+  ];
 
   constructor() {
     super();
@@ -32,6 +123,20 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._baseForm = null;
     this._windowAnswered = false;
     this._duplicateFields = null;
+    this._enrich = null;
+    this._enrichAttempt = "primary";
+    this._enrichFailure = null;
+    /** The window "Complete with AI" put into the form, {from, until}, or null. */
+    this._aiWindow = null;
+    this._aiReason = "";
+    /** Counts AI requests; an answer for an older one is ignored. */
+    this._request = 0;
+  }
+
+  disconnectedCallback() {
+    // Closing the editor drops an answer still to come.
+    this._request += 1;
+    super.disconnectedCallback();
   }
 
   willUpdate() {
@@ -90,7 +195,83 @@ class WineInventoryEditorDialog extends WineFormContent {
   _parse() {
     const { fields, errors } = parseForm(this._form, { baseWine: this._base.wine });
     if (Object.keys(errors).length) this._goTo("form", "[aria-invalid='true']");
-    return this.showFieldErrors(errors) ? null : fields;
+    // A window the AI suggested and the user kept is an AI estimate (B.8.4).
+    return this.showFieldErrors(errors) ? null : withWindowSource(fields, this._aiWindow);
+  }
+
+  // -------------------------------------------------------------------------
+  // Complete with AI (B.8.4)
+
+  _entity(attempt) {
+    const settings = this.settings;
+    const id = attempt === "fallback" ? settings?.ai_fallback_entity : settings?.ai_entity;
+    return id ? entityName(this.hass, id) : "";
+  }
+
+  async _askEnrich(attempt) {
+    if (!this.canWrite) return;
+    const { payload, errors } = enrichPayload(this._form, attempt);
+    if (!payload) {
+      this.showFieldErrors(errors);
+      return;
+    }
+    this._request += 1;
+    const request = this._request;
+    this._enrichAttempt = attempt;
+    this._enrichFailure = null;
+    this._notice = "";
+    this._goTo("enriching", ".stop");
+    let result;
+    try {
+      result = await this.store.enrich(payload);
+    } catch (raw) {
+      if (request !== this._request || !this.isConnected) return;
+      const error = toInventoryError(raw);
+      if (fallbackOffer(this.settings, { kind: "text", attempt, error })) {
+        this._enrichFailure = error;
+        this._goTo("enrich_fallback");
+        return;
+      }
+      this._goTo("form", ".enrich");
+      this._error = error;
+      return;
+    }
+    if (request !== this._request || !this.isConnected) return;
+    const rows = enrichRows(this._form, result?.suggestions);
+    this._enrich = {
+      rows,
+      chosen: new Set(rows.filter((row) => row.checked).map((row) => row.field)),
+      entity: entityName(this.hass, result?.entity_id ?? this._entity(attempt)),
+      reason: reasonText(result),
+    };
+    this._goTo("enrich", rows.length ? ".suggestion input" : "[data-autofocus]");
+  }
+
+  _stopEnrich() {
+    this._request += 1;
+    this._goTo("form", ".enrich");
+  }
+
+  _toggleSuggestion(field, checked) {
+    const chosen = new Set(this._enrich.chosen);
+    if (checked) chosen.add(field);
+    else chosen.delete(field);
+    this._enrich = { ...this._enrich, chosen };
+  }
+
+  _applyEnrich() {
+    const { rows, chosen, reason } = this._enrich;
+    const { form, aiWindow } = applyEnrichment(this._form, rows, chosen);
+    this._form = form;
+    if (aiWindow) {
+      this._aiWindow = aiWindow;
+      this._aiReason = reason;
+    }
+    // Type, window, region and grape sit in the collapsed part of the form.
+    if ([...chosen].some((field) => field !== "producer")) this._detailsOpen = true;
+    this._enrich = null;
+    this._goTo("form", ".enrich");
+    this._notice = this.t("enrich_applied");
   }
 
   async _submit(event) {
@@ -296,16 +477,33 @@ class WineInventoryEditorDialog extends WineFormContent {
     const current = this._currentWine;
     const quantity = current?.quantity ?? this._base.wine.quantity;
     const source = this._base.wine.maturity_source;
-    const windowHint =
+    let windowHint =
       source === "unknown"
         ? ""
         : `${t("window_origin", { source: t(`source_${source}`) })}. ${t("window_origin_changed")}`;
+    if (keepsAiWindow(this._form, this._aiWindow)) {
+      const origin = this._aiReason
+        ? t("enrich_window_reason", { reason: this._aiReason })
+        : `${t("window_origin", { source: t("source_ai_estimate") })}.`;
+      windowHint = `${origin} ${t("window_origin_changed")}`;
+    }
     return html`
       <form novalidate @submit=${this._submit}>
         <p class="secondary">${t("stock_line", { bottles: t.count("bottles", quantity) })}</p>
         ${this.renderInput("name", t("field_name"))}
         ${this.renderInput("producer", t("field_producer"))}
-        ${this.renderVintage(this.data.as_of_year)} ${this.renderDetails(windowHint)}
+        ${this.renderVintage(this.data.as_of_year)}
+        ${canEnrich(this.settings, this._form)
+          ? html`<button
+              type="button"
+              class="btn enrich"
+              ?disabled=${!this.canWrite}
+              @click=${() => this._askEnrich("primary")}
+            >
+              ${t("enrich_button")}
+            </button>`
+          : nothing}
+        ${this.renderDetails(windowHint)}
         <button
           type="button"
           class="btn new-vintage"
@@ -344,6 +542,133 @@ class WineInventoryEditorDialog extends WineFormContent {
     `;
   }
 
+  _renderEnriching() {
+    const t = this.t;
+    const entity = this._entity(this._enrichAttempt);
+    return html`
+      <div class="stack">
+        <div class="progress" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>${t("ai_asking", { entity })}</p>
+        </div>
+        <p class="secondary">${t("enrich_send_note", { entity })}</p>
+        <p class="secondary">${t("ai_asking_cancel")}</p>
+        <div class="actions sticky">
+          <button type="button" class="btn stop" @click=${this._stopEnrich}>${t("cancel")}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  _renderEnrichFallback() {
+    const t = this.t;
+    return html`
+      <div class="stack">
+        <p class="notice error" role="alert">${errorText(t, this._enrichFailure)}</p>
+        <p>${t("fallback_question_enrich", { entity: this._entity("fallback") })}</p>
+        <div class="actions sticky">
+          <button
+            type="button"
+            class="btn start"
+            data-autofocus
+            @click=${() => {
+              const failure = this._enrichFailure;
+              this._goTo("form", ".enrich");
+              this._error = failure;
+            }}
+          >
+            ${t("back")}
+          </button>
+          <button
+            type="button"
+            class="btn primary use-fallback"
+            ?disabled=${!this.canWrite}
+            @click=${() => this._askEnrich("fallback")}
+          >
+            ${t("fallback_confirm")}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  /** How a row shows a value: type and window in words, empty as "empty". */
+  _suggestionText(field, value) {
+    const t = this.t;
+    if (value === null) return t("enrich_empty_value");
+    if (field === "wineType") return t(`type_${value}`);
+    if (field === "window") return `${value.from}–${value.until}`;
+    return value;
+  }
+
+  _renderEnrich() {
+    const t = this.t;
+    const { rows, chosen, entity, reason } = this._enrich;
+    const labels = {
+      producer: t("field_producer"),
+      wineType: t("field_type"),
+      window: t("field_window"),
+      region: t("field_region"),
+      grape: t("field_grape"),
+    };
+    return html`
+      <div class="stack">
+        <p class="secondary">${t("enrich_source", { entity })}</p>
+        ${rows.length
+          ? html`<ul class="suggestions">
+              ${rows.map(
+                (row) => html`<li>
+                  <label class="suggestion ${row.field}">
+                    <input
+                      type="checkbox"
+                      .checked=${chosen.has(row.field)}
+                      @change=${(event) =>
+                        this._toggleSuggestion(row.field, event.target.checked)}
+                    />
+                    <span class="about">
+                      <span class="label">${labels[row.field]}</span>
+                      <span>
+                        ${t("enrich_suggested")}: ${this._suggestionText(row.field, row.suggested)}
+                      </span>
+                      <span class="secondary">
+                        ${t("enrich_current")}: ${this._suggestionText(row.field, row.current)}
+                      </span>
+                      ${row.field === "window" && reason
+                        ? html`<span class="secondary reason">${reason}</span>`
+                        : nothing}
+                    </span>
+                  </label>
+                </li>`,
+              )}
+            </ul>`
+          : html`<p>${t("enrich_nothing_new")}</p>`}
+        <div class="actions sticky">
+          <button
+            type="button"
+            class="btn"
+            ?data-autofocus=${rows.length === 0}
+            @click=${() => {
+              this._enrich = null;
+              this._goTo("form", ".enrich");
+            }}
+          >
+            ${t(rows.length ? "cancel" : "back")}
+          </button>
+          ${rows.length
+            ? html`<button
+                type="button"
+                class="btn primary apply"
+                ?disabled=${chosen.size === 0}
+                @click=${this._applyEnrich}
+              >
+                ${t("enrich_apply")}
+              </button>`
+            : nothing}
+        </div>
+      </div>
+    `;
+  }
+
   render() {
     const t = this.t;
     if (this._gone || !this._base) {
@@ -362,6 +687,9 @@ class WineInventoryEditorDialog extends WineFormContent {
       window: () => [t("window_title"), this._renderWindowQuestion()],
       duplicate: () => [t("duplicate_title"), this._renderDuplicate()],
       delete: () => [t("delete_title"), this._renderDeleteQuestion()],
+      enriching: () => [t("enrich_title"), this._renderEnriching()],
+      enrich_fallback: () => [t("fallback_title"), this._renderEnrichFallback()],
+      enrich: () => [t("enrich_title"), this._renderEnrich()],
     }[this._step]();
     return this.renderFrame(heading, content);
   }
