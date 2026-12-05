@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
+import { changedFields, emptyForm, formFromWine, parseForm } from "../src/logic.js";
 import { InventoryStore } from "../src/store.js";
 
 // The store only listens for visibility changes.
@@ -170,4 +171,19 @@ test("a duplicate in an import names the item and changes nothing", async () => 
   );
   assert.equal(store.data.revision, revision);
   assert.equal(store.data.wines.length, 1);
+});
+
+test("create and save carry the storage place; the same wine in a second place", async () => {
+  const fields = parseForm({ ...emptyForm(), name: "Test", location: " Cellar " }).fields;
+  await assert.rejects(store.create({ ...fields, quantity: 2 }), { code: "duplicate" });
+  await store.create({ ...fields, quantity: 2 }, { confirmDuplicate: true });
+  const placed = store.data.wines.find((wine) => wine.location === "Cellar");
+  assert.equal(placed.quantity, 2);
+  assert.equal(store.data.wines.filter((wine) => wine.location === null).length, 1);
+
+  const form = { ...formFromWine(placed, "en"), location: "" };
+  const changes = changedFields(placed, parseForm(form, { baseWine: placed }).fields);
+  assert.deepEqual(changes, { location: null });
+  await store.save(store.data.revision, placed.id, changes, "Test");
+  assert.equal(store.data.wines.find((wine) => wine.id === placed.id).location, null);
 });
