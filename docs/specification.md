@@ -105,7 +105,7 @@ Functions of later stages are not created in advance and not shown as empty menu
 ### B.3 Data model
 
 One object is stored in HA storage (`Store`, key `wine_inventory.data`,
-version 1):
+version 1, minor version 2 since 0.5.0, B.8.5):
 
 ```json
 {"revision": 17, "wines": [ { "...wine..." } ]}
@@ -375,7 +375,7 @@ template for the measurement in spike S-1. No code is taken over.
 | `set_quantity` | `revision`, `wine_id`, `quantity` | `{revision, undo: true}` | 1 |
 | `delete` | `revision`, `wine_id` | `{revision}`; only at quantity 0 | 1 |
 | `undo` | `revision` | `{revision}` or `undo_unavailable` | 1 |
-| `export` | – | JSON text (format 1) | 1 |
+| `export` | – | JSON text (format 2 since 0.5.0, B.8.5; format 1 before) | 1 |
 | `restore` | `revision`, `json`, `confirmed: true` | `{revision}`; first stores the previous state under `wine_inventory.pre_restore` | 1 |
 | `analyze` | `text` or `image_id`, `ai_entity` | list of suggestions, no change | 2 |
 | `import` | items (existing with addition, or new) | `{revision, undo: true}` | 2 |
@@ -401,7 +401,7 @@ No attributes with lists.
 - Settings, restore and removal: administrators only.
 - The panel is visible to everyone; every command is checked on the server.
 
-**Export format 1:**
+**Export format 1** (format 2 adds `location`, B.8.5):
 
 ```json
 {"format_version": 1, "wines": [ { "...all stored fields..." } ]}
@@ -714,6 +714,15 @@ Decided by the client on 2026-12-06 (E-09, variant "one place per variant"). Pla
   cellar entry" from "create a separate one for the fridge".
 - Stage 2 import preview, *Complete with AI*, *What goes with …?* and the card are unchanged.
 
+**Rulings while building the storage place (2026-12-06):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-25 | The storage migration checks the migrated data before returning it; a file with a newer minor version (1.3 and up) is refused like a newer major version (repair issue, file untouched). | Home Assistant writes the result of a migration at once; a broken or newer file must stay as it is (B.4). |
+| F-26 | Export format 1 with a `location` field is rejected as an unknown field. The actions take `location` only as text and only together with `name`; `enrich` rejects `location` like `note`, the panel never sends it. | Strict formats as before; the AI never sees the place. |
+| F-27 | Additions in `import` may set `location` through their fields; the panel sends `location: null` for new wines and nothing for additions. `name_ambiguous` and `name_not_found` mention the place, without a new key. | Same path as `save`; the message tells how to resolve the ambiguity. |
+| F-28 | The filter sheet is titled *Filter and sorting*; places in the filter are ordered like the suggestions; the add dialog's similar-wines list shows the place too; the panel has its own message "At most 60 characters." for the place. The search placeholder stays "Name, producer or vintage". | The sheet now holds more than wine type and sorting; one list code for duplicates and similar wines. |
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -855,6 +864,14 @@ LICENSE              MIT
 | Release | 0.3.0 released on 2026-12-05 by decision of the client directly, without a pre-release; the open tests stay open |
 | Visual design (B.6) | development instance, 375 px and desktop, light and dark: header with AI menu, summary tiles, chips with counts, filter sheet, bottle symbols in type colours, status labels; editor in sections with *Complete with AI* emphasized; card in the same look. Frontend tests 109, Python tests 443 |
 | Deployment 0.4.0 | installed by the client through the Marketplace on the production HA on 2026-12-06; panel on the phone (Companion app) and on the desktop, the card on a real dashboard, *Complete with AI* and *What goes with …?* checked by the client: "looks good" |
+
+#### B.10.4 Evidence for the storage place (as of 2026-12-06)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_location.py` and additions): field rules, migration 1.1 → 1.2 on a real file, refusal of a newer minor version, export 2, restore of formats 1 and 2, duplicate key without the place, both actions with the place, `enrich` and `pair` without the place. Frontend tests for suggestions, filter, counts, search and the filter dot. 480 Python and 121 frontend tests pass |
+| Development instance | HA 2026.11.3: the existing data (8 wines) were migrated to minor version 2 with `location: null` on restart; places set, rows show "vintage · producer · place", the filter sheet offers all, each place and *without place*, the filter narrows list and chip counts and shows the dot; the similar-wines list in the add dialog shows the place; a 61-character place is rejected; the same wine in the fridge needed `confirm_duplicate`; `adjust` by name and vintage then reported the ambiguity and booked with `location`; `list` with a place and with an empty text; export in format 2 |
+| Open | Release 0.5.0 and the update of the production data |
 
 ### B.11 Decisions
 
