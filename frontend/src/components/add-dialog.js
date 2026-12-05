@@ -11,7 +11,7 @@ import {
   parseForm,
 } from "../logic.js";
 import { wineLabel } from "../store.js";
-import { describeWine } from "../text.js";
+import { describeVariant } from "../text.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryAddDialog extends WineFormContent {
@@ -85,7 +85,9 @@ class WineInventoryAddDialog extends WineFormContent {
           (wine) => html`
             <li>
               ${this.renderWineLine(wine, {
-                meta: `${describeWine(t, wine)} · ${t("similar_stock", { count: wine.quantity })}`,
+                meta: `${describeVariant(t, wine)} · ${t("similar_stock", {
+                  count: wine.quantity,
+                })}`,
               })}
               <button
                 type="button"

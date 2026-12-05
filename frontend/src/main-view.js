@@ -1,6 +1,6 @@
 // Filter and sort choices of the panel's main view (spec B.6, "Visual design").
 
-import { NO_LOCATION, atLocation, filterWines } from "./logic.js";
+import { NO_LOCATION, filterWines, normalizeIdentity, usedLocations } from "./logic.js";
 
 export const SCOPES = ["all", "priority", "ready", "catalog"];
 export const SORT_ORDERS = ["name", "vintage", "priority"];
@@ -20,13 +20,16 @@ export function scopeCounts(wines, { query = "", wineType = "", location = "" } 
 }
 
 /**
- * The storage place filter that applies: a chosen place that no longer exists,
- * or any choice while no variant has a place, falls back to all ("").
+ * The storage place filter that applies, given the places in use
+ * (usedLocations): a chosen place in the spelling the sheet shows, or "" (all)
+ * for a place that no longer exists and for any choice while no variant has a
+ * place.
  */
-export function activeLocation(wines, location) {
-  if (!location || !wines.some((wine) => wine.location)) return "";
+export function activeLocation(places, location) {
+  if (!location || places.length === 0) return "";
   if (location === NO_LOCATION) return location;
-  return wines.some((wine) => atLocation(wine, location)) ? location : "";
+  const key = normalizeIdentity(location);
+  return places.find((place) => normalizeIdentity(place) === key) ?? "";
 }
 
 /**

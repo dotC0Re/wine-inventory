@@ -19,13 +19,20 @@ import { define } from "./define.js";
 import { errorText } from "./errors.js";
 import { formatEurosRounded, localeFor } from "./format.js";
 import { languageFor, translator } from "./i18n.js";
-import { filterWines, sortWines } from "./logic.js";
+import { filterWines, sortWines, usedLocations } from "./logic.js";
 import { ICONS, bottle, icon, lookStyles, statusLabel } from "./look.js";
-import { DEFAULT_SORT, SCOPES, priorityWineCount, scopeCounts, sheetChanged } from "./main-view.js";
+import {
+  DEFAULT_SORT,
+  SCOPES,
+  activeLocation,
+  priorityWineCount,
+  scopeCounts,
+  sheetChanged,
+} from "./main-view.js";
 import { panelStyles } from "./panel-styles.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
-import { describeWine, statusText, windowText } from "./text.js";
+import { describeVariant, statusText, windowText } from "./text.js";
 
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
 function viewKey(hass, narrow) {
@@ -46,6 +53,7 @@ class WineInventoryPanel extends LitElement {
     _query: { state: true },
     _scope: { state: true },
     _wineType: { state: true },
+    _location: { state: true },
     _sort: { state: true },
     _dialog: { state: true },
     _aiMenuOpen: { state: true },
@@ -59,6 +67,9 @@ class WineInventoryPanel extends LitElement {
     this._query = "";
     this._scope = "all";
     this._wineType = "";
+    /** Storage place filter: a place, NO_LOCATION or "" for all (B.8.5). */
+    this._location = "";
+    this._places = [];
     this._sort = DEFAULT_SORT;
     this._dialog = null;
     this._aiMenuOpen = false;
@@ -129,6 +140,9 @@ class WineInventoryPanel extends LitElement {
   willUpdate(changed) {
     if (changed.has("narrow")) this._updateView();
     this.lang = this._t.lang;
+    // The places in use; a chosen place that no longer exists falls back to all.
+    this._places = usedLocations(this._store.data?.wines ?? [], localeFor(this._t.lang));
+    if (this._store.data) this._location = activeLocation(this._places, this._location);
     // The AI menu closes when no entry is left, e.g. when the connection drops.
     if (this._aiMenuOpen && (!this._store.writable || this._aiEntries().length === 0)) {
       this._aiMenuOpen = false;
@@ -404,8 +418,13 @@ class WineInventoryPanel extends LitElement {
     const counts = scopeCounts(this._store.data.wines, {
       query: this._query,
       wineType: this._wineType,
+      location: this._location,
     });
-    const changed = sheetChanged({ wineType: this._wineType, sort: this._sort });
+    const changed = sheetChanged({
+      wineType: this._wineType,
+      location: this._location,
+      sort: this._sort,
+    });
     return html`
       <div class="search-row">
         <div class="search-field">
@@ -460,7 +479,7 @@ class WineInventoryPanel extends LitElement {
           ${bottle(wine.wine_type)}
           <span class="text">
             <span class="name">${wine.name}</span>
-            <span class="meta">${describeWine(t, wine)}</span>
+            <span class="meta">${describeVariant(t, wine)}</span>
             <span class="status-line">
               ${statusLabel(wine.status, statusText(t, wine, store.data.as_of_year))}
               ${windowLabel ? html`<span class="window">${windowLabel}</span>` : nothing}
@@ -504,12 +523,18 @@ class WineInventoryPanel extends LitElement {
     const t = this._t;
     const all = this._store.data.wines;
     const wines = sortWines(
-      filterWines(all, { query: this._query, scope: this._scope, wineType: this._wineType }),
+      filterWines(all, {
+        query: this._query,
+        scope: this._scope,
+        wineType: this._wineType,
+        location: this._location,
+      }),
       this._sort,
       localeFor(t.lang),
     );
     if (wines.length === 0) {
-      const unfiltered = this._scope === "all" && !this._query.trim() && !this._wineType;
+      const unfiltered =
+        this._scope === "all" && !this._query.trim() && !this._wineType && !this._location;
       if (all.length === 0) return this._renderInvite("empty", "empty_invite");
       if (unfiltered) return this._renderInvite("empty_stock");
       return html`<p class="empty secondary">${t("no_matches")}</p>`;
@@ -687,9 +712,12 @@ class WineInventoryPanel extends LitElement {
           .writable=${writable}
           .connected=${connected}
           .wineType=${this._wineType}
+          .location=${this._location}
+          .locations=${this._places}
           .sort=${this._sort}
           @wi-filter=${(event) => {
             this._wineType = event.detail.wineType;
+            this._location = event.detail.location;
             this._sort = event.detail.sort;
           }}
         ></wine-inventory-filter-sheet>`,

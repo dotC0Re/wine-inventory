@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "../src/i18n.js";
-import { NO_LOCATION } from "../src/logic.js";
+import { NO_LOCATION, usedLocations } from "../src/logic.js";
 import { activeLocation, priorityWineCount, scopeCounts, sheetChanged } from "../src/main-view.js";
-import { describeStatus, statusText, windowText } from "../src/text.js";
+import { describeStatus, describeVariant, statusText, windowText } from "../src/text.js";
 
 const wine = (overrides = {}) => ({
   id: "1",
@@ -118,12 +118,23 @@ test("a place filter counts as a change of the sheet", () => {
 });
 
 test("a chosen place that no longer exists falls back to all", () => {
-  const placed = [wine({ id: "1", location: "Keller", quantity: 0 }), wine({ id: "2" })];
-  assert.equal(activeLocation(placed, "KELLER"), "KELLER");
-  assert.equal(activeLocation(placed, "Regal"), "");
-  assert.equal(activeLocation(placed, NO_LOCATION), NO_LOCATION);
-  assert.equal(activeLocation(placed, ""), "");
+  const places = usedLocations([wine({ id: "1", location: "Keller", quantity: 0 }), wine()]);
+  // The choice keeps the spelling the sheet shows, so its option stays checked.
+  assert.equal(activeLocation(places, "KELLER"), "Keller");
+  assert.equal(activeLocation(places, "Regal"), "");
+  assert.equal(activeLocation(places, NO_LOCATION), NO_LOCATION);
+  assert.equal(activeLocation(places, ""), "");
   // Without any place the choice is hidden, so no place filter may remain.
-  assert.equal(activeLocation([wine()], NO_LOCATION), "");
+  assert.equal(activeLocation(usedLocations([wine()]), NO_LOCATION), "");
   assert.equal(activeLocation([], "Keller"), "");
+});
+
+test("the row's secondary line ends with the storage place", () => {
+  const t = translator("de");
+  assert.equal(describeVariant(t, wine({ location: "Keller" })), "2019 · Domaine Fictif · Keller");
+  assert.equal(describeVariant(t, wine({ location: null })), "2019 · Domaine Fictif");
+  assert.equal(
+    describeVariant(t, wine({ vintage: null, producer: null, location: "Keller" })),
+    `${t("no_vintage")} · Keller`,
+  );
 });
