@@ -25,18 +25,19 @@ export const panelStyles = css`
     padding: 4px 8px;
   }
 
+  /* The title wraps rather than being cut off (spec B.6). */
   h1 {
     flex: 1;
     min-width: 0;
     margin: 0 8px;
-    overflow: hidden;
     font-size: 1.25rem;
     font-weight: 400;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   .icon-button {
+    position: relative;
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -49,46 +50,64 @@ export const panelStyles = css`
     background: none;
   }
 
-  .icon-button svg {
-    width: 24px;
-    height: 24px;
-    fill: currentColor;
-  }
-
-  .appbar .add {
-    flex: none;
-    border-color: currentColor;
-    background: transparent;
-    color: inherit;
-  }
-
-  .appbar .capture {
-    flex: none;
-    padding: 8px 12px;
-    border-color: transparent;
-    background: transparent;
-    color: inherit;
-  }
-
-  .appbar .capture svg {
-    width: 22px;
-    height: 22px;
-    fill: currentColor;
-  }
-
-  /* Icons only where the app bar is short of room. */
-  @media (max-width: 600px) {
-    .appbar .capture {
-      padding: 0;
-    }
-
-    .appbar .capture .label {
-      display: none;
-    }
+  .icon-button:not(:disabled):hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
   }
 
   .appbar :focus-visible {
     outline-color: currentColor;
+  }
+
+  /* AI menu: a menu button with a popup list. */
+  .ai {
+    position: relative;
+    flex: none;
+  }
+
+  .ai-button[aria-expanded="true"] {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  .ai-popup {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    min-width: 15rem;
+    max-width: calc(100vw - 16px);
+    padding: 6px 0;
+    border: 1px solid var(--wi-divider);
+    border-radius: 8px;
+    background: var(--wi-card);
+    color: var(--wi-text);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .menu-item .wi-icon {
+    color: var(--wi-text-2);
+  }
+
+  .menu-item:hover,
+  .menu-item:focus {
+    background: color-mix(in srgb, var(--wi-primary) 12%, transparent);
+  }
+
+  .appbar .ai-popup :focus-visible {
+    outline: 2px solid var(--wi-primary);
+    outline-offset: -2px;
   }
 
   main {
@@ -107,54 +126,67 @@ export const panelStyles = css`
     background: var(--wi-card);
   }
 
+  /* Summary: three tiles; the value tile gets the most room. */
   .summary {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    margin: 0;
-    padding: 4px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 8px;
   }
 
-  .summary > * {
+  .tile {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
     gap: 2px;
-    min-height: 56px;
+    min-width: 0;
+    min-height: 68px;
     margin: 0;
-    padding: 4px 12px;
-    border: 0;
-    border-radius: 8px;
-    background: none;
+    padding: 10px 12px;
+    border: 1px solid var(--wi-divider);
+    border-radius: var(--wi-radius);
+    background: var(--wi-card);
     text-align: left;
+    overflow-wrap: anywhere;
   }
 
-  .summary .term {
-    font-size: 0.8rem;
+  .tile .term {
+    font-size: 0.8125rem;
     color: var(--wi-text-2);
   }
 
-  .ai-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .ai-actions .pair svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
-  }
-
-  .summary .number {
-    font-size: 1.25rem;
+  .tile .number {
+    font-size: 1.375rem;
     font-weight: 500;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
 
-  .summary .unvalued {
-    font-size: 0.8rem;
+  .tile.value .number {
+    font-size: 1.125rem;
+  }
+
+  .tile .unvalued {
+    font-size: 0.8125rem;
     color: var(--wi-text-2);
+  }
+
+  .tile.priority:hover {
+    border-color: color-mix(in srgb, var(--wi-text) 30%, transparent);
+  }
+
+  .tile.priority.attention {
+    border-color: color-mix(in srgb, var(--wi-warning) 50%, transparent);
+    background: color-mix(in srgb, var(--wi-warning) 14%, var(--wi-card));
+  }
+
+  .tile.priority.attention .number {
+    color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
+  }
+
+  .tile.priority[aria-pressed="true"] {
+    border-color: var(--wi-primary);
+    box-shadow: inset 0 0 0 1px var(--wi-primary);
   }
 
   .sr-only {
@@ -166,31 +198,108 @@ export const panelStyles = css`
     white-space: nowrap;
   }
 
+  /* Search with a leading icon, and the button for the filter sheet. */
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .search-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .search-field .wi-icon {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    color: var(--wi-text-2);
+    pointer-events: none;
+  }
+
+  .search {
+    padding-left: 44px;
+    border-radius: 22px;
+  }
+
+  .filter {
+    border: 1px solid var(--wi-divider);
+    background: var(--wi-card);
+  }
+
+  .filter.changed {
+    border-color: var(--wi-primary);
+    color: var(--wi-primary);
+  }
+
+  .filter .dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--wi-card);
+    border-radius: 50%;
+    background: var(--wi-primary);
+  }
+
+  /* One row of scope chips; scrolls sideways where it does not fit. */
   .chips {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+    margin: 0 -12px;
+    padding: 0 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding: 0 12px;
+  }
+
+  .chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 8px 0 14px;
+    border: 1px solid var(--wi-divider);
+    border-radius: 22px;
+    background: var(--wi-card);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .chip:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .chip-count {
+    min-width: 24px;
+    padding: 0 7px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--wi-text-2) 16%, transparent);
+    color: var(--wi-text-2);
+    font-size: 0.8125rem;
+    line-height: 22px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 
   .chip[aria-pressed="true"] {
     border-color: var(--wi-primary);
     box-shadow: inset 0 0 0 1px var(--wi-primary);
-    background: var(--wi-card);
-    font-weight: 700;
+    background: color-mix(in srgb, var(--wi-primary) 12%, var(--wi-card));
   }
 
-  .selects {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .selects label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 0.8rem;
-    color: var(--wi-text-2);
+  .chip[aria-pressed="true"] .chip-count {
+    background: var(--wi-primary);
+    color: var(--wi-on-primary);
   }
 
   .count {
@@ -212,6 +321,46 @@ export const panelStyles = css`
     text-align: center;
   }
 
+  /* Empty stock: an invitation instead of an empty list. */
+  .invite {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 16px;
+    text-align: center;
+  }
+
+  .invite p {
+    margin: 0;
+    max-width: 28rem;
+  }
+
+  .invite .wi-bottle {
+    width: 96px;
+    height: 96px;
+    margin-bottom: 8px;
+  }
+
+  .invite .wi-bottle .wi-icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .invite-title {
+    font-size: 1.125rem;
+    font-weight: 500;
+  }
+
+  .invite-add {
+    margin-top: 8px;
+  }
+
+  .invite-add .wi-icon {
+    width: 20px;
+    height: 20px;
+  }
+
   .wines {
     margin: 0;
     padding: 0;
@@ -226,7 +375,7 @@ export const panelStyles = css`
     padding-right: 8px;
     /* Skips layout of rows out of view; matters with many wines. */
     content-visibility: auto;
-    contain-intrinsic-size: auto 80px;
+    contain-intrinsic-size: auto 84px;
   }
 
   .row + .row {
@@ -236,8 +385,8 @@ export const panelStyles = css`
   .info {
     display: flex;
     flex: 1;
-    flex-direction: column;
-    gap: 2px;
+    align-items: center;
+    gap: 12px;
     min-width: 0;
     min-height: 64px;
     padding: 10px 6px 10px 12px;
@@ -251,43 +400,52 @@ export const panelStyles = css`
     outline-offset: -2px;
   }
 
+  .info .text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
   .name {
     font-weight: 500;
   }
 
   .meta,
-  .status {
+  .window {
     font-size: 0.875rem;
     color: var(--wi-text-2);
   }
 
-  .status::before {
-    content: "";
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    margin-right: 6px;
-    border: 2px solid var(--wi-text-2);
-    border-radius: 50%;
-  }
-
-  .status.ready::before {
-    border-color: var(--wi-success);
-    background: var(--wi-success);
-  }
-
-  .status.due_soon::before {
-    border-color: var(--wi-warning);
-    background: var(--wi-warning);
-  }
-
-  .status.past_window::before {
-    border-color: var(--wi-error);
-    background: var(--wi-error);
+  .status-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    margin-top: 2px;
   }
 
   .row.out-of-stock .info {
-    opacity: 0.7;
+    opacity: 0.6;
+  }
+
+  /* Phones: a smaller bottle leaves the text more room beside the stepper. */
+  @media (max-width: 420px) {
+    .info {
+      gap: 10px;
+      padding-left: 10px;
+    }
+
+    .row .wi-bottle {
+      width: 32px;
+      height: 32px;
+    }
+
+    .row .wi-bottle .wi-icon {
+      width: 20px;
+      height: 20px;
+    }
   }
 
   .stepper {
