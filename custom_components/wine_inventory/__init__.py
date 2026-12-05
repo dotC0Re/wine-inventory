@@ -58,6 +58,7 @@ from .inventory import (
     ANY_VINTAGE,
     STATUSES,
     WINE_TYPES,
+    ImportUndoEntry,
     Inventory,
     InventoryError,
     UndoBook,
@@ -102,7 +103,16 @@ class WineInventory:
         self._undo = UndoBook()
         self._closed = False
 
+    @property
+    def hass(self) -> HomeAssistant:
+        """Return Home Assistant, for the AI capture (B.8.3)."""
+        return self._hass
+
     # Reading
+
+    def match_wine_id(self, wine: dict[str, Any]) -> str | None:
+        """Return the existing wine with the same duplicate key, if any."""
+        return self._stock.find_duplicate(wine)
 
     def view(self) -> dict[str, Any]:
         """Return the result of the ``list`` command."""
@@ -278,12 +288,36 @@ class WineInventory:
 
         return await self._async_run_locked(change)
 
+    async def async_import(self, items: Any, *, user_id: str) -> dict[str, Any]:
+        """Add to existing wines and create new ones in one change (B.8.3)."""
+
+        async def change() -> dict[str, Any]:
+            draft = self._stock.copy()
+            wine_ids, previous = draft.import_items(
+                items, now=_now(), new_id=lambda: str(uuid.uuid4())
+            )
+            new_revision = await self._async_commit(draft)
+            self._undo.record(user_id, ImportUndoEntry(previous, new_revision))
+            return {"revision": new_revision, "wine_ids": wine_ids, "undo": True}
+
+        return await self._async_run_locked(change)
+
     async def async_undo(self, revision: Any, *, user_id: str) -> dict[str, Any]:
         """Take back the user's last booking (B.5.5)."""
 
         async def change() -> dict[str, Any]:
             entry = self._undo.lookup(user_id, revision, self._stock.revision)
             draft = self._stock.copy()
+            if isinstance(entry, ImportUndoEntry):
+                draft.revert(entry.previous, now=_now())
+                new_revision = await self._async_commit(draft)
+                self._undo.discard(user_id)
+                return {
+                    "revision": new_revision,
+                    "wine_id": None,
+                    "quantity": None,
+                    "imported": True,
+                }
             _, quantity = draft.set_quantity(
                 entry.wine_id, entry.previous_quantity, now=_now()
             )

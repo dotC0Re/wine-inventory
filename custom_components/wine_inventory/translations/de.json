@@ -14,6 +14,26 @@
       "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Einrichtung möglich."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "KI-Erfassung",
+        "description": "Wähle die KI-Aufgaben-Entität, die Kauftexte und Etikettenfotos liest. Die Ersatz-Entität wird nur nach einer Bestätigung pro Anfrage verwendet, zum Beispiel wenn der Rechner der ersten ausgeschaltet ist.",
+        "data": {
+          "ai_entity": "KI-Aufgaben-Entität",
+          "ai_fallback_entity": "Ersatz-KI-Aufgaben-Entität"
+        },
+        "data_description": {
+          "ai_entity": "Ohne sie bietet das Panel keine Erfassung aus Text oder Foto an.",
+          "ai_fallback_entity": "Optional, eine andere Entität, typischerweise ein Cloud-Dienst."
+        }
+      }
+    },
+    "error": {
+      "fallback_without_primary": "Wähle zuerst die KI-Aufgaben-Entität.",
+      "same_entity": "Die Ersatz-Entität muss eine andere Entität sein."
+    }
+  },
   "entity": {
     "sensor": {
       "bottles": {
@@ -25,6 +45,18 @@
     }
   },
   "exceptions": {
+    "ai_answer_unusable": {
+      "message": "Die Antwort der KI war nicht verwendbar. Bitte den Wein von Hand erfassen."
+    },
+    "ai_not_configured": {
+      "message": "Es ist keine KI-Aufgaben-Entität eingerichtet."
+    },
+    "ai_unavailable": {
+      "message": "Die KI ist nicht erreichbar. Bitte später erneut versuchen oder den Wein von Hand erfassen."
+    },
+    "analyze_input": {
+      "message": "Entweder einen Text oder ein bis {max} Fotos senden."
+    },
     "backup_not_json": {
       "message": "Sicherung: kein gültiges JSON."
     },
@@ -55,6 +87,9 @@
     "duplicate_wine_id": {
       "message": "Wein {position}: Die ID kommt mehrfach vor."
     },
+    "fallback_not_configured": {
+      "message": "Es ist keine Ersatz-KI-Aufgaben-Entität eingerichtet."
+    },
     "field_required": {
       "message": "{field}: Pflichtfeld."
     },
@@ -66,6 +101,18 @@
     },
     "forbidden": {
       "message": "Dafür fehlt die Berechtigung."
+    },
+    "image_invalid": {
+      "message": "Foto {item}: ein JPEG-, PNG- oder WebP-Bild ist erforderlich."
+    },
+    "image_too_large": {
+      "message": "Foto {item}: höchstens {max_mib} MiB."
+    },
+    "import_item_invalid": {
+      "message": "Position {item}: entweder wine_id und add (optional mit fields) oder wine senden."
+    },
+    "import_items": {
+      "message": "Import: 1 bis {maximum} Positionen erforderlich."
     },
     "invalid_delta": {
       "message": "Die Änderung muss eine ganze Zahl von -{maximum} bis {maximum} sein, aber nicht 0."
@@ -94,11 +141,17 @@
     "name_not_found": {
       "message": "Kein Wein mit dem Namen {name} und diesem Jahrgang gefunden."
     },
+    "not_a_label": {
+      "message": "Das Foto zeigt kein Weinetikett."
+    },
     "not_loaded": {
       "message": "Wine Inventory ist nicht geladen."
     },
     "object_required": {
       "message": "{subject}: Objekt erforderlich."
+    },
+    "photo_not_supported": {
+      "message": "Diese KI-Aufgaben-Entität kann keine Fotos lesen."
     },
     "quantity_above_maximum": {
       "message": "Höchstens {maximum} Flaschen je Wein sind möglich."
