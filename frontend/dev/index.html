@@ -81,6 +81,18 @@
           </select>
         </label>
         <label>
+          AI
+          <select id="ai">
+            <option value="both">primary + fallback</option>
+            <option value="primary">primary only</option>
+            <option value="no-photo">primary without photos</option>
+            <option value="fallback-no-photo">fallback without photos</option>
+            <option value="none">not set up</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="primary-down" /> primary AI down</label>
+        <label><input type="checkbox" id="fallback-down" /> fallback AI down</label>
+        <label>
           data
           <select id="dataset">
             <option value="sample">sample</option>

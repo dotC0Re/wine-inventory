@@ -97,6 +97,69 @@ export function sampleWines(year) {
   ];
 }
 
+/**
+ * What the stand-in AI suggests (spec B.8.3, `items` before matching): one
+ * wine of the sample stock, one new wine with a price that did not pass the
+ * rules, one with a drinking window from the text.
+ */
+export function sampleSuggestions(year) {
+  const wine = (fields) => ({
+    producer: null,
+    vintage: null,
+    vintage_kind: "unknown",
+    wine_type: "unknown",
+    bottle_size_ml: 750,
+    region: null,
+    grape: null,
+    drink_from: null,
+    drink_until: null,
+    maturity_source: "unknown",
+    value_cents: null,
+    ...fields,
+  });
+  return [
+    {
+      wine: wine({
+        name: "Beispielberg Riesling trocken",
+        producer: "Weingut Mustermann",
+        vintage: year - 2,
+        vintage_kind: "known",
+        wine_type: "white",
+        value_cents: 1290,
+      }),
+      quantity: 6,
+      dropped: [],
+    },
+    {
+      wine: wine({
+        name: "Erfundener Grauburgunder",
+        producer: "Weingut Beispiel",
+        vintage: year - 1,
+        vintage_kind: "known",
+        wine_type: "white",
+        grape: "Pinot Gris",
+      }),
+      quantity: 3,
+      dropped: ["price_per_bottle"],
+    },
+    {
+      wine: wine({
+        name: "Rosso Inventato Riserva",
+        producer: "Cantina Immaginaria",
+        vintage_kind: "non_vintage",
+        wine_type: "red",
+        region: "Toscana inventata",
+        drink_from: year,
+        drink_until: year + 6,
+        maturity_source: "source_text",
+        value_cents: 2450,
+      }),
+      quantity: 1,
+      dropped: ["quantity", "bottle_size_ml"],
+    },
+  ];
+}
+
 export function manyWines(count, year) {
   const base = sampleWines(year);
   return Array.from({ length: count }, (_, index) => {

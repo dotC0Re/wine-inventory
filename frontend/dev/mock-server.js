@@ -4,6 +4,7 @@
 // For development and tests only; never part of the bundle.
 
 import { WINE_TYPES, identityKey, normalizeIdentity } from "../src/logic.js";
+import { sampleSuggestions } from "./sample-wines.js";
 
 const PREFIX = "wine_inventory/";
 const OPTIONAL_TEXT = { producer: 160, region: 160, grape: 160, note: 500 };
@@ -37,8 +38,22 @@ const SCHEMAS = {
   undo: [["revision"], []],
   export: [[], []],
   restore: [["revision", "json", "confirmed"], []],
+  settings: [[], []],
+  analyze: [["ai_entity"], ["text", "images"]],
+  import: [["items"], []],
 };
-const WRITES = ["create", "save", "adjust", "set_quantity", "delete", "undo", "restore"];
+const WRITES = [
+  "create",
+  "save",
+  "adjust",
+  "set_quantity",
+  "delete",
+  "undo",
+  "restore",
+  "analyze",
+  "import",
+];
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Rejects like the server: contract code, English message and a translation. */
 function fail(code, message, key = code, placeholders = null) {
@@ -85,6 +100,26 @@ function normalizeText(wine) {
   return wine;
 }
 
+/** A new wine as `create` stores it (B.8.1, defaults for `create`). */
+function withDefaults(wine) {
+  const hasWindow = wine.drink_from !== null && wine.drink_from !== undefined;
+  return normalizeText({
+    producer: null,
+    vintage: null,
+    vintage_kind: wine.vintage ? "known" : "unknown",
+    wine_type: "unknown",
+    bottle_size_ml: 750,
+    value_cents: null,
+    drink_from: null,
+    drink_until: null,
+    maturity_source: hasWindow ? "manual" : "unknown",
+    region: null,
+    grape: null,
+    note: null,
+    ...wine,
+  });
+}
+
 export function statusFor(wine, year) {
   if (wine.drink_from === null) return "unknown";
   if (year < wine.drink_from) return "too_early";
@@ -105,6 +140,18 @@ export class MockServer {
     this.failNext = null;
     /** Every message received, for inspecting payloads. */
     this.log = [];
+    /** Result of `settings` (B.8.3). */
+    this.ai = {
+      ai_entity: "ai_task.local_ai",
+      ai_fallback_entity: "ai_task.cloud_ai",
+      photo: { primary: true, fallback: true },
+    };
+    /** AI entities ("primary", "fallback") that answer ai_unavailable. */
+    this.aiDown = new Set();
+    /** How long `analyze` takes, in ms. */
+    this.analyzeDelay = 1500;
+    /** Builds the suggestions of `analyze`; replace it to test other answers. */
+    this.suggest = () => ({ items: sampleSuggestions(this.year), skipped: 1 });
     this.reset(wines);
   }
 
@@ -216,6 +263,132 @@ export class MockServer {
     return this._list();
   }
 
+  _cmd_settings() {
+    return structuredClone(this.ai);
+  }
+
+  _cmd_analyze({ text, images, ai_entity: attempt }) {
+    if ((text === undefined) === (images === undefined)) {
+      fail("invalid_format", "Exactly one of text and images is required.");
+    }
+    if (!["primary", "fallback"].includes(attempt)) {
+      fail("invalid_input", "AI entity: unknown value.", "unknown_value", { field: "ai_entity" });
+    }
+    const entity = attempt === "primary" ? this.ai.ai_entity : this.ai.ai_fallback_entity;
+    if (!entity) {
+      if (attempt === "primary") fail("invalid_input", "No AI is set up.", "ai_not_configured");
+      fail("invalid_input", "No fallback AI is set up.", "fallback_not_configured");
+    }
+    if (text !== undefined) {
+      const length = [...String(text)].length;
+      if (typeof text !== "string" || length < 1 || length > 65536) {
+        fail("invalid_input", "Text: at most 65536 characters.", "text_too_long", {
+          field: "text",
+          max: 65536,
+        });
+      }
+    } else {
+      if (!this.ai.photo[attempt]) {
+        fail("invalid_input", "This AI cannot read photos.", "photo_not_supported");
+      }
+      if (!Array.isArray(images) || images.length < 1 || images.length > 2) {
+        fail("invalid_input", "One or two photos.", "image_invalid");
+      }
+      for (const image of images) {
+        const keys = Object.keys(image ?? {}).sort().join();
+        if (keys !== "data,mime_type" || !IMAGE_TYPES.includes(image.mime_type)) {
+          fail("invalid_input", "Photo: invalid.", "image_invalid");
+        }
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(image.data)) {
+          fail("invalid_input", "Photo: invalid.", "image_invalid");
+        }
+        if (Math.floor((image.data.length * 3) / 4) > 2 * 1024 * 1024) {
+          fail("invalid_input", "Photo: too large.", "image_too_large");
+        }
+      }
+    }
+    if (this.aiDown.has(attempt)) {
+      fail("ai_unavailable", "The AI is not available.", "ai_unavailable");
+    }
+    const { items, skipped } = this.suggest({ text, images, attempt });
+    return {
+      entity_id: entity,
+      items: items.map((item) => ({
+        ...item,
+        match_wine_id:
+          this.wines.find((wine) => identityKey(wine) === identityKey(item.wine))?.id ?? null,
+      })),
+      skipped,
+    };
+  }
+
+  _cmd_import({ items }, user) {
+    if (!Array.isArray(items) || items.length < 1 || items.length > 100) {
+      fail("invalid_input", "Items: 1 to 100 required.", "list_required");
+    }
+    const before = structuredClone(this.wines);
+    const wines = structuredClone(this.wines);
+    const now = new Date().toISOString();
+    const ids = [];
+    items.forEach((entry, index) => {
+      const item = index + 1;
+      const keys = Object.keys(entry ?? {});
+      try {
+        if ("wine" in entry) {
+          if (keys.length !== 1) fail("invalid_format", "extra keys not allowed");
+          for (const key of Object.keys(entry.wine)) {
+            if (!WINE_FIELDS.includes(key)) {
+              fail("invalid_input", `Unknown field: ${key}`, "unknown_fields", { subject: "wine" });
+            }
+          }
+          const record = withDefaults(entry.wine);
+          if (!isInt(record.quantity, 1, 1000)) {
+            fail("invalid_input", "Quantity.", "invalid_integer", { field: "quantity", min: 1, max: 1000 });
+          }
+          validateWine(record);
+          if (wines.some((wine) => identityKey(wine) === identityKey(record))) {
+            fail("duplicate", "This wine variant already exists.");
+          }
+          const id = crypto.randomUUID();
+          wines.push({ id, ...record, added_at: now, updated_at: now });
+          ids.push(id);
+          return;
+        }
+        if (keys.some((key) => !["wine_id", "add", "fields"].includes(key))) {
+          fail("invalid_format", "extra keys not allowed");
+        }
+        const wine = wines.find((candidate) => candidate.id === entry.wine_id);
+        if (!wine) fail("not_found", "The wine was not found.", "wine_not_found");
+        if (!isInt(entry.add, 1, 1000)) {
+          fail("invalid_input", "Addition.", "invalid_integer", { field: "add", min: 1, max: 1000 });
+        }
+        const fields = entry.fields ?? {};
+        for (const key of Object.keys(fields)) {
+          if (key === "quantity" || !WINE_FIELDS.includes(key)) {
+            fail("invalid_input", `Field not allowed: ${key}`, "unknown_fields", { subject: "change" });
+          }
+        }
+        const next = normalizeText({ ...wine, ...fields, quantity: wine.quantity + entry.add });
+        if (next.quantity > 1000) {
+          fail("invalid_input", "Too many bottles.", "quantity_above_maximum", { maximum: 1000 });
+        }
+        validateWine(next);
+        Object.assign(wine, next, { updated_at: now });
+        ids.push(wine.id);
+      } catch (error) {
+        throw {
+          ...error,
+          translation_placeholders: { ...error.translation_placeholders, item },
+        };
+      }
+    });
+    this.wines = wines;
+    const revision = this.revision + 1;
+    this.lastBooking.set(user.id, { revision, before });
+    this._changed();
+    return { revision, wine_ids: ids, undo: true };
+  }
+
   _cmd_create({ wine, confirm_duplicate: confirmed }) {
     for (const key of Object.keys(wine)) {
       if (!WINE_FIELDS.includes(key)) fail("invalid_input", `Unknown field: ${key}`, "unknown_fields", { subject: "wine" });
@@ -225,22 +398,7 @@ export class MockServer {
       min: 1,
       max: 1000,
     });
-    const hasWindow = wine.drink_from !== null && wine.drink_from !== undefined;
-    const record = normalizeText({
-      producer: null,
-      vintage: null,
-      vintage_kind: wine.vintage ? "known" : "unknown",
-      wine_type: "unknown",
-      bottle_size_ml: 750,
-      value_cents: null,
-      drink_from: null,
-      drink_until: null,
-      maturity_source: hasWindow ? "manual" : "unknown",
-      region: null,
-      grape: null,
-      note: null,
-      ...wine,
-    });
+    const record = withDefaults(wine);
     validateWine(record);
     this._checkDuplicate(record, null, confirmed);
     const now = new Date().toISOString();
@@ -305,6 +463,10 @@ export class MockServer {
       fail("undo_unavailable", "Undo is no longer possible.");
     }
     this.lastBooking.delete(user.id);
+    if (booking.before) {
+      this.wines = booking.before;
+      return { revision: this._changed(), wine_id: null, quantity: null, imported: true };
+    }
     const wine = this._find(booking.wineId);
     wine.quantity = booking.previous;
     return { revision: this._changed(), wine_id: wine.id, quantity: wine.quantity };
@@ -374,7 +536,7 @@ export class MockConnection extends EventTarget {
     return { type: "result", success: false, error: { code: 3, message: "Connection lost" } };
   }
 
-  _deliver(work) {
+  _deliver(work, delay = this.latency) {
     if (!this.connected) return Promise.reject(this._lost());
     return new Promise((resolve, reject) => {
       const entry = { reject };
@@ -386,12 +548,13 @@ export class MockConnection extends EventTarget {
         } catch (error) {
           reject(error);
         }
-      }, this.latency);
+      }, delay);
     });
   }
 
   sendMessagePromise(message) {
-    return this._deliver(() => this.server.handle(message, this.user));
+    const delay = message.type === `${PREFIX}analyze` ? this.server.analyzeDelay : this.latency;
+    return this._deliver(() => this.server.handle(message, this.user), delay);
   }
 
   async subscribeMessage(callback, message) {

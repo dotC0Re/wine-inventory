@@ -83,6 +83,38 @@ test("the position of a wine in a backup is put in front", () => {
   assert.equal(errorText(translator("en"), twice), "Wine 2: the ID occurs more than once.");
 });
 
+test("an import error names the item", () => {
+  const error = toInventoryError(
+    wsError("invalid_input", "invalid_integer", { field: "quantity", min: 1, max: 1000, item: 2 }),
+  );
+  assert.equal(
+    errorText(translator("en"), error),
+    "Wine 2: Quantity: whole number from 1 to 1000 required.",
+  );
+  const duplicate = toInventoryError(wsError("duplicate", "duplicate", { item: 3 }));
+  assert.equal(
+    errorText(translator("de"), duplicate),
+    "Wein 3: Ein Wein mit denselben Angaben ist bereits vorhanden.",
+  );
+});
+
+test("every stage 2 error key has a text in both languages", () => {
+  const keys = [
+    ...["ai_unavailable", "ai_answer_unusable", "ai_not_configured", "fallback_not_configured"],
+    ...["photo_not_supported", "text_too_long", "image_invalid", "image_too_large", "not_a_label"],
+  ];
+  for (const lang of ["en", "de"]) {
+    for (const key of keys) assert.ok(STRINGS[lang][`exc_${key}`], `${lang} ${key}`);
+    for (const field of ["text", "images", "ai_entity", "items", "add", "fields"]) {
+      assert.ok(STRINGS[lang][`fieldname_${field}`], `${lang} ${field}`);
+    }
+  }
+  const tooLong = toInventoryError(
+    wsError("invalid_input", "text_too_long", { field: "text", max: 65536 }),
+  );
+  assert.equal(errorText(translator("de"), tooLong), "Text: höchstens 65536 Zeichen.");
+});
+
 test("an unknown field name is shown as sent", () => {
   const error = toInventoryError(wsError("invalid_input", "field_required", { field: "mystery" }));
   assert.equal(errorText(translator("en"), error), "mystery: required.");

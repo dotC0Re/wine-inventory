@@ -21,6 +21,8 @@ export class InventoryStore {
     this.stale = true;
     this.loadError = null;
     this.message = null;
+    /** AI settings of stage 2 (B.8.3), or null while unknown or unavailable. */
+    this.settings = null;
 
     this._hass = null;
     this._connection = null;
@@ -47,7 +49,10 @@ export class InventoryStore {
     };
     this._onVisibility = () => {
       // Also picks up a new year, which changes the status but no revision.
-      if (document.visibilityState === "visible" && this.connected) this.refresh();
+      // The settings may have been changed in the options meanwhile.
+      if (document.visibilityState === "visible" && this.connected) {
+        this.refresh().then(() => this.loadSettings());
+      }
     };
   }
 
@@ -131,7 +136,27 @@ export class InventoryStore {
   async _start() {
     const session = this._session;
     await this._subscribe();
-    if (session === this._session) await this.refresh();
+    if (session !== this._session) return;
+    await this.refresh();
+    if (session === this._session) await this.loadSettings();
+  }
+
+  /**
+   * Loads the AI settings. Without them, or if the server does not know the
+   * command, the panel offers no AI capture; manual capture is unaffected.
+   */
+  async loadSettings() {
+    const session = this._session;
+    let settings = null;
+    try {
+      settings = await this._send("settings");
+    } catch {
+      settings = null;
+    }
+    if (session !== this._session) return;
+    if (JSON.stringify(settings) === JSON.stringify(this.settings)) return;
+    this.settings = settings;
+    this._onChange();
   }
 
   _subscribe() {
@@ -315,10 +340,32 @@ export class InventoryStore {
     return result;
   }
 
+  /**
+   * Asks the AI for suggestions (B.8.3). Changes nothing; the result is only a
+   * suggestion for the preview. `payload` holds `text` or `images` and
+   * `ai_entity`.
+   */
+  async analyze(payload) {
+    return this._send("analyze", payload);
+  }
+
+  /** Imports the confirmed items in one change; offers undo like a booking. */
+  async importItems(items, bottles) {
+    const result = await this._change("import", { items });
+    this._showBooking({ key: "toast_imported", count: items.length }, result, undefined, {
+      bottles,
+    });
+    return result;
+  }
+
   async undo(booking) {
     this.clearMessage();
     try {
       const result = await this._change("undo", { revision: booking.undoRevision });
+      if (result?.imported) {
+        this.showMessage({ key: "toast_import_undone" });
+        return;
+      }
       this.showMessage({
         key: "toast_undone",
         params: { wine: booking.params.wine, stock: result.quantity },
@@ -341,7 +388,7 @@ export class InventoryStore {
   // -------------------------------------------------------------------------
   // Message after a change
 
-  _showBooking({ key, count }, result, label) {
+  _showBooking({ key, count }, result, label, extra = {}) {
     // Results of quick taps must not replace the newest booking with an older one.
     if (this.message?.undoRevision > result.revision) return;
     this.showMessage({
@@ -349,6 +396,7 @@ export class InventoryStore {
       count,
       params: { wine: label, stock: result.quantity },
       undoRevision: result.revision,
+      ...extra,
     });
   }
 

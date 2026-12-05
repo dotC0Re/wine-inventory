@@ -62,6 +62,31 @@ export const panelStyles = css`
     color: inherit;
   }
 
+  .appbar .capture {
+    flex: none;
+    padding: 8px 12px;
+    border-color: transparent;
+    background: transparent;
+    color: inherit;
+  }
+
+  .appbar .capture svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+  }
+
+  /* Icons only where the app bar is short of room. */
+  @media (max-width: 600px) {
+    .appbar .capture {
+      padding: 0;
+    }
+
+    .appbar .capture .label {
+      display: none;
+    }
+  }
+
   .appbar :focus-visible {
     outline-color: currentColor;
   }
