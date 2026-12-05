@@ -80,14 +80,14 @@ or with AI from pasted text or a label photo.
 | ID | Scope |
 |:--|:--|
 | R-01 | About 50–100 bottles, up to 1,000 variants technically allowed; two to three users. |
-| R-02 | Quantities per wine variant; no single bottles and no storage locations. |
+| R-02 | Quantities per wine variant; no single bottles. One optional storage place per variant as free text (E-09), no shelf plan. |
 | R-03 | Target system HAOS, Core 2026.11 (runs in the house); minimum version 2026.10 because of the test environment (B.9); Python 3.14. |
 | R-04 | Data local in Home Assistant; AI through AI Task, local (Ollama) preferred, cloud only on explicit choice. |
 | R-05 | Main purpose: current stock and drinking maturity. |
 | R-06 | Own public GitHub repository `dotC0Re/wine-inventory`, installable through the Marketplace, MIT license. |
 | R-07 | Simple, fast operation on a phone takes priority over feature scope. |
 
-**Non-goals:** storage locations and shelf view, single bottles, consumption or price
+**Non-goals:** shelf plan and shelf view, several storage places per variant, single bottles, consumption or price
 history, ratings and tasting notes, wish and shopping lists, minimum stock,
 comparison with Vivino or CellarTracker, market prices, storage climate, mail account access,
 barcode, storing photos, a local text parser of its own.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), planned as 0.5.0. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -129,6 +129,7 @@ version 1):
 | `region` | optional, up to 160 characters (country or growing area, free text) | 1 |
 | `grape` | optional, up to 160 characters (grape variety or blend, free text) | 1 |
 | `note` | optional, up to 500 characters | 1 |
+| `location` | optional storage place, free text up to 60 characters, one line (for example "Cellar", "Fridge"); empty becomes `null` (E-09, B.8.5) | 3 |
 | `added_at`, `updated_at` | timestamps in UTC, set by the server | 1 |
 
 New compared with v0.02 are `region`, `grape`, `note` and the timestamps. The AI returns
@@ -661,6 +662,58 @@ what is taken over.
 supplementary data for this wine.", `dish_invalid` "Describe the dish in 1 to 500
 characters.", `no_stock` "There are no wines in stock to choose from."
 
+#### B.8.5 Contract for the storage place (E-09, fixed 2026-12-06)
+
+Decided by the client on 2026-12-06 (E-09, variant "one place per variant"). Planned release
+0.5.0.
+
+**Data:**
+
+- New field `location` (B.3): `null` or text of 1–60 characters after trimming, one line, no
+  control characters; an empty text becomes `null`. Editable like `region`; `create`
+  defaults it to `null`. Stored after `note` in `STORED_FIELDS`.
+- `location` is **not** part of the duplicate key (B.5.2). The same wine in a second place
+  is created through the existing duplicate dialog with *create as a separate variant*
+  (`confirm_duplicate`). Reason: an invoice or label names no place, so with the place in
+  the key, stage 2 imports would no longer find the existing wine (`match_wine_id`).
+- Storage: `Store` minor version 2. The migration from minor version 1 adds
+  `location: null` to every wine and changes nothing else. A file with a newer major
+  version stays unreadable (repair issue, B.4).
+- Export format 2: as format 1 plus `location` in every wine. Restore accepts format 1
+  (every wine gets `location: null`) and format 2; any other version is
+  `backup_unsupported_version`. Export always writes format 2.
+- Going back to 0.4.x after the migration is not supported: 0.4.x rejects the unknown field
+  and does not start. The release notes say so and advise an export before the update.
+
+**Server:**
+
+- `create`, `save`, `import` (new items) and restore accept `location`; `list` returns it.
+- `enrich` and `pair` neither send nor return the place; the AI never sees it.
+- Action `wine_inventory.list`: optional `location` (text); only wines whose place matches
+  after normalization as in B.5.2 are listed; an empty text lists the wines without a place.
+  Every listed wine carries `location`.
+- Action `wine_inventory.adjust`: optional `location` (text) narrows the name match like
+  `vintage`; an empty text means "without a place". Without `location` the rules stay as
+  they are, so a name in two places is `name_ambiguous`, and the message says to give the
+  vintage, the place or the wine ID.
+- Errors use the existing keys of the other text fields (length, line rule); no new error
+  key.
+
+**Panel:**
+
+- Editor: field *Storage place* (*Lagerort*) in the details section, in its own row after
+  region and grape (`wine-form.js`, so the add dialog has it too, under "More details"), with
+  suggestions (`<datalist>`) from the places already used (all variants, zero stock
+  included), sorted by how often they occur, then alphabetically; free text stays possible.
+- Row: the place joins the secondary line (vintage · producer · place).
+- Search also matches the place.
+- Filter sheet: a *Storage place* choice (all, each place in use, *without place*), shown only
+  when at least one variant has a place. The chip counts and the dot on the filter button
+  follow it (B.6). A chosen place that no longer exists falls back to all.
+- Duplicate dialog: each listed match shows its place, so the user can tell "add to the
+  cellar entry" from "create a separate one for the fridge".
+- Stage 2 import preview, *Complete with AI*, *What goes with …?* and the card are unchanged.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -817,8 +870,8 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-06 | Public repository under the own GitHub account? | Yes, MIT license. Wine data never goes into the repository. |
 | E-07 | AI estimate of the drinking window? | Stage 3, only at the press of a button in the editor, marked as `ai_estimate`, saved only after confirmation; no local rule engine. Widened by the client on 2026-12-05: the button *Complete with AI* also suggests producer, wine type, region and grape, chosen per field (B.8.4). |
 | E-08 | Name (2026-11-30)? | Domain `wine_inventory`, display name "Wine Inventory", repository `wine-inventory` under the GitHub account `dotC0Re`. Domain and repository name were free on 2026-11-30 (HA installation counts, HACS catalog, GitHub). Replaces `wine_manager` from v0.02. |
-| E-09 | Storage place as a free text field with autocomplete (for example cellar, fridge), without a shelf plan? | **open** (2026-12-01). Would loosen the non-goal "storage locations". |
-| E-10 | Is there network in the cellar? Without network, "no offline queue" (B.6) would be noticeable. | **open** (2026-12-01). |
+| E-09 | Storage place as a free text field with autocomplete (for example cellar, fridge), without a shelf plan? | **Yes**, decided by the client on 2026-12-06: one optional place per variant; the same wine in two places is two variants; bookings stay one tap. Contract in B.8.5. |
+| E-10 | Is there network in the cellar? Without network, "no offline queue" (B.6) would be noticeable. | **Yes, there is network**, stated by the client on 2026-12-06. No offline queue is needed. |
 | E-11 | Language of the project and the UI? | All project texts in English (code, docs, specification, README, commits, GitHub). The UI is English with a German localization chosen by the user's Home Assistant language. Decided 2026-12-01. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
@@ -851,7 +904,7 @@ from V-03), "reserved" with a note (V-10), opened bottle (V-11).
 
 **Still excluded:** shelf plans and single bottles (R-02, R-07), barcode (EAN
 often does not distinguish vintages; most frequent complaint), market values and Vivino, reason for withdrawal
-and rating (would need a consumption history), offline sync (B.6, subject to E-10).
+and rating (would need a consumption history), offline sync (B.6; not needed after E-10).
 
 ---
 
