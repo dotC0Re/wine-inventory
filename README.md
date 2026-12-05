@@ -5,9 +5,8 @@ bottles, and when they should be drunk. Wines are entered by hand, or with
 AI help from a pasted order confirmation or a label photo through Home
 Assistant's AI Task.
 
-> **Status:** 0.1.3 is the current release (stage 1). 0.2.0-beta.1 is a
-> pre-release for testing stage 2, AI capture
-> ([docs/testing-stage-2.md](docs/testing-stage-2.md)).
+> **Status:** 0.2.0 is the current release (stage 2, AI capture; test
+> checklist in [docs/testing-stage-2.md](docs/testing-stage-2.md)).
 > Specification: [docs/specification.md](docs/specification.md). Young
 > software; keep an export of your data.
 

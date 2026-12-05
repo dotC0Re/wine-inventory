@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-02 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 remains open before stage 2
+As of: 2026-12-05 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with E-07, V-08 and the dashboard card
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -669,6 +669,7 @@ LICENSE              MIT
 | Deployment | 0.2.0-beta.1 installed by the client through the Marketplace on the production HA 2026.11.3 on 2026-12-05, followed by a restart; the installed files equal the release tag and HA serves the new panel bundle. Then the Ollama integration was set up there with an AI Task subentry (`gemma4:26b-a4b-it-qat`, thinking off, keep alive 300 s) and chosen as `ai_entity`, without a fallback. The panel shows *From text* and *Photo*; a synthetic text was analyzed in 14.5 s (model loading included) and a synthetic label in 2.2 s, both correct, nothing imported |
 | T-36 with real labels | production HA: passed, reported by the client on 2026-12-05 |
 | T-24, T-40 | open: phone camera in the Companion app, the trial with 10 real purchase texts and 10 labels, a real cloud provider; checklist in `docs/testing-stage-2.md` |
+| Release | 0.2.0 released on 2026-12-05 by decision of the client ("it seems to work") after the production checks above, without waiting for T-24 and T-40; deviation from the release criterion in B.2, those tests stay open |
 
 ### B.11 Decisions
 
