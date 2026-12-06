@@ -70,6 +70,7 @@ from .inventory import (
     normalize_text,
     parse_export,
 )
+from .knowledge import KNOWLEDGE_DIR, LOCAL_DB_RELATIVE, Knowledge, load_knowledge
 from .storage import InventoryStorage, StorageUnreadableError
 
 _LOGGER = logging.getLogger(__name__)
@@ -98,9 +99,14 @@ class WineInventory:
     """
 
     def __init__(
-        self, hass: HomeAssistant, storage: InventoryStorage, stock: Inventory
+        self,
+        hass: HomeAssistant,
+        storage: InventoryStorage,
+        stock: Inventory,
+        knowledge: Knowledge | None = None,
     ) -> None:
         """Take over a stock that has been loaded or created."""
+        self.knowledge = knowledge or Knowledge()
         self._hass = hass
         self._storage = storage
         self._stock = stock
@@ -597,7 +603,12 @@ async def async_setup_entry(
     storage = InventoryStorage(hass)
     stock = await _async_load_or_create(hass, entry, storage)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)
-    entry.runtime_data = WineInventory(hass, storage, stock)
+    knowledge = await hass.async_add_executor_job(
+        load_knowledge,
+        KNOWLEDGE_DIR,
+        Path(hass.config.path(*LOCAL_DB_RELATIVE)),
+    )
+    entry.runtime_data = WineInventory(hass, storage, stock, knowledge)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_panel(hass)
     await _async_register_card(hass, entry)

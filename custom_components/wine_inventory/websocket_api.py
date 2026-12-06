@@ -22,6 +22,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from . import advice, ai
 from .const import DOMAIN, SIGNAL_CHANGED
 from .inventory import InventoryError
+from .knowledge import language_code
 
 if TYPE_CHECKING:
     from . import WineInventory
@@ -245,7 +246,7 @@ async def ws_import(
     return await inventory.async_import(msg.get("items"), user_id=user.id)
 
 
-@_command("enrich", "wine", "ai_entity", "language", write=True)
+@_command("enrich", "wine", "wine_id", "ai_entity", "language", write=True)
 async def ws_enrich(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
@@ -253,10 +254,19 @@ async def ws_enrich(
     return await advice.async_enrich(
         inventory,
         wine=msg.get("wine"),
+        wine_id=msg.get("wine_id"),
         ai_entity=msg.get("ai_entity"),
         user_id=user.id,
         language=msg.get("language"),
     )
+
+
+@_command("vocabulary", "language")
+async def ws_vocabulary(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return grape and region names for suggestions (B.8.6 part 3)."""
+    return inventory.knowledge.vocabulary(language_code(msg.get("language")))
 
 
 @_command("pair", "dish", "ai_entity", "language", write=True)
@@ -318,5 +328,6 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_import,
         ws_enrich,
         ws_pair,
+        ws_vocabulary,
     ):
         websocket_api.async_register_command(hass, command)
