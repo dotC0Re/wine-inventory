@@ -41,7 +41,8 @@ const SCHEMAS = {
   restore: [["revision", "json", "confirmed"], []],
   settings: [[], []],
   analyze: [["ai_entity"], ["text", "images"]],
-  enrich: [["wine", "ai_entity"], ["language"]],
+  enrich: [["wine", "ai_entity"], ["language", "wine_id"]],
+  vocabulary: [[], ["language"]],
   pair: [["dish", "ai_entity"], ["language"]],
   import: [["items"], []],
 };
@@ -70,6 +71,17 @@ const ENRICH_FIELDS = [
 ];
 const AI_COMMANDS = ["analyze", "enrich", "pair"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+const VOCABULARY = {
+  en: {
+    grapes: ["Chardonnay", "Pinot Noir", "Riesling", "Sauvignon Blanc", "Spätburgunder"],
+    regions: ["Bordeaux", "Germany", "Mosel", "Piedmont", "Tuscany"],
+  },
+  de: {
+    grapes: ["Chardonnay", "Riesling", "Sauvignon Blanc", "Spätburgunder", "Weißburgunder"],
+    regions: ["Bordeaux", "Deutschland", "Mosel", "Piemont", "Toskana"],
+  },
+};
 
 /** Rejects like the server: contract code, English message and a translation. */
 function fail(code, message, key = code, placeholders = null) {
@@ -184,6 +196,20 @@ export class MockServer {
         reason: "A Riesling of this kind keeps well for about ten years.",
         dropped: [],
       };
+    };
+    /**
+     * The rule of thumb of `enrich` (B.8.6): a Riesling Kabinett rule with
+     * `fits` true, false (old vintages) or null; null without a known vintage.
+     */
+    this.hintFor = (wine, suggestions) => {
+      if (!Number.isInteger(wine.vintage)) return null;
+      const from = wine.vintage + 2;
+      const until = wine.vintage + 12;
+      const given = suggestions.drink_from;
+      const fits = Number.isInteger(given)
+        ? given <= until && suggestions.drink_until >= from && suggestions.drink_until <= until + 5
+        : null;
+      return { style: "Riesling Kabinett", drink_from: from, drink_until: until, fits };
     };
     /** Builds the suggestions of `pair` from the wines in stock. */
     this.pairAnswer = (stock) =>
@@ -373,6 +399,11 @@ export class MockServer {
     return entity;
   }
 
+  /** Canonical names for grape and region suggestions (B.8.6). */
+  _cmd_vocabulary({ language } = {}) {
+    return structuredClone(VOCABULARY[language === "de" ? "de" : "en"]);
+  }
+
   _cmd_enrich({ wine, ai_entity: attempt }) {
     const keys = Object.keys(wine ?? {});
     if (!keys.includes("name") || keys.some((key) => !ENRICH_FIELDS.includes(key))) {
@@ -389,7 +420,7 @@ export class MockServer {
     if (Object.values(answer.suggestions).every((value) => value === null)) {
       fail("invalid_input", "The AI found no supplementary data.", "no_suggestions");
     }
-    return { entity_id: entity, ...answer };
+    return { entity_id: entity, hint: this.hintFor(wine, answer.suggestions), ...answer };
   }
 
   _cmd_pair({ dish, ai_entity: attempt }) {

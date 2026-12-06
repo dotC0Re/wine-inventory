@@ -8,6 +8,7 @@ import {
   canEnrich,
   enrichPayload,
   enrichRows,
+  hintView,
   keepsAiWindow,
   reasonText,
   withWindowSource,
@@ -82,6 +83,17 @@ class WineInventoryEditorDialog extends WineFormContent {
 
       .suggestion .label {
         font-weight: 500;
+      }
+
+      .rule-of-thumb {
+        margin: 0;
+        padding: 0 12px;
+        color: var(--wi-text-2);
+        overflow-wrap: anywhere;
+      }
+
+      .rule-of-thumb.differs {
+        color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
       }
     `,
   ];
@@ -182,7 +194,7 @@ class WineInventoryEditorDialog extends WineFormContent {
 
   async _askEnrich(attempt) {
     if (!this.canWrite) return;
-    const { payload, errors } = enrichPayload(this._form, attempt);
+    const { payload, errors } = enrichPayload(this._form, attempt, this.wineId);
     if (!payload) {
       this.showFieldErrors(errors);
       return;
@@ -215,6 +227,7 @@ class WineInventoryEditorDialog extends WineFormContent {
       chosen: new Set(rows.filter((row) => row.checked).map((row) => row.field)),
       entity: entityName(this.hass, result?.entity_id ?? this._entity(attempt)),
       reason: reasonText(result),
+      hint: hintView(result),
     };
     this._goTo("enrich", rows.length ? ".suggestion input" : "[data-autofocus]");
   }
@@ -587,9 +600,18 @@ class WineInventoryEditorDialog extends WineFormContent {
     return value;
   }
 
+  /** The rule of thumb of the server (B.8.6); plain text, never a row to take over. */
+  _renderHint(hint) {
+    const t = this.t;
+    return html`<p class="rule-of-thumb ${hint.differs ? "differs" : ""}">
+      ${t("enrich_hint", { style: hint.style, from: hint.from, until: hint.until })}
+      ${hint.differs ? t("enrich_hint_differs") : nothing}
+    </p>`;
+  }
+
   _renderEnrich() {
     const t = this.t;
-    const { rows, chosen, entity, reason } = this._enrich;
+    const { rows, chosen, entity, reason, hint } = this._enrich;
     const labels = {
       producer: t("field_producer"),
       wineType: t("field_type"),
@@ -624,10 +646,12 @@ class WineInventoryEditorDialog extends WineFormContent {
                         : nothing}
                     </span>
                   </label>
+                  ${row.field === "window" && hint ? this._renderHint(hint) : nothing}
                 </li>`,
               )}
             </ul>`
           : html`<p>${t("enrich_nothing_new")}</p>`}
+        ${hint && !rows.some((row) => row.field === "window") ? this._renderHint(hint) : nothing}
         <div class="actions sticky">
           <button
             type="button"
