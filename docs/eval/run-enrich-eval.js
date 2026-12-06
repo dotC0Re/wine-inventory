@@ -57,7 +57,8 @@ async function runEnrichEval(
         const s = answer?.suggestions ?? {};
         const window = s.drink_from != null ? [s.drink_from, s.drink_until] : null;
         const ref = reference.window;
-        const overlap = window && ref ? window[0] <= ref[1] && ref[0] <= window[1] : null;
+        // A reference may give only the end of the window (`[null, 2030]`).
+        const overlap = window && ref ? window[0] <= ref[1] && (ref[0] ?? -Infinity) <= window[1] : null;
         const wanted = groups(reference.region ?? []);
         rows.push({
           config,
@@ -75,9 +76,9 @@ async function runEnrichEval(
           region: s.region ?? null,
           region_ok: wanted.length ? regionHits(s.region, wanted) === wanted.length : null,
           window: window ? window.join("–") : null,
-          reference: ref ? ref.join("–") : null,
+          reference: ref ? `${ref[0] ?? "…"}–${ref[1]}` : null,
           window_ok: ref ? overlap === true : window === null,
-          start_off: window && ref ? window[0] - ref[0] : null,
+          start_off: window && ref && ref[0] != null ? window[0] - ref[0] : null,
           end_off: window && ref ? window[1] - ref[1] : null,
           hint: answer?.hint ?? null,
         });
@@ -104,7 +105,8 @@ async function runEnrichEval(
   for (const config of Object.keys(configs)) {
     for (const set of [...new Set(rows.map((row) => row.set))]) {
       const part = rows.filter((row) => row.config === config && row.set === set);
-      const offs = part.filter((row) => row.start_off !== null);
+      const starts = part.filter((row) => row.start_off !== null);
+      const ends = part.filter((row) => row.end_off !== null);
       summary.push({
         config,
         set,
@@ -114,9 +116,9 @@ async function runEnrichEval(
         grape: rate(part, "grape_ok"),
         region: rate(part, "region_ok"),
         window: rate(part, "window_ok"),
-        start_off: round(mean(offs.map((row) => Math.abs(row.start_off)))),
-        end_off: round(mean(offs.map((row) => Math.abs(row.end_off)))),
-        end_bias: round(mean(offs.map((row) => row.end_off))),
+        start_off: round(mean(starts.map((row) => Math.abs(row.start_off)))),
+        end_off: round(mean(ends.map((row) => Math.abs(row.end_off)))),
+        end_bias: round(mean(ends.map((row) => row.end_off))),
         seconds: round(mean(part.map((row) => row.seconds))),
         hints: part.filter((row) => row.hint).length,
       });

@@ -134,3 +134,37 @@ Findings:
 - Limits: the references are estimates written with the help of an AI, and famous wines are
   the easy case. The next step needs own cases with references checked by hand.
 
+### Own cases: everyday wines (2026-12-06)
+
+24 everyday wines from the client's purchases at one merchant, all from one country, mostly
+unknown producers. The payload holds name and vintage only, as typed from an invoice. The
+references come from the merchant's product pages: type, grapes, appellation and "keeps until
+about the end of <year>" as the end of the window (the start is not given, so only the end
+offset counts). Case file and per-wine results stay private in `.dev/`. Same model and
+settings as above, 3 runs per configuration.
+
+| Configuration (`context`) | Type | Grape | Region | Window overlaps | End offset | End bias | Wrong country | Time |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| none (`[]`) | 97 % (96–100) | 60 % (58–63) | 21 % (17–25) | 96 % | 2.6 | +1.0 | 17 of 72 | 1.3 s |
+| all | 96 % | 69 % (67–71) | 50 % | 94 % (92–96) | 2.0 | +0.1 | 10 of 72 | 1.2 s |
+| no records | 99 % (96–100) | 65 % (63–71) | 24 % (21–25) | 94 % (92–96) | 2.6 | +0.7 | 17 of 72 | 1.1 s |
+| no rules | 93 % (92–96) | 69 % (63–75) | 51 % (50–54) | 93 % (83–100) | 2.0 | +0.2 | 7 of 72 | 1.2 s |
+
+"Wrong country" counts answers that name a region in another country; an empty region does
+not count.
+
+Findings:
+
+- This is the hard case, and here the knowledge matters: the records of the private
+  database more than double the region rate (21 % → 50 %) and add about 9 points for the
+  grape. The rules add nothing, because no generic style name matches these wines.
+- Without a producer the model guesses with confidence: a quarter of the answers put the wine
+  in another country (California, Australia, Brazil, southern France) with grapes to match.
+  The records halve that, but 10 to 17 of 72 wrong countries remain the main error.
+- The window of everyday wines is close to the merchant's: the end is about 2 years off on
+  average without bias. Long-lived wines (public set) are the problem, not these.
+- Ideas with the largest expected gain: tell the model what it may assume (for example the
+  usual country or merchant of the stock) and let it leave region and grape empty when it
+  does not know the wine, instead of guessing; take region and grape from a database record
+  only when the match is clear.
+
