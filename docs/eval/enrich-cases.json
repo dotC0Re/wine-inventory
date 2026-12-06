@@ -1,0 +1,662 @@
+{
+  "version": 1,
+  "note": "Set 'known': widely known wines with public names. Set 'style': common styles without producer. Reference values are estimates from general wine knowledge, not authoritative. No household data.",
+  "cases": [
+    {
+      "wine": {
+        "name": "Wehlener Sonnenuhr Riesling Kabinett",
+        "producer": "Dr. Loosen",
+        "vintage": 2021
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "riesling"
+        ],
+        "region": [
+          "germany",
+          "mosel"
+        ],
+        "window": [
+          2023,
+          2035
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Château Margaux",
+        "producer": "Château Margaux",
+        "vintage": 2015
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "cabernet sauvignon"
+        ],
+        "region": [
+          "france",
+          "bordeaux"
+        ],
+        "window": [
+          2028,
+          2060
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Grange",
+        "producer": "Penfolds",
+        "vintage": 2016
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "shiraz",
+          "syrah"
+        ],
+        "region": [
+          "australia",
+          "south australia"
+        ],
+        "window": [
+          2026,
+          2055
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Tignanello",
+        "producer": "Antinori",
+        "vintage": 2019
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "sangiovese"
+        ],
+        "region": [
+          "italy",
+          "tuscany"
+        ],
+        "window": [
+          2023,
+          2040
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Impérial Brut",
+        "producer": "Moët & Chandon",
+        "vintage": null
+      },
+      "reference": {
+        "wine_type": "sparkling",
+        "grape": [
+          "chardonnay",
+          "pinot noir",
+          "meunier"
+        ],
+        "region": [
+          "france",
+          "champagne"
+        ],
+        "window": null
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "20 Year Old Tawny Port",
+        "producer": "Taylor's",
+        "vintage": null
+      },
+      "reference": {
+        "wine_type": "fortified",
+        "grape": [
+          "touriga"
+        ],
+        "region": [
+          "portugal",
+          "douro"
+        ],
+        "window": null
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Sauvignon Blanc",
+        "producer": "Cloudy Bay",
+        "vintage": 2023
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "sauvignon blanc"
+        ],
+        "region": [
+          "new zealand",
+          "marlborough"
+        ],
+        "window": [
+          2023,
+          2026
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Único",
+        "producer": "Vega Sicilia",
+        "vintage": 2012
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "tempranillo",
+          "tinto fino"
+        ],
+        "region": [
+          "spain",
+          "ribera del duero"
+        ],
+        "window": [
+          2022,
+          2050
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Château d'Yquem",
+        "producer": "Château d'Yquem",
+        "vintage": 2015
+      },
+      "reference": {
+        "wine_type": "dessert",
+        "grape": [
+          "semillon"
+        ],
+        "region": [
+          "france",
+          "sauternes"
+        ],
+        "window": [
+          2025,
+          2075
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Puligny-Montrachet",
+        "producer": "Domaine Leflaive",
+        "vintage": 2019
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "chardonnay"
+        ],
+        "region": [
+          "france",
+          "burgundy"
+        ],
+        "window": [
+          2023,
+          2032
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Barbaresco",
+        "producer": "Gaja",
+        "vintage": 2018
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "nebbiolo"
+        ],
+        "region": [
+          "italy",
+          "piedmont"
+        ],
+        "window": [
+          2025,
+          2045
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Whispering Angel Côtes de Provence Rosé",
+        "producer": "Château d'Esclans",
+        "vintage": 2023
+      },
+      "reference": {
+        "wine_type": "rose",
+        "grape": [
+          "grenache",
+          "cinsault"
+        ],
+        "region": [
+          "france",
+          "provence"
+        ],
+        "window": [
+          2023,
+          2025
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Malterdinger Spätburgunder",
+        "producer": "Bernhard Huber",
+        "vintage": 2020
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "pinot noir",
+          "spatburgunder"
+        ],
+        "region": [
+          "germany",
+          "baden"
+        ],
+        "window": [
+          2023,
+          2032
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Grüner Veltliner Smaragd Loibner Berg",
+        "producer": "F.X. Pichler",
+        "vintage": 2021
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "gruner veltliner"
+        ],
+        "region": [
+          "austria",
+          "wachau"
+        ],
+        "window": [
+          2024,
+          2036
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Rioja Reserva",
+        "producer": "Marqués de Murrieta",
+        "vintage": 2018
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "tempranillo"
+        ],
+        "region": [
+          "spain",
+          "rioja"
+        ],
+        "window": [
+          2022,
+          2035
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Malbec Argentino",
+        "producer": "Catena Zapata",
+        "vintage": 2019
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "malbec"
+        ],
+        "region": [
+          "argentina",
+          "mendoza"
+        ],
+        "window": [
+          2023,
+          2038
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Scharzhofberger Riesling Spätlese",
+        "producer": "Egon Müller",
+        "vintage": 2019
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "riesling"
+        ],
+        "region": [
+          "germany",
+          "saar"
+        ],
+        "window": [
+          2025,
+          2050
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Châteauneuf-du-Pape",
+        "producer": "Château de Beaucastel",
+        "vintage": 2017
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "grenache",
+          "mourvedre"
+        ],
+        "region": [
+          "france",
+          "rhone"
+        ],
+        "window": [
+          2024,
+          2045
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Monte Bello",
+        "producer": "Ridge Vineyards",
+        "vintage": 2016
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "cabernet sauvignon"
+        ],
+        "region": [
+          "california",
+          "santa cruz"
+        ],
+        "window": [
+          2026,
+          2050
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "wine": {
+        "name": "Riesling von der Fels",
+        "producer": "Weingut Keller",
+        "vintage": 2021
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "riesling"
+        ],
+        "region": [
+          "germany",
+          "rheinhessen"
+        ],
+        "window": [
+          2024,
+          2035
+        ]
+      },
+      "set": "known"
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Primitivo di Manduria",
+        "producer": null,
+        "vintage": 2021
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "primitivo",
+          "zinfandel"
+        ],
+        "region": [
+          "italy",
+          "puglia"
+        ],
+        "window": [
+          2022,
+          2028
+        ]
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Rioja Crianza",
+        "producer": null,
+        "vintage": 2020
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "tempranillo"
+        ],
+        "region": [
+          "spain",
+          "rioja"
+        ],
+        "window": [
+          2022,
+          2028
+        ]
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Chianti Classico",
+        "producer": null,
+        "vintage": 2020
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "sangiovese"
+        ],
+        "region": [
+          "italy",
+          "tuscany"
+        ],
+        "window": [
+          2022,
+          2030
+        ]
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Grauburgunder trocken",
+        "producer": null,
+        "vintage": 2023
+      },
+      "reference": {
+        "wine_type": "white",
+        "grape": [
+          "pinot gris",
+          "grauburgunder"
+        ],
+        "region": [
+          "germany"
+        ],
+        "window": [
+          2024,
+          2027
+        ]
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Blaufränkisch",
+        "producer": null,
+        "vintage": 2021
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "blaufrankisch"
+        ],
+        "region": [
+          "austria"
+        ],
+        "window": [
+          2023,
+          2030
+        ]
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Crémant d'Alsace Brut",
+        "producer": null,
+        "vintage": null
+      },
+      "reference": {
+        "wine_type": "sparkling",
+        "grape": [
+          "pinot blanc",
+          "auxerrois",
+          "riesling",
+          "chardonnay",
+          "pinot"
+        ],
+        "region": [
+          "france",
+          "alsace"
+        ],
+        "window": null
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Prosecco DOC Extra Dry",
+        "producer": null,
+        "vintage": null
+      },
+      "reference": {
+        "wine_type": "sparkling",
+        "grape": [
+          "glera"
+        ],
+        "region": [
+          "italy",
+          "veneto"
+        ],
+        "window": null
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Côtes du Rhône",
+        "producer": null,
+        "vintage": 2022
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "grenache"
+        ],
+        "region": [
+          "france",
+          "rhone"
+        ],
+        "window": [
+          2023,
+          2028
+        ]
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Ruby Port",
+        "producer": null,
+        "vintage": null
+      },
+      "reference": {
+        "wine_type": "fortified",
+        "grape": [
+          "touriga"
+        ],
+        "region": [
+          "portugal",
+          "douro"
+        ],
+        "window": null
+      }
+    },
+    {
+      "set": "style",
+      "wine": {
+        "name": "Amarone della Valpolicella",
+        "producer": null,
+        "vintage": 2018
+      },
+      "reference": {
+        "wine_type": "red",
+        "grape": [
+          "corvina"
+        ],
+        "region": [
+          "italy",
+          "veneto"
+        ],
+        "window": [
+          2023,
+          2038
+        ]
+      }
+    }
+  ]
+}
