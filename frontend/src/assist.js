@@ -49,16 +49,19 @@ export function canPair(settings, wines) {
 
 /**
  * The payload of `enrich` from the editor form, or the form errors that stop
- * it. Only the fields of B.8.4 are sent, with the values the form would save.
+ * it. Only the fields of B.8.4 are sent, with the values the form would save;
+ * `wineId` of the wine being edited is added, none for a new wine (B.8.6).
  */
-export function enrichPayload(form, attempt) {
+export function enrichPayload(form, attempt, wineId = null) {
   const { fields, errors: all } = parseForm(form);
   const errors = Object.fromEntries(
     Object.entries(all).filter(([field]) => ENRICH_FORM_FIELDS.has(field)),
   );
   if (Object.keys(errors).length) return { payload: null, errors };
   const wine = Object.fromEntries(ENRICH_FIELDS.map((field) => [field, fields[field]]));
-  return { payload: { wine, ai_entity: attempt }, errors: {} };
+  // The wine being edited gives the server its related entries (B.8.6).
+  const payload = { wine, ai_entity: attempt, ...(wineId ? { wine_id: wineId } : {}) };
+  return { payload, errors: {} };
 }
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
@@ -152,6 +155,24 @@ export function withWindowSource(fields, aiWindow) {
     return fields;
   }
   return { ...fields, maturity_source: "ai_estimate" };
+}
+
+/**
+ * The rule of thumb of the server (B.8.6) as the selection shows it, or null
+ * without a usable hint: {style, from, until, differs}. `differs` is true only
+ * for `fits: false`. The text is plain; the view must not render it as HTML.
+ */
+export function hintView(result) {
+  const hint = result?.hint;
+  if (!hint || typeof hint !== "object") return null;
+  const style = text(hint.style).replace(/\s+/g, " ");
+  if (style === "" || !isYear(hint.drink_from) || !isYear(hint.drink_until)) return null;
+  return {
+    style,
+    from: hint.drink_from,
+    until: hint.drink_until,
+    differs: hint.fits === false,
+  };
 }
 
 /** A reason of the AI as one trimmed line, or "". */

@@ -23,6 +23,8 @@ export class InventoryStore {
     this.message = null;
     /** AI settings of stage 2 (B.8.3), or null while unknown or unavailable. */
     this.settings = null;
+    /** Names for grape and region suggestions (B.8.6), or null until loaded. */
+    this.vocabulary = null;
 
     this._hass = null;
     this._connection = null;
@@ -40,6 +42,7 @@ export class InventoryStore {
     this._messageId = 0;
     this._messageHeld = false;
     this._pending = new Map();
+    this._vocabularyLoading = null;
 
     this._onReady = () => {
       this._syncConnected(true);
@@ -157,6 +160,28 @@ export class InventoryStore {
     if (JSON.stringify(settings) === JSON.stringify(this.settings)) return;
     this.settings = settings;
     this._onChange();
+  }
+
+  /**
+   * Loads the grape and region names once per panel session (B.8.6) and
+   * returns them, or null. A failure is ignored; the next call tries again.
+   */
+  loadVocabulary(language) {
+    if (this.vocabulary) return Promise.resolve(this.vocabulary);
+    if (this._vocabularyLoading) return this._vocabularyLoading;
+    const request = this._send("vocabulary", { language })
+      .then((result) => {
+        const names = (list) =>
+          Array.isArray(list) ? list.filter((name) => typeof name === "string") : [];
+        this.vocabulary = { grapes: names(result?.grapes), regions: names(result?.regions) };
+        return this.vocabulary;
+      })
+      .catch(() => null)
+      .finally(() => {
+        if (this._vocabularyLoading === request) this._vocabularyLoading = null;
+      });
+    this._vocabularyLoading = request;
+    return request;
   }
 
   _subscribe() {

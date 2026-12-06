@@ -3,7 +3,15 @@
 import { html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { formatSize, localeFor } from "../format.js";
-import { COMMON_SIZES_ML, CUSTOM_SIZE, WINE_TYPES, updateForm, usedLocations } from "../logic.js";
+import {
+  COMMON_SIZES_ML,
+  CUSTOM_SIZE,
+  WINE_TYPES,
+  mergeSuggestions,
+  updateForm,
+  usedLocations,
+  usedValues,
+} from "../logic.js";
 import { DialogContent } from "./base.js";
 
 /** Fields inside the collapsed part; an error there has to open it. */
@@ -127,6 +135,29 @@ export class WineFormContent extends DialogContent {
     `;
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    // Names for grape and region suggestions, once per panel session (B.8.6).
+    this.store?.loadVocabulary(this.t.lang).then((vocabulary) => {
+      if (vocabulary && this.isConnected) this.requestUpdate();
+    });
+  }
+
+  /** Grape or region input with the values in use, then vocabulary names (B.8.6). */
+  renderSuggested(field, label, vocabularyKey) {
+    const used = usedValues(this.data?.wines ?? [], field, localeFor(this.t.lang));
+    const names = mergeSuggestions(used, this.store?.vocabulary?.[vocabularyKey]);
+    const id = `${field}-options`;
+    return html`
+      ${this.renderInput(field, label, { list: names.length ? id : "" })}
+      ${names.length
+        ? html`<datalist id=${id}>
+            ${names.map((name) => html`<option value=${name}></option>`)}
+          </datalist>`
+        : nothing}
+    `;
+  }
+
   /** Storage place with the places already in use as suggestions (B.8.5). */
   renderLocation() {
     const places = usedLocations(this.data?.wines ?? [], localeFor(this.t.lang));
@@ -186,8 +217,8 @@ export class WineFormContent extends DialogContent {
               </div>`
             : nothing}
           <div class="columns">
-            ${this.renderInput("region", t("field_region"))}
-            ${this.renderInput("grape", t("field_grape"))}
+            ${this.renderSuggested("region", t("field_region"), "regions")}
+            ${this.renderSuggested("grape", t("field_grape"), "grapes")}
           </div>
           ${this.renderLocation()}
         `,

@@ -3,17 +3,20 @@ import { test } from "node:test";
 import {
   MAX_DISH_CHARS,
   applyEnrichment,
+  ENRICH_FIELDS,
   canEnrich,
   canPair,
   dishSendable,
   enrichPayload,
   enrichRows,
+  hintView,
   keepsAiWindow,
   pairPayload,
   pairResults,
   reasonText,
   withWindowSource,
 } from "../src/assist.js";
+import { translator } from "../src/i18n.js";
 import { emptyForm, formFromWine, parseForm } from "../src/logic.js";
 
 const AI = { ai_entity: "ai_task.local", ai_fallback_entity: null };
@@ -281,4 +284,45 @@ test("the empty form has the fields rows read", () => {
   assert.deepEqual(enrichRows(emptyForm(), suggestions({ grape: "Merlot" })), [
     { field: "grape", current: null, suggested: "Merlot", checked: true },
   ]);
+});
+
+test("enrich sends wine_id only for an existing wine", () => {
+  const form = formFromWine(wine(), "en");
+  assert.equal("wine_id" in enrichPayload(form, "primary").payload, false);
+  assert.equal("wine_id" in enrichPayload(form, "primary", null).payload, false);
+  const edited = enrichPayload(form, "primary", "w-1").payload;
+  assert.equal(edited.wine_id, "w-1");
+  assert.deepEqual(Object.keys(edited.wine), ENRICH_FIELDS);
+});
+
+test("the rule of thumb is shown with its style and years", () => {
+  const hint = { style: " Riesling  Kabinett ", drink_from: 2021, drink_until: 2031, fits: true };
+  assert.deepEqual(hintView({ hint }), {
+    style: "Riesling Kabinett",
+    from: 2021,
+    until: 2031,
+    differs: false,
+  });
+  assert.equal(hintView({ hint: { ...hint, fits: null } }).differs, false);
+  assert.equal(hintView({ hint: { ...hint, fits: false } }).differs, true);
+  // Also without a suggested window: the hint does not depend on the rows.
+  assert.ok(hintView({ suggestions: {}, hint }));
+});
+
+test("no usable hint gives no hint", () => {
+  assert.equal(hintView({ hint: null }), null);
+  assert.equal(hintView({}), null);
+  assert.equal(hintView(null), null);
+  assert.equal(hintView({ hint: { style: "", drink_from: 1, drink_until: 2, fits: true } }), null);
+  assert.equal(hintView({ hint: { style: "X", drink_from: "1", drink_until: 2 } }), null);
+});
+
+test("the hint texts exist in both languages", () => {
+  const en = translator("en");
+  const de = translator("de");
+  const params = { style: "Riesling", from: 2021, until: 2031 };
+  assert.equal(en("enrich_hint", params), "Rule of thumb for Riesling: 2021–2031");
+  assert.equal(de("enrich_hint", params), "Faustregel für Riesling: 2021–2031");
+  assert.equal(en("enrich_hint_differs"), "The suggestion differs from it.");
+  assert.equal(de("enrich_hint_differs"), "Der Vorschlag weicht davon ab.");
 });

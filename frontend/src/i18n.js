@@ -236,6 +236,8 @@ export const STRINGS = {
     enrich_apply: "Apply",
     enrich_applied: "Taken over into the form. Nothing is saved before you press Save.",
     enrich_window_reason: "AI estimate: {reason}",
+    enrich_hint: "Rule of thumb for {style}: {from}–{until}",
+    enrich_hint_differs: "The suggestion differs from it.",
 
     pair_button: "What goes with …?",
     pair_title: "What goes with …?",
@@ -654,6 +656,8 @@ export const STRINGS = {
     enrich_apply: "Übernehmen",
     enrich_applied: "In das Formular übernommen. Gespeichert wird erst mit „Speichern“.",
     enrich_window_reason: "KI-Schätzung: {reason}",
+    enrich_hint: "Faustregel für {style}: {from}–{until}",
+    enrich_hint_differs: "Der Vorschlag weicht davon ab.",
 
     pair_button: "Was passt zu …?",
     pair_title: "Was passt zu …?",

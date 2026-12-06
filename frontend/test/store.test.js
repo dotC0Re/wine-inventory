@@ -187,3 +187,19 @@ test("create and save carry the storage place; the same wine in a second place",
   await store.save(store.data.revision, placed.id, changes, "Test");
   assert.equal(store.data.wines.find((wine) => wine.id === placed.id).location, null);
 });
+
+test("the vocabulary is loaded once and a failure is ignored", async () => {
+  const from = server.log.length;
+  const first = await store.loadVocabulary("de");
+  assert.ok(first.grapes.includes("Weißburgunder"));
+  assert.deepEqual(await store.loadVocabulary("de"), first);
+  assert.deepEqual(commands(from), ["vocabulary"]);
+  assert.deepEqual(server.log[from].language, "de");
+});
+
+test("a failing vocabulary command gives no names and no error", async () => {
+  server.failNext = "storage_error";
+  assert.equal(await store.loadVocabulary("en"), null);
+  assert.equal(store.vocabulary, null);
+  assert.ok((await store.loadVocabulary("en")).regions.length > 0);
+});

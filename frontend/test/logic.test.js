@@ -16,7 +16,9 @@ import {
   rebaseForm,
   sortWines,
   updateForm,
+  mergeSuggestions,
   usedLocations,
+  usedValues,
 } from "../src/logic.js";
 
 const wine = (overrides = {}) => ({
@@ -305,4 +307,29 @@ test("the place goes through the form and only a changed one is saved", () => {
   const theirs = formFromWine(wine({ location: "Regal" }), "en");
   assert.equal(rebaseForm(form, form, theirs).location, "Regal");
   assert.equal(rebaseForm(form, { ...form, location: "Mine" }, theirs).location, "Mine");
+});
+
+test("used values count per field, frequent first, spellings merged", () => {
+  const wines = [
+    wine({ grape: "Riesling" }),
+    wine({ grape: "riesling " }),
+    wine({ grape: "Spätburgunder" }),
+    wine({ grape: "Merlot" }),
+    wine({ grape: "Merlot" }),
+    wine({ region: "Mosel" }),
+    wine({}),
+  ];
+  assert.deepEqual(usedValues(wines, "grape"), ["Merlot", "Riesling", "Spätburgunder"]);
+  assert.deepEqual(usedValues(wines, "region"), ["Mosel"]);
+  assert.deepEqual(usedValues([wine()], "grape"), []);
+});
+
+test("suggestions: values in use first, then vocabulary names not listed yet", () => {
+  const merged = mergeSuggestions(
+    ["Riesling", "Mosel"],
+    ["Chardonnay", "riesling", "Mosel ", " Pinot Noir", "Chardonnay", "", 7],
+  );
+  assert.deepEqual(merged, ["Riesling", "Mosel", "Chardonnay", "Pinot Noir"]);
+  assert.deepEqual(mergeSuggestions([], null), []);
+  assert.deepEqual(mergeSuggestions(["A"], undefined), ["A"]);
 });
