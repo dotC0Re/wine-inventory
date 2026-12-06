@@ -246,7 +246,19 @@ class Knowledge:
                 ]
                 trail = pieces[position][len(pieces[position].rstrip()) :]
                 pieces[position] = lead + item.name(language) + trail
-        return "".join(pieces)
+        # A part that now repeats an earlier one goes, with its separator
+        # ("Shiraz, Syrah" becomes "Syrah").
+        seen: set[str] = set()
+        kept: list[str] = []
+        for position in range(0, len(pieces), 2):
+            key = fold_text(pieces[position])
+            if key and key in seen:
+                continue
+            seen.add(key)
+            if kept and position > 0:
+                kept.append(pieces[position - 1])
+            kept.append(pieces[position])
+        return "".join(kept)
 
     def vocabulary(self, language: str) -> dict[str, list[str]]:
         """Return the sorted grape and region names in a language."""

@@ -189,6 +189,7 @@ def test_style_matches_whole_words_over_all_texts(know: Knowledge) -> None:
         ("grape", "Pinot Noir, Riesling", "de", "Spätburgunder, Riesling"),
         ("grape", "Pinot Noir, Unbekannt", "en", "Pinot Noir, Unbekannt"),
         ("grape", "Gruener Veltliner", "de", "Grüner Veltliner"),
+        ("grape", "Pinot nero, Pinot Noir, Riesling", "en", "Pinot Noir, Riesling"),
         ("region", "Germany, Mosel", "de", "Deutschland, Mosel"),
         ("region", "Germany, Mosel", "en", "Germany, Moselle"),
         ("region", "Bourgogne", "de", "Burgund"),
@@ -423,19 +424,22 @@ def test_hint_needs_vintage_and_match(know: Knowledge) -> None:
     )
 
 
-def test_hint_uses_the_suggested_grape_and_the_language(know: Knowledge) -> None:
-    """The suggested grape can make the match; the style name follows the language."""
-    checked = wine(name="Cuvée", vintage=2022)
+def test_hint_uses_only_the_wine_and_the_language(know: Knowledge) -> None:
+    """Only the wine's own fields make the match (F-29); the name follows language."""
+    unnamed = wine(name="Cuvée", vintage=2022)
+    assert (
+        advice.window_hint(know, unnamed, suggested(grape="Grüner Veltliner"), "de")
+        is None
+    )
 
-    hint = advice.window_hint(know, checked, suggested(grape="Grüner Veltliner"), "de")
+    checked = wine(name="Cuvée", grape="Grüner Veltliner", vintage=2022)
+    hint = advice.window_hint(know, checked, suggested(), "de")
 
     assert hint is not None
     assert hint["style"] == "Grüner Veltliner"
     assert (hint["drink_from"], hint["drink_until"]) == (2023, 2028)
     assert (
-        advice.window_hint(know, checked, suggested(grape="Grüner Veltliner"), "en")[
-            "style"
-        ]
+        advice.window_hint(know, checked, suggested(), "en")["style"]
         == "Gruener Veltliner"
     )
 

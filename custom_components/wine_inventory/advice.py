@@ -168,9 +168,12 @@ _OWN_ENTRIES_NOTE: Final = (
 )
 _RULES_NOTE: Final = (
     "Rules of thumb for styles that look like this wine: typical drinking "
-    "window in years after the vintage. They are rough guides, the wine may "
-    "differ. Long-lived wines often last beyond a typical window. They are "
-    "the JSON objects between the two marker lines, one per line."
+    "window in years after the vintage for a good everyday example of the "
+    "style. They are rough guides, not the answer: for top producers, grand "
+    "crus, classified growths and other wines built for ageing the window "
+    "usually starts later and ends much later, so do not copy a rule for such "
+    "a wine. They are the JSON objects between the two marker lines, one per "
+    "line."
 )
 _PRODUCER_NOTE: Final = (
     "Known producer from a public list of wineries; the wine may still come "
@@ -386,13 +389,8 @@ def related_entry(wine: Mapping[str, Any]) -> dict[str, Any]:
     return entry
 
 
-def _match_text(
-    wine: Mapping[str, Any], suggestions: Mapping[str, Any] | None = None
-) -> list[str | None]:
-    texts = [wine["name"], wine["grape"], wine["region"]]
-    if suggestions:
-        texts += [suggestions.get("grape"), suggestions.get("region")]
-    return texts
+def _match_text(wine: Mapping[str, Any]) -> list[str | None]:
+    return [wine["name"], wine["grape"], wine["region"]]
 
 
 def rules_of_thumb(
@@ -438,7 +436,9 @@ def window_hint(
     vintage = wine["vintage"] if wine["vintage_kind"] == "known" else None
     if vintage is None:
         return None
-    styles = knowledge.match_styles(*_match_text(wine, suggestions))
+    # Only what the wine itself says: a grape suggested by the AI would match
+    # generic grape rules that mislead for top wines (B.8.6, F-29).
+    styles = knowledge.match_styles(*_match_text(wine))
     if not styles:
         return None
     style: Style = styles[0]
