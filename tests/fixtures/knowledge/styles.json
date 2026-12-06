@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "styles": [
+    {
+      "id": "riesling",
+      "names": {"en": "Riesling", "de": "Riesling"},
+      "keywords": [["riesling"]],
+      "wine_type": "white",
+      "grape": "Riesling",
+      "region": "Germany",
+      "drink_from": 2,
+      "drink_until": 15
+    },
+    {
+      "id": "riesling-kabinett",
+      "names": {"en": "Riesling Kabinett", "de": "Riesling Kabinett"},
+      "keywords": [["riesling", "kabinett"]],
+      "wine_type": "white",
+      "grape": "Riesling",
+      "region": "Germany",
+      "drink_from": 2,
+      "drink_until": 12
+    },
+    {
+      "id": "gruener-veltliner",
+      "names": {"en": "Gruener Veltliner", "de": "Grüner Veltliner"},
+      "keywords": [["gruner", "veltliner"], ["gruener", "veltliner"]],
+      "wine_type": "white",
+      "grape": "Grüner Veltliner",
+      "region": "Austria",
+      "drink_from": 1,
+      "drink_until": 6
+    },
+    {
+      "id": "vintage-port",
+      "names": {"en": "Vintage Port", "de": "Vintage Port"},
+      "keywords": [["vintage", "port"], ["port"]],
+      "wine_type": "fortified",
+      "grape": null,
+      "region": "Portugal",
+      "drink_from": 15,
+      "drink_until": 60
+    },
+    {
+      "id": "port-twin",
+      "names": {"en": "Port twin", "de": "Port Zwilling"},
+      "keywords": [["port"]],
+      "wine_type": "fortified",
+      "grape": null,
+      "region": null,
+      "drink_from": 1,
+      "drink_until": 2
+    },
+    {
+      "id": "bad-window",
+      "names": {"en": "Bad", "de": "Schlecht"},
+      "keywords": [["bad"]],
+      "wine_type": null,
+      "grape": null,
+      "region": null,
+      "drink_from": 9,
+      "drink_until": 3
+    }
+  ]
+}

@@ -122,6 +122,7 @@ async def test_enrich(
         },
         "reason": "Good acidity. Ages well.",
         "dropped": [],
+        "hint": None,
     }
     call = fake.last
     assert call["entity_id"] == LOCAL
