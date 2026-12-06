@@ -955,3 +955,51 @@ async def test_enrich_survives_a_broken_database(
 
     assert result["suggestions"]["grape"] == "Riesling"
     assert block(fake.last["instructions"], "RECORDS") == []
+
+
+async def test_enrich_context_switches_blocks_off(
+    fake: FakeAITask, connect, loaded: Knowledge, db: Path
+) -> None:
+    """`context` chooses the knowledge blocks; the hint stays (F-33)."""
+    loaded.local_db = db
+    panel = await connect()
+    await panel.add(name="Riesling Kabinett", producer="Weingut Beispiel")
+    fake.answer = completion(grape="Riesling", drink_from=2021, drink_until=2030)
+    wine = {
+        "name": "Riesling Kabinett Feinherb",
+        "producer": "Weingut Beispiel",
+        "vintage": 2019,
+    }
+    titles = ("OWN ENTRIES", "RULES OF THUMB", "KNOWN PRODUCER", "RECORDS")
+
+    await panel.ok("enrich", wine=wine, ai_entity="primary")
+    assert all(block(fake.last["instructions"], title) for title in titles)
+
+    result = await panel.ok("enrich", wine=wine, ai_entity="primary", context=[])
+    assert not any(block(fake.last["instructions"], title) for title in titles)
+    assert result["hint"] is not None
+
+    await panel.ok("enrich", wine=wine, ai_entity="primary", context=["rules"])
+    text = fake.last["instructions"]
+    assert block(text, "RULES OF THUMB")
+    assert not block(text, "RECORDS")
+    assert not block(text, "OWN ENTRIES")
+
+
+@pytest.mark.parametrize("context", ["rules", ["rules", "wikipedia"], [1], {}])
+async def test_enrich_rejects_an_unknown_context(
+    fake: FakeAITask, connect, loaded: Knowledge, context: Any
+) -> None:
+    """Only a list of known block names is accepted."""
+    panel = await connect()
+
+    error = await panel.error_response(
+        "invalid_input",
+        "enrich",
+        wine={"name": "Riesling"},
+        ai_entity="primary",
+        context=context,
+    )
+
+    assert error["translation_key"] == "context_invalid"
+    assert fake.calls == []

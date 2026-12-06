@@ -72,6 +72,8 @@ MAX_DISH: Final = 500
 MAX_PAIR_WINES: Final = 300
 MAX_PAIRINGS: Final = 3
 MAX_RELATED: Final = 10
+# Knowledge blocks of the completion; `context` can switch them off (F-33).
+CONTEXT_BLOCKS: Final = ("own", "rules", "producer", "records")
 # A suggested window may end at most this many years after the rule's window.
 HINT_TOLERANCE: Final = 5
 
@@ -551,6 +553,22 @@ def sanitize_enrichment(
     }
 
 
+def parse_context(value: Any) -> frozenset[str]:
+    """Return the knowledge blocks to send; all of them when not given."""
+    if value is None:
+        return frozenset(CONTEXT_BLOCKS)
+    if (
+        not isinstance(value, list)
+        or not all(isinstance(item, str) for item in value)
+        or not set(value) <= set(CONTEXT_BLOCKS)
+    ):
+        raise invalid(
+            "context_invalid",
+            f"context: a list of {', '.join(CONTEXT_BLOCKS)} required.",
+        )
+    return frozenset(value)
+
+
 async def async_enrich(
     inventory: WineInventory,
     *,
@@ -559,16 +577,22 @@ async def async_enrich(
     user_id: str,
     language: Any = None,
     wine_id: Any = None,
+    context: Any = None,
 ) -> dict[str, Any]:
     """Suggest supplementary data for one wine; stores nothing."""
     hass = inventory.hass
     entity_id = entity_for(hass, ai_entity)
     checked = parse_wine(wine)
+    blocks = parse_context(context)
     ensure_available(hass, entity_id)
     knowledge = inventory.knowledge
     code = language_code(language)
-    records = await hass.async_add_executor_job(
-        knowledge.local_lookup, checked["name"], checked["producer"]
+    records = (
+        await hass.async_add_executor_job(
+            knowledge.local_lookup, checked["name"], checked["producer"]
+        )
+        if "records" in blocks
+        else None
     )
     data = await async_generate_data(
         hass,
@@ -578,13 +602,21 @@ async def async_enrich(
             "instructions": enrich_instructions(
                 checked,
                 reason_language(language),
-                related=related_entries(
-                    inventory.view()["wines"],
-                    checked,
-                    wine_id if isinstance(wine_id, str) else None,
+                related=(
+                    related_entries(
+                        inventory.view()["wines"],
+                        checked,
+                        wine_id if isinstance(wine_id, str) else None,
+                    )
+                    if "own" in blocks
+                    else None
                 ),
-                rules=rules_of_thumb(knowledge, checked, code),
-                producer=known_producer(knowledge, checked),
+                rules=rules_of_thumb(knowledge, checked, code)
+                if "rules" in blocks
+                else None,
+                producer=known_producer(knowledge, checked)
+                if "producer" in blocks
+                else None,
                 records=records,
             ),
             "structure": enrich_structure(),

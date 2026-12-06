@@ -246,7 +246,7 @@ async def ws_import(
     return await inventory.async_import(msg.get("items"), user_id=user.id)
 
 
-@_command("enrich", "wine", "wine_id", "ai_entity", "language", write=True)
+@_command("enrich", "wine", "wine_id", "ai_entity", "language", "context", write=True)
 async def ws_enrich(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
@@ -258,6 +258,7 @@ async def ws_enrich(
         ai_entity=msg.get("ai_entity"),
         user_id=user.id,
         language=msg.get("language"),
+        context=msg.get("context"),
     )
 
 
