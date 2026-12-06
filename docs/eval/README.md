@@ -200,3 +200,27 @@ Findings:
   the country right in 64 of 72 answers. It cannot be judged yet for wines from other
   countries in a stock dominated by one country; the own cases are all from one country.
 
+### Own cases after F-36 (2026-12-06)
+
+Database records must now share most distinctive words of the name (F-36), and the
+instruction allows the typical grapes of a style or appellation in the name. Same setup as
+above (padded stock, 3 runs).
+
+| Configuration (`context`) | Type | Grape | Region | Country right | Wrong country | Empty region | Country only | Grape wrong | Grape empty | End offset |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| no profile | 93 % (92–96) | 63 % | 44 % (42–46) | 56 of 72 | 1 | 15 | 0 | 17 | 10 | 2.3 |
+| all | 97 % (96–100) | 58 % | 39 % (38–42) | 71 of 72 | 0 | 1 | 25 | 19 | 11 | 2.1 |
+
+Public set with all blocks, 2 runs: known 100 % type, 100 % grape, 98 % region, 98 % windows,
+end offset 5.3 (bias −5.0); styles 100 % in type, grape, region and windows.
+
+Findings:
+
+- The filter removes the misleading records; the styles get their grapes back (85 % → 100 %).
+- The country is now almost always right with the profile (71 of 72), but the full region
+  rate falls (44 % → 39 %): with fewer records the model names the country alone more often.
+- The grape of unknown wines does not improve: without records the model still names the
+  country's commonest grapes instead of leaving the field empty (19 wrong, 11 empty of 72).
+  From name and vintage alone the grape of such a wine cannot be known; it comes reliably
+  only from the label (photo capture reads it, B.7) or from the merchant's data.
+
