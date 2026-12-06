@@ -5,9 +5,9 @@ bottles, and when they should be drunk. Wines are entered by hand, or with
 AI help from a pasted order confirmation or a label photo through Home
 Assistant's AI Task.
 
-> **Status:** 0.5.1 is the current release (stage 3 with Complete with AI,
-> What goes with …?, a dashboard card, the visual design and a storage place per
-> entry; test checklist for the AI capture of stage 2 in
+> **Status:** 0.6.0 is the current release (stage 3 with Complete with AI and
+> its local wine knowledge, What goes with …?, a dashboard card, the visual
+> design, a storage place per entry and a consumption log; test checklist for the AI capture of stage 2 in
 > [docs/testing-stage-2.md](docs/testing-stage-2.md)).
 > Specification: [docs/specification.md](docs/specification.md). Young
 > software; keep an export of your data.
@@ -94,6 +94,10 @@ still answers and you still pick per field; nothing is filled in by a rule.
 - **Your own entries:** up to 10 wines in your stock with the same name or
   producer (known values of name, producer, vintage, type, region, grape,
   drinking window and its source; never note, value, quantity, place or ID).
+- **Stock profile:** from 5 entries with a known country on, the up to three
+  most common countries of your stock. For a wine the model does not know, it
+  may suggest the dominant country alone, never a grape or producer; otherwise
+  it leaves producer, region and grape empty rather than guess.
 - **Rules of thumb:** a style table written for this project (typical drinking
   windows in years after the vintage). It also shows a hint under the window
   when the suggestion differs a lot from the rule.
@@ -103,7 +107,7 @@ still answers and you still pick per field; nothing is filled in by a rule.
 - **Private local databases (optional):** if the file
   `<config>/wine_inventory/knowledge.sqlite` exists, up to 5 matching wine
   records and appellations from it are added as context. The file is built on
-  your computer from datasets you download yourself (planned script
+  your computer from datasets you download yourself (script
   `scripts/knowledge/build_local_db.py`), is opened read-only, and is for
   private use only: it is never part of this repository, and the licences of
   the datasets apply. Without the file nothing changes; a broken file is
@@ -150,8 +154,7 @@ and shows a repair issue instead of creating an empty stock.
 
 Exports use format 3, which includes the storage place and the consumption
 log. Older exports can still be restored: format 2 (0.5.x) without a log,
-format 1 (0.4.x) also without storage places. Versions 0.5.0 and the version
-with the consumption log update the stored data on their first start, and going
+format 1 (0.4.x) also without storage places. Versions 0.5.0 and 0.6.0 update the stored data on their first start, and going
 back to an older version afterwards is not supported: it does not start with
 the updated data. Make an export before updating.
 

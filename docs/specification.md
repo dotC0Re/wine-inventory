@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-06 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06, not yet released (B.10.5); E-13 decided on 2026-12-06, consumption log (B.8.7) contract fixed
+As of: 2026-12-06 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes (B.10.5, B.10.6)
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6), planned as 0.6.0; the consumption log (E-13, B.8.7). |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -870,7 +870,7 @@ and records the results before and after (B.10.5).
 
 Decided by the client on 2026-12-06 (E-13): every withdrawal records how the bottles left
 the stock (*drunk*, *gifted*, *other*), with a date. Minus stays one tap and books *drunk*;
-the reason can be changed afterwards. Planned for the next release.
+the reason can be changed afterwards. Released as 0.6.0.
 
 **Data:**
 
@@ -1099,7 +1099,8 @@ LICENSE              MIT
 | Automated | pytest (`tests/test_knowledge.py`, `tests/test_knowledge_data.py`, `tests/test_build_local_db.py`, `tests/test_cases_from_export.py` and additions): style matching, hint and `fits`, canonical names with duplicates removed (F-30), script guard, `vocabulary`, known producer, own entries, local lookup with FTS5 and fallback, timeout and missing file, the data files against the contract, the builder on small fixtures. 564 Python and 130 frontend tests pass; `context` switches blocks off and rejects unknown names (F-33) |
 | Eval | `docs/eval/README.md`: 30 cases against Ollama `gemma4:26b-a4b-it-qat` in the development instance, before (0.5.1), with the knowledge and after F-29 to F-31. Grape names and windows improved (style set 10/10 windows, no garbled grapes); the region rate fell because answers name the appellation ("Margaux AOC", "Porto") and the name lists lack administrative regions such as Tuscany |; a comparison with each block switched off (F-33, 3 runs) shows the records filling empty grapes and the rules shortening the window error a little, while windows of long-lived wines still end about 4 years early in every configuration. Own cases (24 everyday wines from purchases, references from the merchant's product pages, kept private): the records raise region hits from 21 % to 50 % and grape hits from 60 % to 69 %; without a producer the model puts 24 % of the wines in a wrong country (14 % with the records); window ends are within about 2 years. After F-34 and F-35 (own cases): wrong countries 1 of 72 instead of 10, the country right in 89 % instead of 76 %, grape hits 60 % instead of 69 % because the model leaves more grapes empty; the public set keeps its rates except the grape of the styles (85 % instead of 97 %). After F-36: styles of the public set 100 % grape again; own cases with the profile: no wrong country, 71 of 72 with the right country, grape 58 %: grapes of unknown wines are still guessed (often the country's commonest grape) and come reliably only from the label
 | Development instance | Private database built from X-Wines (100,646 wines) and the PDO file (769 appellations), 23 MB, read by `enrich` in the instance (records block, hint in the answer); the display of the hint is covered by the frontend tests |
-| Open | Release; unknown wines from other countries with a one-sided stock profile; more own cases, for example from an export (`scripts/eval/cases_from_export.py`); administrative wine regions (Tuscany, Piedmont, Veneto) in the name lists |
+| Release | 0.6.0 released on 2026-12-06 with the client's yes, together with the consumption log |
+| Open | Unknown wines from other countries with a one-sided stock profile; more own cases, for example from an export (`scripts/eval/cases_from_export.py`); administrative wine regions (Tuscany, Piedmont, Veneto) in the name lists |
 
 #### B.10.6 Evidence for the consumption log (as of 2026-12-06)
 
@@ -1107,7 +1108,8 @@ LICENSE              MIT
 |:--|:--|
 | Automated | pytest (`tests/test_consumption.py` and additions): entry rules, cap at 5,000, logging on withdrawal only, no entry for correction, import, restore and undo, undo removing the entry and surviving a reason change, entry delete ending the undo, wine delete removing its entries, migration 1.1 and 1.2 → 1.3 on a real file, refusal of 1.4, export 3, restore of formats 1 to 3 with reference checks, the three new commands with permissions, the action with `reason`. Frontend tests for summary, order, defaults and the texts in both languages. 642 Python and 142 frontend tests pass |
 | Development instance | HA 2026.11.3: the data were migrated to minor version 3 on restart; − showed "1 Flasche entnommen: Spätburgunder 2022 (getrunken). Bestand 5." with *Rückgängig* and *Grund*; the reason dialog changed the entry to *Anderweitig* with a note, and *Rückgängig* still worked afterwards and removed the entry; the editor showed *Verbraucht · 1 getrunken* with the entry "06.12.2026: 1 × Getrunken" |
-| Open | Release; quantity dialog and *Delete entry* only checked by the frontend tests |
+| Release | 0.6.0 released on 2026-12-06 with the client's yes |
+| Open | Quantity dialog and *Delete entry* only checked by the frontend tests |
 
 ### B.11 Decisions
 
