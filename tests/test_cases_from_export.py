@@ -79,7 +79,7 @@ def test_skip_empty_and_duplicates() -> None:
 
 def test_unknown_version_exit_code(tmp_path: Path) -> None:
     src = tmp_path / "e.json"
-    src.write_text(json.dumps({"format_version": 3, "wines": []}), encoding="utf-8")
+    src.write_text(json.dumps({"format_version": 4, "wines": []}), encoding="utf-8")
     assert _tool().main([str(src), "--out", str(tmp_path / "o.json")]) == 2
 
 

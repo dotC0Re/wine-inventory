@@ -11,8 +11,8 @@ from __future__ import annotations
 import json
 import unicodedata
 import uuid
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -28,9 +28,12 @@ MAX_TEXT: Final = 160
 MAX_NOTE: Final = 500
 MAX_LOCATION: Final = 60
 MAX_IMPORT_ITEMS: Final = 100
+MAX_CONSUMPTION: Final = 5000
+MAX_CONSUMPTION_NOTE: Final = 160
 
-# Export writes format 2 (with the storage place); restore also reads 1 (B.8.5).
-EXPORT_FORMAT_VERSION: Final = 2
+# Export writes format 3 (with the consumption log); restore also reads 1 and 2
+# (B.8.5, B.8.7).
+EXPORT_FORMAT_VERSION: Final = 3
 
 VINTAGE_KINDS: Final = ("known", "non_vintage", "unknown")
 WINE_TYPES: Final = (
@@ -45,6 +48,8 @@ WINE_TYPES: Final = (
     "unknown",
 )
 MATURITY_SOURCES: Final = ("unknown", "manual", "source_text", "ai_estimate")
+# How bottles left the stock (B.8.7); the first one is the default.
+CONSUMPTION_REASONS: Final = ("drunk", "gifted", "other")
 
 # Drinking status, listed in priority order (B.5.3).
 STATUSES: Final = ("past_window", "due_soon", "ready", "too_early", "unknown")
@@ -90,6 +95,9 @@ STORED_FIELDS: Final = (
 # Stored fields of export format 1, written before the storage place existed.
 FORMAT_1_FIELDS: Final = tuple(name for name in STORED_FIELDS if name != "location")
 
+# Fields of a consumption entry in storage and export (B.8.7).
+CONSUMPTION_FIELDS: Final = ("id", "wine_id", "at", "count", "reason", "note")
+
 # English names of the fields for error messages. The translation placeholders
 # carry the field key, so that every client can localize the name itself.
 _LABELS: Final = {
@@ -113,12 +121,17 @@ _LABELS: Final = {
     "updated_at": "Updated at",
     "revision": "Revision",
     "wine_id": "Wine ID",
+    "entry_id": "Entry ID",
+    "at": "Booked at",
+    "count": "Count",
+    "reason": "Reason",
 }
 
 ANY_VINTAGE: Final = object()
 ANY_LOCATION: Final = object()
 
 Wine = dict[str, Any]
+ConsumptionEntry = dict[str, Any]
 
 
 class InventoryError(Exception):
@@ -205,6 +218,15 @@ def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str 
             "text_too_long", f"at most {limit} characters.", name, max=limit
         )
     return value or None
+
+
+def _consumption_reason(value: Any) -> str:
+    return _choice(value, CONSUMPTION_REASONS, "reason")
+
+
+def _consumption_note(value: Any) -> str | None:
+    """Trim the note of a consumption entry; empty becomes None (B.8.7)."""
+    return _text(value, "note", MAX_CONSUMPTION_NOTE)
 
 
 def _name(value: Any) -> str:
@@ -302,6 +324,7 @@ _SUBJECTS: Final = {
     "wine": "Wine",
     "change": "Change",
     "stored_state": "Stored state",
+    "consumption": "Consumption entry",
 }
 
 
@@ -376,6 +399,63 @@ def validate_stored_wine(data: Any) -> Wine:
     checked["added_at"] = _timestamp(data["added_at"], "added_at")
     checked["updated_at"] = _timestamp(data["updated_at"], "updated_at")
     return {name: checked[name] for name in STORED_FIELDS}
+
+
+def validate_consumption_entry(data: Any) -> ConsumptionEntry:
+    """Validate a complete consumption entry as found in storage or an export."""
+    require_known_keys(data, CONSUMPTION_FIELDS, "consumption")
+    if set(CONSUMPTION_FIELDS) - set(data):
+        raise _invalid(
+            "consumption_fields_missing", "Consumption entry: fields are missing."
+        )
+    return {
+        "id": _wine_id(data["id"]),
+        "wine_id": _wine_id(data["wine_id"]),
+        "at": _timestamp(data["at"], "at"),
+        "count": _int_in_range(data["count"], 1, MAX_QUANTITY, "count"),
+        "reason": _consumption_reason(data["reason"]),
+        "note": _consumption_note(data["note"]),
+    }
+
+
+def _validate_consumption_list(
+    items: Any, wine_ids: Collection[str]
+) -> list[ConsumptionEntry]:
+    """Validate stored entries; every one must name a wine of the same document."""
+    if not isinstance(items, list):
+        raise _invalid("consumption_list_required", "Consumption log: list required.")
+    if len(items) > MAX_CONSUMPTION:
+        raise _invalid(
+            "too_many_consumption",
+            f"At most {MAX_CONSUMPTION} consumption entries are possible.",
+            maximum=MAX_CONSUMPTION,
+        )
+    entries: list[ConsumptionEntry] = []
+    seen: set[str] = set()
+    for position, item in enumerate(items, start=1):
+        try:
+            entry = validate_consumption_entry(item)
+        except InventoryError as err:
+            raise _invalid(
+                err.key,
+                f"Consumption entry {position}: {err.message}",
+                **{**(err.placeholders or {}), "position": position},
+            ) from err
+        if entry["id"] in seen:
+            raise _invalid(
+                "duplicate_consumption_id",
+                f"Consumption entry {position}: the ID occurs more than once.",
+                position=position,
+            )
+        if entry["wine_id"] not in wine_ids:
+            raise _invalid(
+                "consumption_wine_unknown",
+                f"Consumption entry {position}: the wine does not exist.",
+                position=position,
+            )
+        seen.add(entry["id"])
+        entries.append(entry)
+    return entries
 
 
 def _too_many_wines() -> InventoryError:
@@ -497,11 +577,15 @@ class Inventory:
 
     revision: int = 0
     wines: dict[str, Wine] = field(default_factory=dict)
+    # The consumption log, oldest entry first (B.8.7).
+    consumption: list[ConsumptionEntry] = field(default_factory=list)
 
     def copy(self) -> Inventory:
         """Return an independent copy to apply a change to."""
         return Inventory(
-            self.revision, {key: dict(wine) for key, wine in self.wines.items()}
+            self.revision,
+            {key: dict(wine) for key, wine in self.wines.items()},
+            [dict(entry) for entry in self.consumption],
         )
 
     def as_dict(self) -> dict[str, Any]:
@@ -509,18 +593,23 @@ class Inventory:
         return {
             "revision": self.revision,
             "wines": [dict(wine) for wine in self.wines.values()],
+            "consumption": [dict(entry) for entry in self.consumption],
         }
 
     @classmethod
     def from_dict(cls, data: Any) -> Inventory:
         """Read a stored object, rejecting anything that is not fully valid."""
-        require_known_keys(data, ("revision", "wines"), "stored_state")
-        if set(data) != {"revision", "wines"}:
+        keys = ("revision", "wines", "consumption")
+        require_known_keys(data, keys, "stored_state")
+        if set(data) != set(keys):
             raise _invalid(
                 "stored_state_incomplete", "Stored state: information is missing."
             )
+        wines = _validate_wine_list(data["wines"])
         return cls(
-            validate_revision(data["revision"]), _validate_wine_list(data["wines"])
+            validate_revision(data["revision"]),
+            wines,
+            _validate_consumption_list(data["consumption"], wines),
         )
 
     def check_revision(self, revision: Any) -> None:
@@ -606,9 +695,30 @@ class Inventory:
         wine.update(fields, updated_at=now)
         return wine
 
-    def adjust(self, wine_id: Any, delta: Any, *, now: str) -> tuple[int, int]:
-        """Add or remove bottles; return the old and the new quantity."""
+    def adjust(
+        self,
+        wine_id: Any,
+        delta: Any,
+        *,
+        now: str,
+        reason: Any = None,
+        note: Any = None,
+        entry_id: str | None = None,
+    ) -> tuple[int, int]:
+        """Add or remove bottles; return the old and the new quantity.
+
+        A withdrawal records a consumption entry (B.8.7) with the reason
+        (default *drunk*) and the optional note, under ``entry_id`` if given.
+        """
         delta = validate_delta(delta)
+        if delta > 0 and (reason is not None or note is not None):
+            raise _invalid(
+                "reason_needs_withdrawal",
+                "A reason or a note is only possible when removing bottles.",
+            )
+        if delta < 0:
+            reason = "drunk" if reason is None else _consumption_reason(reason)
+            note = _consumption_note(note)
         wine = self.get(wine_id)
         previous = wine["quantity"]
         quantity = previous + delta
@@ -625,6 +735,18 @@ class Inventory:
                 maximum=MAX_QUANTITY,
             )
         wine.update(quantity=quantity, updated_at=now)
+        if delta < 0:
+            self.consumption.append(
+                {
+                    "id": entry_id or str(uuid.uuid4()),
+                    "wine_id": wine["id"],
+                    "at": now,
+                    "count": -delta,
+                    "reason": reason,
+                    "note": note,
+                }
+            )
+            del self.consumption[:-MAX_CONSUMPTION]
         return previous, quantity
 
     def set_quantity(self, wine_id: Any, quantity: Any, *, now: str) -> tuple[int, int]:
@@ -642,6 +764,42 @@ class Inventory:
                 "delete_needs_empty", "A wine can only be deleted at quantity 0."
             )
         del self.wines[wine_id]
+        self.consumption = [e for e in self.consumption if e["wine_id"] != wine_id]
+
+    def consumption_entries(self, wine_id: Any = None) -> list[ConsumptionEntry]:
+        """Return the log, newest first; of one wine if ``wine_id`` is given."""
+        if wine_id is not None:
+            self.get(wine_id)
+        return [
+            dict(entry)
+            for entry in reversed(self.consumption)
+            if wine_id is None or entry["wine_id"] == wine_id
+        ]
+
+    def _consumption_entry(self, entry_id: Any) -> ConsumptionEntry:
+        if not isinstance(entry_id, str):
+            raise _field_invalid("text_required", "text required.", "entry_id")
+        for entry in self.consumption:
+            if entry["id"] == entry_id:
+                return entry
+        raise InventoryError(
+            "not_found",
+            "The consumption entry was not found.",
+            key="consumption_not_found",
+        )
+
+    def update_consumption(self, entry_id: Any, reason: Any, note: Any) -> None:
+        """Change reason and note of an entry; the stock stays as it is."""
+        entry = self._consumption_entry(entry_id)
+        entry.update(reason=_consumption_reason(reason), note=_consumption_note(note))
+
+    def delete_consumption(self, entry_id: Any) -> None:
+        """Remove an entry without changing the stock."""
+        self.remove_consumption(self._consumption_entry(entry_id)["id"])
+
+    def remove_consumption(self, entry_id: str) -> None:
+        """Remove an entry if it exists, for example on undo."""
+        self.consumption = [e for e in self.consumption if e["id"] != entry_id]
 
     def import_items(
         self, items: Any, *, now: str, new_id: Callable[[], str]
@@ -785,11 +943,12 @@ class Inventory:
 
 
 def export_json(inventory: Inventory) -> str:
-    """Return the stock in export format 2 (B.8.5)."""
+    """Return the stock in export format 3 (B.8.7)."""
     return json.dumps(
         {
             "format_version": EXPORT_FORMAT_VERSION,
             "wines": list(inventory.wines.values()),
+            "consumption": inventory.consumption,
         },
         ensure_ascii=False,
         indent=2,
@@ -800,23 +959,35 @@ def _reject_constant(value: str) -> None:
     raise ValueError(f"{value} is not valid JSON")
 
 
-def parse_export(text: Any) -> dict[str, Wine]:
-    """Validate a whole export document and return its wines by ID."""
+def parse_export(text: Any) -> tuple[dict[str, Wine], list[ConsumptionEntry]]:
+    """Validate a whole export document; return its wines by ID and its log.
+
+    Formats 1 and 2 have no consumption log; it comes back empty.
+    """
     if not isinstance(text, str):
         raise _invalid("backup_not_text", "Backup: JSON text required.")
     try:
         document = json.loads(text, parse_constant=_reject_constant)
     except (ValueError, RecursionError) as err:
         raise _invalid("backup_not_json", "Backup: not valid JSON.") from err
-    if not isinstance(document, dict) or set(document) != {"format_version", "wines"}:
+    if not isinstance(document, dict) or not (
+        {"format_version", "wines"}
+        <= set(document)
+        <= {"format_version", "wines", "consumption"}
+    ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
-    if not _is_int(version) or version not in (1, EXPORT_FORMAT_VERSION):
+    if not _is_int(version) or version not in (1, 2, EXPORT_FORMAT_VERSION):
         raise _invalid(
             "backup_unsupported_version",
             "Backup: this format version is not supported.",
         )
-    return _validate_wine_list(document["wines"], format_1=version == 1)
+    if ("consumption" in document) != (version == EXPORT_FORMAT_VERSION):
+        raise _invalid("backup_unknown_format", "Backup: unknown format.")
+    wines = _validate_wine_list(document["wines"], format_1=version == 1)
+    if version < EXPORT_FORMAT_VERSION:
+        return wines, []
+    return wines, _validate_consumption_list(document["consumption"], wines)
 
 
 # --- Undo --------------------------------------------------------------------
@@ -829,6 +1000,8 @@ class UndoEntry:
     wine_id: str
     previous_quantity: int
     revision: int
+    # The consumption entry of a withdrawal, removed again by the undo (B.8.7).
+    consumption_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -867,6 +1040,27 @@ class UndoBook:
                 key="undo_unavailable",
             )
         return entry
+
+    def carry_forward(
+        self, user_id: str, consumption_id: str, current: int, new: int
+    ) -> None:
+        """Move the user's undo to a new revision after its entry was edited.
+
+        Only a withdrawal that is still the last change qualifies (B.8.7).
+        """
+        entry = self._entries.get(user_id)
+        if (
+            isinstance(entry, UndoEntry)
+            and entry.consumption_id == consumption_id
+            and entry.revision == current
+        ):
+            self._entries[user_id] = replace(entry, revision=new)
+
+    def end_for_entry(self, user_id: str, consumption_id: str) -> None:
+        """Forget the user's undo of a withdrawal whose entry was deleted."""
+        entry = self._entries.get(user_id)
+        if isinstance(entry, UndoEntry) and entry.consumption_id == consumption_id:
+            del self._entries[user_id]
 
     def discard(self, user_id: str) -> None:
         """Forget the user's entry, for example after it has been undone."""

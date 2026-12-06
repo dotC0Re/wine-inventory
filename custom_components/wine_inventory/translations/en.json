@@ -72,6 +72,18 @@
     "conflict": {
       "message": "The inventory has changed in the meantime. Please check and confirm again."
     },
+    "consumption_fields_missing": {
+      "message": "Consumption entry: fields are missing."
+    },
+    "consumption_list_required": {
+      "message": "Consumption log: list required."
+    },
+    "consumption_not_found": {
+      "message": "The consumption entry was not found."
+    },
+    "consumption_wine_unknown": {
+      "message": "Consumption entry {position}: the wine does not exist."
+    },
     "context_invalid": {
       "message": "Choose the knowledge from own, profile, rules, producer and records."
     },
@@ -89,6 +101,9 @@
     },
     "duplicate": {
       "message": "This wine variant already exists."
+    },
+    "duplicate_consumption_id": {
+      "message": "Consumption entry {position}: the ID occurs more than once."
     },
     "duplicate_wine_id": {
       "message": "Wine {position}: the ID occurs more than once."
@@ -171,6 +186,9 @@
     "quantity_below_zero": {
       "message": "Not enough bottles. The stock is {quantity}."
     },
+    "reason_needs_withdrawal": {
+      "message": "A reason or a note is only possible when removing bottles."
+    },
     "restore_unconfirmed": {
       "message": "The restore must be confirmed."
     },
@@ -185,6 +203,9 @@
     },
     "text_too_long": {
       "message": "{field}: at most {max} characters."
+    },
+    "too_many_consumption": {
+      "message": "At most {maximum} consumption entries are possible."
     },
     "too_many_wines": {
       "message": "At most {maximum} wine variants are possible."
@@ -244,6 +265,14 @@
         "location": {
           "name": "Storage place",
           "description": "Narrows the name down to one storage place; empty for wines without a place."
+        },
+        "reason": {
+          "name": "Reason",
+          "description": "How the bottles left the stock; only when removing. Default: drunk."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Short note on the withdrawal, for example who got the bottle; only when removing."
         }
       }
     },
@@ -291,6 +320,13 @@
         "orange": "Orange",
         "other": "Other",
         "unknown": "Unknown"
+      }
+    },
+    "reason": {
+      "options": {
+        "drunk": "Drunk",
+        "gifted": "Gifted",
+        "other": "Other"
       }
     }
   }

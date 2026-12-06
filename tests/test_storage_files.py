@@ -62,7 +62,7 @@ async def test_changes_are_on_disk_at_once(
 ) -> None:
     """T-17: every change is written immediately and survives a reload."""
     entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
-    assert on_disk(data_file) == {"revision": 0, "wines": []}
+    assert on_disk(data_file) == {"revision": 0, "wines": [], "consumption": []}
 
     created = await entry.runtime_data.async_create({"name": "Disk", "quantity": 3})
     await entry.runtime_data.async_adjust(-1, wine_id=created["wine_id"])
@@ -203,10 +203,11 @@ async def test_minor_version_1_is_migrated(
 
     assert entry.state is ConfigEntryState.LOADED
     content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 2)
+    assert (content["version"], content["minor_version"]) == (1, 3)
     assert content["data"] == {
         "revision": 7,
         "wines": [{**OLD_WINE, "location": None}],
+        "consumption": [],
     }
     view = entry.runtime_data.view()
     assert view["revision"] == 7
@@ -218,7 +219,7 @@ async def test_minor_version_1_is_migrated(
     ("version", "minor_version", "data"),
     [
         (2, 1, {"revision": 1, "wines": []}),
-        (1, 3, {"revision": 1, "wines": []}),
+        (1, 4, {"revision": 1, "wines": [], "consumption": []}),
         (1, 1, {"revision": 1, "wines": [{**OLD_WINE, "quantity": -1}]}),
     ],
     ids=["newer major", "newer minor", "invalid wine"],
@@ -233,4 +234,76 @@ async def test_unusable_versions_are_left_alone(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
+    assert data_file.read_text(encoding="utf-8") == text
+
+
+# --- Consumption log (B.8.7) ---------------------------------------------------------
+
+ENTRY = {
+    "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b10",
+    "wine_id": OLD_WINE["id"],
+    "at": "2026-12-05T20:00:00+00:00",
+    "count": 1,
+    "reason": "gifted",
+    "note": "for Anna",
+}
+
+
+async def test_minor_version_2_is_migrated_to_3(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """From 1.2 only the empty log is added."""
+    wine = {**OLD_WINE, "location": "Cellar"}
+    write_file(data_file, 1, 2, {"revision": 3, "wines": [wine]})
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.LOADED
+    content = json.loads(data_file.read_text(encoding="utf-8"))
+    assert (content["version"], content["minor_version"]) == (1, 3)
+    assert content["data"] == {"revision": 3, "wines": [wine], "consumption": []}
+    assert entry.runtime_data.view()["wines"][0]["location"] == "Cellar"
+    assert entry.runtime_data.consumption() == {"revision": 3, "entries": []}
+
+
+async def test_current_version_keeps_the_log(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """A 1.3 file is read as it is and the log survives a reload."""
+    wine = {**OLD_WINE, "location": None}
+    write_file(
+        data_file, 1, 3, {"revision": 2, "wines": [wine], "consumption": [ENTRY]}
+    )
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.consumption()["entries"] == [ENTRY]
+    await entry.runtime_data.async_adjust(-1, wine_id=wine["id"])
+    assert len(on_disk(data_file)["consumption"]) == 2
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert len(entry.runtime_data.consumption()["entries"]) == 2
+
+
+@pytest.mark.parametrize(
+    "consumption",
+    [
+        [{**ENTRY, "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b11"}],
+        [{**ENTRY, "reason": "spilled"}],
+        [ENTRY, ENTRY],
+    ],
+    ids=["unknown wine", "invalid entry", "duplicate id"],
+)
+async def test_broken_log_is_left_alone(
+    hass: HomeAssistant, data_file: Path, consumption: Any
+) -> None:
+    """A 1.3 file with a bad log stops the setup and is not rewritten."""
+    wine = {**OLD_WINE, "location": None}
+    text = write_file(
+        data_file, 1, 3, {"revision": 2, "wines": [wine], "consumption": consumption}
+    )
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
     assert data_file.read_text(encoding="utf-8") == text

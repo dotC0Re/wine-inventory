@@ -25,6 +25,7 @@ const WINE_FIELDS = [
   "note",
   "location",
 ];
+const REASONS = ["drunk", "gifted", "other"];
 const SOURCES = ["unknown", "manual", "source_text", "ai_estimate"];
 
 /** [required keys, optional keys] per command. */
@@ -33,7 +34,10 @@ const SCHEMAS = {
   subscribe: [[], []],
   create: [["wine"], ["confirm_duplicate"]],
   save: [["revision", "wine_id", "fields"], ["confirm_duplicate"]],
-  adjust: [["wine_id", "delta"], []],
+  adjust: [["wine_id", "delta"], ["reason", "note"]],
+  consumption: [[], ["wine_id"]],
+  consumption_update: [["revision", "entry_id", "reason", "note"], []],
+  consumption_delete: [["revision", "entry_id"], []],
   set_quantity: [["revision", "wine_id", "quantity"], []],
   delete: [["revision", "wine_id"], []],
   undo: [["revision"], []],
@@ -50,6 +54,8 @@ const WRITES = [
   "create",
   "save",
   "adjust",
+  "consumption_update",
+  "consumption_delete",
   "set_quantity",
   "delete",
   "undo",
@@ -165,6 +171,8 @@ export class MockServer {
     this.preRestore = null;
     this.subscribers = new Set();
     this.lastBooking = new Map();
+    /** The consumption log (B.8.7), oldest first. */
+    this.consumption = [];
     /** Code with which the next command fails, e.g. "storage_error". */
     this.failNext = null;
     /** Every message received, for inspecting payloads. */
@@ -542,8 +550,14 @@ export class MockServer {
     return { revision: this._changed() };
   }
 
-  _cmd_adjust({ wine_id: id, delta }, user) {
+  _cmd_adjust({ wine_id: id, delta, reason, note }, user) {
     if (!isInt(delta, -1000, 1000) || delta === 0) fail("invalid_input", "Invalid booking.", "invalid_delta", { maximum: 1000 });
+    if ((reason !== undefined || note !== undefined) && delta > 0) {
+      fail("invalid_input", "A reason needs a withdrawal.", "reason_needs_withdrawal");
+    }
+    if (reason !== undefined && !REASONS.includes(reason)) {
+      fail("invalid_input", "Unknown reason.", "unknown_value", { field: "reason" });
+    }
     const wine = this._find(id);
     const quantity = wine.quantity + delta;
     if (quantity < 0 || quantity > 1000) {
@@ -554,7 +568,60 @@ export class MockServer {
         quantity < 0 ? { quantity: wine.quantity } : { maximum: 1000 },
       );
     }
-    return this._book(wine, quantity, user);
+    const result = this._book(wine, quantity, user);
+    if (delta < 0) {
+      const entry = {
+        id: crypto.randomUUID(),
+        wine_id: wine.id,
+        at: new Date().toISOString(),
+        count: -delta,
+        reason: reason ?? "drunk",
+        note: this._note(note),
+      };
+      this.consumption.push(entry);
+      this.lastBooking.get(user.id).consumptionId = entry.id;
+      result.consumption_id = entry.id;
+    }
+    return result;
+  }
+
+  _note(note) {
+    const text = typeof note === "string" ? note.trim() : "";
+    if (note !== undefined && note !== null && typeof note !== "string") {
+      fail("invalid_input", "Note: text required.", "text_required", { field: "note" });
+    }
+    if (text.length > 160) fail("invalid_input", "Note too long.", "text_too_long", { field: "note", max: 160 });
+    return text === "" ? null : text;
+  }
+
+  _entry(id) {
+    return this.consumption.find((entry) => entry.id === id) ?? fail("not_found", "The entry was not found.", "consumption_not_found");
+  }
+
+  _cmd_consumption({ wine_id: id }) {
+    const entries = this.consumption.filter((entry) => id === undefined || entry.wine_id === id);
+    return { revision: this.revision, entries: structuredClone(entries).reverse() };
+  }
+
+  _cmd_consumption_update({ revision, entry_id: id, reason, note }, user) {
+    this._checkRevision(revision);
+    const entry = this._entry(id);
+    if (!REASONS.includes(reason)) fail("invalid_input", "Unknown reason.", "unknown_value", { field: "reason" });
+    entry.reason = reason;
+    entry.note = this._note(note);
+    const next = this.revision + 1;
+    const booking = this.lastBooking.get(user.id);
+    if (booking?.consumptionId === id && booking.revision === this.revision) booking.revision = next;
+    return { revision: this._changed() };
+  }
+
+  _cmd_consumption_delete({ revision, entry_id: id }, user) {
+    this._checkRevision(revision);
+    this._entry(id);
+    this.consumption = this.consumption.filter((entry) => entry.id !== id);
+    const booking = this.lastBooking.get(user.id);
+    if (booking?.consumptionId === id) this.lastBooking.delete(user.id);
+    return { revision: this._changed() };
   }
 
   _cmd_set_quantity({ revision, wine_id: id, quantity }, user) {
@@ -574,6 +641,7 @@ export class MockServer {
     const wine = this._find(id);
     if (wine.quantity !== 0) fail("invalid_input", "A wine can only be deleted at quantity 0.", "delete_needs_empty");
     this.wines = this.wines.filter((entry) => entry !== wine);
+    this.consumption = this.consumption.filter((entry) => entry.wine_id !== wine.id);
     return { revision: this._changed() };
   }
 
@@ -589,6 +657,9 @@ export class MockServer {
     }
     const wine = this._find(booking.wineId);
     wine.quantity = booking.previous;
+    if (booking.consumptionId) {
+      this.consumption = this.consumption.filter((entry) => entry.id !== booking.consumptionId);
+    }
     return { revision: this._changed(), wine_id: wine.id, quantity: wine.quantity };
   }
 

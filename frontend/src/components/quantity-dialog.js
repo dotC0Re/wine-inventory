@@ -1,11 +1,13 @@
 // Several bottles at once (relative) or setting the stock (absolute, spec B.5.1).
 
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
+import { DEFAULT_REASON, parseNote } from "../consumption.js";
 import { define } from "../define.js";
 import { parseInteger } from "../format.js";
 import { ICONS, icon } from "../look.js";
 import { wineLabel } from "../store.js";
 import { DialogContent } from "./base.js";
+import { reasonStyles, renderReasonFields } from "./reason-fields.js";
 
 class WineInventoryQuantityDialog extends DialogContent {
   static properties = {
@@ -14,7 +16,23 @@ class WineInventoryQuantityDialog extends DialogContent {
     _target: { state: true },
     _countError: { state: true },
     _targetError: { state: true },
+    _reason: { state: true },
+    _note: { state: true },
+    _noteError: { state: true },
   };
+
+  static styles = [
+    ...DialogContent.styles,
+    reasonStyles,
+    css`
+      form.multi,
+      form.set {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+    `,
+  ];
 
   constructor() {
     super();
@@ -22,6 +40,9 @@ class WineInventoryQuantityDialog extends DialogContent {
     this._target = "";
     this._countError = "";
     this._targetError = "";
+    this._reason = DEFAULT_REASON;
+    this._note = "";
+    this._noteError = "";
     /** Revision the user has seen; sent with the correction. */
     this._revision = null;
   }
@@ -47,7 +68,19 @@ class WineInventoryQuantityDialog extends DialogContent {
       this.focusLater("#count");
       return;
     }
-    const done = await this.send(() => this.store.adjust(wine.id, sign * count, wineLabel(wine)));
+    let reasons;
+    if (sign < 0) {
+      const { note, error: noteError } = parseNote(this._note);
+      this._noteError = noteError ?? "";
+      if (noteError) {
+        this.focusLater("#count-reason-note");
+        return;
+      }
+      reasons = { reason: this._reason, note };
+    }
+    const done = await this.send(() =>
+      this.store.adjust(wine.id, sign * count, wineLabel(wine), reasons),
+    );
     if (done) this.close();
   }
 
@@ -133,6 +166,21 @@ class WineInventoryQuantityDialog extends DialogContent {
                 this._countError = "";
               },
             )}
+            ${renderReasonFields(this, {
+              id: "count-reason",
+              legend: t("reason_when_removing"),
+              reason: this._reason,
+              note: this._note,
+              noteError: this._noteError,
+              disabled: this._busy,
+              onReason: (value) => {
+                this._reason = value;
+              },
+              onNote: (value) => {
+                this._note = value;
+                this._noteError = "";
+              },
+            })}
             <div class="columns">
               <!-- First in order, so that Enter adds; shown on the right. -->
               <button

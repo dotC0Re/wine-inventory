@@ -162,13 +162,49 @@ async def ws_save(
     )
 
 
-@_command("adjust", "wine_id", "delta", write=True)
+@_command("adjust", "wine_id", "delta", "reason", "note", write=True)
 async def ws_adjust(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Add or remove bottles."""
+    """Add or remove bottles; a withdrawal is logged (B.8.7)."""
     return await inventory.async_adjust(
-        msg.get("delta"), wine_id=msg.get("wine_id"), user_id=user.id
+        msg.get("delta"),
+        wine_id=msg.get("wine_id"),
+        reason=msg.get("reason"),
+        note=msg.get("note"),
+        user_id=user.id,
+    )
+
+
+@_command("consumption", "wine_id")
+async def ws_consumption(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the consumption log, newest first; of one wine if asked."""
+    return inventory.consumption(msg.get("wine_id"))
+
+
+@_command("consumption_update", "revision", "entry_id", "reason", "note", write=True)
+async def ws_consumption_update(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Change reason and note of a consumption entry."""
+    return await inventory.async_consumption_update(
+        msg.get("revision"),
+        msg.get("entry_id"),
+        msg.get("reason"),
+        msg.get("note"),
+        user_id=user.id,
+    )
+
+
+@_command("consumption_delete", "revision", "entry_id", write=True)
+async def ws_consumption_delete(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Delete a consumption entry; the stock stays as it is."""
+    return await inventory.async_consumption_delete(
+        msg.get("revision"), msg.get("entry_id"), user_id=user.id
     )
 
 
@@ -319,6 +355,9 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_create,
         ws_save,
         ws_adjust,
+        ws_consumption,
+        ws_consumption_update,
+        ws_consumption_delete,
         ws_set_quantity,
         ws_delete,
         ws_undo,

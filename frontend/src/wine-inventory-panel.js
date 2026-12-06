@@ -13,6 +13,7 @@ import "./components/filter-sheet.js";
 import "./components/import-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
+import "./components/reason-dialog.js";
 import { canPair } from "./assist.js";
 import { downloadText } from "./backup.js";
 import { captureModes } from "./capture.js";
@@ -651,6 +652,7 @@ class WineInventoryPanel extends LitElement {
       const text = errorText(t, message.error);
       return params.wine ? t("toast_error", { wine: params.wine, message: text }) : text;
     }
+    if (params.reason !== undefined) params.reason = t(`reason_inline_${params.reason}`);
     if (message.bottles !== undefined) params.bottles = t.count("bottles", message.bottles);
     return message.count === undefined
       ? t(message.key, params)
@@ -685,6 +687,19 @@ class WineInventoryPanel extends LitElement {
                       >
                         ${t("undo")}
                       </button>`
+                }
+                ${
+                  message.consumption
+                    ? html`<button
+                        type="button"
+                        class="btn reason"
+                        ?disabled=${!store.writable}
+                        @click=${() =>
+                          this._openDialog("reason", message.wineId, message.consumption)}
+                      >
+                        ${t("toast_reason")}
+                      </button>`
+                    : nothing
                 }
                 <button
                   type="button"
@@ -737,6 +752,16 @@ class WineInventoryPanel extends LitElement {
           .connected=${connected}
           .wineId=${wineId}
         ></wine-inventory-quantity-dialog>`,
+      reason: () =>
+        html`<wine-inventory-reason-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineId=${wineId}
+          .entry=${payload}
+        ></wine-inventory-reason-dialog>`,
       pair: () =>
         html`<wine-inventory-pair-dialog
           .store=${store}

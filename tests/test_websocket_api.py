@@ -51,7 +51,7 @@ async def test_first_setup_creates_an_empty_stock(
     """The empty stock exists on disk and the first-setup marker is gone."""
     panel = await connect()
 
-    assert stored(hass_storage) == {"revision": 0, "wines": []}
+    assert stored(hass_storage) == {"revision": 0, "wines": [], "consumption": []}
     assert hass_storage["wine_inventory.data"]["version"] == 1
     assert entry.data == {}
     listed = await panel.ok("list")
@@ -510,7 +510,7 @@ async def test_export_and_restore(entry, connect, freezer, hass_storage) -> None
 
     assert set(exported) == {"json", "filename"}
     assert exported["filename"] == "wine-inventory-2027-03-05.json"
-    assert json.loads(exported["json"])["format_version"] == 2
+    assert json.loads(exported["json"])["format_version"] == 3
 
     await panel.add(name="Added later")
     booked = await panel.ok("adjust", wine_id=empty, delta=3)
@@ -544,7 +544,7 @@ async def test_invalid_restore_changes_nothing(
     await panel.add(name="Second")
     document = json.loads((await panel.ok("export"))["json"])
     if kind == "format":
-        document["format_version"] = 3
+        document["format_version"] = 4
     elif kind == "duplicate_id":
         document["wines"][1]["id"] = document["wines"][0]["id"]
     elif kind == "limit":

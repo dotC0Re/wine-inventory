@@ -3,6 +3,7 @@
 //
 // There is no offline queue: while the connection is down, nothing is sent.
 
+import { DEFAULT_REASON, sortEntries } from "./consumption.js";
 import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
 
 const PREFIX = "wine_inventory/";
@@ -304,19 +305,37 @@ export class InventoryStore {
     return this._pending.get(wineId) ?? 0;
   }
 
-  /** Relative booking. `label` names the wine in the message. */
-  async adjust(wineId, delta, label) {
+  /**
+   * Relative booking. `label` names the wine in the message. A withdrawal may
+   * carry a `reason` (drunk, gifted, other) and a `note` for the consumption
+   * log (B.8.7); without them the server books "drunk".
+   */
+  async adjust(wineId, delta, label, { reason, note } = {}) {
     const removal = delta < 0 ? -delta : 0;
     if (removal) {
       this._pending.set(wineId, this.pendingRemovals(wineId) + removal);
       this._onChange();
     }
     try {
-      const result = await this._change("adjust", { wine_id: wineId, delta });
+      const payload = { wine_id: wineId, delta };
+      if (removal && reason !== undefined) payload.reason = reason;
+      if (removal && note !== undefined) payload.note = note;
+      const result = await this._change("adjust", payload);
+      const extra = {};
+      if (removal && result?.consumption_id) {
+        extra.wineId = wineId;
+        extra.consumption = {
+          id: result.consumption_id,
+          count: removal,
+          reason: reason ?? DEFAULT_REASON,
+          note: note ?? null,
+        };
+      }
       this._showBooking(
         { key: delta > 0 ? "toast_added" : "toast_removed", count: Math.abs(delta) },
         result,
         label,
+        extra,
       );
       return result;
     } finally {
@@ -327,6 +346,47 @@ export class InventoryStore {
         this._onChange();
       }
     }
+  }
+
+  /** The consumption log of one wine, newest first: {revision, entries}. */
+  async loadConsumption(wineId) {
+    const result = await this._send("consumption", { wine_id: wineId });
+    return {
+      revision: result?.revision,
+      entries: sortEntries(Array.isArray(result?.entries) ? result.entries : []),
+    };
+  }
+
+  /**
+   * Changes reason and note of a log entry. If the toast still shows the
+   * withdrawal of that entry, it follows along and keeps its Undo, which the
+   * server moves to the new revision.
+   */
+  async updateConsumption(revision, entryId, reason, note) {
+    const result = await this._change("consumption_update", {
+      revision,
+      entry_id: entryId,
+      reason,
+      note,
+    });
+    const message = this.message;
+    if (message?.consumption?.id === entryId && message.undoRevision !== undefined) {
+      this.message = {
+        ...message,
+        undoRevision: result.revision,
+        consumption: { ...message.consumption, reason, note },
+        params: { ...message.params, reason },
+      };
+      this._onChange();
+    }
+    return result;
+  }
+
+  /** Removes a log entry; the stock stays as it is. Ends the undo of its withdrawal. */
+  async deleteConsumption(revision, entryId) {
+    const result = await this._change("consumption_delete", { revision, entry_id: entryId });
+    if (this.message?.consumption?.id === entryId) this.clearMessage();
+    return result;
   }
 
   async setQuantity(revision, wineId, quantity, label) {
@@ -432,7 +492,13 @@ export class InventoryStore {
     this.showMessage({
       key,
       count,
-      params: { wine: label, stock: result.quantity },
+      params: {
+        wine: label,
+        stock: result.quantity,
+        ...(key === "toast_removed"
+          ? { reason: extra.consumption?.reason ?? DEFAULT_REASON }
+          : {}),
+      },
       undoRevision: result.revision,
       ...extra,
     });

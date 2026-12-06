@@ -59,6 +59,7 @@ from .const import (
 from .inventory import (
     ANY_LOCATION,
     ANY_VINTAGE,
+    CONSUMPTION_REASONS,
     STATUSES,
     WINE_TYPES,
     ImportUndoEntry,
@@ -134,7 +135,7 @@ class WineInventory:
         return self._stock.summary(_local_year())
 
     def export(self) -> dict[str, str]:
-        """Return the stock in export format 2 and a file name for it."""
+        """Return the stock in export format 3 and a file name for it."""
         return {
             "json": export_json(self._stock),
             "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
@@ -234,13 +235,16 @@ class WineInventory:
         name: str | None = None,
         vintage: Any = ANY_VINTAGE,
         location: Any = ANY_LOCATION,
+        reason: Any = None,
+        note: Any = None,
         user_id: str | None = None,
     ) -> dict[str, Any]:
         """Add or remove bottles; no revision check (B.4).
 
         The wine is given by ID or by name, optionally narrowed by vintage and
         storage place (B.8.5). A booking with a ``user_id`` can be
-        undone by that user.
+        undone by that user. A withdrawal is logged with ``reason`` and
+        ``note`` (B.8.7) and answers with the ID of its entry.
         """
 
         async def change() -> dict[str, Any]:
@@ -250,9 +254,13 @@ class WineInventory:
                 else self._stock.find_by_name(name, vintage=vintage, location=location)
             )
             draft = self._stock.copy()
-            previous, quantity = draft.adjust(target, delta, now=_now())
+            entry_id = str(uuid.uuid4())
+            previous, quantity = draft.adjust(
+                target, delta, now=_now(), reason=reason, note=note, entry_id=entry_id
+            )
+            logged = entry_id if quantity < previous else None
             return await self._async_commit_booking(
-                draft, target, previous, quantity, user_id
+                draft, target, previous, quantity, user_id, consumption_id=logged
             )
 
         return await self._async_run_locked(change)
@@ -279,16 +287,23 @@ class WineInventory:
         previous: int,
         quantity: int,
         user_id: str | None,
+        *,
+        consumption_id: str | None = None,
     ) -> dict[str, Any]:
         revision = await self._async_commit(draft)
         if user_id is not None:
-            self._undo.record(user_id, UndoEntry(wine_id, previous, revision))
-        return {
+            self._undo.record(
+                user_id, UndoEntry(wine_id, previous, revision, consumption_id)
+            )
+        result = {
             "revision": revision,
             "wine_id": wine_id,
             "quantity": quantity,
             "undo": user_id is not None,
         }
+        if consumption_id is not None:
+            result["consumption_id"] = consumption_id
+        return result
 
     async def async_delete(self, revision: Any, wine_id: Any) -> dict[str, Any]:
         """Delete a wine without bottles."""
@@ -298,6 +313,44 @@ class WineInventory:
             draft = self._stock.copy()
             draft.delete(wine_id)
             return {"revision": await self._async_commit(draft)}
+
+        return await self._async_run_locked(change)
+
+    def consumption(self, wine_id: Any = None) -> dict[str, Any]:
+        """Return the consumption log, newest first (B.8.7)."""
+        return {
+            "revision": self._stock.revision,
+            "entries": self._stock.consumption_entries(wine_id),
+        }
+
+    async def async_consumption_update(
+        self, revision: Any, entry_id: Any, reason: Any, note: Any, *, user_id: str
+    ) -> dict[str, Any]:
+        """Change reason and note of an entry; the user's undo stays possible."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            current = self._stock.revision
+            draft = self._stock.copy()
+            draft.update_consumption(entry_id, reason, note)
+            new_revision = await self._async_commit(draft)
+            self._undo.carry_forward(user_id, entry_id, current, new_revision)
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
+    async def async_consumption_delete(
+        self, revision: Any, entry_id: Any, *, user_id: str
+    ) -> dict[str, Any]:
+        """Delete an entry without changing the stock; this ends its undo."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            draft.delete_consumption(entry_id)
+            new_revision = await self._async_commit(draft)
+            self._undo.end_for_entry(user_id, entry_id)
+            return {"revision": new_revision}
 
         return await self._async_run_locked(change)
 
@@ -334,6 +387,8 @@ class WineInventory:
             _, quantity = draft.set_quantity(
                 entry.wine_id, entry.previous_quantity, now=_now()
             )
+            if entry.consumption_id is not None:
+                draft.remove_consumption(entry.consumption_id)
             new_revision = await self._async_commit(draft)
             self._undo.discard(user_id)
             return {
@@ -357,10 +412,10 @@ class WineInventory:
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)
-            wines = parse_export(text)
+            wines, consumption = parse_export(text)
             await self._storage.async_save_pre_restore(self._stock)
             new_revision = await self._async_commit(
-                Inventory(self._stock.revision, wines)
+                Inventory(self._stock.revision, wines, consumption)
             )
             self._undo.clear()
             return {"revision": new_revision}
@@ -407,6 +462,8 @@ ADJUST_SCHEMA: Final = vol.All(
             vol.Optional("name"): cv.string,
             vol.Optional("vintage"): vol.Any(None, _whole_number),
             vol.Optional("location"): cv.string,
+            vol.Optional("reason"): vol.In(CONSUMPTION_REASONS),
+            vol.Optional("note"): cv.string,
         }
     ),
     cv.has_at_least_one_key("wine_id", "name"),
@@ -437,6 +494,8 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
             name=call.data.get("name"),
             vintage=call.data.get("vintage", ANY_VINTAGE),
             location=call.data.get("location", ANY_LOCATION),
+            reason=call.data.get("reason"),
+            note=call.data.get("note"),
         )
     except InventoryError as err:
         error = (

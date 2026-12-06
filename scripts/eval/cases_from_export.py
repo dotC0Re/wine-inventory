@@ -100,10 +100,10 @@ def convert(data: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, int]]
     version = data.get("format_version") if isinstance(data, dict) else None
     if (
         isinstance(version, bool)
-        or version not in (1, 2)
+        or version not in (1, 2, 3)
         or not isinstance(data.get("wines"), list)
     ):
-        raise ValueError("Unsupported export: format_version 1 or 2 required.")
+        raise ValueError("Unsupported export: format_version 1, 2 or 3 required.")
     cases: list[dict[str, Any]] = []
     seen: set[tuple[Any, ...]] = set()
     skipped = 0

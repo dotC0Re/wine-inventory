@@ -72,6 +72,18 @@
     "conflict": {
       "message": "Der Bestand wurde inzwischen geändert. Bitte prüfen und erneut bestätigen."
     },
+    "consumption_fields_missing": {
+      "message": "Verbrauchseintrag: Felder fehlen."
+    },
+    "consumption_list_required": {
+      "message": "Verbrauchsprotokoll: Liste erforderlich."
+    },
+    "consumption_not_found": {
+      "message": "Der Verbrauchseintrag wurde nicht gefunden."
+    },
+    "consumption_wine_unknown": {
+      "message": "Verbrauchseintrag {position}: Der Wein existiert nicht."
+    },
     "context_invalid": {
       "message": "Wähle das Wissen aus own, profile, rules, producer und records."
     },
@@ -89,6 +101,9 @@
     },
     "duplicate": {
       "message": "Diese Weinvariante ist bereits vorhanden."
+    },
+    "duplicate_consumption_id": {
+      "message": "Verbrauchseintrag {position}: Die ID kommt mehrfach vor."
     },
     "duplicate_wine_id": {
       "message": "Wein {position}: Die ID kommt mehrfach vor."
@@ -171,6 +186,9 @@
     "quantity_below_zero": {
       "message": "Nicht genug Flaschen. Der Bestand ist {quantity}."
     },
+    "reason_needs_withdrawal": {
+      "message": "Grund und Notiz sind nur beim Entnehmen von Flaschen möglich."
+    },
     "restore_unconfirmed": {
       "message": "Die Wiederherstellung muss bestätigt werden."
     },
@@ -185,6 +203,9 @@
     },
     "text_too_long": {
       "message": "{field}: höchstens {max} Zeichen."
+    },
+    "too_many_consumption": {
+      "message": "Höchstens {maximum} Verbrauchseinträge sind möglich."
     },
     "too_many_wines": {
       "message": "Höchstens {maximum} Weinvarianten sind möglich."
@@ -244,6 +265,14 @@
         "location": {
           "name": "Lagerort",
           "description": "Grenzt den Namen auf einen Lagerort ein; leer für Weine ohne Lagerort."
+        },
+        "reason": {
+          "name": "Grund",
+          "description": "Wie die Flaschen den Bestand verlassen haben; nur beim Entnehmen. Standard: getrunken."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Kurze Notiz zur Entnahme, zum Beispiel wer die Flasche bekam; nur beim Entnehmen."
         }
       }
     },
@@ -291,6 +320,13 @@
         "orange": "Orange",
         "other": "Andere",
         "unknown": "Unbekannt"
+      }
+    },
+    "reason": {
+      "options": {
+        "drunk": "Getrunken",
+        "gifted": "Verschenkt",
+        "other": "Anderweitig"
       }
     }
   }

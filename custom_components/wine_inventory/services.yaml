@@ -31,6 +31,21 @@ adjust:
       example: "Cellar"
       selector:
         text:
+    reason:
+      required: false
+      example: "gifted"
+      selector:
+        select:
+          translation_key: reason
+          options:
+            - drunk
+            - gifted
+            - other
+    note:
+      required: false
+      example: "for Anna"
+      selector:
+        text:
 list:
   fields:
     status:

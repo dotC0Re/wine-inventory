@@ -521,17 +521,19 @@ def sample_stock() -> Inventory:
 
 
 def test_export_round_trip() -> None:
-    """T-15: export format 2 restores the same stock, empty wines included."""
+    """T-15: export format 3 restores the same stock, empty wines included."""
     stock = sample_stock()
 
     text = export_json(stock)
     document = json.loads(text)
 
-    assert document["format_version"] == 2
-    assert set(document) == {"format_version", "wines"}
+    assert document["format_version"] == 3
+    assert set(document) == {"format_version", "wines", "consumption"}
     assert all(tuple(wine) == STORED_FIELDS for wine in document["wines"])
-    assert parse_export(text) == stock.wines
-    assert export_json(Inventory(wines=parse_export(text))) == text
+    assert len(document["consumption"]) == 1
+    wines, consumption = parse_export(text)
+    assert (wines, consumption) == (stock.wines, stock.consumption)
+    assert export_json(Inventory(wines=wines, consumption=consumption)) == text
 
 
 def test_stored_object_round_trip() -> None:
@@ -554,9 +556,9 @@ def _set(key: str, value: Any):
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda d: d.__setitem__("format_version", 3),
+        lambda d: d.__setitem__("format_version", 4),
         lambda d: d.__setitem__("format_version", 0),
-        lambda d: d.__setitem__("format_version", "2"),
+        lambda d: d.__setitem__("format_version", "3"),
         lambda d: d.__setitem__("format_version", "1"),
         lambda d: d.__setitem__("format_version", True),
         lambda d: d.pop("format_version"),
@@ -621,7 +623,7 @@ def test_a_thousand_variants_is_the_limit() -> None:
 
     rejected("invalid_input", add, stock, name="One too many")
     assert len(stock.wines) == MAX_WINES
-    assert len(parse_export(export_json(stock))) == MAX_WINES
+    assert len(parse_export(export_json(stock))[0]) == MAX_WINES
 
     document = json.loads(export_json(stock))
     document["wines"].append({**document["wines"][0], "id": str(uuid.uuid4())})
@@ -635,11 +637,13 @@ def test_a_thousand_variants_is_the_limit() -> None:
         [],
         {},
         {"revision": 1},
-        {"wines": []},
-        {"revision": "1", "wines": []},
-        {"revision": -1, "wines": []},
-        {"revision": 1, "wines": [{}]},
-        {"revision": 1, "wines": [], "extra": 1},
+        {"wines": [], "consumption": []},
+        {"revision": 1, "wines": []},
+        {"revision": "1", "wines": [], "consumption": []},
+        {"revision": -1, "wines": [], "consumption": []},
+        {"revision": 1, "wines": [{}], "consumption": []},
+        {"revision": 1, "wines": [], "consumption": {}},
+        {"revision": 1, "wines": [], "consumption": [], "extra": 1},
     ],
 )
 def test_invalid_stored_objects_are_rejected(data: Any) -> None:
@@ -732,6 +736,7 @@ def _format_1(stock: Inventory) -> dict[str, Any]:
     """Write the stock the way 0.4.x exported it."""
     document = json.loads(export_json(stock))
     document["format_version"] = 1
+    del document["consumption"]
     for wine in document["wines"]:
         del wine["location"]
     return document
@@ -742,8 +747,9 @@ def test_restore_of_format_1() -> None:
     stock = sample_stock()
     document = _format_1(stock)
 
-    wines = parse_export(json.dumps(document))
+    wines, consumption = parse_export(json.dumps(document))
 
+    assert consumption == []
     assert all(tuple(wine) == STORED_FIELDS for wine in wines.values())
     assert all(wine["location"] is None for wine in wines.values())
     assert {key: {**wine, "location": None} for key, wine in stock.wines.items()} == (

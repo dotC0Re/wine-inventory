@@ -77,7 +77,11 @@ export function toLoadError(raw) {
 const NAMED = { field: "fieldname_", subject: "subject_" };
 
 /** Keys whose text already starts with the position of the wine in the file. */
-const OWN_POSITION = new Set(["duplicate_wine_id"]);
+const OWN_POSITION = new Set([
+  "duplicate_wine_id",
+  "consumption_wine_unknown",
+  "duplicate_consumption_id",
+]);
 
 /** The text of the server's translation key, or "" if the panel has none. */
 function translatedText(t, error) {

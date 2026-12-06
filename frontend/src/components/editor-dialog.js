@@ -14,8 +14,10 @@ import {
   withWindowSource,
 } from "../assist.js";
 import { entityName, fallbackOffer } from "../capture.js";
+import { formatEntryDate, summaryText } from "../consumption.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
+import { localeFor } from "../format.js";
 import { ICONS, bottle, icon, statusLabel } from "../look.js";
 import {
   changedFields,
@@ -27,6 +29,7 @@ import {
 } from "../logic.js";
 import { wineLabel } from "../store.js";
 import { describeVariant, describeWine } from "../text.js";
+import "./reason-dialog.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryEditorDialog extends WineFormContent {
@@ -41,6 +44,10 @@ class WineInventoryEditorDialog extends WineFormContent {
     _enrich: { state: true },
     _enrichAttempt: { state: true },
     _enrichFailure: { state: true },
+    /** The consumption log of this wine, {revision, entries}, or null (B.8.7). */
+    _log: { state: true },
+    /** The log entry whose reason is being changed, or null. */
+    _entry: { state: true },
   };
 
   static styles = [
@@ -92,6 +99,47 @@ class WineInventoryEditorDialog extends WineFormContent {
         overflow-wrap: anywhere;
       }
 
+      .consumed summary .summary-text {
+        margin-left: 8px;
+        font-weight: 400;
+        color: var(--wi-text-2);
+      }
+
+      .consumed ul {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0 0 8px;
+        list-style: none;
+      }
+
+      .consumed .entry {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 4px;
+        border: 0;
+        border-bottom: 1px solid var(--wi-divider);
+        border-radius: 0;
+        background: none;
+        color: var(--wi-text);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+
+      .consumed .entry:hover:not(:disabled) {
+        background: color-mix(in srgb, currentColor 6%, transparent);
+      }
+
+      .consumed .entry .note {
+        color: var(--wi-text-2);
+        overflow-wrap: anywhere;
+      }
+
       .rule-of-thumb.differs {
         color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
       }
@@ -110,6 +158,11 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._enrich = null;
     this._enrichAttempt = "primary";
     this._enrichFailure = null;
+    this._log = null;
+    this._entry = null;
+    /** Revision of the list the log was last requested for. */
+    this._logFor = null;
+    this._logRequest = 0;
     /** The window "Complete with AI" put into the form, {from, until}, or null. */
     this._aiWindow = null;
     this._aiReason = "";
@@ -120,6 +173,7 @@ class WineInventoryEditorDialog extends WineFormContent {
   disconnectedCallback() {
     // Closing the editor drops an answer still to come.
     this._request += 1;
+    this._logRequest += 1;
     super.disconnectedCallback();
   }
 
@@ -133,6 +187,30 @@ class WineInventoryEditorDialog extends WineFormContent {
       this._base = { revision: this.data.revision, wine };
       this._baseForm = formFromWine(wine, this.t.lang);
       this._form = this._baseForm;
+    }
+  }
+
+  updated(changed) {
+    // Loaded when the editor opens and again whenever the inventory changed.
+    if (!this.store || !this.data || this._gone) return;
+    const revision = this.data.revision;
+    if (this._logFor === null || (changed.has("data") && revision !== this._logFor)) {
+      this._loadLog(revision);
+    } else if (changed.has("connected") && this.connected && this._log === null) {
+      this._loadLog(revision);
+    }
+  }
+
+  /** The log is a side detail: a failure leaves the section out or as it was. */
+  async _loadLog(revision) {
+    this._logFor = revision;
+    this._logRequest += 1;
+    const request = this._logRequest;
+    try {
+      const log = await this.store.loadConsumption(this.wineId);
+      if (request === this._logRequest && this.isConnected) this._log = log;
+    } catch {
+      if (request === this._logRequest) this._logFor = -1;
     }
   }
 
@@ -400,6 +478,80 @@ class WineInventoryEditorDialog extends WineFormContent {
     `;
   }
 
+  /** The collapsed list of consumed bottles; only for a wine that has entries. */
+  _renderConsumed() {
+    const t = this.t;
+    const entries = this._log?.entries ?? [];
+    if (entries.length === 0) return nothing;
+    const locale = localeFor(t.lang);
+    return html`
+      <details class="consumed">
+        <summary>
+          ${t("consumption_title")}
+          <span class="summary-text">${summaryText(t, entries)}</span>
+        </summary>
+        <ul>
+          ${entries.map((entry) => {
+            const text = t("consumption_entry", {
+              date: formatEntryDate(entry.at, locale),
+              count: entry.count,
+              reason: t(`reason_${entry.reason}`),
+            });
+            return html`<li>
+              <button
+                type="button"
+                class="entry"
+                aria-label=${t("consumption_entry_open", {
+                  entry: entry.note ? `${text}, ${entry.note}` : text,
+                })}
+                ?disabled=${!this.canWrite}
+                @click=${() => {
+                  this._entry = entry;
+                }}
+              >
+                <span>${text}</span>
+                ${entry.note ? html`<span class="note">${entry.note}</span>` : nothing}
+              </button>
+            </li>`;
+          })}
+        </ul>
+      </details>
+    `;
+  }
+
+  /**
+   * A change of the log moves the revision but not the wine. If the wine is
+   * unchanged, the form stays based on it, so Save does not report a conflict.
+   */
+  _followLogChange() {
+    const data = this.store.data;
+    const wine = data?.wines.find((entry) => entry.id === this.wineId);
+    if (wine && JSON.stringify(wine) === JSON.stringify(this._base.wine)) {
+      this._base = { revision: data.revision, wine: this._base.wine };
+    }
+  }
+
+  _renderEntryDialog() {
+    if (!this._entry) return nothing;
+    return html`<wine-inventory-reason-dialog
+      .store=${this.store}
+      .t=${this.t}
+      .data=${this.data}
+      .writable=${this.writable}
+      .connected=${this.connected}
+      .wineId=${this.wineId}
+      .entry=${this._entry}
+      .revision=${this._log?.revision}
+      .deletable=${true}
+      @wi-close=${(event) => {
+        // Only the entry dialog closes, not the editor around it.
+        event.stopPropagation();
+        this._entry = null;
+        this._followLogChange();
+      }}
+    ></wine-inventory-reason-dialog>`;
+  }
+
   /** Leaves the editor and opens the quantity dialog of another wine. */
   _open(wine) {
     this.dispatchEvent(
@@ -426,7 +578,11 @@ class WineInventoryEditorDialog extends WineFormContent {
     const t = this.t;
     return html`
       <div class="stack">
-        <p>${t("delete_text", { wine: this._label })}</p>
+        <p>
+          ${t(this._log?.entries.length ? "delete_text_log" : "delete_text", {
+            wine: this._label,
+          })}
+        </p>
         ${this.renderWineLine(this._currentWine ?? this._base.wine)}
         ${this.renderStatus()}
         <div class="actions sticky">
@@ -503,6 +659,7 @@ class WineInventoryEditorDialog extends WineFormContent {
           `,
         )}
         ${this.renderDetails(windowHint, { collapsible: false, vintageKind: false })}
+        ${this._renderConsumed()}
         <div class="quiet">
           <button
             type="button"
@@ -701,7 +858,7 @@ class WineInventoryEditorDialog extends WineFormContent {
       enrich_fallback: () => [t("fallback_title"), this._renderEnrichFallback()],
       enrich: () => [t("enrich_title"), this._renderEnrich()],
     }[this._step]();
-    return this.renderFrame(heading, content);
+    return html`${this.renderFrame(heading, content)}${this._renderEntryDialog()}`;
   }
 }
 

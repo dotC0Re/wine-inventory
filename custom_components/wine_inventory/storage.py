@@ -17,8 +17,8 @@ from .inventory import Inventory, InventoryError
 STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"
 STORAGE_VERSION: Final = 1
-# 2 adds the storage place to every wine (B.8.5).
-STORAGE_MINOR_VERSION: Final = 2
+# 2 adds the storage place to every wine (B.8.5), 3 the consumption log (B.8.7).
+STORAGE_MINOR_VERSION: Final = 3
 
 
 class StorageUnreadableError(Exception):
@@ -77,6 +77,8 @@ class _CheckedStore(Store[dict[str, Any]]):
                         for wine in wines
                     ],
                 }
+        if old_minor_version < 3 and isinstance(old_data, dict):
+            old_data = {**old_data, "consumption": []}
         Inventory.from_dict(old_data)
         return old_data
 

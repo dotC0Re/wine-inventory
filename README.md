@@ -25,6 +25,10 @@ Assistant's AI Task.
   undo your own last booking.
 - Drinking window with a computed status (too early, ready, drink soon, past
   the window) and an approximate value of the stock.
+- Every removal is logged with its date and a reason: *Drunk* (the default for
+  −), *Gifted* or *Other*, with an optional note such as "for Anna". Change the
+  reason from the message after −, in the dialog for several bottles, or later
+  in the editor under *Consumed*. Setting the actual quantity is not logged.
 - An optional storage place per entry (for example *Cellar* or *Fridge*). The
   same wine in two places is two entries: create the second one through the
   duplicate dialog with *create as a separate variant*.
@@ -144,11 +148,12 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Exports use format 2, which includes the storage place. Exports of 0.4.x
-(format 1) can still be restored; their wines get no storage place. Version
-0.5.0 updates the stored data on its first start, and going back to 0.4.x
-afterwards is not supported: 0.4.x does not start with the updated data. Make
-an export before updating.
+Exports use format 3, which includes the storage place and the consumption
+log. Older exports can still be restored: format 2 (0.5.x) without a log,
+format 1 (0.4.x) also without storage places. Versions 0.5.0 and the version
+with the consumption log update the stored data on their first start, and going
+back to an older version afterwards is not supported: it does not start with
+the updated data. Make an export before updating.
 
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you
@@ -174,7 +179,9 @@ data:
 
 `vintage` and `location` (the storage place; an empty text means "without a
 place") narrow the name down. Use `wine_id` instead when the name is still not
-unique.
+unique. A removal is logged as *drunk* unless you give `reason` (`drunk`,
+`gifted` or `other`) and optionally a `note`; both are only allowed with a
+negative `delta`.
 
 ## Action `wine_inventory.list`
 
