@@ -48,6 +48,15 @@ def card_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def no_repository_knowledge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Load no repository knowledge, so that tests do not depend on its data."""
+    path = tmp_path / "empty-knowledge"
+    path.mkdir()
+    monkeypatch.setattr("custom_components.wine_inventory.KNOWLEDGE_DIR", path)
+    return path
+
+
 async def set_up_first_entry(hass: HomeAssistant) -> MockConfigEntry:
     """Set up the integration as on its first setup."""
     config_entry = MockConfigEntry(

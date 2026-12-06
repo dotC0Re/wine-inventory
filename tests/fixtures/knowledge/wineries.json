@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "source": "Wikidata, CC0",
+  "retrieved": "2026-12-06",
+  "items": [
+    {"id": "Q20", "kind": "winery", "en": "Weingut Beispiel", "de": "Weingut Beispiel", "aliases": ["Beispiel Estate"], "country": "Germany", "region": "Mosel"},
+    {"id": "Q21", "kind": "winery", "en": "Domaine Ohne", "aliases": [], "country": null, "region": null}
+  ]
+}

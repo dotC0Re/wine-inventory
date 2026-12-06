@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "source": "Wikidata, CC0",
+  "retrieved": "2026-12-06",
+  "items": [
+    {"id": "Q10", "kind": "country", "en": "Germany", "de": "Deutschland", "aliases": []},
+    {"id": "Q11", "kind": "region", "en": "Moselle", "de": "Mosel", "aliases": ["Mosel"]},
+    {"id": "Q12", "kind": "region", "en": "Burgundy", "de": "Burgund", "aliases": ["Bourgogne"]}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "source": "Wikidata, CC0",
+  "retrieved": "2026-12-06",
+  "items": [
+    {"id": "Q1", "kind": "grape", "en": "Riesling", "de": "Riesling", "aliases": ["White Riesling", "Rheinriesling"]},
+    {"id": "Q2", "kind": "grape", "en": "Pinot Noir", "de": "Spätburgunder", "aliases": ["Pinot Nero", "Blauburgunder"]},
+    {"id": "Q3", "kind": "grape", "en": "Gruener Veltliner", "de": "Grüner Veltliner", "aliases": []}
+  ]
+}

@@ -28,8 +28,17 @@ from .ai import (
 from .inventory import (
     WINE_TYPES,
     InventoryError,
+    duplicate_key,
+    normalize_text,
     require_known_keys,
     validate_field,
+)
+from .knowledge import (
+    MAX_RULES,
+    Knowledge,
+    Style,
+    guard_script,
+    language_code,
 )
 
 if TYPE_CHECKING:
@@ -62,6 +71,9 @@ MAX_REASON: Final = 300
 MAX_DISH: Final = 500
 MAX_PAIR_WINES: Final = 300
 MAX_PAIRINGS: Final = 3
+MAX_RELATED: Final = 10
+# A suggested window may end at most this many years after the rule's window.
+HINT_TOLERANCE: Final = 5
 
 # Languages a reason can be asked in; anything else gets English. Only these
 # fixed names enter the instruction, never the value sent by the client.
@@ -105,6 +117,9 @@ before the vintage and not after drink_until.
 - reason: one short sentence in {language} on why you estimate this drinking \
 window; "" without a window. Do not name field names in it.
 
+Write region and grape in Latin script only, in English, as a comma-separated \
+list of well-known names.
+
 The wine is the JSON object between the two marker lines.
 ----- BEGIN WINE -----
 {wine}
@@ -144,6 +159,41 @@ the JSON objects between the last two marker lines, one per line.
 ----- END WINES -----
 """
 )
+
+
+_OWN_ENTRIES_NOTE: Final = (
+    "Own entries of the household; use them to stay consistent, they can be "
+    "wrong. They are the JSON objects between the two marker lines, one per "
+    "line."
+)
+_RULES_NOTE: Final = (
+    "Rules of thumb for styles that look like this wine: typical drinking "
+    "window in years after the vintage. They are rough guides, the wine may "
+    "differ. Long-lived wines often last beyond a typical window. They are "
+    "the JSON objects between the two marker lines, one per line."
+)
+_PRODUCER_NOTE: Final = (
+    "Known producer from a public list of wineries; the wine may still come "
+    "from a different producer."
+)
+_RECORDS_NOTE: Final = (
+    "Records from wine databases; they may describe a different wine or "
+    "vintage. They are the JSON objects between the two marker lines, one "
+    "per line."
+)
+
+
+def _block(note: str, title: str, lines: list[str]) -> str:
+    """Return one marked data block with its data-not-instructions note."""
+    if not lines:
+        return ""
+    return (
+        f"\n{note}\n"
+        + _DATA_NOTE.format(subject="block", verb="is", pronoun="it")
+        + f"----- BEGIN {title} -----\n"
+        + "\n".join(lines)
+        + f"\n----- END {title} -----\n"
+    )
 
 
 def _json(value: Any) -> str:
@@ -233,13 +283,192 @@ def reason_language(value: Any) -> str:
     return REASON_LANGUAGES.get(code.split("-")[0], REASON_LANGUAGES["en"])
 
 
-def enrich_instructions(wine: Mapping[str, Any], language: str = "English") -> str:
-    """Return the fixed instruction with the wine as marked data."""
-    return _ENRICH_RULES.format(wine=_json(enrich_input(wine)), language=language)
+def enrich_instructions(
+    wine: Mapping[str, Any],
+    language: str = "English",
+    *,
+    related: list[dict[str, Any]] | None = None,
+    rules: list[dict[str, Any]] | None = None,
+    producer: dict[str, Any] | None = None,
+    records: Mapping[str, Any] | None = None,
+) -> str:
+    """Return the fixed instruction with the wine and the knowledge as data.
+
+    Every knowledge block is a separate marked block; empty ones are left out.
+    """
+    records = records or {}
+    return (
+        _ENRICH_RULES.format(wine=_json(enrich_input(wine)), language=language)
+        + _block(
+            _OWN_ENTRIES_NOTE,
+            "OWN ENTRIES",
+            [_json(entry) for entry in related or []],
+        )
+        + _block(_RULES_NOTE, "RULES OF THUMB", [_json(rule) for rule in rules or []])
+        + _block(
+            _PRODUCER_NOTE, "KNOWN PRODUCER", [_json(producer)] if producer else []
+        )
+        + _block(
+            _RECORDS_NOTE,
+            "RECORDS",
+            [_json({"kind": "wine", **row}) for row in records.get("wines") or []]
+            + [
+                _json({"kind": "appellation", **row})
+                for row in records.get("appellations") or []
+            ],
+        )
+    )
+
+
+# --- Knowledge (B.8.6) ---------------------------------------------------------
+
+
+def related_entries(
+    wines: list[Mapping[str, Any]],
+    wine: Mapping[str, Any],
+    wine_id: str | None,
+) -> list[dict[str, Any]]:
+    """Return up to MAX_RELATED own entries that share name or producer.
+
+    Same normalized name (B.5.2) or, when the payload has a producer, the same
+    normalized producer; never the edited wine and never a wine with the
+    payload's duplicate key. Same name first, then vintage descending, then
+    name. Only known values of a fixed list of fields; never note, value,
+    quantity, place or ID.
+    """
+    name = normalize_text(wine["name"])
+    producer = normalize_text(wine["producer"]) if wine["producer"] else None
+    key = duplicate_key(
+        {
+            "name": wine["name"],
+            "producer": wine["producer"],
+            "vintage": wine["vintage"] if wine["vintage_kind"] == "known" else None,
+            "bottle_size_ml": wine["bottle_size_ml"] or 750,
+        }
+    )
+    chosen: list[tuple[bool, Mapping[str, Any]]] = []
+    for other in wines:
+        if other["id"] == wine_id or duplicate_key(other) == key:
+            continue
+        same_name = normalize_text(other["name"]) == name
+        if same_name or (
+            producer is not None
+            and other["producer"]
+            and normalize_text(other["producer"]) == producer
+        ):
+            chosen.append((same_name, other))
+    chosen.sort(
+        key=lambda item: (
+            not item[0],
+            -(item[1]["vintage"] if item[1]["vintage"] is not None else -1),
+            normalize_text(item[1]["name"]),
+        )
+    )
+    return [related_entry(other) for _, other in chosen[:MAX_RELATED]]
+
+
+def related_entry(wine: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the known values of the allowed fields of an own entry."""
+    entry: dict[str, Any] = {"name": wine["name"]}
+    if wine["producer"] is not None:
+        entry["producer"] = wine["producer"]
+    if wine["vintage_kind"] == "known":
+        entry["vintage"] = wine["vintage"]
+    elif wine["vintage_kind"] == "non_vintage":
+        entry["vintage"] = "non-vintage"
+    if wine["wine_type"] != "unknown":
+        entry["wine_type"] = wine["wine_type"]
+    for name in ("region", "grape", "drink_from", "drink_until"):
+        if wine[name] is not None:
+            entry[name] = wine[name]
+    if wine["maturity_source"] != "unknown":
+        entry["maturity_source"] = wine["maturity_source"]
+    return entry
+
+
+def _match_text(
+    wine: Mapping[str, Any], suggestions: Mapping[str, Any] | None = None
+) -> list[str | None]:
+    texts = [wine["name"], wine["grape"], wine["region"]]
+    if suggestions:
+        texts += [suggestions.get("grape"), suggestions.get("region")]
+    return texts
+
+
+def rules_of_thumb(
+    knowledge: Knowledge, wine: Mapping[str, Any], language: str
+) -> list[dict[str, Any]]:
+    """Return up to three rules of thumb for the instruction."""
+    rules: list[dict[str, Any]] = []
+    for style in knowledge.match_styles(*_match_text(wine))[:MAX_RULES]:
+        rule: dict[str, Any] = {"style": style.name(language)}
+        if style.wine_type is not None:
+            rule["wine_type"] = style.wine_type
+        if style.grape is not None:
+            rule["grape"] = style.grape
+        rule["typical_window_years_after_vintage"] = (
+            f"{style.drink_from}-{style.drink_until}"
+        )
+        rules.append(rule)
+    return rules
+
+
+def known_producer(
+    knowledge: Knowledge, wine: Mapping[str, Any]
+) -> dict[str, Any] | None:
+    """Return the winery equal to the payload's producer, if listed."""
+    item = knowledge.winery(wine["producer"])
+    if item is None:
+        return None
+    result: dict[str, Any] = {"name": item.name("en")}
+    if item.country:
+        result["country"] = item.country
+    if item.region:
+        result["region"] = item.region
+    return result
+
+
+def window_hint(
+    knowledge: Knowledge,
+    wine: Mapping[str, Any],
+    suggestions: Mapping[str, Any],
+    language: str,
+) -> dict[str, Any] | None:
+    """Return the rule-of-thumb hint, or None without a match or vintage."""
+    vintage = wine["vintage"] if wine["vintage_kind"] == "known" else None
+    if vintage is None:
+        return None
+    styles = knowledge.match_styles(*_match_text(wine, suggestions))
+    if not styles:
+        return None
+    style: Style = styles[0]
+    start, end = vintage + style.drink_from, vintage + style.drink_until
+    suggested_from, suggested_until = (
+        suggestions["drink_from"],
+        suggestions["drink_until"],
+    )
+    fits: bool | None
+    if suggested_from is None or suggested_until is None:
+        fits = None
+    else:
+        fits = (
+            suggested_from <= end
+            and suggested_until >= start
+            and suggested_until <= end + HINT_TOLERANCE
+        )
+    return {
+        "style": style.name(language),
+        "drink_from": start,
+        "drink_until": end,
+        "fits": fits,
+    }
 
 
 def sanitize_enrichment(
-    data: Mapping[str, Any], wine: Mapping[str, Any]
+    data: Mapping[str, Any],
+    wine: Mapping[str, Any],
+    knowledge: Knowledge | None = None,
+    language: str = "en",
 ) -> dict[str, Any]:
     """Turn the answer into suggestions that pass the rules of B.3.
 
@@ -266,6 +495,19 @@ def sanitize_enrichment(
     for name in ("producer", "region", "grape"):
         raw = data.get(name)
         suggestions[name] = take(name, raw, single_line(raw))
+
+    for name in ("region", "grape"):
+        # Letters outside the Latin script are removed (B.8.6 part 3); a value
+        # with nothing left is dropped.
+        value = suggestions[name]
+        if value is not None:
+            suggestions[name] = guard_script(value)
+            if suggestions[name] is None:
+                dropped.append(name)
+            elif knowledge is not None:
+                suggestions[name] = knowledge.canonical(
+                    name, suggestions[name], language
+                )
 
     raw = data.get("wine_type")
     wine_type = raw.strip().lower() if isinstance(raw, str) else raw
@@ -301,6 +543,11 @@ def sanitize_enrichment(
         "suggestions": suggestions,
         "reason": None if start is None else _reason(data.get("reason")),
         "dropped": dropped,
+        "hint": (
+            None
+            if knowledge is None
+            else window_hint(knowledge, wine, suggestions, language)
+        ),
     }
 
 
@@ -311,23 +558,43 @@ async def async_enrich(
     ai_entity: Any,
     user_id: str,
     language: Any = None,
+    wine_id: Any = None,
 ) -> dict[str, Any]:
     """Suggest supplementary data for one wine; stores nothing."""
     hass = inventory.hass
     entity_id = entity_for(hass, ai_entity)
     checked = parse_wine(wine)
     ensure_available(hass, entity_id)
+    knowledge = inventory.knowledge
+    code = language_code(language)
+    records = await hass.async_add_executor_job(
+        knowledge.local_lookup, checked["name"], checked["producer"]
+    )
     data = await async_generate_data(
         hass,
         entity_id,
         {
             "task_name": ENRICH_TASK_NAME,
-            "instructions": enrich_instructions(checked, reason_language(language)),
+            "instructions": enrich_instructions(
+                checked,
+                reason_language(language),
+                related=related_entries(
+                    inventory.view()["wines"],
+                    checked,
+                    wine_id if isinstance(wine_id, str) else None,
+                ),
+                rules=rules_of_thumb(knowledge, checked, code),
+                producer=known_producer(knowledge, checked),
+                records=records,
+            ),
             "structure": enrich_structure(),
         },
         context=Context(user_id=user_id),
     )
-    return {"entity_id": entity_id, **sanitize_enrichment(data, checked)}
+    return {
+        "entity_id": entity_id,
+        **sanitize_enrichment(data, checked, knowledge, code),
+    }
 
 
 # --- What goes with …? ---------------------------------------------------------
