@@ -168,3 +168,35 @@ Findings:
   does not know the wine, instead of guessing; take region and grape from a database record
   only when the match is clear.
 
+### Own cases after F-34 and F-35 (2026-12-06)
+
+The instruction now asks to leave origin and grape empty for a wine the model does not know
+(F-34), and a stock profile names the usual countries (F-35). The development stock was
+padded for this run with 25 placeholder entries (20 from the wines' country, 3 and 2 from two
+others) and cleaned up afterwards. Same cases, model and settings, 3 runs. "Country right"
+counts answers whose region names the right country; "country only" answers name nothing
+else, which the region metric counts as a miss.
+
+| Configuration (`context`) | Type | Grape | Region | Country right | Wrong country | Empty region | Country only | End offset | Errors |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| none (`[]`) | 96 % | 54 % (50–58) | 10 % (8–13) | 41 of 72 | 9 | 22 | 2 | 2.7 | 2 |
+| no profile | 89 % (88–92) | 61 % (58–63) | 49 % (46–50) | 46 of 72 | 3 | 23 | 1 | 2.3 | 5 |
+| all | 94 % (92–96) | 60 % (54–63) | 44 % (42–46) | 64 of 72 | 1 | 7 | 24 | 2.1 | 1 |
+
+Before F-34 the same counts were 55 of 72 right and 17 (none) or 10 (all) wrong. Errors are
+`no_suggestions`: the model left every field empty; they count as misses for the type.
+
+Public set with all blocks, 2 runs: known 100 % type, 98 % grape, 95 % region, 98 % windows,
+end offset 6.1 (bias −4.2); styles 100 % type, 85 % grape (97 % before: Ruby Port and
+Crémant now come without grape), 100 % region. No public wine was moved to the stock's
+country.
+
+Findings:
+
+- F-34 does what it should: wrong countries fall from 10 to 3 of 72 with the knowledge, the
+  region rate stays (49 %). The price is more empty fields, also for some grapes the model
+  knew (grape 69 % → 61 %).
+- The profile turns most empty regions into the right country alone: wrong countries 1 of 72,
+  the country right in 64 of 72 answers. It cannot be judged yet for wines from other
+  countries in a stock dominated by one country; the own cases are all from one country.
+
