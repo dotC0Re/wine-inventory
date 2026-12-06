@@ -843,7 +843,9 @@ treated as empty; the integration still starts.
   panel session, a failure is ignored.
 
 **Test set:** `docs/eval/enrich-cases.json` with 20 widely known wines and 10 common styles
-without producer (public names, no household data) and reference values from general knowledge; `docs/eval/README.md` explains
+without producer (public names, no household data) and reference values from general knowledge;
+private cases from the own stock come from `scripts/eval/cases_from_export.py` and stay in
+`.dev/`; `docs/eval/README.md` explains
 how to run `docs/eval/run-enrich-eval.js` in the browser console of the development instance
 and records the results before and after (B.10.5).
 
@@ -855,6 +857,7 @@ and records the results before and after (B.10.5).
 | F-30 | Canonical spelling drops a part that repeats an earlier one after renaming ("Shiraz, Syrah" → "Syrah"). | Synonyms became duplicates once both were renamed. |
 | F-31 | The note on the rules of thumb says that they describe a good everyday example of the style and that for top producers, grand crus, classified growths and other wines built for ageing the window starts later and ends much later. | The model copied the rules; short rules gave too short windows for long-lived wines. |
 | F-32 | The builder reads X-Wines, the PDO file and the Wine Enthusiast reviews in the original Kaggle layout; LWIN is not supported yet (not downloaded). A review file without `title` and `winery` (the Hugging Face mirror) adds no wines. | Without title and winery a window cannot be tied to a wine and vintage; LWIN can follow when the client wants it. |
+| F-33 | `enrich` takes an optional `context`: a list of the knowledge blocks to send (`own`, `rules`, `producer`, `records`), default all; anything else is `context_invalid`. The hint, canonical names and the script guard do not depend on it. The panel never sends it. | The eval must measure what each block adds (B.10.5); without a switch only before/after comparisons across versions were possible. |
 
 ### B.9 Package, development and quality
 
@@ -1011,10 +1014,10 @@ LICENSE              MIT
 
 | Tests | Evidence |
 |:--|:--|
-| Automated | pytest (`tests/test_knowledge.py`, `tests/test_knowledge_data.py`, `tests/test_build_local_db.py` and additions): style matching, hint and `fits`, canonical names with duplicates removed (F-30), script guard, `vocabulary`, known producer, own entries, local lookup with FTS5 and fallback, timeout and missing file, the data files against the contract, the builder on small fixtures. 553 Python and 130 frontend tests pass |
-| Eval | `docs/eval/README.md`: 30 cases against Ollama `gemma4:26b-a4b-it-qat` in the development instance, before (0.5.1), with the knowledge and after F-29 to F-31. Grape names and windows improved (style set 10/10 windows, no garbled grapes); the region rate fell because answers name the appellation ("Margaux AOC", "Porto") and the name lists lack administrative regions such as Tuscany |
+| Automated | pytest (`tests/test_knowledge.py`, `tests/test_knowledge_data.py`, `tests/test_build_local_db.py`, `tests/test_cases_from_export.py` and additions): style matching, hint and `fits`, canonical names with duplicates removed (F-30), script guard, `vocabulary`, known producer, own entries, local lookup with FTS5 and fallback, timeout and missing file, the data files against the contract, the builder on small fixtures. 564 Python and 130 frontend tests pass; `context` switches blocks off and rejects unknown names (F-33) |
+| Eval | `docs/eval/README.md`: 30 cases against Ollama `gemma4:26b-a4b-it-qat` in the development instance, before (0.5.1), with the knowledge and after F-29 to F-31. Grape names and windows improved (style set 10/10 windows, no garbled grapes); the region rate fell because answers name the appellation ("Margaux AOC", "Porto") and the name lists lack administrative regions such as Tuscany |; a comparison with each block switched off (F-33, 3 runs) shows the records filling empty grapes and the rules shortening the window error a little, while windows of long-lived wines still end about 4 years early in every configuration
 | Development instance | Private database built from X-Wines (100,646 wines) and the PDO file (769 appellations), 23 MB, read by `enrich` in the instance (records block, hint in the answer); the display of the hint is covered by the frontend tests |
-| Open | Release; administrative wine regions (Tuscany, Piedmont, Veneto) in the name lists |
+| Open | Release; own eval cases with references checked by the client (`scripts/eval/cases_from_export.py`); administrative wine regions (Tuscany, Piedmont, Veneto) in the name lists |
 
 ### B.11 Decisions
 

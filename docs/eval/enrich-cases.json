@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "note": "Set 'known': widely known wines with public names. Set 'style': common styles without producer. Reference values are estimates from general wine knowledge, not authoritative. No household data.",
+  "version": 2,
+  "note": "Set 'known': widely known wines with public names. Set 'style': common styles without producer. Reference values are estimates from general wine knowledge, not authoritative. No household data. Version 2: region is a list of groups; each group lists accepted alternatives and must be matched.",
   "cases": [
     {
       "wine": {
@@ -14,8 +14,12 @@
           "riesling"
         ],
         "region": [
-          "germany",
-          "mosel"
+          [
+            "germany"
+          ],
+          [
+            "mosel"
+          ]
         ],
         "window": [
           2023,
@@ -36,8 +40,14 @@
           "cabernet sauvignon"
         ],
         "region": [
-          "france",
-          "bordeaux"
+          [
+            "france"
+          ],
+          [
+            "bordeaux",
+            "margaux",
+            "medoc"
+          ]
         ],
         "window": [
           2028,
@@ -59,8 +69,13 @@
           "syrah"
         ],
         "region": [
-          "australia",
-          "south australia"
+          [
+            "australia"
+          ],
+          [
+            "south australia",
+            "barossa"
+          ]
         ],
         "window": [
           2026,
@@ -81,8 +96,13 @@
           "sangiovese"
         ],
         "region": [
-          "italy",
-          "tuscany"
+          [
+            "italy"
+          ],
+          [
+            "tuscany",
+            "toscana"
+          ]
         ],
         "window": [
           2023,
@@ -105,8 +125,12 @@
           "meunier"
         ],
         "region": [
-          "france",
-          "champagne"
+          [
+            "france"
+          ],
+          [
+            "champagne"
+          ]
         ],
         "window": null
       },
@@ -124,8 +148,14 @@
           "touriga"
         ],
         "region": [
-          "portugal",
-          "douro"
+          [
+            "portugal"
+          ],
+          [
+            "douro",
+            "porto",
+            "port"
+          ]
         ],
         "window": null
       },
@@ -143,8 +173,12 @@
           "sauvignon blanc"
         ],
         "region": [
-          "new zealand",
-          "marlborough"
+          [
+            "new zealand"
+          ],
+          [
+            "marlborough"
+          ]
         ],
         "window": [
           2023,
@@ -166,8 +200,12 @@
           "tinto fino"
         ],
         "region": [
-          "spain",
-          "ribera del duero"
+          [
+            "spain"
+          ],
+          [
+            "ribera del duero"
+          ]
         ],
         "window": [
           2022,
@@ -188,8 +226,13 @@
           "semillon"
         ],
         "region": [
-          "france",
-          "sauternes"
+          [
+            "france"
+          ],
+          [
+            "sauternes",
+            "bordeaux"
+          ]
         ],
         "window": [
           2025,
@@ -210,8 +253,15 @@
           "chardonnay"
         ],
         "region": [
-          "france",
-          "burgundy"
+          [
+            "france"
+          ],
+          [
+            "burgundy",
+            "bourgogne",
+            "puligny",
+            "cote de beaune"
+          ]
         ],
         "window": [
           2023,
@@ -232,8 +282,15 @@
           "nebbiolo"
         ],
         "region": [
-          "italy",
-          "piedmont"
+          [
+            "italy"
+          ],
+          [
+            "piedmont",
+            "piemonte",
+            "barbaresco",
+            "langhe"
+          ]
         ],
         "window": [
           2025,
@@ -255,8 +312,12 @@
           "cinsault"
         ],
         "region": [
-          "france",
-          "provence"
+          [
+            "france"
+          ],
+          [
+            "provence"
+          ]
         ],
         "window": [
           2023,
@@ -278,8 +339,12 @@
           "spatburgunder"
         ],
         "region": [
-          "germany",
-          "baden"
+          [
+            "germany"
+          ],
+          [
+            "baden"
+          ]
         ],
         "window": [
           2023,
@@ -300,8 +365,12 @@
           "gruner veltliner"
         ],
         "region": [
-          "austria",
-          "wachau"
+          [
+            "austria"
+          ],
+          [
+            "wachau"
+          ]
         ],
         "window": [
           2024,
@@ -322,8 +391,12 @@
           "tempranillo"
         ],
         "region": [
-          "spain",
-          "rioja"
+          [
+            "spain"
+          ],
+          [
+            "rioja"
+          ]
         ],
         "window": [
           2022,
@@ -344,8 +417,12 @@
           "malbec"
         ],
         "region": [
-          "argentina",
-          "mendoza"
+          [
+            "argentina"
+          ],
+          [
+            "mendoza"
+          ]
         ],
         "window": [
           2023,
@@ -366,8 +443,13 @@
           "riesling"
         ],
         "region": [
-          "germany",
-          "saar"
+          [
+            "germany"
+          ],
+          [
+            "saar",
+            "mosel"
+          ]
         ],
         "window": [
           2025,
@@ -389,8 +471,13 @@
           "mourvedre"
         ],
         "region": [
-          "france",
-          "rhone"
+          [
+            "france"
+          ],
+          [
+            "rhone",
+            "chateauneuf"
+          ]
         ],
         "window": [
           2024,
@@ -411,8 +498,14 @@
           "cabernet sauvignon"
         ],
         "region": [
-          "california",
-          "santa cruz"
+          [
+            "california",
+            "united states",
+            "usa"
+          ],
+          [
+            "santa cruz"
+          ]
         ],
         "window": [
           2026,
@@ -433,8 +526,12 @@
           "riesling"
         ],
         "region": [
-          "germany",
-          "rheinhessen"
+          [
+            "germany"
+          ],
+          [
+            "rheinhessen"
+          ]
         ],
         "window": [
           2024,
@@ -457,8 +554,14 @@
           "zinfandel"
         ],
         "region": [
-          "italy",
-          "puglia"
+          [
+            "italy"
+          ],
+          [
+            "puglia",
+            "apulia",
+            "manduria"
+          ]
         ],
         "window": [
           2022,
@@ -479,8 +582,12 @@
           "tempranillo"
         ],
         "region": [
-          "spain",
-          "rioja"
+          [
+            "spain"
+          ],
+          [
+            "rioja"
+          ]
         ],
         "window": [
           2022,
@@ -501,8 +608,14 @@
           "sangiovese"
         ],
         "region": [
-          "italy",
-          "tuscany"
+          [
+            "italy"
+          ],
+          [
+            "tuscany",
+            "toscana",
+            "chianti"
+          ]
         ],
         "window": [
           2022,
@@ -524,7 +637,9 @@
           "grauburgunder"
         ],
         "region": [
-          "germany"
+          [
+            "germany"
+          ]
         ],
         "window": [
           2024,
@@ -545,7 +660,9 @@
           "blaufrankisch"
         ],
         "region": [
-          "austria"
+          [
+            "austria"
+          ]
         ],
         "window": [
           2023,
@@ -570,8 +687,12 @@
           "pinot"
         ],
         "region": [
-          "france",
-          "alsace"
+          [
+            "france"
+          ],
+          [
+            "alsace"
+          ]
         ],
         "window": null
       }
@@ -589,8 +710,14 @@
           "glera"
         ],
         "region": [
-          "italy",
-          "veneto"
+          [
+            "italy"
+          ],
+          [
+            "veneto",
+            "prosecco",
+            "friuli"
+          ]
         ],
         "window": null
       }
@@ -608,8 +735,12 @@
           "grenache"
         ],
         "region": [
-          "france",
-          "rhone"
+          [
+            "france"
+          ],
+          [
+            "rhone"
+          ]
         ],
         "window": [
           2023,
@@ -630,8 +761,14 @@
           "touriga"
         ],
         "region": [
-          "portugal",
-          "douro"
+          [
+            "portugal"
+          ],
+          [
+            "douro",
+            "porto",
+            "port"
+          ]
         ],
         "window": null
       }
@@ -649,8 +786,13 @@
           "corvina"
         ],
         "region": [
-          "italy",
-          "veneto"
+          [
+            "italy"
+          ],
+          [
+            "veneto",
+            "valpolicella"
+          ]
         ],
         "window": [
           2023,

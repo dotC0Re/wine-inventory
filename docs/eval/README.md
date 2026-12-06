@@ -6,8 +6,13 @@ B.10.5). The set has two parts:
 - `known`: 20 widely known wines with public names (producer and vintage given).
 - `style`: 10 common styles without a producer, where knowledge of the style matters.
 
-Reference values are estimates from general wine knowledge, not authoritative; a window
+Reference values are estimates from general wine knowledge, not authoritative; they were
+written with the help of an AI, so the public set cannot prove much on its own. A window
 counts as a hit when it overlaps the reference. No household data is part of the set.
+
+Case file version 2: `region` is a list of groups, each group a list of accepted
+alternatives, and every group must occur in the answer (`[["france"], ["bordeaux",
+"margaux", "medoc"]]`). Version 1 lists single keywords; the runner reads both.
 
 ## Running it
 
@@ -16,9 +21,45 @@ Only in the development instance (`compose.yaml`), signed in, with an AI Task en
 1. Open the browser console on the panel page.
 2. Paste `run-enrich-eval.js`.
 3. Paste `const cases = <contents of enrich-cases.json>.cases;`
-4. `const result = await runEnrichEval(document.querySelector("home-assistant").hass, cases);`
+4. `const result = await runEnrichEval(document.querySelector("home-assistant").hass, cases, options);`
 
-`result.summary` holds the rates, `result.rows` one line per wine. Nothing is stored.
+Without `options` every case runs once with all knowledge. `repeats` runs each case several
+times, because the answers vary between runs; `configs` compares knowledge blocks through the
+`context` field of `enrich` (spec F-33):
+
+```js
+const options = {
+  repeats: 3,
+  configs: {
+    none: [],
+    all: null,
+    "no records": ["own", "rules", "producer"],
+    "no rules": ["own", "producer", "records"],
+  },
+};
+```
+
+`result.summary` has one line per configuration and set: hit rates as the mean over the runs
+with the lowest and highest run in brackets, mean absolute start and end offset of the window,
+`end_bias` (negative: windows end too early), time and number of hints. `result.rows` has one
+line per call. Nothing is stored.
+
+Tip: copying the two files to `.dev/config/www/eval/` serves them at `/local/eval/`, so the
+console can `fetch` them instead of pasting.
+
+## Own cases (private)
+
+The public set holds famous wines that the model mostly knows already. The common case at
+home, a producer the model does not know, needs references from the own stock:
+
+1. Export the stock in the panel (⋮ → *Download export*) and keep the file outside the repository.
+2. `python scripts/eval/cases_from_export.py EXPORT.json` writes `.dev/eval/own-cases.json`
+   (gitignored). Windows the AI estimated are left out as references.
+3. Check every reference by hand: grape and region may come from earlier AI suggestions.
+4. Run the eval with these cases in the development instance, whose stock must not contain
+   the same wines (the block of own entries would give the answer away).
+
+Results of own cases stay private; only the rates go into the table below, as set `own`.
 
 ## Results
 
@@ -57,3 +98,39 @@ Observations with the knowledge (spec B.8.6, rulings F-29 to F-31):
   10 styles, before F-29: 17 and 7); every hint fitted the suggested window.
 - Known quirks: with German as the language "Spätburgunder" becomes "Pinot noir" (the German
   Wikidata label); for "Crémant d'Alsace" the Alsace rule wins over the Crémant rule.
+
+### Comparison of the knowledge blocks (2026-12-06)
+
+Case file version 2 (regions with alternatives), 3 runs per case and configuration, Ollama
+`gemma4:26b-a4b-it-qat` with think off, 0.6.0 development state, private database with
+X-Wines and PDO. Rates are the mean over the runs, the lowest and highest run in brackets.
+`End bias` is the mean signed end offset: negative means windows end too early.
+
+| Configuration (`context`) | Set | Type | Grape | Region | Window overlaps | Start / end offset | End bias | Time |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| none (`[]`) | known | 100 % | 95 % | 97 % (95–100) | 100 % | 3.6 / 6.0 | −4.5 | 1.3 s |
+| all | known | 100 % | 100 % | 100 % | 97 % (90–100) | 3.1 / 6.1 | −3.8 | 1.3 s |
+| no records | known | 100 % | 95 % | 93 % (90–95) | 100 % | 3.3 / 5.4 | −4.9 | 1.1 s |
+| no rules | known | 100 % | 100 % | 98 % (95–100) | 97 % (95–100) | 3.2 / 7.4 | −4.2 | 1.3 s |
+| none (`[]`) | style | 100 % | 80 % | 93 % (90–100) | 97 % (90–100) | 1.0 / 1.5 | −0.4 | 1.0 s |
+| all | style | 100 % | 97 % (90–100) | 100 % | 100 % | 0.5 / 1.1 | +0.2 | 1.3 s |
+| no records | style | 100 % | 87 % (80–90) | 90 % | 100 % | 0.5 / 1.0 | +0.2 | 1.0 s |
+| no rules | style | 100 % | 97 % (90–100) | 100 % | 93 % (90–100) | 0.8 / 1.3 | +0.4 | 1.2 s |
+
+Findings:
+
+- With alternatives for the region, the region is almost always right, with or without
+  knowledge; the earlier "drop" was the metric. Earlier rows in the table above are not
+  comparable with these.
+- Without knowledge the model leaves the grape of fortified and sparkling wines empty
+  (Tawny and Ruby Port, Crémant) and once names Pinot blanc for a Grauburgunder; the records
+  of the private database fill these gaps. That is the clearest gain.
+- The window barely moves. Known wines end about 4 years too early in every configuration;
+  Monte Bello (−12 to −15), Scharzhofberger Spätlese (−8 to −13) and Tignanello (−8) stay
+  short whatever the context. The rules help a little (end offset 6.1 instead of 7.4; the
+  classified-growth rule fixes Château Margaux, −2 instead of −10) and occasionally overshoot
+  (Château d'Yquem +12 to +25 years past the reference).
+- The knowledge costs no noticeable time (1.1–1.3 s).
+- Limits: the references are estimates written with the help of an AI, and famous wines are
+  the easy case. The next step needs own cases with references checked by hand.
+
