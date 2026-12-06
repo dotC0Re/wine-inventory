@@ -82,6 +82,29 @@ Both use the same AI Task entity and fallback as AI capture.
   producer, vintage, type, region, grape and status of the wines in stock.
   Suggestions only; nothing is booked.
 
+### Wine knowledge for Complete with AI
+
+*Complete with AI* gives the model some local knowledge as context. The model
+still answers and you still pick per field; nothing is filled in by a rule.
+
+- **Your own entries:** up to 10 wines in your stock with the same name or
+  producer (known values of name, producer, vintage, type, region, grape,
+  drinking window and its source; never note, value, quantity, place or ID).
+- **Rules of thumb:** a style table written for this project (typical drinking
+  windows in years after the vintage). It also shows a hint under the window
+  when the suggestion differs a lot from the rule.
+- **Names:** lists of grapes, regions and wineries from Wikidata (CC0) make the
+  spelling of suggested grapes and regions consistent and give the panel
+  suggestions. Parts of an answer in a non-Latin script are removed.
+- **Private local databases (optional):** if the file
+  `<config>/wine_inventory/knowledge.sqlite` exists, up to 5 matching wine
+  records and appellations from it are added as context. The file is built on
+  your computer from datasets you download yourself (planned script
+  `scripts/knowledge/build_local_db.py`), is opened read-only, and is for
+  private use only: it is never part of this repository, and the licences of
+  the datasets apply. Without the file nothing changes; a broken file is
+  skipped with one warning.
+
 ## Dashboard card
 
 The integration loads the card *Wine Inventory* on every dashboard by itself;
