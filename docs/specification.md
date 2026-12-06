@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-06 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06, not yet released (B.10.5)
+As of: 2026-12-06 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06, not yet released (B.10.5); E-13 decided on 2026-12-06, consumption log (B.8.7) contract fixed
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -87,8 +87,8 @@ or with AI from pasted text or a label photo.
 | R-06 | Own public GitHub repository `dotC0Re/wine-inventory`, installable through the Marketplace, MIT license. |
 | R-07 | Simple, fast operation on a phone takes priority over feature scope. |
 
-**Non-goals:** shelf plan and shelf view, several storage places per variant, single bottles, consumption or price
-history, ratings and tasting notes, wish and shopping lists, minimum stock,
+**Non-goals:** shelf plan and shelf view, several storage places per variant, single bottles, price
+history (the consumption log came with E-13, B.8.7), ratings and tasting notes, wish and shopping lists, minimum stock,
 comparison with Vivino or CellarTracker, market prices, storage climate, mail account access,
 barcode, storing photos, a local text parser of its own.
 
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6), planned as 0.6.0. |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6), planned as 0.6.0; the consumption log (E-13, B.8.7). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -164,7 +164,8 @@ migrated by the `Store` through `minor_version` and a migration function.
 #### B.5.1 Quantities
 
 - Creating needs a quantity ≥ 1. `save` never changes the quantity.
-- Plus and minus book one bottle each, without a prompt. Minus is blocked at 0.
+- Plus and minus book one bottle each, without a prompt. Minus is blocked at 0. Every
+  withdrawal is logged with a reason, by default *drunk* (E-13, B.8.7).
 - Bulk quantity: addition or withdrawal of *n* bottles. Actual-count correction: set the quantity absolutely.
 - At quantity 0 the wine disappears from the active list but stays in the catalog and in
   search. Delete works only at 0 and after confirmation.
@@ -865,6 +866,81 @@ and records the results before and after (B.10.5).
 | F-35 | New block *stock profile* (`context` name `profile`): the up to three most common countries of the own stock (every entry counts once, empty ones too; country = first part of `region` that is a country in the name lists), with count and share, only from 5 entries with a country on. The note allows the model to give the dominant country alone as region when nothing else points to an origin, never a grape or producer. | A household buys mostly from a few countries; a country alone is right far more often than a guessed area. Not measured yet: unknown wines from other countries in a one-sided stock. |
 | F-36 | Database records must identify the wine: of the distinctive words of name and producer (without articles, quality and label terms, years, grape, country and region names from the name lists, and appellations found in the name) more than half must occur in the record's producer and name; up to 25 candidates are read, at most 5 kept. Without distinctive words (a style name) every record counts. The instruction allows the typical grapes and region of an appellation or style in the name ("Rioja Crianza", "Ruby Port"). | Without a producer the full-text search returned wines that only shared a word (another winery's "Brothers", "El", "Little"); after F-34 known styles came without grapes. |
 
+#### B.8.7 Contract for the consumption log (E-13, fixed 2026-12-06)
+
+Decided by the client on 2026-12-06 (E-13): every withdrawal records how the bottles left
+the stock (*drunk*, *gifted*, *other*), with a date. Minus stays one tap and books *drunk*;
+the reason can be changed afterwards. Planned for the next release.
+
+**Data:**
+
+- The stored object gets a third key `consumption`, a list of entries, oldest first:
+  `{"id", "wine_id", "at", "count", "reason", "note"}`.
+  - `id`: UUID v4, assigned by the server.
+  - `wine_id`: the ID of an existing wine.
+  - `at`: UTC timestamp (ISO 8601) of the booking.
+  - `count`: integer 1–1,000.
+  - `reason`: `drunk`, `gifted` or `other`.
+  - `note`: `null` or text of 1–160 characters after trimming, one line, no control
+    characters (for example "for Anna"); empty becomes `null`.
+- At most 5,000 entries; a withdrawal beyond that drops the oldest entry.
+- Deleting a wine (only at 0, B.5.1) removes its entries too; the confirmation says so when
+  there are entries. A wine at zero stock keeps its log.
+- Storage: `Store` minor version 3. The migration adds `consumption: []` (after adding
+  `location` when coming from 1.1) and changes nothing else; it checks the result like F-25.
+- Export format 3: as format 2 plus the top-level `consumption` list. Restore accepts
+  format 1 and 2 (empty log) and 3; every entry must be valid, IDs unique and every
+  `wine_id` must be a wine of the same document. Export always writes format 3.
+- Going back to an older version after the migration is not supported (it rejects the
+  unknown key); the release notes say so and advise an export before the update.
+
+**Server:**
+
+| Command | Payload | Result |
+|:--|:--|:--|
+| `adjust` | as before, plus optional `reason` (default `drunk`) and `note`, only with a negative `delta` | as before; a withdrawal adds `consumption_id` |
+| `consumption` | optional `wine_id` | `{revision, entries}`, newest first; all wines or one wine |
+| `consumption_update` | `revision`, `entry_id`, `reason`, `note` (`null` allowed) | `{revision}` |
+| `consumption_delete` | `revision`, `entry_id` | `{revision}`; the stock is not changed |
+
+- A negative `adjust` records one entry with `count` = −`delta`. `reason` or `note` with a
+  positive `delta` is `reason_needs_withdrawal`.
+- `set_quantity` (actual-count correction), `import`, `restore` and `undo` never record an
+  entry: a correction is not consumption.
+- Undo of a withdrawal removes its entry. If `consumption_update` changes the entry of the
+  user's own undoable withdrawal, that undo stays possible (its revision moves along).
+  `consumption_delete` of that entry ends the undo.
+- Reading needs a signed-in user; the two write commands follow the booking permission (B.8).
+- Action `wine_inventory.adjust`: optional `reason` and `note`, same rules.
+- `list`, the summary, the sensors and the action `wine_inventory.list` are unchanged.
+  `enrich`, `pair` and the AI never see the log.
+- Errors: `consumption_not_found` (code `not_found`), `reason_needs_withdrawal`
+  (`invalid_input`); an unknown reason is `unknown_value` with the field `reason`; the note
+  uses the text keys with the field `note`.
+
+**Panel:**
+
+- Minus books *drunk* as before. The toast reads, for example, "Removed 1: {wine} (drunk)."
+  and offers *Undo* and *Reason* (*Grund*).
+- *Reason* opens a small dialog: *Drunk*, *Gifted*, *Other* (*Getrunken*, *Verschenkt*,
+  *Anderweitig*) as a choice and an optional note; saving sends `consumption_update`.
+- Quantity dialog: removing *n* bottles offers the same choice (default *Drunk*) and note.
+- Editor: section *Consumed* (*Verbraucht*), collapsed, shown only when the wine has entries,
+  with a summary such as "3 drunk · 1 gifted". Opened, it lists the entries newest first:
+  local date, count, reason, note. Tapping an entry opens the reason dialog with an
+  additional *Delete entry* (confirmation; the stock is not changed). Loaded with
+  `consumption` when the editor opens and again after a change signal.
+- The dashboard card is unchanged.
+
+**Rulings while building the consumption log (2026-12-06):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-37 | Additional error keys for stored and restored logs: `consumption_fields_missing`, `consumption_list_required`, `too_many_consumption` (`maximum`), `duplicate_consumption_id` and `consumption_wine_unknown` (both with `position`). A `consumption` key in format 1 or 2, or a missing one in format 3, is `backup_unknown_format`. An invalid stored entry or a log over 5,000 makes the file unreadable (repair issue, B.4). | Same strictness as for wines; the panel shows each message in the user's language. |
+| F-38 | `consumption_update` without `note` clears the note; an empty `note` with a positive `delta` counts as given and is rejected. | One rule for "note sent"; the panel always sends `note`. |
+| F-39 | The withdrawal toast keeps the stock: "Removed 1 bottle: {wine} (drunk). Stock {stock}." The reason inside the sentence is lower case (*getrunken*). The quantity dialog always shows the reason choice, used only for *Remove*. | The stock was already part of the message; a choice that appears only after pressing *Remove* would need a second step. |
+| F-40 | The reason dialog opened from the editor sits on top of the editor, so unsaved input stays; after an entry change the editor takes the new revision when the wine itself is unchanged. | A log change raises the revision; without this, the next *Save* in the editor would report a conflict. |
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1025,6 +1101,14 @@ LICENSE              MIT
 | Development instance | Private database built from X-Wines (100,646 wines) and the PDO file (769 appellations), 23 MB, read by `enrich` in the instance (records block, hint in the answer); the display of the hint is covered by the frontend tests |
 | Open | Release; unknown wines from other countries with a one-sided stock profile; more own cases, for example from an export (`scripts/eval/cases_from_export.py`); administrative wine regions (Tuscany, Piedmont, Veneto) in the name lists |
 
+#### B.10.6 Evidence for the consumption log (as of 2026-12-06)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_consumption.py` and additions): entry rules, cap at 5,000, logging on withdrawal only, no entry for correction, import, restore and undo, undo removing the entry and surviving a reason change, entry delete ending the undo, wine delete removing its entries, migration 1.1 and 1.2 → 1.3 on a real file, refusal of 1.4, export 3, restore of formats 1 to 3 with reference checks, the three new commands with permissions, the action with `reason`. Frontend tests for summary, order, defaults and the texts in both languages. 642 Python and 142 frontend tests pass |
+| Development instance | HA 2026.11.3: the data were migrated to minor version 3 on restart; − showed "1 Flasche entnommen: Spätburgunder 2022 (getrunken). Bestand 5." with *Rückgängig* and *Grund*; the reason dialog changed the entry to *Anderweitig* with a note, and *Rückgängig* still worked afterwards and removed the entry; the editor showed *Verbraucht · 1 getrunken* with the entry "06.12.2026: 1 × Getrunken" |
+| Open | Release; quantity dialog and *Delete entry* only checked by the frontend tests |
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.
@@ -1043,6 +1127,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-10 | Is there network in the cellar? Without network, "no offline queue" (B.6) would be noticeable. | **Yes, there is network**, stated by the client on 2026-12-06. No offline queue is needed. |
 | E-11 | Language of the project and the UI? | All project texts in English (code, docs, specification, README, commits, GitHub). The UI is English with a German localization chosen by the user's Home Assistant language. Decided 2026-12-01. |
 | E-12 | Local wine knowledge for *Complete with AI*? | **Yes**, decided by the client on 2026-12-06: own related entries as context, a self-written style table of rules of thumb as context and plausibility hint, and grape and region names from Wikidata (CC0) for consistent spelling and suggestions. No value is filled from the knowledge alone (E-07 unchanged). Contract in B.8.6. |
+| E-13 | Record how a wine left the stock? | **Yes**, decided by the client on 2026-12-06: every withdrawal is logged with date, count and reason (*drunk*, *gifted*, *other*) and an optional note; minus stays one tap with *drunk* as the default, changeable afterwards from the toast or the editor. An actual-count correction is not logged. Contract in B.8.7. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
