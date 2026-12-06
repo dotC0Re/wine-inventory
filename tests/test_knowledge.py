@@ -1047,3 +1047,38 @@ async def test_enrich_sends_the_stock_profile(
         "enrich", wine={"name": "Hausmarke"}, ai_entity="primary", context=["own"]
     )
     assert block(fake.last["instructions"], "STOCK PROFILE") == []
+
+
+# --- Relevance of database records (F-36) ----------------------------------------
+
+
+def test_distinctive_words_leave_out_generic_ones(know: Knowledge) -> None:
+    """Articles, quality terms, years, grapes and regions do not identify a wine."""
+    generic = know._generic_words
+    assert knowledge.distinctive_words(
+        "El Cuvée Gran Reserva Riesling Mosel 2019", "Weingut Beispiel", generic
+    ) == {"cuvee", "beispiel"} - {"cuvee"}
+    assert knowledge.distinctive_words("Riesling Kabinett", None, generic) == {
+        "kabinett"
+    }
+
+
+@pytest.mark.parametrize(
+    ("record", "words", "kept"),
+    [
+        ({"producer": "Little Giant", "name": "Shiraz"}, {"little", "caliber"}, False),
+        (
+            {"producer": "Bodega X", "name": "Little Caliber"},
+            {"little", "caliber"},
+            True,
+        ),
+        ({"producer": "Lan", "name": "A Mano"}, {"lan", "mano"}, True),
+        ({"producer": "Lan", "name": "Rioja"}, {"lan", "mano"}, False),
+        ({"producer": "Any", "name": "Rioja Crianza"}, set(), True),
+    ],
+)
+def test_records_need_most_identifying_words(
+    record: dict[str, Any], words: set[str], kept: bool
+) -> None:
+    """More than half of the identifying words must occur in the record."""
+    assert knowledge.is_relevant(record, words) is kept

@@ -111,7 +111,9 @@ nothing. Many wines in a household come from small producers you do not know. \
 If you do not recognise this particular wine, do not guess its origin from how \
 the name sounds: leave producer, region and grape empty unless the name itself \
 states them (an appellation or a grape in the name) or the data blocks below \
-point to this wine. A wrong country is worse than an empty field. Type and \
+point to this wine. If the name contains an appellation or a style you know, \
+such as Rioja Crianza or Ruby Port, give its typical grapes and region. A \
+wrong country is worse than an empty field. Type and \
 drinking window may still be estimated. Every field must be present: answer \
 an empty string "" for anything you do not know. Write years as text with \
 digits only, for example "2024".

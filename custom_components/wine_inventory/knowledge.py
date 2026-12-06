@@ -28,6 +28,8 @@ KNOWLEDGE_DIR: Path = Path(__file__).parent / "knowledge"
 LOCAL_DB_RELATIVE: Final = ("wine_inventory", "knowledge.sqlite")
 LOCAL_DB_LIMIT_SECONDS: Final = 2.0
 LOCAL_DB_MAX_WINES: Final = 5
+# Candidates read before the relevance filter keeps LOCAL_DB_MAX_WINES (F-36).
+LOCAL_DB_CANDIDATES: Final = 25
 LOCAL_DB_MAX_APPELLATIONS: Final = 5
 MAX_RULES: Final = 3
 LANGUAGES: Final = ("en", "de")
@@ -94,6 +96,24 @@ _GENERIC_PRODUCER_WORDS: Final = frozenset(
         "le",
         "von",
     }
+)
+
+
+# Words of wine names that say nothing about which wine it is: articles,
+# quality levels, colours and label terms. Grape, country and region names are
+# added from the name lists (F-36).
+_GENERIC_NAME_WORDS: Final = frozenset(
+    (  # noqa: SIM905 - a word list reads better as text
+        "a al and d del der die das el en et i l las les lo los of und y reserva "
+        "gran crianza joven roble riserva reserve grande grand cru premier "
+        "classico superiore tinto blanco rosado negre blanc rosat rouge rose "
+        "rosso bianco red white rot weiss edicion limitada seleccion familia "
+        "familiar especial cosecha vendimia vino vin wine wein cuvee brut nature "
+        "extra dry seco dulce sec trocken halbtrocken feinherb old vines vieilles "
+        "vignes vinas viejas single vineyard barrica barrique organic bio "
+        "ecologico doc docg do doca dop aoc aop igp igt qba vdp gutswein ortswein "
+        "lage "
+    ).split()
 )
 
 
@@ -193,6 +213,9 @@ class Knowledge:
         default_factory=dict, repr=False
     )
     _local_warned: bool = field(default=False, repr=False)
+    _generic_words: frozenset[str] = field(
+        default=frozenset(_GENERIC_NAME_WORDS | _GENERIC_PRODUCER_WORDS), repr=False
+    )
 
     def index(self) -> None:
         """Build the lookups after the lists were set."""
@@ -200,6 +223,11 @@ class Knowledge:
         self._region_names = _lookup(self.regions)
         self._winery_names = _lookup(self.wineries)
         self._vocabulary = {}
+        generic = set(_GENERIC_NAME_WORDS) | _GENERIC_PRODUCER_WORDS
+        for item in (*self.grapes, *self.regions):
+            for text in (*item.names.values(), *item.aliases):
+                generic.update(word for word in tokens(text) if len(word) > 2)
+        self._generic_words = frozenset(generic)
 
     # Style table
 
@@ -296,7 +324,9 @@ class Knowledge:
         if self.local_db is None or not self.local_db.is_file():
             return {"wines": [], "appellations": []}
         try:
-            return lookup_local_db(self.local_db, name, producer)
+            return lookup_local_db(
+                self.local_db, name, producer, generic=self._generic_words
+            )
         except (sqlite3.Error, OSError, ValueError) as err:
             if not self._local_warned:
                 self._local_warned = True
@@ -522,8 +552,31 @@ _WINE_COLUMNS: Final = (
 )
 
 
+def distinctive_words(
+    name: str | None, producer: str | None, generic: frozenset[str]
+) -> set[str]:
+    """Return the words of name and producer that identify the wine (F-36)."""
+    return {
+        word
+        for word in (*tokens(name), *tokens(producer))
+        if len(word) > 1 and not word.isdigit() and word not in generic
+    }
+
+
+def is_relevant(record: dict[str, Any], distinctive: set[str]) -> bool:
+    """Keep a record that has more than half of the identifying words.
+
+    Without identifying words (a style name such as "Rioja Crianza") every
+    record counts: they all describe the style.
+    """
+    if not distinctive:
+        return True
+    words = set(tokens(record.get("producer"))) | set(tokens(record.get("name")))
+    return 2 * len(distinctive & words) > len(distinctive)
+
+
 def _wine_rows(
-    conn: sqlite3.Connection, name: str, producer: str | None
+    conn: sqlite3.Connection, name: str, producer: str | None, limit: int
 ) -> list[dict[str, Any]]:
     expression = _fts_expression(name, producer)
     if expression is None:
@@ -533,12 +586,12 @@ def _wine_rows(
         rows = conn.execute(
             f"SELECT {columns} FROM wines_fts JOIN wines w ON w.id = wines_fts.rowid "  # noqa: S608
             "WHERE wines_fts MATCH ? ORDER BY wines_fts.rank LIMIT ?",
-            (expression, LOCAL_DB_MAX_WINES),
+            (expression, limit),
         ).fetchall()
     except sqlite3.OperationalError as err:
         if "fts5" not in str(err).lower() and "no such table" not in str(err).lower():
             raise
-        rows = _like_rows(conn, name, producer, columns)
+        rows = _like_rows(conn, name, producer, columns, limit)
     return [
         {key: value for key, value in zip(_WINE_COLUMNS, row, strict=True) if value}
         for row in rows
@@ -546,7 +599,11 @@ def _wine_rows(
 
 
 def _like_rows(
-    conn: sqlite3.Connection, name: str, producer: str | None, columns: str
+    conn: sqlite3.Connection,
+    name: str,
+    producer: str | None,
+    columns: str,
+    limit: int,
 ) -> list[tuple[Any, ...]]:
     """Fallback without FTS5: a plain LIKE query on the wine table."""
     clauses: list[str] = []
@@ -569,7 +626,7 @@ def _like_rows(
         return []
     return conn.execute(
         f"SELECT {columns} FROM wines w WHERE {' AND '.join(clauses)} LIMIT ?",  # noqa: S608
-        (*arguments, LOCAL_DB_MAX_WINES),
+        (*arguments, limit),
     ).fetchall()
 
 
@@ -594,17 +651,35 @@ def _appellation_rows(conn: sqlite3.Connection, name: str) -> list[dict[str, Any
     return found
 
 
-def lookup_local_db(path: Path, name: str, producer: str | None) -> dict[str, Any]:
-    """Query the private SQLite file read-only, with a time limit of 2 s."""
+def lookup_local_db(
+    path: Path,
+    name: str,
+    producer: str | None,
+    *,
+    generic: frozenset[str] = frozenset(_GENERIC_NAME_WORDS | _GENERIC_PRODUCER_WORDS),
+) -> dict[str, Any]:
+    """Query the private SQLite file read-only, with a time limit of 2 s.
+
+    Wine records must share most identifying words with the wine (F-36).
+    """
     deadline = time.monotonic() + LOCAL_DB_LIMIT_SECONDS
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=1.0)
     try:
         conn.set_progress_handler(
             lambda: 1 if time.monotonic() > deadline else 0, 10_000
         )
+        appellations = _appellation_rows(conn, name)
+        # An appellation in the name does not identify the wine either.
+        distinctive = distinctive_words(name, producer, generic) - {
+            word for entry in appellations for word in tokens(entry["name"])
+        }
         return {
-            "wines": _wine_rows(conn, name, producer),
-            "appellations": _appellation_rows(conn, name),
+            "wines": [
+                row
+                for row in _wine_rows(conn, name, producer, LOCAL_DB_CANDIDATES)
+                if is_relevant(row, distinctive)
+            ][:LOCAL_DB_MAX_WINES],
+            "appellations": appellations,
         }
     finally:
         conn.close()
