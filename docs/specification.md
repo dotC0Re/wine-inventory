@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), planned as 0.5.0. |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6), planned as 0.6.0. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -727,6 +727,126 @@ Decided by the client on 2026-12-06 (E-09, variant "one place per variant"). Pla
 | F-27 | Additions in `import` may set `location` through their fields; the panel sends `location: null` for new wines and nothing for additions. `name_ambiguous` and `name_not_found` mention the place, without a new key. | Same path as `save`; the message tells how to resolve the ambiguity. |
 | F-28 | The filter sheet is titled *Filter and sorting*; places in the filter are ordered like the suggestions; the add dialog's similar-wines list shows the place too; the panel has its own message "At most 60 characters." for the place. The search placeholder stays "Name, producer or vintage". | The sheet now holds more than wine type and sorting; one list code for duplicates and similar wines. |
 
+#### B.8.6 Contract for the wine knowledge (E-12, fixed 2026-12-06)
+
+Decided by the client on 2026-12-06 (E-12): local sources of knowledge help *Complete with
+AI*. The client added on the same day: "for my local use we can also take other data into
+account; take everything that is sensible and available". So there are two tiers: free data
+committed to the repository (parts 2 and 3), and databases that only the household uses
+locally, built from downloaded datasets by scripts in the repository; the repository never
+contains them (part 4). None of them fills a field by itself; the AI answers, the user decides per field
+(E-07 stays: no local rule engine). Planned release 0.6.0.
+
+**1 – Own entries as context.** `enrich` takes an optional `wine_id` (the wine being edited;
+an unknown ID is ignored). The server adds up to 10 *related entries* from the stock, zero
+stock included: wines with the same normalized name (B.5.2) or, when the payload names a
+producer, the same normalized producer; never the wine with `wine_id` and never a wine with
+the payload's duplicate key. Order: same name first, then by vintage descending, then by name.
+Each entry carries only known values of `name`, `producer`, `vintage` (or "non-vintage"),
+`wine_type`, `region`, `grape`, `drink_from`, `drink_until` and `maturity_source`; never
+note, value, quantity, place or ID. They go into the instruction as a second marked data
+block ("own entries of the household; use them to stay consistent, they can be wrong").
+
+**2 – Style table (rules of thumb).** File
+`custom_components/wine_inventory/knowledge/styles.json`, written for this project (MIT):
+
+```json
+{"version": 1, "styles": [
+  {"id": "riesling-kabinett",
+   "names": {"en": "Riesling Kabinett", "de": "Riesling Kabinett"},
+   "keywords": [["riesling", "kabinett"]],
+   "wine_type": "white", "grape": "Riesling", "region": "Germany",
+   "drink_from": 2, "drink_until": 12}
+]}
+```
+
+- `id` unique kebab-case; `names` en and de; `keywords` a list of keyword lists, a style
+  matches when every keyword of one list occurs as a whole word in the normalized text
+  (B.5.2 normalization, plus umlauts and accents folded: ä→a, é→e) of name, grape and region
+  of the wine; `wine_type` one of B.3 or `null`; `grape` and `region` English text or `null`;
+  `drink_from` and `drink_until` whole years after the vintage, 0 ≤ from ≤ until ≤ 100.
+  60–100 styles, covering the common wines of German households (German, Austrian, French,
+  Italian, Spanish, Portuguese and New World classics, sparkling, sweet and fortified).
+- Specificity is the number of keywords of the matching list; the most specific match wins,
+  ties by the order in the file. Up to three matches go into the instruction as "rules of
+  thumb" (style name, type, grape, typical window in years after the vintage).
+- Result field `hint`: `null`, or for the best match when the vintage is known
+  `{style, drink_from, drink_until, fits}`: `style` the name in the request language,
+  the years are vintage + offsets, `fits` is `null` without a suggested window, `false` when
+  the suggested window does not overlap the rule's window or ends more than 5 years after it,
+  otherwise `true`. The match uses the payload plus the suggested grape and region.
+
+**3 – Name lists from Wikidata (CC0).** Files `knowledge/grapes.json`,
+`knowledge/regions.json` and `knowledge/wineries.json`, generated by `scripts/fetch_wikidata_names.py` (standard library
+only, run by hand, output committed with the retrieval date):
+
+```json
+{"version": 1, "source": "Wikidata, CC0", "retrieved": "2026-12-06",
+ "items": [{"id": "Q...", "kind": "grape", "en": "Riesling", "de": "Riesling",
+            "aliases": ["White Riesling", "Rheinriesling"]}]}
+```
+
+- `kind` is `grape` in `grapes.json`, `country` or `region` in `regions.json` (wine regions
+  and appellations: Wikidata classes Q2140699, Q1565828, Q654824, Q2305591, Q166247 and
+  subclasses) and `winery` in `wineries.json` (Q156362, Q20181766), where an item also has
+  `country` and `region` (English names or `null`). At most 400 grapes (by number of
+  Wikipedia sitelinks), the wine-producing countries, at most 2,000 regions and at most
+  20,000 wineries; grapes and regions together at most 400 KB, wineries at most 3 MB.
+- A winery whose name or alias equals the payload's producer (normalized) goes into the
+  instruction as "known producer: name, country, region".
+- After the answer, a suggested `grape` or `region` is written in canonical spelling: each
+  part between commas or slashes that equals a name or alias (normalized as above) becomes
+  the item's name in the request language; other parts stay as they are. Values from the
+  user are never changed.
+- New command `vocabulary`: payload optional `language`; result `{grapes, regions}`, each a
+  sorted list of names in that language (regions include countries). Read permission. The
+  panel offers them as suggestions (`<datalist>`) for grape and region, after the values
+  already used in the stock (frequency first).
+
+- A part of a suggested `grape` or `region` that contains letters outside the Latin script
+  is removed (the baseline answered Korean and Vietnamese words inside grape lists); when
+  nothing is left, the field is `null` and listed in `dropped`.
+
+**4 – Local databases (own use, never in the repository).** One read-only SQLite file
+`<config>/wine_inventory/knowledge.sqlite`, built on the user's computer by
+`scripts/knowledge/build_local_db.py` (standard library only) from datasets the user
+downloads: X-Wines (wines with winery, region, grapes, food pairing), LWIN by Liv-ex (wine
+names with region and colour), the PDO specifications for Italy and France (appellation →
+permitted grapes) and the Wine Enthusiast reviews (country, province, variety, winery and
+drinking-window phrases such as "Drink from 2019" in the review text). The script records
+source, file name and date for each dataset in a table `sources`; the README names the
+licences and that the file is for private use.
+
+- Table `wines`: `source`, `producer`, `name`, `vintage` (or `null`), `country`, `region`,
+  `appellation`, `grape`, `wine_type` (B.3 values or `null`), `drink_from`, `drink_until`,
+  `pairing` (text or `null`); an FTS5 index over normalized producer and name. Table
+  `appellations`: `name`, `country`, `grapes`, `wine_types`.
+- For `enrich`, the server looks up at most 5 wines whose producer and name tokens match the
+  payload best (FTS5 rank; producer match required when the payload has a producer), and the
+  appellations whose name occurs in the payload's name; they go into the instruction as a
+  third data block ("records from wine databases; they may describe a different wine or
+  vintage"). The lookup runs in the executor with a 2 s limit; on any error it is skipped.
+- Without the file nothing changes. `vocabulary` and the hint do not use it.
+
+**Loading:** the repository files are read once at setup in the executor; the SQLite file is
+opened read-only per lookup. A missing or invalid file is logged once as a warning and
+treated as empty; the integration still starts.
+
+**Panel:**
+
+- `enrich` sends `wine_id` when an existing wine is edited.
+- The selection after *Complete with AI* shows the hint below the window row: "Rule of thumb
+  for {style}: {from}–{until}"; with `fits: false` in the warning colour with "The suggestion
+  differs from it." The hint is shown also when the AI suggests no window; it is never a
+  row to take over.
+- Grape and region fields get suggestions as described above; `vocabulary` is loaded once per
+  panel session, a failure is ignored.
+
+**Test set:** `docs/eval/enrich-cases.json` with 20 widely known wines (public names, no
+household data) and reference values from general knowledge; `docs/eval/README.md` explains
+how to run `docs/eval/run-enrich-eval.js` in the browser console of the development instance
+and records the results before and after (B.10.5).
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -895,6 +1015,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-09 | Storage place as a free text field with autocomplete (for example cellar, fridge), without a shelf plan? | **Yes**, decided by the client on 2026-12-06: one optional place per variant; the same wine in two places is two variants; bookings stay one tap. Contract in B.8.5. |
 | E-10 | Is there network in the cellar? Without network, "no offline queue" (B.6) would be noticeable. | **Yes, there is network**, stated by the client on 2026-12-06. No offline queue is needed. |
 | E-11 | Language of the project and the UI? | All project texts in English (code, docs, specification, README, commits, GitHub). The UI is English with a German localization chosen by the user's Home Assistant language. Decided 2026-12-01. |
+| E-12 | Local wine knowledge for *Complete with AI*? | **Yes**, decided by the client on 2026-12-06: own related entries as context, a self-written style table of rules of thumb as context and plausibility hint, and grape and region names from Wikidata (CC0) for consistent spelling and suggestions. No value is filled from the knowledge alone (E-07 unchanged). Contract in B.8.6. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
