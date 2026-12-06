@@ -1003,3 +1003,47 @@ async def test_enrich_rejects_an_unknown_context(
 
     assert error["translation_key"] == "context_invalid"
     assert fake.calls == []
+
+
+# --- Stock profile (F-35) --------------------------------------------------------
+
+
+def test_country_of_a_region(know: Knowledge) -> None:
+    """The first part that is a country gives its English name."""
+    assert know.country("Deutschland, Mosel") == "Germany"
+    assert know.country("Mosel / Germany") == "Germany"
+    assert know.country("Mosel") is None
+    assert know.country(None) is None
+
+
+def test_stock_profile_counts_entries_with_a_country(know: Knowledge) -> None:
+    """Every entry counts once; below five known countries there is none."""
+    wines = [wine(region="Deutschland, Mosel") for _ in range(4)]
+    wines += [wine(region="Mosel"), wine()]
+    assert advice.stock_profile(know, wines) == []
+
+    wines.append(wine(region="Germany"))
+    assert advice.stock_profile(know, wines) == [
+        {"country": "Germany", "wines": 5, "share": "100 %"}
+    ]
+
+
+async def test_enrich_sends_the_stock_profile(
+    fake: FakeAITask, connect, loaded: Knowledge
+) -> None:
+    """The profile goes as its own block; `context` can leave it out."""
+    panel = await connect()
+    for number in range(5):
+        await panel.add(name=f"Cuvée {number}", region="Deutschland, Pfalz")
+    fake.answer = completion(grape="Riesling")
+
+    await panel.ok("enrich", wine={"name": "Hausmarke"}, ai_entity="primary")
+    assert block(fake.last["instructions"], "STOCK PROFILE") == [
+        {"country": "Germany", "wines": 5, "share": "100 %"}
+    ]
+    assert "A wrong country is worse than an empty field." in fake.last["instructions"]
+
+    await panel.ok(
+        "enrich", wine={"name": "Hausmarke"}, ai_entity="primary", context=["own"]
+    )
+    assert block(fake.last["instructions"], "STOCK PROFILE") == []

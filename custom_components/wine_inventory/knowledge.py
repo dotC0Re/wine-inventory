@@ -260,6 +260,16 @@ class Knowledge:
             kept.append(pieces[position])
         return "".join(kept)
 
+    def country(self, region: str | None) -> str | None:
+        """Return the English name of the first country named in a region."""
+        if not region:
+            return None
+        for part in _SEPARATORS.split(region)[::2]:
+            item = self._region_names.get(fold_text(part.strip()))
+            if item is not None and item.kind == "country":
+                return item.names["en"]
+        return None
+
     def vocabulary(self, language: str) -> dict[str, list[str]]:
         """Return the sorted grape and region names in a language."""
         if language not in self._vocabulary:

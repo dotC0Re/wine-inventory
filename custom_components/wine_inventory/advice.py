@@ -73,7 +73,10 @@ MAX_PAIR_WINES: Final = 300
 MAX_PAIRINGS: Final = 3
 MAX_RELATED: Final = 10
 # Knowledge blocks of the completion; `context` can switch them off (F-33).
-CONTEXT_BLOCKS: Final = ("own", "rules", "producer", "records")
+CONTEXT_BLOCKS: Final = ("own", "profile", "rules", "producer", "records")
+# The stock profile needs this many entries with a known country (F-35).
+PROFILE_MIN_WINES: Final = 5
+PROFILE_MAX_COUNTRIES: Final = 3
 # A suggested window may end at most this many years after the rule's window.
 HINT_TOLERANCE: Final = 5
 
@@ -104,8 +107,14 @@ own knowledge of this wine.
     + _DATA_NOTE.format(subject="wine data", verb="are", pronoun="them")
     + """
 Answer only what you know with good confidence about this wine; invent \
-nothing. Every field must be present: answer an empty string "" for anything \
-you do not know. Write years as text with digits only, for example "2024".
+nothing. Many wines in a household come from small producers you do not know. \
+If you do not recognise this particular wine, do not guess its origin from how \
+the name sounds: leave producer, region and grape empty unless the name itself \
+states them (an appellation or a grape in the name) or the data blocks below \
+point to this wine. A wrong country is worse than an empty field. Type and \
+drinking window may still be estimated. Every field must be present: answer \
+an empty string "" for anything you do not know. Write years as text with \
+digits only, for example "2024".
 
 The fields:
 - producer: the winery or producer of this wine.
@@ -167,6 +176,14 @@ _OWN_ENTRIES_NOTE: Final = (
     "Own entries of the household; use them to stay consistent, they can be "
     "wrong. They are the JSON objects between the two marker lines, one per "
     "line."
+)
+_PROFILE_NOTE: Final = (
+    "Countries of the wines in the household's own stock, most common first, "
+    "with the number of entries and their share. When nothing else points to "
+    "an origin and one country clearly dominates, you may give that country "
+    "alone as region, without a growing area; it is never a reason for a grape "
+    "or a producer. They are the JSON objects between the two marker lines, one "
+    "per line."
 )
 _RULES_NOTE: Final = (
     "Rules of thumb for styles that look like this wine: typical drinking "
@@ -293,6 +310,7 @@ def enrich_instructions(
     language: str = "English",
     *,
     related: list[dict[str, Any]] | None = None,
+    profile: list[dict[str, Any]] | None = None,
     rules: list[dict[str, Any]] | None = None,
     producer: dict[str, Any] | None = None,
     records: Mapping[str, Any] | None = None,
@@ -309,6 +327,7 @@ def enrich_instructions(
             "OWN ENTRIES",
             [_json(entry) for entry in related or []],
         )
+        + _block(_PROFILE_NOTE, "STOCK PROFILE", [_json(row) for row in profile or []])
         + _block(_RULES_NOTE, "RULES OF THUMB", [_json(rule) for rule in rules or []])
         + _block(
             _PRODUCER_NOTE, "KNOWN PRODUCER", [_json(producer)] if producer else []
@@ -326,6 +345,29 @@ def enrich_instructions(
 
 
 # --- Knowledge (B.8.6) ---------------------------------------------------------
+
+
+def stock_profile(
+    knowledge: Knowledge, wines: list[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """Return the most common countries of the own stock (F-35).
+
+    Every entry counts once, empty ones too: they show what the household
+    buys. Nothing is returned below PROFILE_MIN_WINES entries with a country.
+    """
+    counts: dict[str, int] = {}
+    for wine in wines:
+        country = knowledge.country(wine["region"])
+        if country is not None:
+            counts[country] = counts.get(country, 0) + 1
+    total = sum(counts.values())
+    if total < PROFILE_MIN_WINES:
+        return []
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [
+        {"country": country, "wines": count, "share": f"{round(100 * count / total)} %"}
+        for country, count in ranked[:PROFILE_MAX_COUNTRIES]
+    ]
 
 
 def related_entries(
@@ -611,6 +653,9 @@ async def async_enrich(
                     if "own" in blocks
                     else None
                 ),
+                profile=stock_profile(knowledge, inventory.view()["wines"])
+                if "profile" in blocks
+                else None,
                 rules=rules_of_thumb(knowledge, checked, code)
                 if "rules" in blocks
                 else None,

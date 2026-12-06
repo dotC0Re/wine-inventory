@@ -73,7 +73,7 @@
       "message": "The inventory has changed in the meantime. Please check and confirm again."
     },
     "context_invalid": {
-      "message": "Choose the knowledge from own, rules, producer and records."
+      "message": "Choose the knowledge from own, profile, rules, producer and records."
     },
     "control_characters": {
       "message": "{field}: control characters are not allowed."

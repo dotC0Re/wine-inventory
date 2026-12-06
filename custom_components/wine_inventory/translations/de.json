@@ -73,7 +73,7 @@
       "message": "Der Bestand wurde inzwischen geändert. Bitte prüfen und erneut bestätigen."
     },
     "context_invalid": {
-      "message": "Wähle das Wissen aus own, rules, producer und records."
+      "message": "Wähle das Wissen aus own, profile, rules, producer und records."
     },
     "control_characters": {
       "message": "{field}: Steuerzeichen sind nicht erlaubt."
