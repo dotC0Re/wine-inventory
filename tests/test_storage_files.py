@@ -253,7 +253,10 @@ ENTRY = {
     "value_cents": 1250,
     "reason": "gifted",
     "note": "for Anna",
+    "rating": 4,
 }
+# What a 1.3 file has: no value and no rating yet.
+FORMAT_3_FIELDS = ("id", "wine_id", "at", "count", "reason", "note")
 
 
 async def test_minor_version_2_is_migrated_to_4(
@@ -289,7 +292,7 @@ async def test_minor_version_3_is_migrated_to_4(
         "name": "No Value",
         "value_cents": None,
     }
-    old_entry = {k: v for k, v in ENTRY.items() if k != "value_cents"}
+    old_entry = {k: v for k, v in ENTRY.items() if k in FORMAT_3_FIELDS}
     second = {**old_entry, "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b11"}
     third = {**old_entry, "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b12"}
     write_file(
@@ -317,6 +320,7 @@ async def test_minor_version_3_is_migrated_to_4(
         1999,
     ]
     assert [e["note"] for e in content["data"]["consumption"]] == ["for Anna"] * 3
+    assert [e["rating"] for e in content["data"]["consumption"]] == [None] * 3
     assert entry.runtime_data.view()["revision"] == 5
 
 
@@ -334,7 +338,7 @@ async def test_broken_minor_version_3_file_is_left_alone(
             "wines": [wine],
             "consumption": [
                 {
-                    **{k: v for k, v in ENTRY.items() if k != "value_cents"},
+                    **{k: v for k, v in ENTRY.items() if k in FORMAT_3_FIELDS},
                     "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b99",
                 }
             ],
@@ -421,8 +425,16 @@ async def test_current_version_keeps_the_log(
         [{**ENTRY, "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b11"}],
         [{**ENTRY, "reason": "spilled"}],
         [ENTRY, ENTRY],
+        [{**ENTRY, "rating": 6}],
+        [{k: v for k, v in ENTRY.items() if k != "rating"}],
     ],
-    ids=["unknown wine", "invalid entry", "duplicate id"],
+    ids=[
+        "unknown wine",
+        "invalid entry",
+        "duplicate id",
+        "invalid rating",
+        "missing rating",
+    ],
 )
 async def test_broken_log_is_left_alone(
     hass: HomeAssistant, data_file: Path, consumption: Any

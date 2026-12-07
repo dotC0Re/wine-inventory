@@ -210,6 +210,15 @@
     "reason_needs_withdrawal": {
       "message": "A reason or a note is only possible when removing bottles."
     },
+    "restore_bad_encoding": {
+      "message": "Backup: not valid gzip in base64."
+    },
+    "restore_payload_required": {
+      "message": "Send either json or json_gzip."
+    },
+    "restore_too_large": {
+      "message": "Backup: more than {maximum} MiB after decompressing."
+    },
     "restore_unconfirmed": {
       "message": "The restore must be confirmed."
     },

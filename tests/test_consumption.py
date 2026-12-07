@@ -39,6 +39,7 @@ def entry_of(**changes: Any) -> dict[str, Any]:
         "value_cents": None,
         "reason": "drunk",
         "note": None,
+        "rating": None,
     }
     return {**entry, **changes}
 
@@ -51,7 +52,7 @@ def test_valid_entry() -> None:
     assert tuple(checked) == CONSUMPTION_FIELDS
     assert checked["note"] == "for Anna"
     assert validate_consumption_entry(entry_of(note="  "))["note"] is None
-    assert validate_consumption_entry(entry_of(note="x" * 160))["note"] == "x" * 160
+    assert validate_consumption_entry(entry_of(note="x" * 500))["note"] == "x" * 500
     assert validate_consumption_entry(entry_of(count=1000))["count"] == 1000
 
 
@@ -71,7 +72,7 @@ def test_valid_entry() -> None:
         entry_of(reason="spilled"),
         entry_of(reason=None),
         entry_of(note=5),
-        entry_of(note="x" * 161),
+        entry_of(note="x" * 501),
         entry_of(note="two\nlines"),
         entry_of(note="tab\there"),
         {key: value for key, value in entry_of().items() if key != "note"},
@@ -103,6 +104,7 @@ def test_adjust_logs_a_withdrawal() -> None:
         "value_cents": None,
         "reason": "drunk",
         "note": None,
+        "rating": None,
     }
     second = stock.consumption[1]
     assert (second["wine_id"], second["count"]) == (other, 1)
@@ -130,7 +132,7 @@ def test_adjust_with_a_positive_delta_logs_nothing() -> None:
     [
         ({"reason": "spilled"}, "unknown_value", "reason"),
         ({"reason": 5}, "unknown_value", "reason"),
-        ({"note": "x" * 161}, "text_too_long", "note"),
+        ({"note": "x" * 501}, "text_too_long", "note"),
         ({"note": "a\nb"}, "control_characters", "note"),
         ({"note": 5}, "text_required", "note"),
     ],
@@ -451,9 +453,9 @@ async def test_adjust_rejections(entry, connect, hass_storage) -> None:
     assert error["translation_key"] == "unknown_value"
     assert error["translation_placeholders"] == {"field": "reason"}
     error = await panel.error_response(
-        "invalid_input", "adjust", wine_id=wine_id, delta=-1, note="x" * 161
+        "invalid_input", "adjust", wine_id=wine_id, delta=-1, note="x" * 501
     )
-    assert error["translation_placeholders"] == {"field": "note", "max": 160}
+    assert error["translation_placeholders"] == {"field": "note", "max": 500}
 
     assert stored(hass_storage) == before
 
@@ -648,7 +650,7 @@ async def test_update_and_delete_errors(entry, connect, hass_storage) -> None:
         revision=revision,
         entry_id=entry_id,
         reason="drunk",
-        note="x" * 161,
+        note="x" * 501,
     )
     await panel.error(
         "invalid_input", "consumption_delete", revision=revision, entry_id=5

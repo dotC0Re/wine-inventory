@@ -21,7 +21,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import advice, ai
 from .const import DOMAIN, SIGNAL_CHANGED
-from .inventory import InventoryError
+from .inventory import KEEP, InventoryError
 from .knowledge import language_code
 
 if TYPE_CHECKING:
@@ -206,7 +206,32 @@ async def ws_history(
 
 
 @_command(
-    "consumption_update", "revision", "entry_id", "reason", "note", "at", write=True
+    "history_csv",
+    "year",
+    "reason",
+    "wine_id",
+    "query",
+    "language",
+)
+async def ws_history_csv(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the filtered history as a CSV file (B.8.8, H3)."""
+    return inventory.history_csv(
+        language_code(msg.get("language")),
+        **{key: msg.get(key) for key in ("year", "reason", "wine_id", "query")},
+    )
+
+
+@_command(
+    "consumption_update",
+    "revision",
+    "entry_id",
+    "reason",
+    "note",
+    "at",
+    "rating",
+    write=True,
 )
 async def ws_consumption_update(
     inventory: WineInventory, user: User, msg: dict[str, Any]
@@ -219,6 +244,7 @@ async def ws_consumption_update(
         msg.get("note"),
         user_id=user.id,
         at=msg.get("at"),
+        rating=msg.get("rating", KEEP),
     )
 
 
@@ -270,13 +296,18 @@ async def ws_export(
     return inventory.export()
 
 
-@_command("restore", "revision", "json", "confirmed", write=True, admin=True)
+@_command(
+    "restore", "revision", "json", "json_gzip", "confirmed", write=True, admin=True
+)
 async def ws_restore(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
     """Replace the stock with a backup."""
     return await inventory.async_restore(
-        msg.get("revision"), msg.get("json"), confirmed=msg.get("confirmed")
+        msg.get("revision"),
+        msg.get("json"),
+        confirmed=msg.get("confirmed"),
+        json_gzip=msg.get("json_gzip"),
     )
 
 
@@ -385,6 +416,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_adjust,
         ws_consumption,
         ws_history,
+        ws_history_csv,
         ws_consumption_update,
         ws_consumption_delete,
         ws_set_quantity,

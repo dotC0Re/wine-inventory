@@ -18,7 +18,7 @@ STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"
 STORAGE_VERSION: Final = 1
 # 2 adds the storage place to every wine (B.8.5), 3 the consumption log (B.8.7),
-# 4 the archive and the value of every entry (B.8.8).
+# 4 the archive and the value and rating of every entry (B.8.8).
 STORAGE_MINOR_VERSION: Final = 4
 
 

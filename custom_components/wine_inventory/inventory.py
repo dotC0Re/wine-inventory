@@ -8,12 +8,16 @@ language of the user.
 
 from __future__ import annotations
 
+import base64
+import csv
+import io
 import json
 import unicodedata
 import uuid
+import zlib
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any, Final
 
 MAX_WINES: Final = 1000
@@ -31,7 +35,7 @@ MAX_IMPORT_ITEMS: Final = 100
 # The log keeps at most 20,000 entries (B.8.8); from 18,000 on a repair issue warns.
 MAX_CONSUMPTION: Final = 20_000
 CONSUMPTION_WARN: Final = 18_000
-MAX_CONSUMPTION_NOTE: Final = 160
+MAX_CONSUMPTION_NOTE: Final = 500
 MIN_AT_YEAR: Final = 1900
 MAX_HISTORY_LIMIT: Final = 500
 DEFAULT_HISTORY_LIMIT: Final = 100
@@ -39,6 +43,9 @@ DEFAULT_HISTORY_LIMIT: Final = 100
 # Export writes format 4 (with the consumption log and the archive); restore
 # also reads 1 to 3 (B.8.5, B.8.7, B.8.8).
 EXPORT_FORMAT_VERSION: Final = 4
+# A restore may be sent gzip-compressed; the text is at most 64 MiB (B.8.8, H3).
+MAX_RESTORE_BYTES: Final = 64 * 2**20
+RESTORE_CHUNK: Final = 1 * 2**20
 
 VINTAGE_KINDS: Final = ("known", "non_vintage", "unknown")
 WINE_TYPES: Final = (
@@ -109,6 +116,7 @@ CONSUMPTION_FIELDS: Final = (
     "value_cents",
     "reason",
     "note",
+    "rating",
 )
 # What the history shows of a wine next to each entry (B.8.8).
 HISTORY_WINE_FIELDS: Final = (
@@ -148,6 +156,7 @@ _LABELS: Final = {
     "at": "Booked at",
     "count": "Count",
     "reason": "Reason",
+    "rating": "Rating",
     "year": "Year",
     "query": "Search text",
     "before": "Entry ID",
@@ -159,6 +168,8 @@ ANY_LOCATION: Final = object()
 
 Wine = dict[str, Any]
 ConsumptionEntry = dict[str, Any]
+# Marks an optional value that was not sent, as opposed to ``None`` (clear).
+KEEP: Final = object()
 
 
 class InventoryError(Exception):
@@ -249,6 +260,11 @@ def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str 
 
 def _consumption_reason(value: Any) -> str:
     return _choice(value, CONSUMPTION_REASONS, "reason")
+
+
+def _rating(value: Any) -> int | None:
+    """Check the rating of a consumption entry: 1 to 5 or None (B.8.8, H3)."""
+    return _optional_int(value, 1, 5, "rating")
 
 
 def _consumption_note(value: Any) -> str | None:
@@ -443,6 +459,7 @@ def validate_consumption_entry(data: Any) -> ConsumptionEntry:
         "value_cents": validate_field("value_cents", data["value_cents"]),
         "reason": _consumption_reason(data["reason"]),
         "note": _consumption_note(data["note"]),
+        "rating": _rating(data["rating"]),
     }
 
 
@@ -456,18 +473,25 @@ def _sorted_by_time(entries: list[ConsumptionEntry]) -> list[ConsumptionEntry]:
 
 
 def fill_entry_values(entries: Any, wine_values: Mapping[str, Any]) -> Any:
-    """Add ``value_cents`` to entries that predate it (B.8.8).
+    """Add the fields that predate format 4 to entries (B.8.8).
 
-    The value is the current value of the entry's wine. Anything that is not a
-    list of objects is returned unchanged, to be rejected by the validation.
+    ``value_cents`` is the current value of the entry's wine, ``rating`` is
+    ``None``. Anything that is not a list of objects is returned unchanged, to
+    be rejected by the validation.
     """
     if not isinstance(entries, list):
         return entries
     return [
-        {**entry, "value_cents": wine_values.get(entry.get("wine_id"))}
-        if isinstance(entry, dict)
-        and "value_cents" not in entry
-        and isinstance(entry.get("wine_id"), str)
+        {
+            **entry,
+            "value_cents": (
+                entry["value_cents"]
+                if "value_cents" in entry
+                else wine_values.get(entry.get("wine_id"))
+            ),
+            "rating": entry.get("rating"),
+        }
+        if isinstance(entry, dict) and isinstance(entry.get("wine_id"), str)
         else entry
         for entry in entries
     ]
@@ -895,6 +919,7 @@ class Inventory:
                     "value_cents": wine["value_cents"],
                     "reason": reason,
                     "note": note,
+                    "rating": None,
                 }
             )
             if len(self.consumption) > 1 and _parsed_at(
@@ -979,17 +1004,20 @@ class Inventory:
         note: Any,
         *,
         at: Any = None,
+        rating: Any = KEEP,
         now: str | None = None,
     ) -> None:
-        """Change reason, note and optionally the time of an entry (B.8.8).
+        """Change reason, note, time and rating of an entry (B.8.8).
 
-        Without ``at`` the time stays. The stock stays as it is.
+        Without ``at`` the time stays; with the default ``rating`` the rating
+        stays and ``None`` clears it. The stock stays as it is.
         """
         entry = self._consumption_entry(entry_id)
         reason = _consumption_reason(reason)
         note = _consumption_note(note)
         new_at = None if at is None else _validated_at(at, now)
-        entry.update(reason=reason, note=note)
+        new_rating = entry["rating"] if rating is KEEP else _rating(rating)
+        entry.update(reason=reason, note=note, rating=new_rating)
         if new_at is not None and new_at != entry["at"]:
             entry["at"] = new_at
             self.consumption = _sorted_by_time(self.consumption)
@@ -1006,7 +1034,7 @@ class Inventory:
         self.consumption = [e for e in self.consumption if e["id"] != entry_id]
         self._drop_unused_archive()
 
-    def history(
+    def _filtered(
         self,
         tz: tzinfo,
         *,
@@ -1014,12 +1042,12 @@ class Inventory:
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
-        before: Any = None,
-        limit: Any = None,
-    ) -> dict[str, Any]:
-        """Return the history view of the log, newest first (B.8.8).
+    ) -> tuple[list[tuple[int, ConsumptionEntry]], list[ConsumptionEntry], set[int]]:
+        """Filter the log, newest first (B.8.8).
 
-        ``tz`` decides which local year an entry belongs to.
+        Return the matches with their position in the log, the entries that
+        match all filters but the reason (for ``totals.by_reason``) and every
+        local year with entries.
         """
         if year is not None:
             year = _int_in_range(year, MIN_AT_YEAR, MAX_YEAR, "year")
@@ -1028,18 +1056,6 @@ class Inventory:
         if wine_id is not None:
             self.lookup(wine_id)
         words = fold_search(_text(query, "query", MAX_TEXT)).split()
-        before_index = None
-        if before is not None:
-            before_entry = self._consumption_entry(before)
-            before_index = next(
-                i for i, e in enumerate(self.consumption) if e is before_entry
-            )
-        limit = (
-            DEFAULT_HISTORY_LIMIT
-            if limit is None
-            else _int_in_range(limit, 1, MAX_HISTORY_LIMIT, "limit")
-        )
-
         searched: dict[str, str] = {}
 
         def haystack(entry: ConsumptionEntry) -> str:
@@ -1053,17 +1069,50 @@ class Inventory:
 
         years: set[int] = set()
         matches: list[tuple[int, ConsumptionEntry]] = []
+        any_reason: list[ConsumptionEntry] = []
         for index in range(len(self.consumption) - 1, -1, -1):
             entry = self.consumption[index]
             local_year = _parsed_at(entry).astimezone(tz).year
             years.add(local_year)
             if (
                 (year is None or local_year == year)
-                and (reason is None or entry["reason"] == reason)
                 and (wine_id is None or entry["wine_id"] == wine_id)
                 and (not words or all(word in haystack(entry) for word in words))
             ):
-                matches.append((index, entry))
+                any_reason.append(entry)
+                if reason is None or entry["reason"] == reason:
+                    matches.append((index, entry))
+        return matches, any_reason, years
+
+    def history(
+        self,
+        tz: tzinfo,
+        *,
+        year: Any = None,
+        reason: Any = None,
+        wine_id: Any = None,
+        query: Any = None,
+        before: Any = None,
+        limit: Any = None,
+    ) -> dict[str, Any]:
+        """Return the history view of the log, newest first (B.8.8).
+
+        ``tz`` decides which local year and month an entry belongs to.
+        """
+        matches, any_reason, years = self._filtered(
+            tz, year=year, reason=reason, wine_id=wine_id, query=query
+        )
+        before_index = None
+        if before is not None:
+            before_entry = self._consumption_entry(before)
+            before_index = next(
+                i for i, e in enumerate(self.consumption) if e is before_entry
+            )
+        limit = (
+            DEFAULT_HISTORY_LIMIT
+            if limit is None
+            else _int_in_range(limit, 1, MAX_HISTORY_LIMIT, "limit")
+        )
 
         totals: dict[str, Any] = {
             "bottles": 0,
@@ -1073,16 +1122,27 @@ class Inventory:
                 name: {"bottles": 0, "value_cents": 0} for name in CONSUMPTION_REASONS
             },
         }
+        # The chips show every reason, so the reason filter does not apply here.
+        for entry in any_reason:
+            part = totals["by_reason"][entry["reason"]]
+            part["bottles"] += entry["count"]
+            if entry["value_cents"] is not None:
+                part["value_cents"] += entry["count"] * entry["value_cents"]
+        months: dict[str, dict[str, Any]] = {}
         for _, entry in matches:
             count, value = entry["count"], entry["value_cents"]
-            part = totals["by_reason"][entry["reason"]]
             totals["bottles"] += count
-            part["bottles"] += count
             if value is None:
                 totals["unvalued"] += count
             else:
                 totals["value_cents"] += count * value
-                part["value_cents"] += count * value
+            local = _parsed_at(entry).astimezone(tz)
+            month = months.setdefault(
+                f"{local.year:04d}-{local.month:02d}",
+                {"bottles": 0, "by_reason": dict.fromkeys(CONSUMPTION_REASONS, 0)},
+            )
+            month["bottles"] += count
+            month["by_reason"][entry["reason"]] += count
 
         if before_index is not None:
             matches = [(i, e) for i, e in matches if i < before_index]
@@ -1095,6 +1155,68 @@ class Inventory:
             "next": page[-1][1]["id"] if page and len(matches) > limit else None,
             "totals": totals,
             "years": sorted(years, reverse=True),
+            "months": [{"month": key, **value} for key, value in months.items()],
+        }
+
+    def history_csv(
+        self,
+        tz: tzinfo,
+        language: str,
+        today: date,
+        *,
+        year: Any = None,
+        reason: Any = None,
+        wine_id: Any = None,
+        query: Any = None,
+    ) -> dict[str, str]:
+        """Return the filtered history as a CSV file, newest first (B.8.8, H3)."""
+        matches, _, _ = self._filtered(
+            tz, year=year, reason=reason, wine_id=wine_id, query=query
+        )
+        texts = CSV_TEXTS[language]
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(
+            buffer,
+            delimiter=texts["delimiter"],
+            lineterminator="\r\n",
+            quoting=csv.QUOTE_MINIMAL,
+        )
+        writer.writerow(texts["headers"])
+        for _, entry in matches:
+            wine = self.lookup(entry["wine_id"])
+            if wine["vintage_kind"] == "known":
+                vintage = str(wine["vintage"])
+            else:
+                vintage = "NV" if wine["vintage_kind"] == "non_vintage" else ""
+            value = entry["value_cents"]
+            cost = (
+                ""
+                if value is None
+                else f"{value // 100}{texts['decimal']}{value % 100:02d}"
+            )
+            archived = entry["wine_id"] in self.archive
+            writer.writerow(
+                [
+                    _csv_text(cell)
+                    for cell in (
+                        _parsed_at(entry).astimezone(tz).date().isoformat(),
+                        wine["name"],
+                        wine["producer"],
+                        vintage,
+                        texts["types"][wine["wine_type"]],
+                        str(wine["bottle_size_ml"]),
+                        str(entry["count"]),
+                        texts["reasons"][entry["reason"]],
+                        cost,
+                        entry["note"],
+                        "" if entry["rating"] is None else str(entry["rating"]),
+                        texts["yes"] if archived else texts["no"],
+                    )
+                ]
+            )
+        return {
+            "filename": f"wine-history-{today.isoformat()}.csv",
+            "csv": "\ufeff" + buffer.getvalue(),
         }
 
     def _wine_block(self, wine_id: str) -> dict[str, Any]:
@@ -1243,6 +1365,87 @@ class Inventory:
         return summarize(self.wines_with_status(year))
 
 
+# --- CSV export of the history (B.8.8, H3) -------------------------------------
+
+CSV_TEXTS: Final = {
+    "en": {
+        "delimiter": ",",
+        "decimal": ".",
+        "yes": "yes",
+        "no": "no",
+        "headers": (
+            "Date",
+            "Wine",
+            "Producer",
+            "Vintage",
+            "Wine type",
+            "Bottle size (ml)",
+            "Count",
+            "Reason",
+            "Value per bottle",
+            "Note",
+            "Rating",
+            "No longer in the catalog",
+        ),
+        "reasons": {"drunk": "Drunk", "gifted": "Gifted", "other": "Other"},
+        "types": {
+            "unknown": "Unknown",
+            "red": "Red",
+            "white": "White",
+            "rose": "Rosé",
+            "sparkling": "Sparkling",
+            "dessert": "Dessert",
+            "fortified": "Fortified",
+            "orange": "Orange",
+            "other": "Other",
+        },
+    },
+    "de": {
+        "delimiter": ";",
+        "decimal": ",",
+        "yes": "ja",
+        "no": "nein",
+        "headers": (
+            "Datum",
+            "Wein",
+            "Erzeuger",
+            "Jahrgang",
+            "Weinart",
+            "Flaschengröße (ml)",
+            "Anzahl",
+            "Grund",
+            "Wert pro Flasche",
+            "Notiz",
+            "Bewertung",
+            "Nicht mehr im Katalog",
+        ),
+        "reasons": {
+            "drunk": "Getrunken",
+            "gifted": "Verschenkt",
+            "other": "Anderweitig",
+        },
+        "types": {
+            "unknown": "Unbekannt",
+            "red": "Rot",
+            "white": "Weiß",
+            "rose": "Rosé",
+            "sparkling": "Schaumwein",
+            "dessert": "Süßwein",
+            "fortified": "Likörwein",
+            "orange": "Orange",
+            "other": "Sonstige",
+        },
+    },
+}
+
+
+def _csv_text(cell: str | None) -> str:
+    """Guard a text cell against formulas in a spreadsheet (B.8.8, H3)."""
+    if not cell:
+        return ""
+    return f"'{cell}" if cell[0] in "=+-@" else cell
+
+
 # --- Export and restore ------------------------------------------------------
 
 
@@ -1258,6 +1461,43 @@ def export_json(inventory: Inventory) -> str:
         ensure_ascii=False,
         indent=2,
     )
+
+
+def unpack_export(payload: Any) -> str:
+    """Return the export text of a ``json_gzip`` payload (B.8.8, H3).
+
+    The payload is base64 of gzip-compressed UTF-8 text. The text is inflated
+    in bounded chunks and refused beyond ``MAX_RESTORE_BYTES``, so that a small
+    payload cannot fill the memory.
+    """
+    bad = _invalid("restore_bad_encoding", "Backup: not valid gzip in base64.")
+    if not isinstance(payload, str):
+        raise bad
+    try:
+        compressed = base64.b64decode(payload, validate=True)
+        inflater = zlib.decompressobj(wbits=zlib.MAX_WBITS | 16)
+        parts: list[bytes] = []
+        size = 0
+        pending = compressed
+        while not inflater.eof:
+            chunk = inflater.decompress(pending, RESTORE_CHUNK)
+            pending = inflater.unconsumed_tail
+            size += len(chunk)
+            if size > MAX_RESTORE_BYTES:
+                raise _invalid(
+                    "restore_too_large",
+                    "Backup: more than 64 MiB after decompressing.",
+                    maximum=MAX_RESTORE_BYTES // 2**20,
+                )
+            parts.append(chunk)
+            if not chunk and not pending:
+                break
+        if not inflater.eof or inflater.unused_data:
+            raise bad
+        return b"".join(parts).decode("utf-8")
+    except (ValueError, zlib.error, UnicodeError) as err:
+        # binascii.Error is a ValueError, and so is the UnicodeError.
+        raise bad from err
 
 
 def _reject_constant(value: str) -> None:
