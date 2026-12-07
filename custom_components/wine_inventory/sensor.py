@@ -81,9 +81,11 @@ class WineInventorySensor(SensorEntity):
 
 
 class WineInventoryConsumedSensor(WineInventorySensor):
-    """Bottles consumed in the current local year (B.8.8)."""
+    """Bottles consumed in the current local year (B.8.8).
 
-    _attr_state_class = SensorStateClass.TOTAL
+    A measurement like the other two: the value falls at the turn of the year
+    and when an entry is deleted, which a total would misread.
+    """
 
     def __init__(self, inventory: WineInventory) -> None:
         """Describe the sensor."""
