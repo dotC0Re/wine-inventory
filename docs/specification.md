@@ -1346,8 +1346,12 @@ stage 1 and CSV import through the stage 2 preview (V-05), Assist examples (V-09
 from V-03), "reserved" with a note (V-10), opened bottle (V-11).
 
 **Still excluded:** shelf plans and single bottles (R-02, R-07), barcode (EAN
-often does not distinguish vintages; most frequent complaint), market values and Vivino, reason for withdrawal
-and rating (would need a consumption history), offline sync (B.6; not needed after E-10).
+often does not distinguish vintages; most frequent complaint), market values and Vivino, offline sync (B.6; not needed after E-10).
+Reason for withdrawal and rating, excluded here on 2026-12-01 for lack of a consumption
+history, came with E-13 and E-14 (B.8.7, B.8.8).
+
+**Second comparison (2026-12-07):** `docs/feature-ideas.md` with proposals V-12 to V-25 and
+a suggested order; nothing of it is decided yet.
 
 ---
 
