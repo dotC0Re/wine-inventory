@@ -26,7 +26,7 @@ from custom_components.wine_inventory.inventory import (
 )
 
 from .test_history import archived_stock, book, history_stock
-from .test_inventory import LATER, NOW, add, rejected
+from .test_inventory import LATER, NOW, add, downgrade, rejected
 from .test_websocket_api import stored, token_for
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -139,12 +139,7 @@ def test_restore_of_format_3_sets_no_rating() -> None:
     wine_id = add(stock, quantity=3)
     book(stock, wine_id, NOW)
     book(stock, wine_id, LATER)
-    document = json.loads(export_json(stock))
-    document["format_version"] = 3
-    del document["archive"]
-    for entry in document["consumption"]:
-        del entry["rating"]
-        del entry["value_cents"]
+    document = downgrade(json.loads(export_json(stock)), 3)
 
     _, consumption, archive = parse_export(json.dumps(document))
 
@@ -300,6 +295,7 @@ def test_csv_english() -> None:
         "Bottle size (ml)",
         "Count",
         "Reason",
+        "Person",
         "Value per bottle",
         "Note",
         "Rating",
@@ -315,6 +311,7 @@ def test_csv_english() -> None:
             "750",
             "1",
             "Other",
+            "",
             "5.00",
             "",
             "",
@@ -330,6 +327,7 @@ def test_csv_english() -> None:
             "1",
             "Gifted",
             "",
+            "",
             "'-1",
             "",
             "no",
@@ -343,6 +341,7 @@ def test_csv_english() -> None:
             "750",
             "1",
             "Drunk",
+            "",
             "19.99",
             'x, y; "z"',
             "4",
@@ -352,7 +351,7 @@ def test_csv_english() -> None:
     # Only cells that need it are quoted.
     assert '"Château, ""Grand"""' in text
     assert '"x, y; ""z"""' in text
-    assert ",Drunk,19.99," in text
+    assert ",Drunk,,19.99," in text
 
 
 def test_csv_german() -> None:
@@ -367,12 +366,13 @@ def test_csv_german() -> None:
     assert table[0][6:] == [
         "Anzahl",
         "Grund",
+        "Person",
         "Wert pro Flasche",
         "Notiz",
         "Bewertung",
         "Nicht mehr im Katalog",
     ]
-    assert [(r[7], r[8], r[11]) for r in table[1:]] == [
+    assert [(r[7], r[9], r[12]) for r in table[1:]] == [
         ("Anderweitig", "5,00", "ja"),
         ("Verschenkt", "", "nein"),
         ("Getrunken", "19,99", "nein"),
@@ -589,11 +589,11 @@ async def test_history_csv_command(
     assert english["filename"] == "wine-history-2027-01-10.csv"
     assert english["csv"] == odd["csv"]
     table = rows(english["csv"], ",")
-    assert [(r[0], r[1], r[6], r[7], r[8]) for r in table[1:]] == [
+    assert [(r[0], r[1], r[6], r[7], r[9]) for r in table[1:]] == [
         ("2027-01-10", "'=Cmd", "2", "Gifted", "2.50"),
         ("2027-01-01", "'=Cmd", "1", "Drunk", "2.50"),
     ]
-    assert rows(german["csv"], ";")[1][8] == "2,50"
+    assert rows(german["csv"], ";")[1][9] == "2,50"
     assert len(rows(only["csv"], ",")) == 2
 
     await panel.error("invalid_input", "history_csv", reason="spilled")

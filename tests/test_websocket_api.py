@@ -98,6 +98,8 @@ async def test_create_and_list(
             "grape": None,
             "note": None,
             "location": None,
+            "reserved": 0,
+            "reserved_note": None,
             "added_at": "2027-06-01T12:00:00+00:00",
             "updated_at": "2027-06-01T12:00:00+00:00",
             "status": "unknown",
@@ -106,6 +108,7 @@ async def test_create_and_list(
     assert listed["summary"] == {
         "bottles": 2,
         "priority_bottles": 0,
+        "reserved_bottles": 0,
         "value_cents": 0,
         "unvalued_bottles": 2,
         "active_wines": 1,
@@ -518,7 +521,7 @@ async def test_export_and_restore(entry, connect, freezer, hass_storage) -> None
 
     assert set(exported) == {"json", "filename"}
     assert exported["filename"] == "wine-inventory-2027-03-05.json"
-    assert json.loads(exported["json"])["format_version"] == 4
+    assert json.loads(exported["json"])["format_version"] == 5
 
     await panel.add(name="Added later")
     booked = await panel.ok("adjust", wine_id=empty, delta=3)
@@ -552,7 +555,7 @@ async def test_invalid_restore_changes_nothing(
     await panel.add(name="Second")
     document = json.loads((await panel.ok("export"))["json"])
     if kind == "format":
-        document["format_version"] = 5
+        document["format_version"] = 6
     elif kind == "duplicate_id":
         document["wines"][1]["id"] = document["wines"][0]["id"]
     elif kind == "limit":

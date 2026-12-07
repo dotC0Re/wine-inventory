@@ -690,8 +690,13 @@ def parse_dish(value: Any) -> str:
 
 
 def pair_wines(wines: list[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
-    """Give the active wines, in priority order and at most 300, a reference."""
-    active = [wine for wine in wines if wine["quantity"] > 0][:MAX_PAIR_WINES]
+    """Give the open wines, in priority order and at most 300, a reference.
+
+    A wine whose bottles are all reserved is not offered (B.8.9).
+    """
+    active = [wine for wine in wines if wine["quantity"] > wine["reserved"]][
+        :MAX_PAIR_WINES
+    ]
     return {f"w{number}": wine for number, wine in enumerate(active, 1)}
 
 

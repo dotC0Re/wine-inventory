@@ -24,7 +24,7 @@ from custom_components.wine_inventory.inventory import (
 )
 
 from .test_consumption import entry_of
-from .test_inventory import LATER, NOW, YEAR, add, rejected
+from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected
 from .test_websocket_api import stored, token_for
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -493,6 +493,7 @@ def test_history_of_an_empty_log() -> None:
         },
         "years": [],
         "months": [],
+        "users": {},
     }
 
 
@@ -554,13 +555,13 @@ def test_entry_value_is_validated() -> None:
 
 
 def test_export_format_4_round_trip_with_the_archive() -> None:
-    """Format 4 carries archive and entry values."""
+    """The export carries archive and entry values."""
     stock, kept, gone = archived_stock()
 
     document = json.loads(export_json(stock))
     wines, consumption, archive = parse_export(json.dumps(document))
 
-    assert document["format_version"] == 4
+    assert document["format_version"] == 5
     assert [w["id"] for w in document["archive"]] == [gone]
     assert all("value_cents" in e for e in document["consumption"])
     assert (wines, consumption, archive) == (
@@ -575,11 +576,7 @@ def test_restore_of_format_3_fills_the_values() -> None:
     stock, kept, gone = archived_stock()
     stock.wines[kept]["value_cents"] = 900
     stock.wines.update({gone: {**stock.archive.pop(gone), "quantity": 0}})
-    document = json.loads(export_json(stock))
-    document["format_version"] = 3
-    del document["archive"]
-    for entry in document["consumption"]:
-        del entry["value_cents"]
+    document = downgrade(json.loads(export_json(stock)), 3)
 
     wines, consumption, archive = parse_export(json.dumps(document))
 
@@ -628,7 +625,7 @@ def _document() -> dict[str, Any]:
             "invalid_integer",
         ),
         (lambda d: d.__setitem__("format_version", 3), "backup_unknown_format"),
-        (lambda d: d.__setitem__("format_version", 5), "backup_unsupported_version"),
+        (lambda d: d.__setitem__("format_version", 6), "backup_unsupported_version"),
     ],
 )
 def test_restore_rejects_a_bad_archive(mutate: Any, key: str) -> None:
@@ -927,7 +924,7 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     """Raised at start from 18,000 entries, removed when entries go (B.8.8)."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 4,
+        "minor_version": 5,
         "key": "wine_inventory.data",
         "data": {**full_log(CONSUMPTION_WARN), "archive": []},
     }
@@ -961,7 +958,7 @@ async def test_repair_issue_is_created_after_a_withdrawal(
     """Crossing the line with a booking raises the issue."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 4,
+        "minor_version": 5,
         "key": "wine_inventory.data",
         "data": {**full_log(CONSUMPTION_WARN - 1), "archive": []},
     }
@@ -988,7 +985,7 @@ async def test_the_cap_through_the_server(hass: HomeAssistant, hass_storage) -> 
     data = full_log(MAX_CONSUMPTION)
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 4,
+        "minor_version": 5,
         "key": "wine_inventory.data",
         "data": {**data, "archive": []},
     }

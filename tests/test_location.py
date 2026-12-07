@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
 from .test_action_and_sensors import act, add
+from .test_inventory import downgrade
 from .test_list_action import call_list, names
 from .test_websocket_api import stored
 
@@ -84,12 +85,12 @@ async def test_import_of_new_items_takes_the_place(entry, connect) -> None:
 
 
 async def test_export_and_restore_keep_the_place(entry, connect) -> None:
-    """Export writes format 4 with the place; restoring it gives it back."""
+    """Export writes the place; restoring it gives it back."""
     panel = await connect()
     wine_id = await panel.add(name="Placed", location="Cellar")
     exported = json.loads((await panel.ok("export"))["json"])
 
-    assert exported["format_version"] == 4
+    assert exported["format_version"] == 5
     assert exported["wines"][0]["location"] == "Cellar"
 
     await panel.ok("save", revision=1, wine_id=wine_id, fields={"location": None})
@@ -103,10 +104,7 @@ async def test_restore_of_an_older_export(entry, connect) -> None:
     panel = await connect()
     wine_id = await panel.add(name="Placed", location="Cellar")
     document = json.loads((await panel.ok("export"))["json"])
-    document["format_version"] = 1
-    del document["consumption"], document["archive"]
-    for wine in document["wines"]:
-        del wine["location"]
+    downgrade(document, 1)
 
     await panel.ok("restore", revision=1, json=json.dumps(document), confirmed=True)
 
@@ -115,11 +113,11 @@ async def test_restore_of_an_older_export(entry, connect) -> None:
 
 
 async def test_unsupported_export_version(entry, connect, hass_storage) -> None:
-    """Any version other than 1 to 4 is refused and changes nothing."""
+    """Any version other than 1 to 5 is refused and changes nothing."""
     panel = await connect()
     await panel.add(name="Placed", location="Cellar")
     document = json.loads((await panel.ok("export"))["json"])
-    document["format_version"] = 5
+    document["format_version"] = 6
     before = stored(hass_storage)
 
     error = await panel.error_response(

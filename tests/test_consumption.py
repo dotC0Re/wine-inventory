@@ -23,7 +23,7 @@ from custom_components.wine_inventory.inventory import (
 
 from .test_action_and_sensors import act
 from .test_action_and_sensors import add as add_wine
-from .test_inventory import LATER, NOW, add, rejected
+from .test_inventory import LATER, NOW, add, downgrade, rejected
 from .test_websocket_api import stored, token_for
 
 # --- Domain logic ------------------------------------------------------------------
@@ -40,6 +40,7 @@ def entry_of(**changes: Any) -> dict[str, Any]:
         "reason": "drunk",
         "note": None,
         "rating": None,
+        "user_id": None,
     }
     return {**entry, **changes}
 
@@ -105,6 +106,7 @@ def test_adjust_logs_a_withdrawal() -> None:
         "reason": "drunk",
         "note": None,
         "rating": None,
+        "user_id": None,
     }
     second = stock.consumption[1]
     assert (second["wine_id"], second["count"]) == (other, 1)
@@ -323,28 +325,22 @@ def test_stored_object_checks_references() -> None:
         )
 
 
-def test_export_format_4_and_restore_of_all_formats() -> None:
-    """Format 4 carries the log; formats 1 and 2 restore with an empty log."""
+def test_export_and_restore_of_older_formats() -> None:
+    """The export carries the log; formats 1 and 2 restore with an empty log."""
     stock = Inventory()
     wine_id = add(stock, quantity=3, location="Cellar")
     stock.adjust(wine_id, -1, now=LATER, reason="gifted", note="for Anna")
     document = json.loads(export_json(stock))
 
-    assert document["format_version"] == 4
+    assert document["format_version"] == 5
     assert list(document) == ["format_version", "wines", "consumption", "archive"]
     wines, consumption, archive = parse_export(json.dumps(document))
     assert (wines, consumption, archive) == (stock.wines, stock.consumption, {})
 
-    format_2 = {
-        k: v for k, v in document.items() if k not in ("consumption", "archive")
-    }
-    format_2["format_version"] = 2
+    format_2 = downgrade(json.loads(export_json(stock)), 2)
     assert parse_export(json.dumps(format_2)) == (stock.wines, [], {})
 
-    format_1 = {**format_2, "format_version": 1}
-    format_1["wines"] = [
-        {k: v for k, v in wine.items() if k != "location"} for wine in document["wines"]
-    ]
+    format_1 = downgrade(json.loads(export_json(stock)), 1)
     assert parse_export(json.dumps(format_1))[1] == []
 
 
@@ -376,7 +372,7 @@ def test_restore_rejects_a_bad_log() -> None:
         ({"consumption": ...}, "backup_unknown_format"),
         ({"format_version": 2}, "backup_unknown_format"),
         ({"format_version": 1}, "backup_unknown_format"),
-        ({"format_version": 5}, "backup_unsupported_version"),
+        ({"format_version": 6}, "backup_unsupported_version"),
     ):
         error = rejected("invalid_input", parse_export, _changed(document, changes))
         assert error.key == key, changes
@@ -679,13 +675,13 @@ async def test_deleting_a_wine_with_history_removes_its_entries_in_storage(
 
 
 async def test_export_and_restore_round_trip(entry, connect) -> None:
-    """Format 4 restores the log; an older export empties it."""
+    """An export restores the log; an older export without one empties it."""
     panel = await connect()
     wine_id = await panel.add(quantity=4)
     await panel.ok("adjust", wine_id=wine_id, delta=-1, reason="gifted", note="Anna")
     exported = await panel.ok("export")
     document = json.loads(exported["json"])
-    assert document["format_version"] == 4
+    assert document["format_version"] == 5
     log = (await panel.ok("consumption"))["entries"]
 
     await panel.ok("adjust", wine_id=wine_id, delta=-2)
@@ -697,8 +693,7 @@ async def test_export_and_restore_round_trip(entry, connect) -> None:
     )
     assert (await panel.ok("consumption"))["entries"] == log
 
-    del document["consumption"], document["archive"]
-    document["format_version"] = 2
+    downgrade(document, 2)
     await panel.ok(
         "restore",
         revision=await panel.revision(),
