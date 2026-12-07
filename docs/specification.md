@@ -1200,6 +1200,54 @@ best_rated, average_value_cents, by_user, users, runway}`:
   the label *{n} reserved* (*{n} reserviert*) and the note as its tooltip; the priority chip
   and tile follow the new `priority_bottles`. The quantity dialog and minus work as before.
 
+**Revision: four views and periods (decided by the client on 2026-12-07, before the release
+of 0.8.0).** The statistics do not belong into the history list. This revision replaces the
+statistics card of the panel paragraph above and the tiles, chart and year choice of the
+history view (B.8.8, H2/H3 panel); everything else of B.8.8 and B.8.9 stays.
+
+*Server:*
+
+- `history`, `history_csv` and `history_stats` take a period: either `year` (as before) or
+  `start` and `end`, local days `YYYY-MM-DD`, both inclusive, in Home Assistant's time zone;
+  only `start` or only `end` is allowed (open end). `year` together with `start` or `end` is
+  `period_conflict`; a malformed day or `end` before `start` is `period_invalid` (field
+  `start` or `end`). Without any of them the period is everything.
+- `history_stats` no longer returns `year`; it returns `start` and `end` as sent (or `null`),
+  and also `months` exactly as `history` does (local months with entries in the period,
+  newest first, by reason). `runway` stays independent of the period.
+
+*Panel:*
+
+- **Switch with four views:** *Stock | History | Statistics | Review* (*Bestand | Historie |
+  Statistik | Rückblick*), kept in the URL as `?view=stock|history|stats|review` (replaced,
+  not pushed). On a narrow phone the labels may shrink but stay in one row.
+- **Period choice** (history and review): *Last 12 months* (the current month and the 11
+  before it, current month to date), *{current year} to date*, each earlier year with entries
+  (from `years`), *All time*. Sent as `start`/`end`. Kept in the URL as `period=12m|YYYY|all`
+  per view. Default: history *All time*, review *Last 12 months*.
+- **History:** period choice, search, reason chips with counts, person choice (B.8.9),
+  *Export CSV*, the timeline. No tiles, no chart, no statistics card.
+- **Statistics** (the current stock, no period; computed in the panel from `list`, plus
+  `runway` from `history_stats`):
+  - tiles: bottles (with "{n} reserved" when any), value (approx., with "n without value"),
+    wines in stock;
+  - by maturity: one stacked bar of bottles by status (too early, ready, drink soon, past
+    the window, unknown) in the status colours, with a legend and numbers;
+  - by type: one stacked bar in the type colours;
+  - countries and regions: the five with the most bottles (country = the part of the region
+    before the first comma);
+  - vintages: bottles per decade, plus *non-vintage* and *unknown*;
+  - storage places with bottles, only when there is more than one place;
+  - reservations: the reserved wines with count and note, only when there are any;
+  - runway: *The stock lasts about {years} years at the pace of the last 12 months*, or
+    *Nothing consumed in the last 12 months*.
+- **Review** (consumption in the period, from `history_stats`): period choice; tiles drunk,
+  gifted, other (bottles), value and average price per bottle; bottles per month as stacked
+  bars by reason (12 bars for *Last 12 months* and a year, zero-filled; one bar per year for
+  *All time*); by type; top regions, grapes and producers; best rated with stars; *Who* when
+  more than one person appears. An empty period shows "Nothing consumed in this period."
+- The editor's *Show in history* opens the history filtered to the wine with *All time*.
+
 **Rulings while building 0.8.0 (2026-12-07):**
 
 | No. | Ruling | Reason |
@@ -1421,7 +1469,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-12 | Local wine knowledge for *Complete with AI*? | **Yes**, decided by the client on 2026-12-06: own related entries as context, a self-written style table of rules of thumb as context and plausibility hint, and grape and region names from Wikidata (CC0) for consistent spelling and suggestions. No value is filled from the knowledge alone (E-07 unchanged). Contract in B.8.6. |
 | E-13 | Record how a wine left the stock? | **Yes**, decided by the client on 2026-12-06: every withdrawal is logged with date, count and reason (*drunk*, *gifted*, *other*) and an optional note; minus stays one tap with *drunk* as the default, changeable afterwards from the toast or the editor. An actual-count correction is not logged. Contract in B.8.7. |
 | E-14 | Keep the consumption log as a history that can be searched apart from the stock, with a timeline? | **Yes**, decided by the client on 2026-12-07 with the recommendations of `docs/history-concept.md`: a wine with history is archived instead of deleted (deleting with history stays possible), an entry keeps its value and its date can be changed, the history is its own view behind a switch *Stock | History*, at most 20,000 entries with a warning from 18,000; rating and tasting notes later. The current storage is kept (measurement in the concept). Contract in B.8.8. |
-| E-15 | Build package 0.8.0 of the feature ideas: statistics and year in review (V-13), reserved with a note (V-14), who took a bottle (V-15)? | **Yes**, decided by the client on 2026-12-07. Contract in B.8.9. |
+| E-15 | Build package 0.8.0 of the feature ideas: statistics and year in review (V-13), reserved with a note (V-14), who took a bottle (V-15)? | **Yes**, decided by the client on 2026-12-07. Contract in B.8.9. Revised the same day: four views *Stock, History, Statistics, Review* and a period choice with *Last 12 months* as the default of the review (B.8.9, revision). |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
