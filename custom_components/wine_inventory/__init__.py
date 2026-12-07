@@ -470,6 +470,16 @@ class WineInventory:
         async with self._lock:
             self._closed = True
 
+    def consumed_this_year(self) -> dict[str, int]:
+        """Return the bottles taken in the current local year by reason (B.8.8)."""
+        zone = dt_util.get_default_time_zone()
+        year = _local_year()
+        totals = {"drunk": 0, "gifted": 0, "other": 0}
+        for entry in self._stock.consumption:
+            if dt_util.parse_datetime(entry["at"]).astimezone(zone).year == year:
+                totals[entry["reason"]] += entry["count"]
+        return totals
+
 
 @callback
 def async_get_inventory(hass: HomeAssistant) -> WineInventory | None:

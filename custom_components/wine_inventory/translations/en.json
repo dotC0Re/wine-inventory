@@ -41,6 +41,9 @@
       },
       "priority": {
         "name": "Priority"
+      },
+      "consumed_this_year": {
+        "name": "Consumed this year"
       }
     }
   },
