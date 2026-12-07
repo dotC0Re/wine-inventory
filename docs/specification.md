@@ -1017,12 +1017,87 @@ entries.
 history* as a second, red choice. Without entries the confirmation stays as before. The
 toast after archiving reads "Removed from the catalog: {wine}. The history is kept."
 
-**Panel (H2, frame):** a switch *Stock | History* in the header, the view kept in the URL
-(`?view=history`); tiles per year (drunk, gifted, other, value), search, chips for the
-reason and a year choice; a timeline grouped by month with a sticky header, loading older
-entries with `next`; tapping an entry opens the reason dialog with the date, *Go to wine*
-while the wine is in the catalog, and *Delete entry*. The details are fixed before H2 is
-built.
+**Panel (H2), fixed 2026-12-07:**
+
+- **Switch.** A segmented switch *Stock | History* (*Bestand | Historie*) sits above the
+  summary tiles. The view is kept in the URL (`?view=history`, replaced, not pushed), so a
+  reload or a Companion app link opens it.
+- **Order of the history view:** year choice, tiles, chart (H3), search field, reason
+  chips, timeline.
+- **Year choice:** *All years* and every year of `years`; default the current year if it
+  has entries, else *All years*.
+- **Tiles** for the selection: *Drunk*, *Gifted*, *Other* (bottles) and *Value* ("approx.
+  €", with "n without value" when `unvalued` > 0), from `totals`.
+- **Search** as in the stock list (name, producer, note), sent as `query` after a short
+  pause.
+- **Chips** *All / Drunk / Gifted / Other* with the bottle counts of `totals.by_reason`
+  (which ignores the reason filter, H3); a chosen wine from the editor shows as an extra
+  chip with its name and ×.
+- **Timeline:** grouped by local month, newest first, with a sticky month header "December
+  2026 · 5 bottles" (the count from `months`, H3). A row shows the day ("07.12."), the
+  bottle symbol in the type colour, name and vintage, "n ×", the reason, the note in a
+  second line, the rating as stars when set, and the label *no longer in the catalog* for an
+  archived wine. The first 100 entries load at once, older ones when the end of the list
+  comes into view (`next`). After a change signal the view reloads as many entries as it
+  showed.
+- **Empty states:** "Nothing consumed yet." and, with filters, "No entries for this
+  selection."
+- **Reason dialog** (from the timeline, the toast and the editor): adds a date field and,
+  from H3, the rating; *Go to wine* (opens the editor) while the wine is in the catalog;
+  *Delete entry* as before. A changed date is sent as `at` = 12:00 local time of that day,
+  or now if that is later than now; an unchanged date is not sent.
+- **Editor:** the *Consumed* section gets *Show in history*, which opens the history view
+  filtered to this wine (all years).
+
+**H3, fixed 2026-12-07** (the client asked for all of it on 2026-12-07):
+
+- **Rating.** Entry field `rating`: integer 1–5 or `null`. Part of minor version 4 and
+  export format 4 together with H1 (nothing of 4 is released yet): the migration and a
+  format-3 restore set `null`; format 4 requires the key. `consumption_update` takes an
+  optional `rating` (missing keeps it, `null` clears it); `adjust` does not take one. The
+  note of an entry may now have up to 500 characters (one line as before). New error key
+  only if needed; a wrong rating is `invalid_integer` with the field `rating`.
+- **Months.** `history` also returns `months`: for the filtered set (all filters, not
+  `before` and `limit`) every local month with entries, newest first:
+  `{month: "2026-12", bottles, by_reason: {drunk, gifted, other}}` (bottles each).
+- **Totals change:** `totals.by_reason` ignores the `reason` filter (all other filters
+  apply); `bottles`, `value_cents` and `unvalued` keep all filters.
+- **Chart** (panel): above the search, bottles per month of the chosen year as 12 stacked
+  bars in the three reason colours, or per year for *All years*; plain SVG in Lit, no
+  library; the bars carry their numbers as text for screen readers.
+- **CSV export.** Command `history_csv` with the filters of `history` (no `before`,
+  `limit`) and `language` (`en` or `de`, default `en`) returns `{filename, csv}`:
+  - `filename`: `wine-history-YYYY-MM-DD.csv` (local date).
+  - Columns: date (local, `YYYY-MM-DD`), wine, producer, vintage, wine type, bottle size
+    ml, count, reason, value per bottle, note, rating, archived; headers and reasons in the
+    language.
+  - `en`: comma, decimal point; `de`: semicolon, decimal comma. UTF-8 with BOM, CRLF.
+  - Newest first. A cell that starts with `=`, `+`, `-` or `@` gets a leading `'`.
+  - Panel: *Export CSV* in the history view (below the chips), downloading like the
+    export.
+- **Sensor** `sensor.wine_inventory_consumed_this_year` ("Consumed this year" /
+  "Verbraucht dieses Jahr"): bottles that left the stock in the current local year, all
+  reasons; attributes `drunk`, `gifted`, `other` (numbers only); updated after every change
+  and at the turn of the day, like the other two sensors.
+- **Restore of large exports.** An export with 20,000 entries has about 5 MB, more than
+  the 4 MiB a Home Assistant WebSocket message may have. `restore` therefore also takes
+  `json_gzip` instead of `json`: the export text, gzip-compressed and base64-encoded;
+  exactly one of the two is required (`restore_payload_required`). The decompressed text
+  may have at most 64 MiB (`restore_too_large`); a payload that is not valid base64 or
+  gzip is `restore_bad_encoding`. The panel compresses with `CompressionStream` when the
+  browser has it and then accepts files up to 32 MiB; without it, it sends `json` and keeps
+  the 3 MiB limit.
+
+**Rulings while building the consumption history (2026-12-07):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-41 | A stored or restored log that is not ordered by `at` is sorted (stable) when it is read instead of being refused. A withdrawal whose time lies before the last entry is inserted at its place. `at: null` in `consumption_update` counts as missing (the time stays). | A clock that went backwards must not make the file unreadable; one rule for null and missing. |
+| F-42 | New error keys for the entry time: `at_invalid` (not a string, not ISO 8601, or no offset), `at_too_old` (placeholder `year`) and `at_in_future`, all `invalid_input` with the field `at`. An archived wine in a stored or restored file is reported as "Archived wine {position}"; a duplicate ID uses `duplicate_wine_id`. | One message per cause; the position tells which archive entry is meant. |
+| F-43 | `history` `query` is matched like the panel's list search: accents and case are ignored and every word must occur in name, producer or note; an empty text filters nothing. An unknown `wine_id` is `wine_not_found`. `before` may name an entry that does not match the filters; the page starts with the next older entry that does. | The same words must find the same wines in both views. |
+| F-44 | Archiving keeps the wine as it is (`updated_at` unchanged) and the archive has no limit of its own; it is bounded by the entries. The repair issue `consumption_log_nearly_full` carries the placeholders `count` and `maximum` and is also removed with the integration. | Nothing in the wine changes by leaving the catalog; the entry limit already bounds the archive. |
+| F-45 | Panel: the confirmation of a wine with entries has the main button *Remove from catalog* and the red button *Delete with history*; the second acts at once, as the choice is the confirmation. The text uses a singular for one entry ("1 entry" / "1 Eintrag"). | Two clear buttons as in the contract; correct grammar in both languages. |
+| F-46 | The panel's restore accepted only exports in format 1 (since 0.5.0 every new export was refused before reaching the server); it now accepts formats 1 to 4, and the message for a wrong file no longer names a format. | Found while building H1; the server always read the newer formats. |
 
 ### B.9 Package, development and quality
 
