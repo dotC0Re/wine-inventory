@@ -25,7 +25,8 @@ user rights, the connection and the data, makes changes "from another device" an
 lets the next command fail with a chosen error code. Add `?bundle` to the address
 to load the built file instead of the sources, and `?theme=dark` or `?lang=en` to
 preset those. The sample data comes with an invented consumption history of about two
-years; `?view=history` opens the history view, `?tz=America/New_York` sets another time
+years; `?view=history`, `?view=stats` and `?view=review` open those views (with
+`&period=12m`, `&period=2025` or `&period=all` for history and review), `?tz=America/New_York` sets another time
 zone for Home Assistant, and the data choice "20,000 history entries" fills the log.
 For 0.8.0 (B.8.9) the sample reserves two bottles of *Château Exemple* "for Christmas",
 the newer entries name two invented people (and one removed user), and "signed in as"
