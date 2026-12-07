@@ -12,6 +12,7 @@ import base64
 import csv
 import io
 import json
+import re
 import unicodedata
 import uuid
 import zlib
@@ -179,6 +180,8 @@ _LABELS: Final = {
     "reason": "Reason",
     "rating": "Rating",
     "year": "Year",
+    "start": "Start",
+    "end": "End",
     "query": "Search text",
     "before": "Entry ID",
     "limit": "Limit",
@@ -713,6 +716,44 @@ def _validate_wine_list(
     return wines
 
 
+def _day(value: Any, name: str) -> date | None:
+    """Read a local day ``YYYY-MM-DD`` of a period; None leaves that end open."""
+    if value is None:
+        return None
+    # ``fromisoformat`` alone would also take "20270101" and week dates.
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            pass
+    raise _period_invalid(name)
+
+
+def _period_invalid(name: str) -> InventoryError:
+    return _field_invalid(
+        "period_invalid",
+        "a day as YYYY-MM-DD is required; the end must not be before the start.",
+        name,
+    )
+
+
+def _period(year: Any, start: Any, end: Any) -> tuple[int | None, date, date]:
+    """Check the period of the history: a year, or days (B.8.9 revision).
+
+    Return the year, if one was asked for, and the first and last day.
+    """
+    if year is not None and (start is not None or end is not None):
+        raise _invalid(
+            "period_conflict", "Give either a year or a start and an end day."
+        )
+    if year is not None:
+        year = _int_in_range(year, MIN_AT_YEAR, MAX_YEAR, "year")
+    first, last = _day(start, "start"), _day(end, "end")
+    if first is not None and last is not None and last < first:
+        raise _period_invalid("end")
+    return year, first or date.min, last or date.max
+
+
 # --- Rules -------------------------------------------------------------------
 
 
@@ -1151,6 +1192,8 @@ class Inventory:
         tz: tzinfo,
         *,
         year: Any = None,
+        start: Any = None,
+        end: Any = None,
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
@@ -1162,8 +1205,7 @@ class Inventory:
         match all filters but the reason (for ``totals.by_reason``) and every
         local year with entries.
         """
-        if year is not None:
-            year = _int_in_range(year, MIN_AT_YEAR, MAX_YEAR, "year")
+        year, first, last = _period(year, start, end)
         if reason is not None:
             reason = _consumption_reason(reason)
         if wine_id is not None:
@@ -1188,10 +1230,11 @@ class Inventory:
         any_reason: list[ConsumptionEntry] = []
         for index in range(len(self.consumption) - 1, -1, -1):
             entry = self.consumption[index]
-            local_year = _parsed_at(entry).astimezone(tz).year
-            years.add(local_year)
+            day = _parsed_at(entry).astimezone(tz).date()
+            years.add(day.year)
             if (
-                (year is None or local_year == year)
+                (year is None or day.year == year)
+                and first <= day <= last
                 and (wine_id is None or entry["wine_id"] == wine_id)
                 and (any_user or entry["user_id"] == wanted_user)
                 and (not words or all(word in haystack(entry) for word in words))
@@ -1206,6 +1249,8 @@ class Inventory:
         tz: tzinfo,
         *,
         year: Any = None,
+        start: Any = None,
+        end: Any = None,
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
@@ -1222,6 +1267,8 @@ class Inventory:
         matches, any_reason, years = self._filtered(
             tz,
             year=year,
+            start=start,
+            end=end,
             reason=reason,
             wine_id=wine_id,
             query=query,
@@ -1240,15 +1287,7 @@ class Inventory:
         )
 
         totals = _totals(any_reason, (entry for _, entry in matches))
-        months: dict[str, dict[str, Any]] = {}
-        for _, entry in matches:
-            local = _parsed_at(entry).astimezone(tz)
-            month = months.setdefault(
-                f"{local.year:04d}-{local.month:02d}",
-                {"bottles": 0, "by_reason": dict.fromkeys(CONSUMPTION_REASONS, 0)},
-            )
-            month["bottles"] += entry["count"]
-            month["by_reason"][entry["reason"]] += entry["count"]
+        months = _months(tz, (entry for _, entry in matches))
 
         if before_index is not None:
             matches = [(i, e) for i, e in matches if i < before_index]
@@ -1261,7 +1300,7 @@ class Inventory:
             "next": page[-1][1]["id"] if page and len(matches) > limit else None,
             "totals": totals,
             "years": sorted(years, reverse=True),
-            "months": [{"month": key, **value} for key, value in months.items()],
+            "months": months,
             "users": _users((entry for _, entry in page), names),
         }
 
@@ -1271,14 +1310,17 @@ class Inventory:
         now: datetime,
         *,
         year: Any = None,
+        start: Any = None,
+        end: Any = None,
         names: Mapping[str, str | None] | None = None,
     ) -> dict[str, Any]:
-        """Return the statistics of a local year, or of all years (B.8.9).
+        """Return the statistics of a period, or of everything (B.8.9).
 
-        The runway looks at the stock and the last 365 days before ``now``,
-        whatever the year.
+        The period is a local year or the days ``start`` to ``end``. The runway
+        looks at the stock and the last 365 days before ``now``, whatever the
+        period.
         """
-        matches, _, _ = self._filtered(tz, year=year)
+        matches, _, _ = self._filtered(tz, year=year, start=start, end=end)
         entries = [entry for _, entry in matches]
         by_type: dict[str, int] = {}
         regions: dict[str, dict[str, int]] = {}
@@ -1342,8 +1384,10 @@ class Inventory:
             entry["count"] for entry in self.consumption if _parsed_at(entry) > since
         )
         return {
-            "year": year,
+            "start": start,
+            "end": end,
             "totals": _totals(entries, entries),
+            "months": _months(tz, entries),
             "by_type": [
                 {"wine_type": wine_type, "bottles": bottles}
                 for wine_type, bottles in sorted(
@@ -1378,6 +1422,8 @@ class Inventory:
         today: date,
         *,
         year: Any = None,
+        start: Any = None,
+        end: Any = None,
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
@@ -1388,6 +1434,8 @@ class Inventory:
         matches, _, _ = self._filtered(
             tz,
             year=year,
+            start=start,
+            end=end,
             reason=reason,
             wine_id=wine_id,
             query=query,
@@ -1618,6 +1666,20 @@ def _totals(
         else:
             totals["value_cents"] += count * value
     return totals
+
+
+def _months(tz: tzinfo, entries: Iterable[ConsumptionEntry]) -> list[dict[str, Any]]:
+    """Count the bottles of entries, newest first, by local month and reason."""
+    months: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        local = _parsed_at(entry).astimezone(tz)
+        month = months.setdefault(
+            f"{local.year:04d}-{local.month:02d}",
+            {"bottles": 0, "by_reason": dict.fromkeys(CONSUMPTION_REASONS, 0)},
+        )
+        month["bottles"] += entry["count"]
+        month["by_reason"][entry["reason"]] += entry["count"]
+    return [{"month": key, **value} for key, value in months.items()]
 
 
 def _users(

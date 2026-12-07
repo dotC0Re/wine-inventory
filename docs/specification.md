@@ -1269,6 +1269,7 @@ history view (B.8.8, H2/H3 panel); everything else of B.8.8 and B.8.9 stays.
 | F-79 | `by_user` includes the bookings without a user as `user_id: null`; equal counts are ordered by name, unknown last. | The bars add up to the total of the period. |
 | F-80 | `runway.bottles` counts all bottles, reserved ones included; "the last 365 days" are the entries after now minus 365 × 24 hours; `years` is rounded half up. | The question is how long the cellar lasts, and reserved bottles are drunk too. |
 | F-81 | *What goes with …?* answers `no_stock` when every bottle in stock is reserved; the limit of 300 wines applies after that filter, and neither field is sent to the AI. | Nothing may be offered; the note can hold names of people. |
+| F-82 | In a period, `null` counts as missing for `year`, `start` and `end`. A day is exactly `YYYY-MM-DD` and a real calendar day of any year; an empty text is `period_invalid`. `year` with a day is reported as `period_conflict` before anything else is checked; of two bad days `start` is named, an `end` before `start` names `end`. | One rule for missing values, as for the other filters; no further limits, since a day outside the log simply finds nothing. |
 
 ### B.9 Package, development and quality
 

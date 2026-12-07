@@ -230,8 +230,10 @@ def test_statistics_of_a_year() -> None:
     result = stats(stock, year=2027)
 
     assert set(result) == {
-        "year",
+        "start",
+        "end",
         "totals",
+        "months",
         "by_type",
         "top_regions",
         "top_grapes",
@@ -242,7 +244,8 @@ def test_statistics_of_a_year() -> None:
         "users",
         "runway",
     }
-    assert result["year"] == 2027
+    assert (result["start"], result["end"]) == (None, None)
+    assert result["months"] == stock.history(BERLIN, year=2027)["months"]
     assert result["totals"] == stock.history(BERLIN, year=2027)["totals"]
     assert result["totals"]["bottles"] == 7
     assert result["by_type"] == [
@@ -295,7 +298,7 @@ def test_statistics_follow_the_local_year() -> None:
     assert stats(stock, year=2027)["totals"]["bottles"] == 7
     in_utc = stock.history_stats(UTC, CLOCK, year=2026)
     assert in_utc["totals"]["bottles"] == 3
-    assert stats(stock)["year"] is None
+    assert (stats(stock)["start"], stats(stock)["end"]) == (None, None)
     assert stats(stock)["totals"]["bottles"] == 8
     assert stats(stock)["users"] == {"anna": "Anna", "ben": "Ben", "gone": None}
     assert [item["average"] for item in stats(stock)["best_rated"]] == [4.5, 3.0]
@@ -456,7 +459,8 @@ async def test_history_stats_command(
     result = await reader.ok("history_stats")
 
     assert result["revision"] == booked["revision"]
-    assert result["year"] is None
+    assert (result["start"], result["end"]) == (None, None)
+    assert [month["bottles"] for month in result["months"]] == [1]
     assert result["by_user"] == [{"user_id": anna, "bottles": 1}]
     assert result["users"] == {anna: "Anna"}
     assert result["average_value_cents"] == 500
