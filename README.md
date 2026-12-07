@@ -30,16 +30,20 @@ Assistant's AI Task.
   −), *Gifted* or *Other*, with an optional note such as "for Anna". Change the
   reason from the message after −, in the dialog for several bottles, or later
   in the editor under *Consumed*. Setting the actual quantity is not logged.
-- A history of everything that left the stock, behind the switch *Stock |
-  History*: tiles per year (drunk, gifted, other, value), bottles per month as
-  a chart, search, filters by reason and year, a timeline by month, and a CSV
-  export. Each entry keeps the value per bottle; its date, note and a rating of
+- The switch *Stock | History | Statistics | Review* has four views.
+- *History*: everything that left the stock as a timeline by month, for a period
+  (the last 12 months, a year or all time), with search, filters by reason and
+  person, and a CSV export. Each entry keeps the value per bottle; its date,
+  note and a rating of
   1–5 stars can be changed later. Deleting a wine with history only removes it
   from the catalog and keeps its entries (*Delete with history* removes both).
   The history keeps up to 20,000 entries; a repair issue warns from 18,000 on.
-- Statistics per year or over all years: average value per bottle, bottles by
-  wine type, top regions, grapes and producers, the best rated wines, who took
-  how many, and how long the stock lasts at the pace of the last 12 months.
+- *Statistics*: the current stock by maturity, wine type, region, vintage and
+  storage place, the reservations, and how long the stock lasts at the pace of
+  the last 12 months.
+- *Review*: what was consumed in a period: bottles by reason and month, value
+  and average price per bottle, wine types, top regions, grapes and producers,
+  the best rated wines and who took how many.
 - Every removal remembers the Home Assistant user who booked it (an automation
   without a user stays *unknown*); the history can be filtered by person.
 - Bottles of a wine can be reserved, with a note such as "for Christmas".
@@ -193,15 +197,17 @@ may have at most 64 MiB.
 
 ## WebSocket commands for the history
 
-Every signed-in user may read them.
+Every signed-in user may read them. All three take a period: either `year`, or
+`start` and `end` as local days `YYYY-MM-DD` (both included, either may be left
+out). Without them they cover everything.
 
 - `wine_inventory/history`: the consumption history, newest first, filtered by
-  `year`, `reason`, `wine_id`, `query` and `user_id` (an empty text lists the
+  period, `reason`, `wine_id`, `query` and `user_id` (an empty text lists the
   removals without a user), with totals and the names of the users.
 - `wine_inventory/history_csv`: the same selection as a CSV file for
   spreadsheets (English or German separators and headers, UTF-8 with BOM).
-- `wine_inventory/history_stats`: the statistics of a `year`, or of all years,
-  and how long the stock lasts.
+- `wine_inventory/history_stats`: the statistics of a period with the bottles
+  per month, and how long the stock lasts.
 
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you

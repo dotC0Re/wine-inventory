@@ -188,6 +188,8 @@ async def ws_consumption(
 @_command(
     "history",
     "year",
+    "start",
+    "end",
     "reason",
     "wine_id",
     "query",
@@ -204,6 +206,8 @@ async def ws_history(
             key: msg.get(key)
             for key in (
                 "year",
+                "start",
+                "end",
                 "reason",
                 "wine_id",
                 "query",
@@ -218,6 +222,8 @@ async def ws_history(
 @_command(
     "history_csv",
     "year",
+    "start",
+    "end",
     "reason",
     "wine_id",
     "query",
@@ -232,17 +238,27 @@ async def ws_history_csv(
         language_code(msg.get("language")),
         **{
             key: msg.get(key)
-            for key in ("year", "reason", "wine_id", "query", "user_id")
+            for key in (
+                "year",
+                "start",
+                "end",
+                "reason",
+                "wine_id",
+                "query",
+                "user_id",
+            )
         },
     )
 
 
-@_command("history_stats", "year")
+@_command("history_stats", "year", "start", "end")
 async def ws_history_stats(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the statistics and the runway of the stock (B.8.9)."""
-    return await inventory.async_history_stats(msg.get("year"))
+    return await inventory.async_history_stats(
+        **{key: msg.get(key) for key in ("year", "start", "end")}
+    )
 
 
 @_command(

@@ -198,6 +198,12 @@
     "object_required": {
       "message": "{subject}: object required."
     },
+    "period_conflict": {
+      "message": "Give either a year or a start and an end day."
+    },
+    "period_invalid": {
+      "message": "{field}: a day as YYYY-MM-DD is required; the end must not be before the start."
+    },
     "photo_not_supported": {
       "message": "This AI Task entity cannot read photos."
     },

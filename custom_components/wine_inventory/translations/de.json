@@ -198,6 +198,12 @@
     "object_required": {
       "message": "{subject}: Objekt erforderlich."
     },
+    "period_conflict": {
+      "message": "Entweder ein Jahr oder Start- und Endtag angeben, nicht beides."
+    },
+    "period_invalid": {
+      "message": "{field}: Tag im Format JJJJ-MM-TT erforderlich; das Ende darf nicht vor dem Beginn liegen."
+    },
     "photo_not_supported": {
       "message": "Diese KI-Aufgaben-Entität kann keine Fotos lesen."
     },

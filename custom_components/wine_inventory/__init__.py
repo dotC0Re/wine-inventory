@@ -383,11 +383,11 @@ class WineInventory:
         today = dt_util.now(tz).date()
         return self._stock.history_csv(tz, language, today, names=names, **filters)
 
-    async def async_history_stats(self, year: Any = None) -> dict[str, Any]:
-        """Return the statistics of a year or of all years (B.8.9)."""
+    async def async_history_stats(self, **period: Any) -> dict[str, Any]:
+        """Return the statistics of a period or of everything (B.8.9)."""
         names = await self._async_user_names()
         result = self._stock.history_stats(
-            dt_util.get_default_time_zone(), dt_util.utcnow(), year=year, names=names
+            dt_util.get_default_time_zone(), dt_util.utcnow(), names=names, **period
         )
         return {"revision": self._stock.revision, **result}
 
