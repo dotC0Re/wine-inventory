@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-06 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6)
+As of: 2026-12-07 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6)
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -669,7 +669,7 @@ characters.", `no_stock` "There are no wines in stock to choose from."
 
 #### B.8.5 Contract for the storage place (E-09, fixed 2026-12-06)
 
-Decided by the client on 2026-12-06 (E-09, variant "one place per variant"). Planned release
+Decided by the client on 2026-12-06 (E-09, variant "one place per variant"). Released as
 0.5.0.
 
 **Data:**
@@ -736,7 +736,7 @@ account; take everything that is sensible and available". So there are two tiers
 committed to the repository (parts 2 and 3), and databases that only the household uses
 locally, built from downloaded datasets by scripts in the repository; the repository never
 contains them (part 4). None of them fills a field by itself; the AI answers, the user decides per field
-(E-07 stays: no local rule engine). Planned release 0.6.0.
+(E-07 stays: no local rule engine). Released as 0.6.0.
 
 **1 – Own entries as context.** `enrich` takes an optional `wine_id` (the wine being edited;
 an unknown ID is ignored). The server adds up to 10 *related entries* from the stock, zero
@@ -1083,14 +1083,14 @@ LICENSE              MIT
 | Visual design (B.6) | development instance, 375 px and desktop, light and dark: header with AI menu, summary tiles, chips with counts, filter sheet, bottle symbols in type colours, status labels; editor in sections with *Complete with AI* emphasized; card in the same look. Frontend tests 109, Python tests 443 |
 | Deployment 0.4.0 | installed by the client through the Marketplace on the production HA on 2026-12-06; panel on the phone (Companion app) and on the desktop, the card on a real dashboard, *Complete with AI* and *What goes with …?* checked by the client: "looks good" |
 
-#### B.10.4 Evidence for the storage place (as of 2026-12-06)
+#### B.10.4 Evidence for the storage place (as of 2026-12-07)
 
 | Tests | Evidence |
 |:--|:--|
 | Automated | pytest (`tests/test_location.py` and additions): field rules, migration 1.1 → 1.2 on a real file, refusal of a newer minor version, export 2, restore of formats 1 and 2, duplicate key without the place, both actions with the place, `enrich` and `pair` without the place. Frontend tests for suggestions, filter, counts, search and the filter dot. 480 Python and 121 frontend tests pass |
 | Development instance | HA 2026.11.3: the existing data (8 wines) were migrated to minor version 2 with `location: null` on restart; places set, rows show "vintage · producer · place", the filter sheet offers all, each place and *without place*, the filter narrows list and chip counts and shows the dot; the similar-wines list in the add dialog shows the place; a 61-character place is rejected; the same wine in the fridge needed `confirm_duplicate`; `adjust` by name and vintage then reported the ambiguity and booked with `location`; `list` with a place and with an empty text; export in format 2 |
 | Release | 0.5.0 released on 2026-12-06 with the client's yes; 0.5.1 with the ⋮ menu (B.6) on the same day |
-| Open | Update of the production data (needs the client's export first) |
+| Production data | Stock, purchase prices and a storage place for every wine entered on 2026-12-06 at the client's request through the panel's commands; the stock list itself stays private |
 
 #### B.10.5 Evidence for the wine knowledge (as of 2026-12-06)
 
@@ -1102,14 +1102,14 @@ LICENSE              MIT
 | Release | 0.6.0 released on 2026-12-06 with the client's yes, together with the consumption log |
 | Open | Unknown wines from other countries with a one-sided stock profile; more own cases, for example from an export (`scripts/eval/cases_from_export.py`); administrative wine regions (Tuscany, Piedmont, Veneto) in the name lists |
 
-#### B.10.6 Evidence for the consumption log (as of 2026-12-06)
+#### B.10.6 Evidence for the consumption log (as of 2026-12-07)
 
 | Tests | Evidence |
 |:--|:--|
 | Automated | pytest (`tests/test_consumption.py` and additions): entry rules, cap at 5,000, logging on withdrawal only, no entry for correction, import, restore and undo, undo removing the entry and surviving a reason change, entry delete ending the undo, wine delete removing its entries, migration 1.1 and 1.2 → 1.3 on a real file, refusal of 1.4, export 3, restore of formats 1 to 3 with reference checks, the three new commands with permissions, the action with `reason`. Frontend tests for summary, order, defaults and the texts in both languages. 642 Python and 142 frontend tests pass |
 | Development instance | HA 2026.11.3: the data were migrated to minor version 3 on restart; − showed "1 Flasche entnommen: Spätburgunder 2022 (getrunken). Bestand 5." with *Rückgängig* and *Grund*; the reason dialog changed the entry to *Anderweitig* with a note, and *Rückgängig* still worked afterwards and removed the entry; the editor showed *Verbraucht · 1 getrunken* with the entry "06.12.2026: 1 × Getrunken" |
 | Release | 0.6.0 released on 2026-12-06 with the client's yes; installed on the production system the same day (Marketplace update to v0.6.0, restart by the client): data migrated to minor version 3 without a repair issue, export in format 3, empty log |
-| Open | Quantity dialog and *Delete entry* only checked by the frontend tests |
+| Development instance, 2026-12-07 | Quantity dialog: 2 bottles with *Verschenkt* and a note gave the toast "2 Flaschen entnommen: Rosé de Provence 2024 (verschenkt). Bestand 2." and the entry with reason `gifted` and the note; the editor showed *Verbraucht · 2 verschenkt*; *Eintrag löschen* asked for confirmation, removed the entry and kept the stock at 2 |
 
 ### B.11 Decisions
 
