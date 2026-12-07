@@ -57,14 +57,14 @@ test("the payload is json_gzip when compressing, json otherwise; too large is nu
   assert.ok(compressed.json_gzip.length < MAX_PAYLOAD_BYTES);
 });
 
-test("exports of formats 1 to 4 are recognised", () => {
-  for (const version of [1, 2, 3, 4]) {
+test("exports of formats 1 to 5 are recognised", () => {
+  for (const version of [1, 2, 3, 4, 5]) {
     assert.deepEqual(inspectExport(JSON.stringify({ format_version: version, wines: [] })), {
       wines: 0,
       bottles: 0,
     });
   }
-  assert.equal(inspectExport(JSON.stringify({ format_version: 5, wines: [] })), null);
+  assert.equal(inspectExport(JSON.stringify({ format_version: 6, wines: [] })), null);
 });
 
 test("the new restore errors have texts in both languages", () => {
@@ -94,7 +94,7 @@ test("a compressed export is restored through the store, history included", asyn
     const wine = store.data.wines[0];
     await store.adjust(wine.id, -1, "Test", { reason: "gifted" });
     const { json } = await store.export();
-    assert.equal(JSON.parse(json).format_version, 4);
+    assert.equal(JSON.parse(json).format_version, 5);
     await store.adjust(wine.id, -2, "Test");
     const payload = await restorePayload(json, true);
     await store.restore(store.data.revision, payload);

@@ -181,13 +181,22 @@ function sequence(seed) {
 
 const SAMPLE_NOTES = ["for Anna", "birthday dinner", "with the neighbours", "corked", null, null, null];
 
+/** Invented people for `user_id` (B.8.9): two users of the mock server and one removed user. */
+const SAMPLE_PEOPLE = ["dev", "c0ffee00c0ffee00c0ffee00c0ffee01"];
+const REMOVED_PERSON = "deadbeefdeadbeefdeadbeefdeadbeef";
+
 /**
  * An invented consumption history for the dev harness (B.8.8): about two
  * years of entries for the given wines (as stored, with IDs), plus one wine
- * that has left the catalog. Returns {consumption, archive}, oldest first.
+ * that has left the catalog. Entries older than about eight months have no
+ * person, as if booked before 0.8.0; newer ones are split between two people,
+ * one by a removed user (B.8.9). Returns {consumption, archive}, oldest first.
  */
 export function sampleHistory(wines, now = new Date()) {
   const random = sequence(7);
+  // A second sequence, so that the entries stay as they were before people existed.
+  const who = sequence(11);
+  let removedUsed = false;
   const archived = {
     id: "00000000-0000-4000-8000-00000000a001",
     name: "Altes Beispiel Grauburgunder",
@@ -225,8 +234,20 @@ export function sampleHistory(wines, now = new Date()) {
       note: SAMPLE_NOTES[Math.floor(random() * SAMPLE_NOTES.length)],
       value_cents: wine.value_cents,
       rating: reason === "drunk" && random() < 0.5 ? 1 + Math.floor(random() * 5) : null,
+      user_id: personFor(days),
     });
   }
   consumption.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return { consumption, archive: [archived] };
+
+  function personFor(days) {
+    if (days > 240) return null;
+    if (!removedUsed && days < 200) {
+      removedUsed = true;
+      return REMOVED_PERSON;
+    }
+    const roll = who();
+    if (roll < 0.08) return null;
+    return SAMPLE_PEOPLE[roll < 0.62 ? 0 : 1];
+  }
 }

@@ -16,6 +16,8 @@ const year = new Date().getFullYear();
 const timeZone = params.get("tz") ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 const server = new MockServer({ wines: sampleWines(year), year, timeZone });
 server.seedHistory(sampleHistory(server.wines));
+// A reservation of a wine that is due soon (B.8.9).
+server.seedReservation("Château Exemple", 2, "for Christmas");
 const user = { id: "dev", is_admin: true, readOnly: false };
 const connection = new MockConnection(server, user);
 
@@ -77,6 +79,11 @@ control("admin").addEventListener("change", (event) => {
 control("readonly").addEventListener("change", (event) => {
   user.readOnly = event.target.checked;
 });
+// Who books a withdrawal (B.8.9).
+control("person").addEventListener("change", (event) => {
+  user.id = event.target.value;
+  update();
+});
 control("offline").addEventListener("change", (event) => {
   if (event.target.checked) connection.disconnect();
   else connection.reconnect();
@@ -124,7 +131,10 @@ control("dataset").addEventListener("change", (event) => {
   };
   const choice = event.target.value;
   server.reset(sets[choice]());
-  if (choice === "sample") server.seedHistory(sampleHistory(server.wines));
+  if (choice === "sample") {
+    server.seedHistory(sampleHistory(server.wines));
+    server.seedReservation("Château Exemple", 2, "for Christmas");
+  }
   if (choice === "big-history") server.seedHistory(bigHistory(server.wines));
 });
 
@@ -143,6 +153,7 @@ function bigHistory(wines) {
       note: index % 7 === 0 ? `note ${index}` : null,
       value_cents: wine.value_cents,
       rating: index % 3 === 0 ? 1 + (index % 5) : null,
+      user_id: index % 5 === 0 ? null : index % 2 ? "dev" : "c0ffee00c0ffee00c0ffee00c0ffee01",
     };
   });
   return { consumption, archive: [] };

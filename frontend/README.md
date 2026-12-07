@@ -26,5 +26,8 @@ lets the next command fail with a chosen error code. Add `?bundle` to the addres
 to load the built file instead of the sources, and `?theme=dark` or `?lang=en` to
 preset those. The sample data comes with an invented consumption history of about two
 years; `?view=history` opens the history view, `?tz=America/New_York` sets another time
-zone for Home Assistant, and the data choice "20,000 history entries" fills the log. All sample wines are invented. Nothing in `dev/` ends up in the
+zone for Home Assistant, and the data choice "20,000 history entries" fills the log.
+For 0.8.0 (B.8.9) the sample reserves two bottles of *Château Exemple* "for Christmas",
+the newer entries name two invented people (and one removed user), and "signed in as"
+switches who books a withdrawal. All sample wines are invented. Nothing in `dev/` ends up in the
 bundle.

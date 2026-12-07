@@ -10,6 +10,14 @@ const PREFIX = "wine_inventory/";
 const RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
 const MESSAGE_MS = 10000;
 
+/** `users` of `history` and `history_stats` (B.8.9): ID to name or null; the rest is dropped. */
+function plainUsers(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(([, name]) => name === null || typeof name === "string"),
+  );
+}
+
 export class InventoryStore {
   /** @param {() => void} onChange called after every state change */
   constructor(onChange) {
@@ -385,6 +393,33 @@ export class InventoryStore {
       totals: result?.totals ?? null,
       years: Array.isArray(result?.years) ? result.years : [],
       months: Array.isArray(result?.months) ? result.months : null,
+      users: plainUsers(result?.users),
+    };
+  }
+
+  /**
+   * The year in review (B.8.9) for a local year, or all years without one.
+   * Lists the server leaves out come back empty; `runway` and the average
+   * may be null.
+   */
+  async historyStats(year) {
+    const result = await this._send("history_stats", Number.isInteger(year) ? { year } : {});
+    const list = (value) => (Array.isArray(value) ? value : []);
+    return {
+      revision: result?.revision,
+      year: Number.isInteger(result?.year) ? result.year : null,
+      totals: result?.totals ?? null,
+      by_type: list(result?.by_type),
+      top_regions: list(result?.top_regions),
+      top_grapes: list(result?.top_grapes),
+      top_producers: list(result?.top_producers),
+      best_rated: list(result?.best_rated),
+      average_value_cents: Number.isInteger(result?.average_value_cents)
+        ? result.average_value_cents
+        : null,
+      by_user: list(result?.by_user),
+      users: plainUsers(result?.users),
+      runway: result?.runway ?? null,
     };
   }
 

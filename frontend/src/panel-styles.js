@@ -460,6 +460,22 @@ export const panelStyles = css`
     color: var(--wi-text-2);
   }
 
+  /* Reserved bottles (B.8.9): an outlined label, the note as its tooltip. */
+  .reserved-label {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 0 8px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wi-primary) 55%, transparent);
+    color: color-mix(in srgb, var(--wi-primary) 65%, var(--wi-text));
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .status-line {
     display: flex;
     flex-wrap: wrap;

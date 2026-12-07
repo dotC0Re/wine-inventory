@@ -27,6 +27,17 @@ import {
   parseForm,
   rebaseForm,
 } from "../logic.js";
+import {
+  clampReserved,
+  parseReservation,
+  rebaseReservation,
+  reservationChanges,
+  reservationForm,
+  reservedOf,
+  reservedSteps,
+  showsReservedNote,
+  stepReserved,
+} from "../reservation.js";
 import { wineLabel } from "../store.js";
 import { describeVariant, describeWine } from "../text.js";
 import "./reason-dialog.js";
@@ -147,6 +158,39 @@ class WineInventoryEditorDialog extends WineFormContent {
       .rule-of-thumb.differs {
         color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
       }
+
+      /* Reserved bottles (B.8.9): label and stepper on one line. */
+      .reserved-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 12px;
+      }
+
+      .reserved-stepper {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .reserved-stepper .btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        font-size: 1.4rem;
+        line-height: 1;
+      }
+
+      .reserved-stepper output {
+        min-width: 4.5em;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .reserved-stepper output strong {
+        font-size: 1.15rem;
+      }
     `,
   ];
 
@@ -157,6 +201,8 @@ class WineInventoryEditorDialog extends WineFormContent {
     /** {revision, wine}: what the user is looking at. */
     this._base = null;
     this._baseForm = null;
+    /** The reservation of the wine the form is based on (B.8.9). */
+    this._baseReservation = null;
     this._windowAnswered = false;
     this._duplicateFields = null;
     this._enrich = null;
@@ -190,7 +236,14 @@ class WineInventoryEditorDialog extends WineFormContent {
       }
       this._base = { revision: this.data.revision, wine };
       this._baseForm = formFromWine(wine, this.t.lang);
-      this._form = this._baseForm;
+      this._baseReservation = reservationForm(wine);
+      this._form = { ...this._baseForm, ...this._baseReservation };
+    } else if (this._form && this.data) {
+      // The stock may fall while the editor is open: never reserve more than it.
+      const quantity = this._currentWine?.quantity;
+      if (Number.isInteger(quantity) && this._form.reserved > quantity) {
+        this._form = { ...this._form, reserved: clampReserved(this._form.reserved, quantity) };
+      }
     }
   }
 
@@ -243,8 +296,13 @@ class WineInventoryEditorDialog extends WineFormContent {
       return;
     }
     const baseForm = formFromWine(wine, this.t.lang);
-    this._form = rebaseForm(this._baseForm, this._form, baseForm);
+    const baseReservation = reservationForm(wine);
+    this._form = {
+      ...rebaseForm(this._baseForm, this._form, baseForm),
+      ...rebaseReservation(this._baseReservation, this._form, baseReservation, wine.quantity),
+    };
     this._baseForm = baseForm;
+    this._baseReservation = baseReservation;
     this._base = { revision: this.store.data.revision, wine };
     this._windowAnswered = false;
     this._notice = this.t("conflict_notice");
@@ -259,10 +317,14 @@ class WineInventoryEditorDialog extends WineFormContent {
   }
 
   _parse() {
-    const { fields, errors } = parseForm(this._form, { baseWine: this._base.wine });
+    const { fields, errors: formErrors } = parseForm(this._form, { baseWine: this._base.wine });
+    const quantity = this._currentWine?.quantity ?? this._base.wine.quantity;
+    const reservation = parseReservation(this._form, quantity);
+    const errors = { ...formErrors, ...reservation.errors };
     if (Object.keys(errors).length) this._goTo("form", "[aria-invalid='true']");
+    if (this.showFieldErrors(errors)) return null;
     // A window the AI suggested and the user kept is an AI estimate (B.8.4).
-    return this.showFieldErrors(errors) ? null : withWindowSource(fields, this._aiWindow);
+    return { ...withWindowSource(fields, this._aiWindow), ...reservation.fields };
   }
 
   // -------------------------------------------------------------------------
@@ -353,7 +415,10 @@ class WineInventoryEditorDialog extends WineFormContent {
   }
 
   async _save(fields, confirmDuplicate) {
-    const changes = changedFields(this._base.wine, fields);
+    const changes = {
+      ...changedFields(this._base.wine, fields),
+      ...reservationChanges(this._base.wine, fields),
+    };
     if (Object.keys(changes).length === 0) {
       this.close();
       return;
@@ -481,6 +546,62 @@ class WineInventoryEditorDialog extends WineFormContent {
         </div>
       </div>
     `;
+  }
+
+  _stepReserved(delta, quantity) {
+    this._set("reserved", stepReserved(this._form.reserved, delta, quantity));
+  }
+
+  /**
+   * Reserved bottles with a note (B.8.9): a stepper from 0 to the stock and
+   * the note while at least one bottle is reserved. Left out while the wine
+   * has no stock, as there is nothing to reserve.
+   */
+  _renderReserved(quantity) {
+    const t = this.t;
+    if (quantity <= 0 && reservedOf(this._base.wine) === 0) return nothing;
+    const reserved = clampReserved(this._form.reserved, quantity);
+    const steps = reservedSteps(reserved, quantity);
+    return this.renderSection(
+      "reserved-section",
+      t("section_reserved"),
+      html`
+        <div class="reserved-row">
+          <span id="reserved-label">${t("reserved_count")}</span>
+          <div class="reserved-stepper" role="group" aria-labelledby="reserved-label">
+            <button
+              type="button"
+              class="btn reserved-minus"
+              aria-label=${t("reserved_decrease")}
+              ?disabled=${!this.canWrite || !steps.down}
+              @click=${() => this._stepReserved(-1, quantity)}
+            >
+              −
+            </button>
+            <output aria-live="polite" aria-atomic="true">
+              <strong>${reserved}</strong>
+              <span class="hint">${t("reserved_of_stock", { quantity })}</span>
+            </output>
+            <button
+              type="button"
+              class="btn reserved-plus"
+              aria-label=${t("reserved_increase")}
+              ?disabled=${!this.canWrite || !steps.up}
+              @click=${() => this._stepReserved(1, quantity)}
+            >
+              +
+            </button>
+          </div>
+        </div>
+        ${this._errors.reserved ? this._errorFor("reserved") : nothing}
+        ${showsReservedNote(reserved)
+          ? this.renderInput("reservedNote", t("reserved_note"), {
+              hint: t("reserved_note_hint"),
+            })
+          : nothing}
+        <span class="hint">${t("reserved_hint")}</span>
+      `,
+    );
   }
 
   /** The collapsed list of consumed bottles; only for a wine that has entries. */
@@ -674,7 +795,11 @@ class WineInventoryEditorDialog extends WineFormContent {
           <div class="about">
             <p class="name">${wine.name}</p>
             <p class="meta">${describeWine(t, wine)}</p>
-            <p class="meta stock">${t("stock_line", { bottles: t.count("bottles", quantity) })}</p>
+            <p class="meta stock">
+              ${t("stock_line", { bottles: t.count("bottles", quantity) })}${reservedOf(wine) > 0
+                ? html` · ${t("reserved_label", { count: reservedOf(wine) })}`
+                : nothing}
+            </p>
             ${statusLabel(wine.status, this.statusText(wine))}
           </div>
         </div>
@@ -702,7 +827,7 @@ class WineInventoryEditorDialog extends WineFormContent {
           `,
         )}
         ${this.renderDetails(windowHint, { collapsible: false, vintageKind: false })}
-        ${this._renderConsumed()}
+        ${this._renderReserved(quantity)} ${this._renderConsumed()}
         <div class="quiet">
           <button
             type="button"
