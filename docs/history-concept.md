@@ -1,7 +1,8 @@
 # Consumption history – concept (draft, 2026-12-07)
 
-Status: proposal for the client. Nothing here is decided or built yet. Once decided, the
-chosen variant goes into the specification as E-14 with a contract like B.8.7.
+Status: decided by the client on 2026-12-07 with the recommendations H-1 to H-5 (E-14).
+The binding contract is B.8.8 in the specification; this document keeps the research and
+the measurement.
 
 ## 1 Goal
 
