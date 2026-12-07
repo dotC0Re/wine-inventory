@@ -130,6 +130,44 @@ export const panelStyles = css`
     background: var(--wi-card);
   }
 
+  /* Stock | History (B.8.8): a segmented switch above the tiles. */
+  .view-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    padding: 0;
+    border: 1px solid var(--wi-divider);
+    border-radius: 22px;
+    background: var(--wi-card);
+  }
+
+  .view-switch .segment {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 21px;
+    background: none;
+    color: var(--wi-text-2);
+    font-weight: 500;
+  }
+
+  .view-switch .segment:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .view-switch .segment[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--wi-primary) 16%, var(--wi-card));
+    color: color-mix(in srgb, var(--wi-primary) 75%, var(--wi-text));
+  }
+
+  @media (min-width: 560px) {
+    .view-switch {
+      justify-self: start;
+      align-self: flex-start;
+      width: 20rem;
+    }
+  }
+
   /* Summary: three tiles; the value tile gets the most room. */
   .summary {
     display: grid;

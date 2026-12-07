@@ -24,5 +24,7 @@ commands and rejects unknown keys. The bar at the top switches theme, language,
 user rights, the connection and the data, makes changes "from another device" and
 lets the next command fail with a chosen error code. Add `?bundle` to the address
 to load the built file instead of the sources, and `?theme=dark` or `?lang=en` to
-preset those. All sample wines are invented. Nothing in `dev/` ends up in the
+preset those. The sample data comes with an invented consumption history of about two
+years; `?view=history` opens the history view, `?tz=America/New_York` sets another time
+zone for Home Assistant, and the data choice "20,000 history entries" fills the log. All sample wines are invented. Nothing in `dev/` ends up in the
 bundle.

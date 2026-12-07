@@ -3,7 +3,8 @@
 /** The reasons a bottle can leave the stock, in display order. */
 export const REASONS = ["drunk", "gifted", "other"];
 export const DEFAULT_REASON = "drunk";
-export const MAX_NOTE_LENGTH = 160;
+/** Longest note of an entry (B.8.8, H3; was 160). */
+export const MAX_NOTE_LENGTH = 500;
 
 /** Whether the value is one of the three reasons. */
 export function isReason(value) {
@@ -11,7 +12,7 @@ export function isReason(value) {
 }
 
 /**
- * Checks the note field: trimmed, at most 160 characters, one line, no control
+ * Checks the note field: trimmed, at most 500 characters, one line, no control
  * characters. Empty becomes null. Returns {note} or {error: "error_note"}.
  */
 export function parseNote(text) {

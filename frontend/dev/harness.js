@@ -2,7 +2,7 @@
 // address, e.g. ?theme=dark&lang=en&bundle (bundle: the built file).
 
 import { MockConnection, MockServer } from "./mock-server.js";
-import { manyWines, sampleWines } from "./sample-wines.js";
+import { manyWines, sampleHistory, sampleWines } from "./sample-wines.js";
 
 const params = new URLSearchParams(location.search);
 await import(
@@ -12,7 +12,10 @@ await import(
 );
 
 const year = new Date().getFullYear();
-const server = new MockServer({ wines: sampleWines(year), year });
+// Home Assistant's time zone; ?tz=America/New_York tries another one.
+const timeZone = params.get("tz") ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+const server = new MockServer({ wines: sampleWines(year), year, timeZone });
+server.seedHistory(sampleHistory(server.wines));
 const user = { id: "dev", is_admin: true, readOnly: false };
 const connection = new MockConnection(server, user);
 
@@ -36,6 +39,7 @@ function makeHass() {
     themes: { darkMode: settings.darkMode },
     user,
     dockedSidebar: "docked",
+    config: { time_zone: timeZone },
     connected: connection.connected,
     connection,
   };
@@ -116,9 +120,33 @@ control("dataset").addEventListener("change", (event) => {
     sample: () => sampleWines(year),
     empty: () => [],
     large: () => manyWines(1000, year),
+    "big-history": () => sampleWines(year),
   };
-  server.reset(sets[event.target.value]());
+  const choice = event.target.value;
+  server.reset(sets[choice]());
+  if (choice === "sample") server.seedHistory(sampleHistory(server.wines));
+  if (choice === "big-history") server.seedHistory(bigHistory(server.wines));
 });
+
+/** 20,000 invented entries over ten years, for timing the history view. */
+function bigHistory(wines) {
+  const now = Date.now();
+  const span = 10 * 365 * 86400000;
+  const consumption = Array.from({ length: 20000 }, (_, index) => {
+    const wine = wines[index % wines.length];
+    return {
+      id: crypto.randomUUID(),
+      wine_id: wine.id,
+      at: new Date(now - span + (index * span) / 20000).toISOString(),
+      count: 1,
+      reason: ["drunk", "drunk", "gifted", "other"][index % 4],
+      note: index % 7 === 0 ? `note ${index}` : null,
+      value_cents: wine.value_cents,
+      rating: index % 3 === 0 ? 1 + (index % 5) : null,
+    };
+  });
+  return { consumption, archive: [] };
+}
 
 // For driving the harness from the browser console.
 window.harness = { server, connection, user, settings, panel, update };

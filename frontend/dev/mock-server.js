@@ -3,7 +3,8 @@
 // unknown keys, so that a payload that drifts from the contract is noticed.
 // For development and tests only; never part of the bundle.
 
-import { WINE_TYPES, identityKey, normalizeIdentity } from "../src/logic.js";
+import { entryDay, entryMonth, zonedParts } from "../src/history.js";
+import { WINE_TYPES, foldSearch, identityKey, normalizeIdentity } from "../src/logic.js";
 import { sampleSuggestions } from "./sample-wines.js";
 
 const PREFIX = "wine_inventory/";
@@ -26,6 +27,9 @@ const WINE_FIELDS = [
   "location",
 ];
 const REASONS = ["drunk", "gifted", "other"];
+const MAX_ENTRIES = 20000;
+const MAX_NOTE = 500;
+const MAX_RESTORED_TEXT = 64 * 1024 * 1024;
 const SOURCES = ["unknown", "manual", "source_text", "ai_estimate"];
 
 /** [required keys, optional keys] per command. */
@@ -36,13 +40,15 @@ const SCHEMAS = {
   save: [["revision", "wine_id", "fields"], ["confirm_duplicate"]],
   adjust: [["wine_id", "delta"], ["reason", "note"]],
   consumption: [[], ["wine_id"]],
-  consumption_update: [["revision", "entry_id", "reason", "note"], []],
+  consumption_update: [["revision", "entry_id", "reason", "note"], ["at", "rating"]],
   consumption_delete: [["revision", "entry_id"], []],
+  history: [[], ["year", "reason", "wine_id", "query", "before", "limit"]],
+  history_csv: [[], ["year", "reason", "wine_id", "query", "language"]],
   set_quantity: [["revision", "wine_id", "quantity"], []],
   delete: [["revision", "wine_id"], ["with_history"]],
   undo: [["revision"], []],
   export: [[], []],
-  restore: [["revision", "json", "confirmed"], []],
+  restore: [["revision", "confirmed"], ["json", "json_gzip"]],
   settings: [[], []],
   analyze: [["ai_entity"], ["text", "images"]],
   enrich: [["wine", "ai_entity"], ["language", "wine_id"]],
@@ -164,8 +170,12 @@ export function statusFor(wine, year) {
 }
 
 export class MockServer {
-  constructor({ wines = [], year = new Date().getFullYear() } = {}) {
+  constructor({ wines = [], year = new Date().getFullYear(), timeZone = undefined } = {}) {
     this.year = year;
+    /** Home Assistant's time zone (IANA name); undefined: the local one. */
+    this.timeZone = timeZone;
+    /** Clock of the server, replaceable in tests. */
+    this.now = () => new Date();
     this.revision = 1;
     this.wines = [];
     this.preRestore = null;
@@ -254,6 +264,8 @@ export class MockServer {
       vintage_kind: wine.vintage_kind ?? (wine.vintage ? "known" : "unknown"),
       maturity_source: wine.maturity_source ?? (wine.drink_from ? "manual" : "unknown"),
     }));
+    this.consumption = [];
+    this.archive = [];
     this.lastBooking.clear();
     this._changed();
   }
@@ -575,16 +587,33 @@ export class MockServer {
       const entry = {
         id: crypto.randomUUID(),
         wine_id: wine.id,
-        at: new Date().toISOString(),
+        at: this.now().toISOString(),
         count: -delta,
         reason: reason ?? "drunk",
         note: this._note(note),
+        value_cents: wine.value_cents,
+        rating: null,
       };
-      this.consumption.push(entry);
+      this._insert(entry);
+      // At most 20,000 entries; an archived wine without entries goes too (B.8.8).
+      while (this.consumption.length > MAX_ENTRIES) this.consumption.shift();
+      this._dropUnusedArchive();
       this.lastBooking.get(user.id).consumptionId = entry.id;
       result.consumption_id = entry.id;
     }
     return result;
+  }
+
+  /** Puts an entry at its place by `at`; equal times keep their order (B.8.8). */
+  _insert(entry) {
+    let index = this.consumption.length;
+    while (index > 0 && this.consumption[index - 1].at > entry.at) index -= 1;
+    this.consumption.splice(index, 0, entry);
+  }
+
+  _dropUnusedArchive() {
+    const used = new Set(this.consumption.map((entry) => entry.wine_id));
+    this.archive = this.archive.filter((wine) => used.has(wine.id));
   }
 
   _note(note) {
@@ -592,7 +621,9 @@ export class MockServer {
     if (note !== undefined && note !== null && typeof note !== "string") {
       fail("invalid_input", "Note: text required.", "text_required", { field: "note" });
     }
-    if (text.length > 160) fail("invalid_input", "Note too long.", "text_too_long", { field: "note", max: 160 });
+    if (text.length > MAX_NOTE) {
+      fail("invalid_input", "Note too long.", "text_too_long", { field: "note", max: MAX_NOTE });
+    }
     return text === "" ? null : text;
   }
 
@@ -600,17 +631,54 @@ export class MockServer {
     return this.consumption.find((entry) => entry.id === id) ?? fail("not_found", "The entry was not found.", "consumption_not_found");
   }
 
+  /** A wine of the catalog or of the archive. */
+  _anyWine(id) {
+    return (
+      this.wines.find((wine) => wine.id === id) ??
+      this.archive.find((wine) => wine.id === id) ??
+      fail("not_found", "The wine was not found.", "wine_not_found")
+    );
+  }
+
   _cmd_consumption({ wine_id: id }) {
+    if (id !== undefined) this._anyWine(id);
     const entries = this.consumption.filter((entry) => id === undefined || entry.wine_id === id);
     return { revision: this.revision, entries: structuredClone(entries).reverse() };
   }
 
-  _cmd_consumption_update({ revision, entry_id: id, reason, note }, user) {
+  /** `at` of consumption_update (B.8.8, F-42): ISO 8601 with offset, 1900 to now. */
+  _at(at) {
+    const invalid = () =>
+      fail("invalid_input", "Time: ISO 8601 with offset required.", "at_invalid", { field: "at" });
+    if (typeof at !== "string") invalid();
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(at)) invalid();
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime())) invalid();
+    if (date.getUTCFullYear() < 1900) {
+      fail("invalid_input", "Time: not before 1900.", "at_too_old", { field: "at", year: 1900 });
+    }
+    if (date.getTime() > this.now().getTime()) {
+      fail("invalid_input", "Time: not in the future.", "at_in_future", { field: "at" });
+    }
+    return date.toISOString();
+  }
+
+  _cmd_consumption_update({ revision, entry_id: id, reason, note, at, rating }, user) {
     this._checkRevision(revision);
     const entry = this._entry(id);
     if (!REASONS.includes(reason)) fail("invalid_input", "Unknown reason.", "unknown_value", { field: "reason" });
+    const time = at === undefined || at === null ? entry.at : this._at(at);
+    if (rating !== undefined && rating !== null && !isInt(rating, 1, 5)) {
+      fail("invalid_input", "Rating: 1 to 5.", "invalid_integer", { field: "rating", min: 1, max: 5 });
+    }
     entry.reason = reason;
     entry.note = this._note(note);
+    if (rating !== undefined) entry.rating = rating;
+    if (time !== entry.at) {
+      entry.at = time;
+      this.consumption = this.consumption.filter((item) => item !== entry);
+      this._insert(entry);
+    }
     const next = this.revision + 1;
     const booking = this.lastBooking.get(user.id);
     if (booking?.consumptionId === id && booking.revision === this.revision) booking.revision = next;
@@ -621,9 +689,155 @@ export class MockServer {
     this._checkRevision(revision);
     this._entry(id);
     this.consumption = this.consumption.filter((entry) => entry.id !== id);
+    this._dropUnusedArchive();
     const booking = this.lastBooking.get(user.id);
     if (booking?.consumptionId === id) this.lastBooking.delete(user.id);
     return { revision: this._changed() };
+  }
+
+  /** The entries `history` and `history_csv` choose, newest first, and the year of each. */
+  _historyMatches({ year, reason, wine_id: wineId, query }, { ignoreReason = false } = {}) {
+    if (year !== undefined && !isInt(year, 1900, 2200)) {
+      fail("invalid_input", "Year.", "invalid_integer", { field: "year", min: 1900, max: 2200 });
+    }
+    if (reason !== undefined && !REASONS.includes(reason)) {
+      fail("invalid_input", "Unknown reason.", "unknown_value", { field: "reason" });
+    }
+    if (wineId !== undefined) this._anyWine(wineId);
+    if (query !== undefined && (typeof query !== "string" || query.length > 160)) {
+      fail("invalid_input", "Search too long.", "text_too_long", { field: "query", max: 160 });
+    }
+    const words = foldSearch(query ?? "").split(" ").filter(Boolean);
+    const matches = [];
+    for (let index = this.consumption.length - 1; index >= 0; index -= 1) {
+      const entry = this.consumption[index];
+      const wine = this._anyWine(entry.wine_id);
+      const text = foldSearch(`${wine.name} ${wine.producer ?? ""} ${entry.note ?? ""}`);
+      if (year !== undefined && zonedParts(entry.at, this.timeZone).year !== year) continue;
+      if (!ignoreReason && reason !== undefined && entry.reason !== reason) continue;
+      if (wineId !== undefined && entry.wine_id !== wineId) continue;
+      if (!words.every((word) => text.includes(word))) continue;
+      matches.push({ index, entry, wine });
+    }
+    return matches;
+  }
+
+  _historyWine(wine) {
+    const { name, producer, vintage, vintage_kind, wine_type, bottle_size_ml, location } = wine;
+    return {
+      name,
+      producer,
+      vintage,
+      vintage_kind,
+      wine_type,
+      bottle_size_ml,
+      location,
+      archived: this.archive.includes(wine),
+    };
+  }
+
+  /** The history view (B.8.8 with H3: `months`, `rating`, by_reason without the reason filter). */
+  _cmd_history(payload) {
+    const { before, limit = 100 } = payload;
+    if (!isInt(limit, 1, 500)) {
+      fail("invalid_input", "Limit.", "invalid_integer", { field: "limit", min: 1, max: 500 });
+    }
+    const matches = this._historyMatches(payload);
+    const zeros = () => ({ bottles: 0, value_cents: 0 });
+    const totals = {
+      bottles: 0,
+      value_cents: 0,
+      unvalued: 0,
+      by_reason: { drunk: zeros(), gifted: zeros(), other: zeros() },
+    };
+    const months = new Map();
+    for (const { entry } of matches) {
+      totals.bottles += entry.count;
+      if (entry.value_cents === null) totals.unvalued += entry.count;
+      else totals.value_cents += entry.count * entry.value_cents;
+      const month = entryMonth(entry.at, this.timeZone);
+      if (!months.has(month)) {
+        months.set(month, { month, bottles: 0, by_reason: { drunk: 0, gifted: 0, other: 0 } });
+      }
+      const item = months.get(month);
+      item.bottles += entry.count;
+      item.by_reason[entry.reason] += entry.count;
+    }
+    for (const { entry } of this._historyMatches(payload, { ignoreReason: true })) {
+      const part = totals.by_reason[entry.reason];
+      part.bottles += entry.count;
+      if (entry.value_cents !== null) part.value_cents += entry.count * entry.value_cents;
+    }
+    let page = matches;
+    if (before !== undefined) {
+      const index = this.consumption.indexOf(this._entry(before));
+      page = matches.filter((match) => match.index < index);
+    }
+    const shown = page.slice(0, limit);
+    const years = [
+      ...new Set(this.consumption.map((entry) => zonedParts(entry.at, this.timeZone).year)),
+    ].sort((a, b) => b - a);
+    return {
+      revision: this.revision,
+      entries: shown.map(({ entry, wine }) => ({ ...entry, wine: this._historyWine(wine) })),
+      next: page.length > limit ? shown.at(-1).entry.id : null,
+      totals,
+      years,
+      months: [...months.values()],
+    };
+  }
+
+  /** The filtered history as CSV (H3). */
+  _cmd_history_csv(payload) {
+    const { language = "en" } = payload;
+    if (!["en", "de"].includes(language)) {
+      fail("invalid_input", "Language.", "unknown_value", { field: "language" });
+    }
+    const de = language === "de";
+    const separator = de ? ";" : ",";
+    const headers = de
+      ? ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße ml", "Anzahl", "Grund", "Wert pro Flasche", "Notiz", "Bewertung", "Archiviert"]
+      : ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size ml", "Count", "Reason", "Value per bottle", "Note", "Rating", "Archived"];
+    const reasons = de
+      ? { drunk: "getrunken", gifted: "verschenkt", other: "anderweitig" }
+      : { drunk: "drunk", gifted: "gifted", other: "other" };
+    const cell = (value) => {
+      let text = value === null || value === undefined ? "" : String(value);
+      if (/^[=+\-@]/.test(text)) text = `'${text}`;
+      const quote = text.includes(separator) || /["\r\n]/.test(text);
+      return quote ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+    const money = (cents) => {
+      if (cents === null) return "";
+      const text = (cents / 100).toFixed(2);
+      return de ? text.replace(".", ",") : text;
+    };
+    const rows = this._historyMatches(payload).map(({ entry, wine }) => [
+      entryDay(entry.at, this.timeZone),
+      wine.name,
+      wine.producer,
+      wine.vintage,
+      wine.wine_type,
+      wine.bottle_size_ml,
+      entry.count,
+      reasons[entry.reason],
+      money(entry.value_cents),
+      entry.note,
+      entry.rating,
+      this.archive.includes(wine) ? (de ? "ja" : "yes") : de ? "nein" : "no",
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(cell).join(separator)).join("\r\n");
+    return {
+      filename: `wine-history-${entryDay(this.now(), this.timeZone)}.csv`,
+      csv: `﻿${csv}\r\n`,
+    };
+  }
+
+  /** Fills the history with entries and archived wines, e.g. sampleHistory(). */
+  seedHistory({ consumption = [], archive = [] }) {
+    this.archive = structuredClone(archive);
+    this.consumption = structuredClone(consumption);
+    this._changed();
   }
 
   _cmd_set_quantity({ revision, wine_id: id, quantity }, user) {
@@ -673,29 +887,82 @@ export class MockServer {
 
   _cmd_export() {
     return {
-      json: JSON.stringify({ format_version: 2, wines: this.wines }, null, 2),
+      json: JSON.stringify(
+        {
+          format_version: 4,
+          wines: this.wines,
+          consumption: this.consumption,
+          archive: this.archive,
+        },
+        null,
+        2,
+      ),
       filename: `wine-inventory-${new Date().toISOString().slice(0, 10)}.json`,
     };
   }
 
-  _cmd_restore({ revision, json, confirmed }) {
+  /** The text of `json_gzip`: base64, then gzip (B.8.8). Async, like reading a stream. */
+  async _gunzip(encoded) {
+    const bad = () =>
+      fail("invalid_input", "Backup: not valid base64 or gzip.", "restore_bad_encoding");
+    if (typeof encoded !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) bad();
+    let bytes;
+    try {
+      bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    } catch {
+      bad();
+    }
+    let text;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      text = await new Response(stream).text();
+    } catch {
+      bad();
+    }
+    if (text.length > MAX_RESTORED_TEXT) {
+      fail("invalid_input", "Backup: too large.", "restore_too_large");
+    }
+    return text;
+  }
+
+  _cmd_restore({ revision, json, json_gzip: compressed, confirmed }) {
+    if ((json === undefined) === (compressed === undefined)) {
+      fail("invalid_input", "Send json or json_gzip.", "restore_payload_required");
+    }
     if (confirmed !== true) fail("invalid_input", "The restore must be confirmed.", "restore_unconfirmed");
     this._checkRevision(revision);
+    if (compressed === undefined) return this._restoreText(json);
+    return this._gunzip(compressed).then((text) => {
+      this._checkRevision(revision);
+      return this._restoreText(text);
+    });
+  }
+
+  _restoreText(json) {
     let document;
     try {
       document = JSON.parse(json);
     } catch {
       fail("invalid_input", "Backup: not valid JSON.", "backup_not_json");
     }
-    if (![1, 2].includes(document?.format_version) || !Array.isArray(document.wines)) {
+    if (![1, 2, 3, 4].includes(document?.format_version) || !Array.isArray(document.wines)) {
       fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
     }
+    const version = document.format_version;
     // Format 1 has no storage place (B.8.5).
-    if (document.format_version === 1) {
+    if (version === 1) {
       for (const wine of document.wines) wine.location ??= null;
     }
+    const consumption = version >= 3 ? document.consumption : [];
+    const archive = version >= 4 ? document.archive : [];
+    if (!Array.isArray(consumption)) {
+      fail("invalid_input", "Consumption log: list required.", "consumption_list_required");
+    }
+    if (!Array.isArray(archive)) {
+      fail("invalid_input", "Archive: list required.", "archive_list_required");
+    }
     const ids = new Set();
-    for (const wine of document.wines) {
+    for (const wine of [...document.wines, ...archive]) {
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {
         fail("invalid_input", "Duplicate or missing ID.", "duplicate_wine_id", {
@@ -704,8 +971,20 @@ export class MockServer {
       }
       ids.add(wine.id);
     }
+    const values = new Map(document.wines.map((wine) => [wine.id, wine.value_cents]));
+    consumption.forEach((entry, index) => {
+      if (!ids.has(entry?.wine_id)) {
+        fail("invalid_input", "Unknown wine.", "consumption_wine_unknown", { position: index + 1 });
+      }
+      if (version === 3) entry.value_cents = values.get(entry.wine_id) ?? null;
+      entry.rating ??= null;
+    });
     this.preRestore = structuredClone(this.wines);
     this.wines = structuredClone(document.wines);
+    this.consumption = structuredClone(consumption).sort((a, b) =>
+      a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
+    );
+    this.archive = structuredClone(archive);
     this.lastBooking.clear();
     return { revision: this._changed() };
   }
@@ -746,11 +1025,10 @@ export class MockConnection extends EventTarget {
       this._inFlight.add(entry);
       setTimeout(() => {
         if (!this._inFlight.delete(entry)) return;
-        try {
-          resolve(structuredClone(work()));
-        } catch (error) {
-          reject(error);
-        }
+        // A command may answer later (restore with json_gzip decompresses).
+        Promise.resolve()
+          .then(work)
+          .then((result) => resolve(structuredClone(result)), reject);
       }, delay);
     });
   }
