@@ -492,6 +492,7 @@ def test_history_of_an_empty_log() -> None:
             },
         },
         "years": [],
+        "months": [],
     }
 
 
@@ -616,6 +617,10 @@ def _document() -> dict[str, Any]:
         ),
         (
             lambda d: d["consumption"][0].pop("value_cents"),
+            "consumption_fields_missing",
+        ),
+        (
+            lambda d: d["consumption"][0].pop("rating"),
             "consumption_fields_missing",
         ),
         (

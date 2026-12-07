@@ -62,6 +62,7 @@ from .inventory import (
     ANY_VINTAGE,
     CONSUMPTION_REASONS,
     CONSUMPTION_WARN,
+    KEEP,
     MAX_CONSUMPTION,
     STATUSES,
     WINE_TYPES,
@@ -73,6 +74,7 @@ from .inventory import (
     export_json,
     normalize_text,
     parse_export,
+    unpack_export,
 )
 from .knowledge import KNOWLEDGE_DIR, LOCAL_DB_RELATIVE, Knowledge, load_knowledge
 from .storage import InventoryStorage, StorageUnreadableError
@@ -356,6 +358,12 @@ class WineInventory:
         result = self._stock.history(dt_util.get_default_time_zone(), **filters)
         return {"revision": self._stock.revision, **result}
 
+    def history_csv(self, language: str, **filters: Any) -> dict[str, str]:
+        """Return the filtered history as a CSV file (B.8.8, H3)."""
+        tz = dt_util.get_default_time_zone()
+        today = dt_util.now(tz).date()
+        return self._stock.history_csv(tz, language, today, **filters)
+
     async def async_consumption_update(
         self,
         revision: Any,
@@ -365,8 +373,9 @@ class WineInventory:
         *,
         user_id: str,
         at: Any = None,
+        rating: Any = KEEP,
     ) -> dict[str, Any]:
-        """Change reason, note and optionally time of an entry.
+        """Change reason, note and optionally time and rating of an entry.
 
         The user's undo stays possible.
         """
@@ -375,7 +384,9 @@ class WineInventory:
             self._stock.check_revision(revision)
             current = self._stock.revision
             draft = self._stock.copy()
-            draft.update_consumption(entry_id, reason, note, at=at, now=_now())
+            draft.update_consumption(
+                entry_id, reason, note, at=at, rating=rating, now=_now()
+            )
             new_revision = await self._async_commit(draft)
             self._undo.carry_forward(user_id, entry_id, current, new_revision)
             return {"revision": new_revision}
@@ -443,15 +454,32 @@ class WineInventory:
         return await self._async_run_locked(change)
 
     async def async_restore(
-        self, revision: Any, text: Any, *, confirmed: Any
+        self,
+        revision: Any,
+        text: Any,
+        *,
+        confirmed: Any,
+        json_gzip: Any = None,
     ) -> dict[str, Any]:
-        """Replace the whole stock with an export."""
+        """Replace the whole stock with an export.
+
+        The export comes as ``text`` or, for large ones, as ``json_gzip``:
+        base64 of the gzip-compressed text (B.8.8, H3). Exactly one is needed.
+        """
         if confirmed is not True:
             raise InventoryError(
                 "invalid_input",
                 "The restore must be confirmed.",
                 key="restore_unconfirmed",
             )
+        if (text is None) == (json_gzip is None):
+            raise InventoryError(
+                "invalid_input",
+                "Send either json or json_gzip.",
+                key="restore_payload_required",
+            )
+        if json_gzip is not None:
+            text = await self.hass.async_add_executor_job(unpack_export, json_gzip)
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)

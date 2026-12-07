@@ -207,6 +207,15 @@
     "reason_needs_withdrawal": {
       "message": "Grund und Notiz sind nur beim Entnehmen von Flaschen möglich."
     },
+    "restore_bad_encoding": {
+      "message": "Sicherung: kein gültiges gzip in Base64."
+    },
+    "restore_payload_required": {
+      "message": "Es muss entweder json oder json_gzip gesendet werden."
+    },
+    "restore_too_large": {
+      "message": "Sicherung: nach dem Entpacken mehr als {maximum} MiB."
+    },
     "restore_unconfirmed": {
       "message": "Die Wiederherstellung muss bestätigt werden."
     },

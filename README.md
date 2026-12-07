@@ -153,11 +153,20 @@ over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
 Exports use format 4, which includes the storage place, the consumption
-log and the archive of wines removed from the catalog. Older exports can still
+log (with the value per bottle and the rating of every entry) and the archive
+of wines removed from the catalog. Older exports can still
 be restored: format 3 (0.6.x) without an archive, format 2 (0.5.x) without a
 log, format 1 (0.4.x) also without storage places. Versions 0.5.0 and 0.6.0 update the stored data on their first start, and going
 back to an older version afterwards is not supported: it does not start with
 the updated data. Make an export before updating.
+
+A large export (a log of 20,000 entries has about 5 MB) is more than a Home
+Assistant WebSocket message may carry, so `wine_inventory/restore` also takes
+`json_gzip` instead of `json`: the export text, gzip-compressed and
+base64-encoded. Exactly one of the two is required, and the decompressed text
+may have at most 64 MiB. The command `wine_inventory/history_csv` returns the
+filtered consumption history as a CSV file for spreadsheets (English or German
+separators and headers, UTF-8 with BOM).
 
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you
