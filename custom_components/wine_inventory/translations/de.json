@@ -210,6 +210,9 @@
     "reason_needs_withdrawal": {
       "message": "Grund und Notiz sind nur beim Entnehmen von Flaschen möglich."
     },
+    "reserved_above_quantity": {
+      "message": "Reserviert: nicht mehr Flaschen als im Bestand ({quantity})."
+    },
     "restore_bad_encoding": {
       "message": "Sicherung: kein gültiges gzip in Base64."
     },

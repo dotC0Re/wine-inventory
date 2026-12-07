@@ -18,12 +18,20 @@ STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"
 STORAGE_VERSION: Final = 1
 # 2 adds the storage place to every wine (B.8.5), 3 the consumption log (B.8.7),
-# 4 the archive and the value and rating of every entry (B.8.8).
-STORAGE_MINOR_VERSION: Final = 4
+# 4 the archive and the value and rating of every entry (B.8.8), 5 the
+# reservation of every wine and the user of every entry (B.8.9).
+STORAGE_MINOR_VERSION: Final = 5
 
 
 class StorageUnreadableError(Exception):
     """Stored data exists but cannot be used."""
+
+
+def _with_fields(items: Any, fields: dict[str, Any]) -> Any:
+    """Add new fields to stored objects; anything else is left to validation."""
+    if not isinstance(items, list):
+        return items
+    return [{**item, **fields} if isinstance(item, dict) else item for item in items]
 
 
 def _write_failed() -> InventoryError:
@@ -69,15 +77,10 @@ class _CheckedStore(Store[dict[str, Any]]):
                 f"Unsupported storage version {old_major_version}.{old_minor_version}"
             )
         if old_minor_version < 2 and isinstance(old_data, dict):
-            wines = old_data.get("wines")
-            if isinstance(wines, list):
-                old_data = {
-                    **old_data,
-                    "wines": [
-                        {**wine, "location": None} if isinstance(wine, dict) else wine
-                        for wine in wines
-                    ],
-                }
+            old_data = {
+                **old_data,
+                "wines": _with_fields(old_data.get("wines"), {"location": None}),
+            }
         if old_minor_version < 3 and isinstance(old_data, dict):
             old_data = {**old_data, "consumption": []}
         if old_minor_version < 4 and isinstance(old_data, dict):
@@ -95,6 +98,16 @@ class _CheckedStore(Store[dict[str, Any]]):
                 **old_data,
                 "consumption": fill_entry_values(old_data.get("consumption"), values),
                 "archive": [],
+            }
+        if old_minor_version < 5 and isinstance(old_data, dict):
+            unreserved = {"reserved": 0, "reserved_note": None}
+            old_data = {
+                **old_data,
+                "wines": _with_fields(old_data.get("wines"), unreserved),
+                "archive": _with_fields(old_data.get("archive"), unreserved),
+                "consumption": _with_fields(
+                    old_data.get("consumption"), {"user_id": None}
+                ),
             }
         Inventory.from_dict(old_data)
         return old_data

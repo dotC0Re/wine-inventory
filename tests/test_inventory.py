@@ -36,6 +36,25 @@ def add(stock: Inventory, confirm_duplicate: bool = False, **payload: Any) -> st
     return wine_id
 
 
+def downgrade(document: dict[str, Any], version: int) -> dict[str, Any]:
+    """Turn an export document into one of an older format."""
+    document["format_version"] = version
+    if version < 5:
+        for wine in [*document["wines"], *document.get("archive", [])]:
+            del wine["reserved"], wine["reserved_note"]
+            if version == 1:
+                del wine["location"]
+        for entry in document.get("consumption", []):
+            del entry["user_id"]
+    if version < 4:
+        document.pop("archive", None)
+        for entry in document.get("consumption", []):
+            del entry["value_cents"], entry["rating"]
+    if version < 3:
+        document.pop("consumption", None)
+    return document
+
+
 def rejected(code: str, function, *args, **kwargs) -> InventoryError:
     """Expect a rejection with this error code."""
     with pytest.raises(InventoryError) as caught:
@@ -66,6 +85,8 @@ def test_create_with_name_and_quantity_only() -> None:
         "grape": None,
         "note": None,
         "location": None,
+        "reserved": 0,
+        "reserved_note": None,
         "added_at": NOW,
         "updated_at": NOW,
     }
@@ -425,6 +446,7 @@ def test_summary_counts_bottles_and_known_values() -> None:
     assert stock.summary(YEAR) == {
         "bottles": 10,
         "priority_bottles": 8,
+        "reserved_bottles": 0,
         "value_cents": 5997,
         "unvalued_bottles": 5,
         "active_wines": 3,
@@ -437,6 +459,7 @@ def test_summary_of_unknown_values_and_empty_stock() -> None:
     assert stock.summary(YEAR) == {
         "bottles": 0,
         "priority_bottles": 0,
+        "reserved_bottles": 0,
         "value_cents": 0,
         "unvalued_bottles": 0,
         "active_wines": 0,
@@ -521,13 +544,13 @@ def sample_stock() -> Inventory:
 
 
 def test_export_round_trip() -> None:
-    """T-15: export format 4 restores the same stock, empty wines included."""
+    """T-15: export format 5 restores the same stock, empty wines included."""
     stock = sample_stock()
 
     text = export_json(stock)
     document = json.loads(text)
 
-    assert document["format_version"] == 4
+    assert document["format_version"] == 5
     assert set(document) == {"format_version", "wines", "consumption", "archive"}
     assert all(tuple(wine) == STORED_FIELDS for wine in document["wines"])
     assert len(document["consumption"]) == 1
@@ -560,7 +583,7 @@ def _set(key: str, value: Any):
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda d: d.__setitem__("format_version", 5),
+        lambda d: d.__setitem__("format_version", 6),
         lambda d: d.__setitem__("format_version", 0),
         lambda d: d.__setitem__("format_version", "3"),
         lambda d: d.__setitem__("format_version", "1"),
@@ -738,12 +761,7 @@ def test_find_by_name_with_location() -> None:
 
 def _format_1(stock: Inventory) -> dict[str, Any]:
     """Write the stock the way 0.4.x exported it."""
-    document = json.loads(export_json(stock))
-    document["format_version"] = 1
-    del document["consumption"], document["archive"]
-    for wine in document["wines"]:
-        del wine["location"]
-    return document
+    return downgrade(json.loads(export_json(stock)), 1)
 
 
 def test_restore_of_format_1() -> None:
@@ -759,6 +777,7 @@ def test_restore_of_format_1() -> None:
     assert {key: {**wine, "location": None} for key, wine in stock.wines.items()} == (
         wines
     )
+    assert all(wine["reserved"] == 0 for wine in wines.values())
 
 
 def test_format_1_knows_no_location() -> None:

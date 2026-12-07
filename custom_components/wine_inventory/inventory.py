@@ -15,7 +15,7 @@ import json
 import unicodedata
 import uuid
 import zlib
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any, Final
@@ -36,13 +36,17 @@ MAX_IMPORT_ITEMS: Final = 100
 MAX_CONSUMPTION: Final = 20_000
 CONSUMPTION_WARN: Final = 18_000
 MAX_CONSUMPTION_NOTE: Final = 500
+MAX_USER_ID: Final = 64
 MIN_AT_YEAR: Final = 1900
 MAX_HISTORY_LIMIT: Final = 500
 DEFAULT_HISTORY_LIMIT: Final = 100
+# Length of the top lists of the statistics and the days of the runway (B.8.9).
+STATS_TOP: Final = 5
+RUNWAY_DAYS: Final = 365
 
-# Export writes format 4 (with the consumption log and the archive); restore
-# also reads 1 to 3 (B.8.5, B.8.7, B.8.8).
-EXPORT_FORMAT_VERSION: Final = 4
+# Export writes format 5 (reservations and who took a bottle); restore also
+# reads 1 to 4 (B.8.5, B.8.7, B.8.8, B.8.9).
+EXPORT_FORMAT_VERSION: Final = 5
 # A restore may be sent gzip-compressed; the text is at most 64 MiB (B.8.8, H3).
 MAX_RESTORE_BYTES: Final = 64 * 2**20
 RESTORE_CHUNK: Final = 1 * 2**20
@@ -83,6 +87,9 @@ EDITABLE_FIELDS: Final = (
     "note",
     "location",
 )
+# Set by ``save`` only: a new wine starts without a reservation (B.8.9).
+RESERVATION_FIELDS: Final = ("reserved", "reserved_note")
+SAVE_FIELDS: Final = (*EDITABLE_FIELDS, *RESERVATION_FIELDS)
 # Order of the fields in storage and export.
 STORED_FIELDS: Final = (
     "id",
@@ -101,11 +108,17 @@ STORED_FIELDS: Final = (
     "grape",
     "note",
     "location",
+    "reserved",
+    "reserved_note",
     "added_at",
     "updated_at",
 )
-# Stored fields of export format 1, written before the storage place existed.
-FORMAT_1_FIELDS: Final = tuple(name for name in STORED_FIELDS if name != "location")
+# Wine fields of export formats 2 to 4, written before reservations existed, and
+# of format 1, written before the storage place existed.
+FORMAT_4_FIELDS: Final = tuple(
+    name for name in STORED_FIELDS if name not in RESERVATION_FIELDS
+)
+FORMAT_1_FIELDS: Final = tuple(name for name in FORMAT_4_FIELDS if name != "location")
 
 # Fields of a consumption entry in storage and export (B.8.7).
 CONSUMPTION_FIELDS: Final = (
@@ -117,6 +130,11 @@ CONSUMPTION_FIELDS: Final = (
     "reason",
     "note",
     "rating",
+    "user_id",
+)
+# Entry fields of export formats 3 and 4, written before the user was kept.
+FORMAT_4_ENTRY_FIELDS: Final = tuple(
+    name for name in CONSUMPTION_FIELDS if name != "user_id"
 )
 # What the history shows of a wine next to each entry (B.8.8).
 HISTORY_WINE_FIELDS: Final = (
@@ -148,6 +166,9 @@ _LABELS: Final = {
     "grape": "Grape",
     "note": "Note",
     "location": "Storage place",
+    "reserved": "Reserved",
+    "reserved_note": "Reservation note",
+    "user_id": "User ID",
     "added_at": "Added at",
     "updated_at": "Updated at",
     "revision": "Revision",
@@ -270,6 +291,38 @@ def _rating(value: Any) -> int | None:
 def _consumption_note(value: Any) -> str | None:
     """Trim the note of a consumption entry; empty becomes None (B.8.7)."""
     return _text(value, "note", MAX_CONSUMPTION_NOTE)
+
+
+def _user_id(value: Any) -> str | None:
+    """Check who booked: a user ID, or None if unknown (B.8.9)."""
+    return _text(value, "user_id", MAX_USER_ID)
+
+
+def _reservation(reserved: Any, note: Any, quantity: int) -> Wine:
+    """Check the reserved bottles of a wine with ``quantity`` bottles (B.8.9).
+
+    A note needs at least one reserved bottle and is dropped without.
+    """
+    reserved = _int_in_range(reserved, 0, MAX_QUANTITY, "reserved")
+    note = _text(note, "reserved_note", MAX_TEXT)
+    if reserved > quantity:
+        raise _invalid(
+            "reserved_above_quantity",
+            f"Reserved: no more bottles than in stock ({quantity}).",
+            quantity=quantity,
+        )
+    return {"reserved": reserved, "reserved_note": note if reserved else None}
+
+
+def _set_stock(wine: Wine, quantity: int, now: str) -> None:
+    """Set the bottles of a wine; the reservation never exceeds them (B.8.9)."""
+    reserved = min(wine["reserved"], quantity)
+    wine.update(
+        quantity=quantity,
+        reserved=reserved,
+        reserved_note=wine["reserved_note"] if reserved else None,
+        updated_at=now,
+    )
 
 
 def _name(value: Any) -> str:
@@ -439,6 +492,9 @@ def validate_stored_wine(data: Any) -> Wine:
     checked = validate_fields(data)
     checked["id"] = _wine_id(data["id"])
     checked["quantity"] = validate_quantity(data["quantity"])
+    checked.update(
+        _reservation(data["reserved"], data["reserved_note"], checked["quantity"])
+    )
     checked["added_at"] = _timestamp(data["added_at"], "added_at")
     checked["updated_at"] = _timestamp(data["updated_at"], "updated_at")
     return {name: checked[name] for name in STORED_FIELDS}
@@ -460,6 +516,7 @@ def validate_consumption_entry(data: Any) -> ConsumptionEntry:
         "reason": _consumption_reason(data["reason"]),
         "note": _consumption_note(data["note"]),
         "rating": _rating(data["rating"]),
+        "user_id": _user_id(data["user_id"]),
     }
 
 
@@ -498,7 +555,7 @@ def fill_entry_values(entries: Any, wine_values: Mapping[str, Any]) -> Any:
 
 
 def _validate_consumption_list(
-    items: Any, wine_ids: Collection[str]
+    items: Any, wine_ids: Collection[str], version: int
 ) -> list[ConsumptionEntry]:
     """Validate stored entries; every one must name a wine of the same document.
 
@@ -517,6 +574,9 @@ def _validate_consumption_list(
     seen: set[str] = set()
     for position, item in enumerate(items, start=1):
         try:
+            if version < 5:
+                require_known_keys(item, FORMAT_4_ENTRY_FIELDS, "consumption")
+                item = {**item, "user_id": None}
             entry = validate_consumption_entry(item)
         except InventoryError as err:
             raise _invalid(
@@ -541,12 +601,18 @@ def _validate_consumption_list(
     return _sorted_by_time(entries)
 
 
-def _validate_archive(items: Any, wine_ids: Collection[str]) -> dict[str, Wine]:
+def _validate_archive(
+    items: Any, wine_ids: Collection[str], version: int
+) -> dict[str, Wine]:
     """Validate the archive: empty wines whose IDs differ from the wines'."""
     if not isinstance(items, list):
         raise _invalid("archive_list_required", "Archive: list required.")
     archive = _validate_wine_list(
-        items, label="Archived wine", taken=wine_ids, limit=MAX_CONSUMPTION
+        items,
+        version=version,
+        label="Archived wine",
+        taken=wine_ids,
+        limit=MAX_CONSUMPTION,
     )
     for position, wine in enumerate(archive.values(), start=1):
         if wine["quantity"] != 0:
@@ -573,11 +639,19 @@ def _check_archive_used(
 
 
 def validate_log(
-    wines: Mapping[str, Wine], consumption: Any, archive: Any
+    wines: Mapping[str, Wine],
+    consumption: Any,
+    archive: Any,
+    *,
+    version: int = EXPORT_FORMAT_VERSION,
 ) -> tuple[list[ConsumptionEntry], dict[str, Wine]]:
-    """Validate log and archive against the wines of the same document."""
-    archived = _validate_archive(archive, wines)
-    entries = _validate_consumption_list(consumption, {*wines, *archived})
+    """Validate log and archive against the wines of the same document.
+
+    ``version`` is the export format the document has; the stored state has the
+    current one.
+    """
+    archived = _validate_archive(archive, wines, version)
+    entries = _validate_consumption_list(consumption, {*wines, *archived}, version)
     _check_archive_used(archived, entries)
     return entries, archived
 
@@ -590,15 +664,26 @@ def _too_many_wines() -> InventoryError:
     )
 
 
+def _older_wine(item: Any, version: int) -> Wine:
+    """Give a wine of export format 1 to 4 the fields added since."""
+    require_known_keys(
+        item, FORMAT_1_FIELDS if version == 1 else FORMAT_4_FIELDS, "wine"
+    )
+    added: Wine = {"reserved": 0, "reserved_note": None}
+    if version == 1:
+        added["location"] = None
+    return {**item, **added}
+
+
 def _validate_wine_list(
     items: Any,
     *,
-    format_1: bool = False,
+    version: int = EXPORT_FORMAT_VERSION,
     label: str = "Wine",
     taken: Collection[str] = (),
     limit: int = MAX_WINES,
 ) -> dict[str, Wine]:
-    """Validate stored wines; ``format_1`` reads them without a storage place.
+    """Validate stored wines of the export format ``version``.
 
     ``taken`` holds IDs that must not occur again (the wines, for the archive).
     """
@@ -609,9 +694,8 @@ def _validate_wine_list(
     wines: dict[str, Wine] = {}
     for position, item in enumerate(items, start=1):
         try:
-            if format_1:
-                require_known_keys(item, FORMAT_1_FIELDS, "wine")
-                item = {**item, "location": None}
+            if version < 5:
+                item = _older_wine(item, version)
             wine = validate_stored_wine(item)
         except InventoryError as err:
             raise _invalid(
@@ -708,10 +792,14 @@ def priority_sort_key(wine: Mapping[str, Any]) -> tuple[int, int, str]:
 
 
 def summarize(wines: list[Wine]) -> dict[str, int]:
-    """Count bottles and add up the known values; wines need a ``status``."""
+    """Count bottles and add up the known values; wines need a ``status``.
+
+    Reserved bottles have no priority (B.8.9).
+    """
     summary = {
         "bottles": 0,
         "priority_bottles": 0,
+        "reserved_bottles": 0,
         "value_cents": 0,
         "unvalued_bottles": 0,
         "active_wines": 0,
@@ -721,8 +809,9 @@ def summarize(wines: list[Wine]) -> dict[str, int]:
         summary["bottles"] += quantity
         if quantity > 0:
             summary["active_wines"] += 1
+        summary["reserved_bottles"] += wine["reserved"]
         if wine["status"] in PRIORITY_STATUSES:
-            summary["priority_bottles"] += quantity
+            summary["priority_bottles"] += quantity - wine["reserved"]
         if wine["value_cents"] is None:
             summary["unvalued_bottles"] += quantity
         else:
@@ -844,6 +933,8 @@ class Inventory:
             **fields,
             "id": wine_id,
             "quantity": quantity,
+            "reserved": 0,
+            "reserved_note": None,
             "added_at": now,
             "updated_at": now,
         }
@@ -859,14 +950,18 @@ class Inventory:
         now: str,
         confirm_duplicate: bool = False,
     ) -> Wine:
-        """Change master data; the quantity is never touched."""
+        """Change master data and the reservation; the quantity is never touched."""
         wine = self.get(wine_id)
-        require_known_keys(changes, EDITABLE_FIELDS, "change")
+        require_known_keys(changes, SAVE_FIELDS, "change")
         fields = validate_fields({**wine, **changes})
+        merged = {**wine, **changes}
+        reservation = _reservation(
+            merged["reserved"], merged["reserved_note"], wine["quantity"]
+        )
         identity_changed = duplicate_key(fields) != duplicate_key(wine)
         if identity_changed and not confirm_duplicate:
             self._check_duplicate(fields, wine_id)
-        wine.update(fields, updated_at=now)
+        wine.update(fields, **reservation, updated_at=now)
         return wine
 
     def adjust(
@@ -878,11 +973,13 @@ class Inventory:
         reason: Any = None,
         note: Any = None,
         entry_id: str | None = None,
+        booked_by: str | None = None,
     ) -> tuple[int, int]:
         """Add or remove bottles; return the old and the new quantity.
 
         A withdrawal records a consumption entry (B.8.7) with the reason
-        (default *drunk*) and the optional note, under ``entry_id`` if given.
+        (default *drunk*) and the optional note, under ``entry_id`` if given,
+        and ``booked_by`` as the user who took the bottles (B.8.9).
         """
         delta = validate_delta(delta)
         if delta > 0 and (reason is not None or note is not None):
@@ -893,6 +990,7 @@ class Inventory:
         if delta < 0:
             reason = "drunk" if reason is None else _consumption_reason(reason)
             note = _consumption_note(note)
+            booked_by = _user_id(booked_by)
         wine = self.get(wine_id)
         previous = wine["quantity"]
         quantity = previous + delta
@@ -908,7 +1006,7 @@ class Inventory:
                 f"At most {MAX_QUANTITY} bottles per wine are possible.",
                 maximum=MAX_QUANTITY,
             )
-        wine.update(quantity=quantity, updated_at=now)
+        _set_stock(wine, quantity, now)
         if delta < 0:
             self.consumption.append(
                 {
@@ -920,6 +1018,7 @@ class Inventory:
                     "reason": reason,
                     "note": note,
                     "rating": None,
+                    "user_id": booked_by,
                 }
             )
             if len(self.consumption) > 1 and _parsed_at(
@@ -950,8 +1049,21 @@ class Inventory:
         quantity = validate_quantity(quantity)
         wine = self.get(wine_id)
         previous = wine["quantity"]
-        wine.update(quantity=quantity, updated_at=now)
+        _set_stock(wine, quantity, now)
         return previous, quantity
+
+    def reservation(self, wine_id: Any) -> tuple[int, str | None]:
+        """Return the reserved bottles and the note of a wine."""
+        wine = self.get(wine_id)
+        return wine["reserved"], wine["reserved_note"]
+
+    def restore_reservation(
+        self, wine_id: Any, reservation: tuple[int, str | None]
+    ) -> None:
+        """Bring back a reservation that a booking lowered, for its undo."""
+        wine = self.get(wine_id)
+        reserved, note = reservation
+        wine.update(_reservation(reserved, note, wine["quantity"]))
 
     def delete(self, wine_id: Any, *, with_history: bool = False) -> bool:
         """Remove a wine that has no bottles left; return whether it was archived.
@@ -1042,6 +1154,7 @@ class Inventory:
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
+        user_id: Any = None,
     ) -> tuple[list[tuple[int, ConsumptionEntry]], list[ConsumptionEntry], set[int]]:
         """Filter the log, newest first (B.8.8).
 
@@ -1056,6 +1169,9 @@ class Inventory:
         if wine_id is not None:
             self.lookup(wine_id)
         words = fold_search(_text(query, "query", MAX_TEXT)).split()
+        # An empty text asks for the entries without a user (B.8.9).
+        any_user = user_id is None
+        wanted_user = _user_id(user_id)
         searched: dict[str, str] = {}
 
         def haystack(entry: ConsumptionEntry) -> str:
@@ -1077,6 +1193,7 @@ class Inventory:
             if (
                 (year is None or local_year == year)
                 and (wine_id is None or entry["wine_id"] == wine_id)
+                and (any_user or entry["user_id"] == wanted_user)
                 and (not words or all(word in haystack(entry) for word in words))
             ):
                 any_reason.append(entry)
@@ -1092,15 +1209,23 @@ class Inventory:
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
+        user_id: Any = None,
         before: Any = None,
         limit: Any = None,
+        names: Mapping[str, str | None] | None = None,
     ) -> dict[str, Any]:
         """Return the history view of the log, newest first (B.8.8).
 
-        ``tz`` decides which local year and month an entry belongs to.
+        ``tz`` decides which local year and month an entry belongs to,
+        ``names`` are the known users by ID (B.8.9).
         """
         matches, any_reason, years = self._filtered(
-            tz, year=year, reason=reason, wine_id=wine_id, query=query
+            tz,
+            year=year,
+            reason=reason,
+            wine_id=wine_id,
+            query=query,
+            user_id=user_id,
         )
         before_index = None
         if before is not None:
@@ -1114,35 +1239,16 @@ class Inventory:
             else _int_in_range(limit, 1, MAX_HISTORY_LIMIT, "limit")
         )
 
-        totals: dict[str, Any] = {
-            "bottles": 0,
-            "value_cents": 0,
-            "unvalued": 0,
-            "by_reason": {
-                name: {"bottles": 0, "value_cents": 0} for name in CONSUMPTION_REASONS
-            },
-        }
-        # The chips show every reason, so the reason filter does not apply here.
-        for entry in any_reason:
-            part = totals["by_reason"][entry["reason"]]
-            part["bottles"] += entry["count"]
-            if entry["value_cents"] is not None:
-                part["value_cents"] += entry["count"] * entry["value_cents"]
+        totals = _totals(any_reason, (entry for _, entry in matches))
         months: dict[str, dict[str, Any]] = {}
         for _, entry in matches:
-            count, value = entry["count"], entry["value_cents"]
-            totals["bottles"] += count
-            if value is None:
-                totals["unvalued"] += count
-            else:
-                totals["value_cents"] += count * value
             local = _parsed_at(entry).astimezone(tz)
             month = months.setdefault(
                 f"{local.year:04d}-{local.month:02d}",
                 {"bottles": 0, "by_reason": dict.fromkeys(CONSUMPTION_REASONS, 0)},
             )
-            month["bottles"] += count
-            month["by_reason"][entry["reason"]] += count
+            month["bottles"] += entry["count"]
+            month["by_reason"][entry["reason"]] += entry["count"]
 
         if before_index is not None:
             matches = [(i, e) for i, e in matches if i < before_index]
@@ -1156,6 +1262,113 @@ class Inventory:
             "totals": totals,
             "years": sorted(years, reverse=True),
             "months": [{"month": key, **value} for key, value in months.items()],
+            "users": _users((entry for _, entry in page), names),
+        }
+
+    def history_stats(
+        self,
+        tz: tzinfo,
+        now: datetime,
+        *,
+        year: Any = None,
+        names: Mapping[str, str | None] | None = None,
+    ) -> dict[str, Any]:
+        """Return the statistics of a local year, or of all years (B.8.9).
+
+        The runway looks at the stock and the last 365 days before ``now``,
+        whatever the year.
+        """
+        matches, _, _ = self._filtered(tz, year=year)
+        entries = [entry for _, entry in matches]
+        by_type: dict[str, int] = {}
+        regions: dict[str, dict[str, int]] = {}
+        grapes: dict[str, dict[str, int]] = {}
+        producers: dict[str, dict[str, int]] = {}
+        ratings: dict[str, list[int]] = {}
+        people: dict[str | None, int] = {}
+        valued = value_cents = 0
+        for entry in entries:
+            count = entry["count"]
+            people[entry["user_id"]] = people.get(entry["user_id"], 0) + count
+            if entry["rating"] is not None:
+                ratings.setdefault(entry["wine_id"], []).append(entry["rating"])
+            if entry["reason"] != "drunk":
+                continue
+            wine = self.lookup(entry["wine_id"])
+            wine_type = wine["wine_type"]
+            by_type[wine_type] = by_type.get(wine_type, 0) + count
+            _count_name(regions, wine["region"], count)
+            _count_name(producers, wine["producer"], count)
+            # A grape named twice in one wine counts once.
+            parts = (part.strip() for part in (wine["grape"] or "").split(","))
+            for grape in {normalize_text(part): part for part in parts}.values():
+                _count_name(grapes, grape, count)
+            if entry["value_cents"] is not None:
+                valued += count
+                value_cents += count * entry["value_cents"]
+
+        best = []
+        for wine_id, values in ratings.items():
+            wine = self._wine_block(wine_id)
+            average = _rounded_div(sum(values) * 10, len(values)) / 10
+            best.append(
+                {
+                    "wine": wine,
+                    "wine_id": wine_id,
+                    "average": average,
+                    "ratings": len(values),
+                }
+            )
+        best.sort(
+            key=lambda item: (
+                -item["average"],
+                -item["ratings"],
+                fold_search(item["wine"]["name"]),
+                item["wine"]["vintage"] or 0,
+                item["wine_id"],
+            )
+        )
+
+        users = _users(entries, names)
+
+        def person_order(item: tuple[str | None, int]) -> tuple[Any, ...]:
+            user_id, bottles = item
+            name = fold_search(users.get(user_id))
+            return (-bottles, user_id is None, not name, name, user_id or "")
+
+        stock = sum(wine["quantity"] for wine in self.wines.values())
+        since = now - timedelta(days=RUNWAY_DAYS)
+        consumed = sum(
+            entry["count"] for entry in self.consumption if _parsed_at(entry) > since
+        )
+        return {
+            "year": year,
+            "totals": _totals(entries, entries),
+            "by_type": [
+                {"wine_type": wine_type, "bottles": bottles}
+                for wine_type, bottles in sorted(
+                    by_type.items(), key=lambda item: (-item[1], item[0])
+                )
+            ],
+            "top_regions": _top_names(regions),
+            "top_grapes": _top_names(grapes),
+            "top_producers": _top_names(producers),
+            "best_rated": best[:STATS_TOP],
+            "average_value_cents": (
+                _rounded_div(value_cents, valued) if valued else None
+            ),
+            "by_user": [
+                {"user_id": user_id, "bottles": bottles}
+                for user_id, bottles in sorted(people.items(), key=person_order)
+            ],
+            "users": users,
+            "runway": {
+                "bottles": stock,
+                "consumed_365": consumed,
+                "years": (
+                    _rounded_div(stock * 10, consumed) / 10 if consumed else None
+                ),
+            },
         }
 
     def history_csv(
@@ -1168,11 +1381,19 @@ class Inventory:
         reason: Any = None,
         wine_id: Any = None,
         query: Any = None,
+        user_id: Any = None,
+        names: Mapping[str, str | None] | None = None,
     ) -> dict[str, str]:
         """Return the filtered history as a CSV file, newest first (B.8.8, H3)."""
         matches, _, _ = self._filtered(
-            tz, year=year, reason=reason, wine_id=wine_id, query=query
+            tz,
+            year=year,
+            reason=reason,
+            wine_id=wine_id,
+            query=query,
+            user_id=user_id,
         )
+        names = names or {}
         texts = CSV_TEXTS[language]
         buffer = io.StringIO(newline="")
         writer = csv.writer(
@@ -1207,6 +1428,7 @@ class Inventory:
                         str(wine["bottle_size_ml"]),
                         str(entry["count"]),
                         texts["reasons"][entry["reason"]],
+                        names.get(entry["user_id"]),
                         cost,
                         entry["note"],
                         "" if entry["rating"] is None else str(entry["rating"]),
@@ -1285,6 +1507,8 @@ class Inventory:
         if wine_id not in seen:
             seen[wine_id] = dict(wine)
         if item.get("fields") is not None:
+            # An import never touches the reservation (B.8.9).
+            require_known_keys(item["fields"], EDITABLE_FIELDS, "change")
             self.save(wine_id, item["fields"], now=now)
         self.adjust(wine_id, add, now=now)
         return wine_id
@@ -1365,6 +1589,76 @@ class Inventory:
         return summarize(self.wines_with_status(year))
 
 
+# --- Totals and statistics (B.8.8, B.8.9) --------------------------------------
+
+
+def _totals(
+    any_reason: Iterable[ConsumptionEntry], matches: Iterable[ConsumptionEntry]
+) -> dict[str, Any]:
+    """Add up bottles and values; ``by_reason`` over ``any_reason`` (B.8.8)."""
+    totals: dict[str, Any] = {
+        "bottles": 0,
+        "value_cents": 0,
+        "unvalued": 0,
+        "by_reason": {
+            name: {"bottles": 0, "value_cents": 0} for name in CONSUMPTION_REASONS
+        },
+    }
+    # The chips show every reason, so the reason filter does not apply here.
+    for entry in any_reason:
+        part = totals["by_reason"][entry["reason"]]
+        part["bottles"] += entry["count"]
+        if entry["value_cents"] is not None:
+            part["value_cents"] += entry["count"] * entry["value_cents"]
+    for entry in matches:
+        count, value = entry["count"], entry["value_cents"]
+        totals["bottles"] += count
+        if value is None:
+            totals["unvalued"] += count
+        else:
+            totals["value_cents"] += count * value
+    return totals
+
+
+def _users(
+    entries: Iterable[ConsumptionEntry], names: Mapping[str, str | None] | None
+) -> dict[str, str | None]:
+    """Name every user of these entries; a removed user has no name (B.8.9)."""
+    names = names or {}
+    return {
+        entry["user_id"]: names.get(entry["user_id"])
+        for entry in entries
+        if entry["user_id"] is not None
+    }
+
+
+def _count_name(
+    counts: dict[str, dict[str, int]], name: str | None, bottles: int
+) -> None:
+    """Count bottles of a name; spellings that compare equal share a line."""
+    if name:
+        spellings = counts.setdefault(normalize_text(name), {})
+        spellings[name] = spellings.get(name, 0) + bottles
+
+
+def _top_names(counts: Mapping[str, Mapping[str, int]]) -> list[dict[str, Any]]:
+    """Return the names with the most bottles, in their most used spelling."""
+    rows = [
+        {
+            "name": min(spellings, key=lambda name: (-spellings[name], name)),
+            "bottles": sum(spellings.values()),
+        }
+        for spellings in counts.values()
+    ]
+    rows.sort(key=lambda row: (-row["bottles"], fold_search(row["name"]), row["name"]))
+    return rows[:STATS_TOP]
+
+
+def _rounded_div(total: int, count: int) -> int:
+    """Divide whole numbers and round half up."""
+    return (total + count // 2) // count
+
+
 # --- CSV export of the history (B.8.8, H3) -------------------------------------
 
 CSV_TEXTS: Final = {
@@ -1382,6 +1676,7 @@ CSV_TEXTS: Final = {
             "Bottle size (ml)",
             "Count",
             "Reason",
+            "Person",
             "Value per bottle",
             "Note",
             "Rating",
@@ -1414,6 +1709,7 @@ CSV_TEXTS: Final = {
             "Flaschengröße (ml)",
             "Anzahl",
             "Grund",
+            "Person",
             "Wert pro Flasche",
             "Notiz",
             "Bewertung",
@@ -1450,7 +1746,7 @@ def _csv_text(cell: str | None) -> str:
 
 
 def export_json(inventory: Inventory) -> str:
-    """Return the stock in export format 4 (B.8.8)."""
+    """Return the stock in export format 5 (B.8.9)."""
     return json.dumps(
         {
             "format_version": EXPORT_FORMAT_VERSION,
@@ -1511,7 +1807,8 @@ def parse_export(
 
     Formats 1 and 2 have no log and no archive, format 3 no archive and no
     entry values: the log and the archive come back empty, or the values are
-    filled from the wines like in the migration (B.8.8).
+    filled from the wines like in the migration (B.8.8). Formats before 5 have
+    no reservations and no users (B.8.9).
     """
     if not isinstance(text, str):
         raise _invalid("backup_not_text", "Backup: JSON text required.")
@@ -1526,22 +1823,24 @@ def parse_export(
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
-    if not _is_int(version) or version not in (1, 2, 3, EXPORT_FORMAT_VERSION):
+    if not _is_int(version) or not 1 <= version <= EXPORT_FORMAT_VERSION:
         raise _invalid(
             "backup_unsupported_version",
             "Backup: this format version is not supported.",
         )
-    if ("consumption" in document) != (version >= 3) or ("archive" in document) != (
-        version == EXPORT_FORMAT_VERSION
+    if ("consumption" in document) != (version >= 3) or (
+        ("archive" in document) != (version >= 4)
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
-    wines = _validate_wine_list(document["wines"], format_1=version == 1)
+    wines = _validate_wine_list(document["wines"], version=version)
     if version < 3:
         return wines, [], {}
     log = document["consumption"]
     if version == 3:
         log = fill_entry_values(log, {i: w["value_cents"] for i, w in wines.items()})
-    entries, archive = validate_log(wines, log, document.get("archive", []))
+    entries, archive = validate_log(
+        wines, log, document.get("archive", []), version=version
+    )
     return wines, entries, archive
 
 
@@ -1557,6 +1856,8 @@ class UndoEntry:
     revision: int
     # The consumption entry of a withdrawal, removed again by the undo (B.8.7).
     consumption_id: str | None = None
+    # Reserved bottles and note before the booking, brought back with it (B.8.9).
+    reservation: tuple[int, str | None] | None = None
 
 
 @dataclass(frozen=True)

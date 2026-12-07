@@ -173,6 +173,7 @@ async def ws_adjust(
         reason=msg.get("reason"),
         note=msg.get("note"),
         user_id=user.id,
+        booked_by=user.id,
     )
 
 
@@ -190,6 +191,7 @@ async def ws_consumption(
     "reason",
     "wine_id",
     "query",
+    "user_id",
     "before",
     "limit",
 )
@@ -197,10 +199,18 @@ async def ws_history(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the filtered history with totals and years (B.8.8)."""
-    return inventory.history(
+    return await inventory.async_history(
         **{
             key: msg.get(key)
-            for key in ("year", "reason", "wine_id", "query", "before", "limit")
+            for key in (
+                "year",
+                "reason",
+                "wine_id",
+                "query",
+                "user_id",
+                "before",
+                "limit",
+            )
         }
     )
 
@@ -211,16 +221,28 @@ async def ws_history(
     "reason",
     "wine_id",
     "query",
+    "user_id",
     "language",
 )
 async def ws_history_csv(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the filtered history as a CSV file (B.8.8, H3)."""
-    return inventory.history_csv(
+    return await inventory.async_history_csv(
         language_code(msg.get("language")),
-        **{key: msg.get(key) for key in ("year", "reason", "wine_id", "query")},
+        **{
+            key: msg.get(key)
+            for key in ("year", "reason", "wine_id", "query", "user_id")
+        },
     )
+
+
+@_command("history_stats", "year")
+async def ws_history_stats(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the statistics and the runway of the stock (B.8.9)."""
+    return await inventory.async_history_stats(msg.get("year"))
 
 
 @_command(
@@ -417,6 +439,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_consumption,
         ws_history,
         ws_history_csv,
+        ws_history_stats,
         ws_consumption_update,
         ws_consumption_delete,
         ws_set_quantity,

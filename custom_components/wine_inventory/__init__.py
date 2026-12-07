@@ -141,7 +141,7 @@ class WineInventory:
         return self._stock.summary(_local_year())
 
     def export(self) -> dict[str, str]:
-        """Return the stock in export format 4 and a file name for it."""
+        """Return the stock in export format 5 and a file name for it."""
         return {
             "json": export_json(self._stock),
             "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
@@ -266,13 +266,15 @@ class WineInventory:
         reason: Any = None,
         note: Any = None,
         user_id: str | None = None,
+        booked_by: str | None = None,
     ) -> dict[str, Any]:
         """Add or remove bottles; no revision check (B.4).
 
         The wine is given by ID or by name, optionally narrowed by vintage and
         storage place (B.8.5). A booking with a ``user_id`` can be
         undone by that user. A withdrawal is logged with ``reason`` and
-        ``note`` (B.8.7) and answers with the ID of its entry.
+        ``note`` (B.8.7) and the user ``booked_by`` (B.8.9) and answers with the
+        ID of its entry.
         """
 
         async def change() -> dict[str, Any]:
@@ -284,7 +286,13 @@ class WineInventory:
             draft = self._stock.copy()
             entry_id = str(uuid.uuid4())
             previous, quantity = draft.adjust(
-                target, delta, now=_now(), reason=reason, note=note, entry_id=entry_id
+                target,
+                delta,
+                now=_now(),
+                reason=reason,
+                note=note,
+                entry_id=entry_id,
+                booked_by=booked_by,
             )
             logged = entry_id if quantity < previous else None
             return await self._async_commit_booking(
@@ -318,10 +326,13 @@ class WineInventory:
         *,
         consumption_id: str | None = None,
     ) -> dict[str, Any]:
+        # Taken before the commit: ``self._stock`` is still the old state.
+        reservation = self._stock.reservation(wine_id)
         revision = await self._async_commit(draft)
         if user_id is not None:
             self._undo.record(
-                user_id, UndoEntry(wine_id, previous, revision, consumption_id)
+                user_id,
+                UndoEntry(wine_id, previous, revision, consumption_id, reservation),
             )
         result = {
             "revision": revision,
@@ -353,16 +364,32 @@ class WineInventory:
             "entries": self._stock.consumption_entries(wine_id),
         }
 
-    def history(self, **filters: Any) -> dict[str, Any]:
+    async def _async_user_names(self) -> dict[str, str | None]:
+        """Return the names of Home Assistant's users by ID (B.8.9)."""
+        return {user.id: user.name for user in await self._hass.auth.async_get_users()}
+
+    async def async_history(self, **filters: Any) -> dict[str, Any]:
         """Return the history view of the log (B.8.8)."""
-        result = self._stock.history(dt_util.get_default_time_zone(), **filters)
+        names = await self._async_user_names()
+        result = self._stock.history(
+            dt_util.get_default_time_zone(), names=names, **filters
+        )
         return {"revision": self._stock.revision, **result}
 
-    def history_csv(self, language: str, **filters: Any) -> dict[str, str]:
+    async def async_history_csv(self, language: str, **filters: Any) -> dict[str, str]:
         """Return the filtered history as a CSV file (B.8.8, H3)."""
+        names = await self._async_user_names()
         tz = dt_util.get_default_time_zone()
         today = dt_util.now(tz).date()
-        return self._stock.history_csv(tz, language, today, **filters)
+        return self._stock.history_csv(tz, language, today, names=names, **filters)
+
+    async def async_history_stats(self, year: Any = None) -> dict[str, Any]:
+        """Return the statistics of a year or of all years (B.8.9)."""
+        names = await self._async_user_names()
+        result = self._stock.history_stats(
+            dt_util.get_default_time_zone(), dt_util.utcnow(), year=year, names=names
+        )
+        return {"revision": self._stock.revision, **result}
 
     async def async_consumption_update(
         self,
@@ -443,6 +470,8 @@ class WineInventory:
             )
             if entry.consumption_id is not None:
                 draft.remove_consumption(entry.consumption_id)
+            if entry.reservation is not None:
+                draft.restore_reservation(entry.wine_id, entry.reservation)
             new_revision = await self._async_commit(draft)
             self._undo.discard(user_id)
             return {
@@ -577,6 +606,7 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
             location=call.data.get("location", ANY_LOCATION),
             reason=call.data.get("reason"),
             note=call.data.get("note"),
+            booked_by=call.context.user_id,
         )
     except InventoryError as err:
         error = (
