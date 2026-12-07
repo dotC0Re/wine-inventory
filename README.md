@@ -5,9 +5,10 @@ bottles, and when they should be drunk. Wines are entered by hand, or with
 AI help from a pasted order confirmation or a label photo through Home
 Assistant's AI Task.
 
-> **Status:** 0.6.0 is the current release (stage 3 with Complete with AI and
+> **Status:** 0.7.0 is the current release (stage 3 with Complete with AI and
 > its local wine knowledge, What goes with …?, a dashboard card, the visual
-> design, a storage place per entry and a consumption log; test checklist for the AI capture of stage 2 in
+> design, a storage place per entry and a consumption history with timeline;
+> test checklist for the AI capture of stage 2 in
 > [docs/testing-stage-2.md](docs/testing-stage-2.md)).
 > Specification: [docs/specification.md](docs/specification.md). Young
 > software; keep an export of your data.
@@ -29,6 +30,13 @@ Assistant's AI Task.
   −), *Gifted* or *Other*, with an optional note such as "for Anna". Change the
   reason from the message after −, in the dialog for several bottles, or later
   in the editor under *Consumed*. Setting the actual quantity is not logged.
+- A history of everything that left the stock, behind the switch *Stock |
+  History*: tiles per year (drunk, gifted, other, value), bottles per month as
+  a chart, search, filters by reason and year, a timeline by month, and a CSV
+  export. Each entry keeps the value per bottle; its date, note and a rating of
+  1–5 stars can be changed later. Deleting a wine with history only removes it
+  from the catalog and keeps its entries (*Delete with history* removes both).
+  The history keeps up to 20,000 entries; a repair issue warns from 18,000 on.
 - An optional storage place per entry (for example *Cellar* or *Fridge*). The
   same wine in two places is two entries: create the second one through the
   duplicate dialog with *create as a separate variant*.
@@ -157,7 +165,7 @@ Exports use format 4, which includes the storage place, the consumption
 log (with the value per bottle and the rating of every entry) and the archive
 of wines removed from the catalog. Older exports can still
 be restored: format 3 (0.6.x) without an archive, format 2 (0.5.x) without a
-log, format 1 (0.4.x) also without storage places. Versions 0.5.0 and 0.6.0 update the stored data on their first start, and going
+log, format 1 (0.4.x) also without storage places. Versions 0.5.0, 0.6.0 and 0.7.0 update the stored data on their first start, and going
 back to an older version afterwards is not supported: it does not start with
 the updated data. Make an export before updating.
 
