@@ -1287,6 +1287,14 @@ LICENSE              MIT
 | Release | 0.6.0 released on 2026-12-06 with the client's yes; installed on the production system the same day (Marketplace update to v0.6.0, restart by the client): data migrated to minor version 3 without a repair issue, export in format 3, empty log |
 | Development instance, 2026-12-07 | Quantity dialog: 2 bottles with *Verschenkt* and a note gave the toast "2 Flaschen entnommen: Rosé de Provence 2024 (verschenkt). Bestand 2." and the entry with reason `gifted` and the note; the editor showed *Verbraucht · 2 verschenkt*; *Eintrag löschen* asked for confirmation, removed the entry and kept the stock at 2 |
 
+#### B.10.7 Evidence for the consumption history (as of 2026-12-07)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_history.py`, `tests/test_history_h3.py`, `tests/test_sensor_consumed.py` and additions): archive on delete, delete with history, archived wine dropped with its last entry, cap 20,000 and repair issue from 18,000, value per entry, editable time, migration 1.3 → 1.4 on a real file, refusal of 1.5, export 4 and restore of formats 1 to 4, `history` filters, paging, totals, months and years at the Berlin year boundary, rating, `history_csv` in both languages, compressed restore with its limits, the third sensor. Frontend tests for months, chart data, dates, paging, rating, compression and the texts in both languages. 767 Python and 175 frontend tests pass |
+| Development instance | HA 2026.11.3: the data were migrated to minor version 4 on restart without a repair issue; `history` returned the old entry with `value_cents: null` and `rating: null`; a withdrawal of 2 bottles as *gifted* with a note, then deleting that wine at 0 archived it (`archived: true`); an entry changed to 14.11.2026 with rating 5 moved into November; the history view at 375 px showed the switch, year choice, tiles (2 drunk, 2 gifted, approx. €69, 1 without value), the chart with November and December, chips with counts, *Export CSV*, the timeline grouped by month with the archived wine marked and five stars; the reason dialog showed date, rating, *Go to wine* and *Delete entry*; the German CSV had BOM, semicolons, decimal comma and the archived flag; `sensor.wine_inventory_consumed_this_year` showed 1 with the attributes by reason |
+| Open | Loading older entries while scrolling only covered by tests (fewer than 100 entries in the instance); restore through the file picker with a compressed file not clicked through |
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.
