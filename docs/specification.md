@@ -1457,6 +1457,14 @@ LICENSE              MIT
 | Release | 0.7.0 released on 2026-12-07 with the client's yes; installed on the production system by the client the same day (update and restart): data migrated to minor version 4 without a repair issue, export in format 4, stock and value unchanged, empty history and archive, the history view shows its empty state, `sensor.wine_inventory_consumed_this_year` at 0 |
 | Open | Loading older entries while scrolling only covered by tests (fewer than 100 entries in the instance); restore through the file picker with a compressed file not clicked through |
 
+#### B.10.8 Evidence for statistics, reservations and who took it (as of 2026-12-07)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_reservations.py`, `tests/test_history_stats.py`, `tests/test_history_period.py` and additions): `reserved` and its note with every stock change that lowers it, `reserved_above_quantity`, `priority_bottles` and `reserved_bottles`, *What goes with …?* without fully reserved wines, `user_id` from the connection and the call context, the `user_id` filter and `users`, migration 1.4 → 1.5 on a real file, refusal of 1.6, export 5 and restore of formats 1 to 5, `history_stats` with lists, ties, average, runway, the period by `year` or `start`/`end` with `period_conflict` and `period_invalid`, the CSV column *Person*. Frontend tests for the four views, the period choice, the statistics of the stock, the review data, the reservation in editor and list, the card without fully reserved wines and the texts in both languages. 879 Python and 227 frontend tests pass |
+| Development instance | HA 2026.11.3: a reservation of 1 of 2 bottles with the note "für Weihnachten" gave `reserved_bottles` 1; the list row showed "1 reserviert" with the note as tooltip, the editor the section *Reserviert* with stepper "1 von 2" and the note; a withdrawal through the panel connection stored the user, `history` named it in `users`; `history_stats` with `start`/`end` returned `months` and the runway (22 bottles, 4 in 365 days, 5.5 years); `year` with `start` was refused. At 375 px: the switch *Bestand · Historie · Statistik · Rückblick* in one row; *Statistik* with tiles, maturity, type, vintages and storage places; *Rückblick* defaulting to *Letzte 12 Monate* (choices *2026 bis heute* and *Gesamter Zeitraum*) with tiles 3 drunk, 2 gifted, approx. €69, average €45.00, 12 monthly bars with November and December, by type, top producer and best rated; *Historie* with the period choice *Gesamter Zeitraum*, search, chips, CSV and the timeline, without tiles and chart |
+| Open | Person choice and names in the rows only covered by tests (one user in the instance); *Who* in the review likewise |
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.
