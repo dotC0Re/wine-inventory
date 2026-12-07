@@ -1200,6 +1200,20 @@ best_rated, average_value_cents, by_user, users, runway}`:
   the label *{n} reserved* (*{n} reserviert*) and the note as its tooltip; the priority chip
   and tile follow the new `priority_bottles`. The quantity dialog and minus work as before.
 
+**Rulings while building 0.8.0 (2026-12-07):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-73 | Undo of a quantity booking brings back `reserved` and `reserved_note` as they were before the booking. | Undo takes the booking back as a whole; a mistaken − on the last reserved bottle must not lose the reservation and its note. |
+| F-74 | Only `save` takes `reserved` and `reserved_note`; `create` and `import` (also its `fields`) answer `unknown_fields`. A missing key keeps the value, `reserved: null` is `invalid_integer`. A stored or restored note without a reserved bottle is dropped, not refused. Export formats before 5 that contain one of the new fields are `unknown_fields`. | One way to reserve; an import adds bottles and never touches a reservation. Older formats stay as strict as format 1 is about `location`. |
+| F-75 | A `user_id` is trimmed like other texts: empty counts as unknown, more than 64 characters are `text_too_long`, anything but text is `text_required` (field `user_id`). As a filter of `history` and `history_csv`, `null` counts as missing and an empty text means unknown. | No new error key; the same rules as for other texts. |
+| F-76 | `users` has no entry for unknown bookings; names come from all Home Assistant users. The CSV cell *Person* is empty for unknown and removed users and guarded against formulas like other text cells. | A user ID means nothing in a spreadsheet; user names are free text. |
+| F-77 | Statistics group regions, grapes and producers that compare equal (B.5.2) and show the most used spelling; a grape named twice in one wine counts once; wines without the value are left out. Alphabetical order ignores accents; `by_type` breaks ties by the type key. | "mosel" and "Mosel" as two bars would look like an error; the panel translates type names, so the server cannot sort by them. |
+| F-78 | `best_rated` counts every rated entry once, whatever its bottles; the average is rounded half up to one decimal and sorted as shown, then by number of ratings, then by name. `average_value_cents` is rounded half up to a whole cent. | A rating belongs to an entry; the order must match the numbers the user sees. |
+| F-79 | `by_user` includes the bookings without a user as `user_id: null`; equal counts are ordered by name, unknown last. | The bars add up to the total of the period. |
+| F-80 | `runway.bottles` counts all bottles, reserved ones included; "the last 365 days" are the entries after now minus 365 × 24 hours; `years` is rounded half up. | The question is how long the cellar lasts, and reserved bottles are drunk too. |
+| F-81 | *What goes with …?* answers `no_stock` when every bottle in stock is reserved; the limit of 300 wines applies after that filter, and neither field is sent to the AI. | Nothing may be offered; the note can hold names of people. |
+
 ### B.9 Package, development and quality
 
 **Repository layout:**

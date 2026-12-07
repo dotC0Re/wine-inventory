@@ -37,6 +37,15 @@ Assistant's AI Task.
   1–5 stars can be changed later. Deleting a wine with history only removes it
   from the catalog and keeps its entries (*Delete with history* removes both).
   The history keeps up to 20,000 entries; a repair issue warns from 18,000 on.
+- Statistics per year or over all years: average value per bottle, bottles by
+  wine type, top regions, grapes and producers, the best rated wines, who took
+  how many, and how long the stock lasts at the pace of the last 12 months.
+- Every removal remembers the Home Assistant user who booked it (an automation
+  without a user stays *unknown*); the history can be filtered by person.
+- Bottles of a wine can be reserved, with a note such as "for Christmas".
+  Reserved bottles do not count as priority and are not offered for a dish.
+  Removing bottles needs no step before: the reservation shrinks only when the
+  stock falls below it, and undo brings it back.
 - An optional storage place per entry (for example *Cellar* or *Fridge*). The
   same wine in two places is two entries: create the second one through the
   duplicate dialog with *create as a separate variant*.
@@ -44,7 +53,8 @@ Assistant's AI Task.
   editor creates the next vintage of a wine with its details already filled in.
 - JSON export for everyone, restore for administrators, both in the ⋮ menu of
   the panel. The previous state is kept before every restore.
-- Sensors `sensor.wine_inventory_bottles`, `sensor.wine_inventory_priority` and
+- Sensors `sensor.wine_inventory_bottles`, `sensor.wine_inventory_priority`
+  (bottles to drink soon that are not reserved) and
   `sensor.wine_inventory_consumed_this_year` (bottles consumed this year, with the
   attributes `drunk`, `gifted` and `other`), and the actions `wine_inventory.adjust` and `wine_inventory.list` for
   automations, scripts and notifications.
@@ -92,8 +102,9 @@ Both use the same AI Task entity and fallback as AI capture.
   note, storage place, value or quantity.
 - **What goes with …?:** describe a dish, and the AI picks up to three wines
   from your stock, preferring wines that should be drunk soon. It sends name,
-  producer, vintage, type, region, grape and status of the wines in stock.
-  Suggestions only; nothing is booked.
+  producer, vintage, type, region, grape and status of the wines in stock that
+  have at least one bottle that is not reserved. Suggestions only; nothing is
+  booked.
 
 ### Wine knowledge for Complete with AI
 
@@ -161,21 +172,36 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Exports use format 4, which includes the storage place, the consumption
-log (with the value per bottle and the rating of every entry) and the archive
-of wines removed from the catalog. Older exports can still
-be restored: format 3 (0.6.x) without an archive, format 2 (0.5.x) without a
-log, format 1 (0.4.x) also without storage places. Versions 0.5.0, 0.6.0 and 0.7.0 update the stored data on their first start, and going
-back to an older version afterwards is not supported: it does not start with
-the updated data. Make an export before updating.
+Exports use format 5, which includes the storage place, the reservations, the
+consumption log (with the value per bottle, the rating and the user ID of every
+entry) and the archive of wines removed from the catalog. Older exports can
+still be restored: format 4 (0.7.x) without reservations and users, format 3
+(0.6.x) also without an archive, format 2 (0.5.x) without a log, format 1
+(0.4.x) also without storage places. Versions 0.5.0, 0.6.0, 0.7.0 and 0.8.0
+update the stored data on their first start, and going back to an older version
+afterwards is not supported: it does not start with the updated data. Make an
+export before updating.
+
+User IDs in an export are those of your Home Assistant. Names are not part of
+it; they are looked up when the history is shown or exported as CSV.
 
 A large export (a log of 20,000 entries has about 5 MB) is more than a Home
 Assistant WebSocket message may carry, so `wine_inventory/restore` also takes
 `json_gzip` instead of `json`: the export text, gzip-compressed and
 base64-encoded. Exactly one of the two is required, and the decompressed text
-may have at most 64 MiB. The command `wine_inventory/history_csv` returns the
-filtered consumption history as a CSV file for spreadsheets (English or German
-separators and headers, UTF-8 with BOM).
+may have at most 64 MiB.
+
+## WebSocket commands for the history
+
+Every signed-in user may read them.
+
+- `wine_inventory/history`: the consumption history, newest first, filtered by
+  `year`, `reason`, `wine_id`, `query` and `user_id` (an empty text lists the
+  removals without a user), with totals and the names of the users.
+- `wine_inventory/history_csv`: the same selection as a CSV file for
+  spreadsheets (English or German separators and headers, UTF-8 with BOM).
+- `wine_inventory/history_stats`: the statistics of a `year`, or of all years,
+  and how long the stock lasts.
 
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you
@@ -203,7 +229,8 @@ data:
 place") narrow the name down. Use `wine_id` instead when the name is still not
 unique. A removal is logged as *drunk* unless you give `reason` (`drunk`,
 `gifted` or `other`) and optionally a `note`; both are only allowed with a
-negative `delta`.
+negative `delta`. The removal is recorded for the user who runs the action, if
+there is one.
 
 ## Action `wine_inventory.list`
 
@@ -220,7 +247,8 @@ response_variable: cellar
 ```
 
 The response has `as_of_year`, `bottles` (sum over the listed wines) and
-`wines`, each with all stored fields plus `status`.
+`wines`, each with all stored fields (including `reserved` and
+`reserved_note`) plus `status`.
 
 ## Blueprint: drinking reminder
 
