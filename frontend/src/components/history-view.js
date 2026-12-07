@@ -5,6 +5,7 @@
 
 import { LitElement, css, html, nothing, svg } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { downloadText } from "../backup.js";
 import { REASONS } from "../consumption.js";
 import { define } from "../define.js";
@@ -28,7 +29,38 @@ import {
 } from "../history.js";
 import { ICONS, bottle, icon, lookStyles } from "../look.js";
 import { panelStyles } from "../panel-styles.js";
+import {
+  ALL_PEOPLE,
+  UNKNOWN_PERSON,
+  averagePriceText,
+  averageStars,
+  barList,
+  formatDecimal,
+  mergePeople,
+  personChoices,
+  personName,
+  readStatsOpen,
+  rowPerson,
+  runwayBasis,
+  runwayText,
+  showsPeople,
+  statsTitle,
+  typeBar,
+  writeStatsOpen,
+} from "../stats.js";
 import { baseStyles, formStyles } from "../styles.js";
+
+/** A chevron that turns when the statistics open; drawn here, not in the shared icons. */
+const CHEVRON = "M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z";
+
+/** The browser's localStorage, or null where it cannot be reached. */
+function deviceStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Short name of a wine as `history` sends it. */
 function wineName(wine) {
@@ -57,6 +89,14 @@ class WineInventoryHistoryView extends LitElement {
     _loadingMore: { state: true },
     _error: { state: true },
     _exporting: { state: true },
+    /** null: all people; a user ID; "": entries without a user (B.8.9). */
+    _person: { state: true },
+    /** Everyone the loaded data named so far: {users, unknown}. */
+    _people: { state: true },
+    _statsOpen: { state: true },
+    _stats: { state: true },
+    _statsLoading: { state: true },
+    _statsError: { state: true },
   };
 
   static styles = [
@@ -93,11 +133,276 @@ class WineInventoryHistoryView extends LitElement {
         gap: 8px;
       }
 
+      .year-row {
+        flex-wrap: wrap;
+      }
+
       .year-row select {
         width: auto;
         min-width: 9rem;
+        max-width: 100%;
         border-radius: 22px;
         padding-inline: 16px;
+      }
+
+      /* Statistics (B.8.9): a card that opens below the chart. */
+      .stats {
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+      }
+
+      .stats h2 {
+        margin: 0;
+        font-size: inherit;
+      }
+
+      .stats-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        min-height: 48px;
+        padding: 8px 12px;
+        border: 0;
+        border-radius: inherit;
+        background: none;
+        color: var(--wi-text);
+        font: inherit;
+        font-weight: 500;
+        text-align: start;
+        cursor: pointer;
+      }
+
+      .stats-toggle:hover {
+        background: color-mix(in srgb, currentColor 6%, transparent);
+      }
+
+      .stats-toggle:focus-visible {
+        outline-offset: -2px;
+      }
+
+      .stats-toggle .wi-icon {
+        color: var(--wi-text-2);
+        transition: transform 0.15s;
+      }
+
+      .stats-toggle[aria-expanded="true"] .wi-icon {
+        transform: rotate(180deg);
+      }
+
+      .stats-body {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 4px 12px 14px;
+      }
+
+      .stats-body h3 {
+        margin: 0 0 6px;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--wi-text-2);
+      }
+
+      .facts {
+        display: grid;
+        gap: 12px;
+      }
+
+      .fact {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .fact .term,
+      .fact .basis {
+        font-size: 0.8125rem;
+        color: var(--wi-text-2);
+      }
+
+      .fact .figure {
+        font-size: 1.25rem;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .fact .sentence {
+        margin: 0;
+      }
+
+      @media (min-width: 560px) {
+        .facts {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        }
+      }
+
+      .type-bar {
+        display: flex;
+        height: 16px;
+        overflow: hidden;
+        border-radius: 8px;
+        background: var(--wi-divider);
+      }
+
+      .type-bar span {
+        min-width: 3px;
+        background: var(--wi-type);
+      }
+
+      .type-bar span + span {
+        border-inline-start: 2px solid var(--wi-card);
+      }
+
+      [data-type="red"] {
+        --wi-type: var(--wi-type-red);
+      }
+      [data-type="white"] {
+        --wi-type: var(--wi-type-white);
+      }
+      [data-type="rose"] {
+        --wi-type: var(--wi-type-rose);
+      }
+      [data-type="sparkling"] {
+        --wi-type: var(--wi-type-sparkling);
+      }
+      [data-type="dessert"] {
+        --wi-type: var(--wi-type-dessert);
+      }
+      [data-type="fortified"] {
+        --wi-type: var(--wi-type-fortified);
+      }
+      [data-type="orange"] {
+        --wi-type: var(--wi-type-orange);
+      }
+      [data-type="other"] {
+        --wi-type: var(--wi-type-other);
+      }
+      [data-type="unknown"] {
+        --wi-type: var(--wi-type-unknown);
+      }
+
+      .type-legend .swatch {
+        background: var(--wi-type);
+      }
+
+      .type-legend {
+        margin-top: 8px;
+      }
+
+      .rankings {
+        display: grid;
+        gap: 16px;
+      }
+
+      @media (min-width: 720px) {
+        .rankings {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+
+      .ranking {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .ranking li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 8px;
+        font-size: 0.875rem;
+      }
+
+      .ranking .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .ranking .count {
+        color: var(--wi-text-2);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ranking .meter {
+        grid-column: 1 / -1;
+        height: 6px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--wi-reason-drunk) 14%, transparent);
+      }
+
+      .ranking .meter span {
+        display: block;
+        height: 100%;
+        min-width: 3px;
+        border-radius: inherit;
+        background: var(--wi-reason-drunk);
+      }
+
+      .ranking.people .meter {
+        background: color-mix(in srgb, var(--wi-primary) 14%, transparent);
+      }
+
+      .ranking.people .meter span {
+        background: var(--wi-primary);
+      }
+
+      .best {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .best li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .best .about {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+      }
+
+      .best .score {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 8px;
+        color: var(--wi-text-2);
+      }
+
+      .stars {
+        color: var(--wi-warning);
+        letter-spacing: 1px;
+      }
+
+      .stats-state {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+      }
+
+      .entry .person {
+        font-size: 0.8125rem;
+        color: var(--wi-text-2);
       }
 
       .tiles {
@@ -395,6 +700,16 @@ class WineInventoryHistoryView extends LitElement {
     this._lastOpened = null;
     /** The wine filter the state belongs to; undefined before the first update. */
     this._wineFor = undefined;
+    this._person = ALL_PEOPLE;
+    this._people = { users: {}, unknown: false };
+    this._statsOpen = readStatsOpen(deviceStorage());
+    /** The answer of `history_stats` for the year shown, or null. */
+    this._stats = null;
+    this._statsLoading = false;
+    this._statsError = null;
+    /** "revision|year" the statistics were requested for. */
+    this._statsFor = null;
+    this._statsRequest = 0;
   }
 
   disconnectedCallback() {
@@ -403,6 +718,8 @@ class WineInventoryHistoryView extends LitElement {
     this._observer = null;
     this._observed = null;
     this._request += 1;
+    this._statsRequest += 1;
+    this._statsLoading = false;
     super.disconnectedCallback();
   }
 
@@ -420,6 +737,7 @@ class WineInventoryHistoryView extends LitElement {
       this._reason = "";
       this._query = "";
       this._sentQuery = "";
+      this._person = ALL_PEOPLE;
       clearTimeout(this._searchTimer);
     }
     // Drops an answer still to come; updated() loads for the new filter.
@@ -431,7 +749,52 @@ class WineInventoryHistoryView extends LitElement {
   updated() {
     // `_loadedFor` is null after a new filter, else a change signal reloads.
     if (this._wantsLoad()) this._reload({ keep: this._result !== null && this._loadedFor !== null });
+    if (this._wantsStats()) this._loadStats();
     this._observeMore();
+  }
+
+  /** "revision|year" of the statistics the view should show. */
+  _statsKey() {
+    const year = Number.isInteger(this._year) ? this._year : "all";
+    return `${this.data?.revision}|${year}`;
+  }
+
+  /** The statistics load while open and shown, for the year chosen, after every change. */
+  _wantsStats() {
+    if (!this._statsOpen || !this.active || !this.connected || !this.store || !this.data) {
+      return false;
+    }
+    // After the history, so that the year is decided (F-48).
+    if (this._year === undefined || this._loading || this._statsLoading) return false;
+    return this._statsFor !== this._statsKey();
+  }
+
+  async _loadStats() {
+    this._statsRequest += 1;
+    const request = this._statsRequest;
+    const key = this._statsKey();
+    const year = Number.isInteger(this._year) ? this._year : ALL_YEARS;
+    this._statsFor = key;
+    this._statsLoading = true;
+    this._statsError = null;
+    try {
+      const stats = await this.store.historyStats(year);
+      if (request !== this._statsRequest) return;
+      this._stats = stats;
+      this._people = mergePeople(this._people, {
+        users: stats.users,
+        ids: stats.by_user.map((item) => item.user_id),
+      });
+    } catch (raw) {
+      if (request === this._statsRequest) this._statsError = toInventoryError(raw);
+    } finally {
+      if (request === this._statsRequest) this._statsLoading = false;
+    }
+  }
+
+  _toggleStats() {
+    this._statsOpen = !this._statsOpen;
+    writeStatsOpen(deviceStorage(), this._statsOpen);
   }
 
   /** Loads when shown and the inventory changed since the last load. */
@@ -448,6 +811,7 @@ class WineInventoryHistoryView extends LitElement {
       reason: this._reason,
       wineId: this.wine?.id ?? "",
       query: this._sentQuery,
+      person: this._person,
     });
   }
 
@@ -487,6 +851,7 @@ class WineInventoryHistoryView extends LitElement {
         return;
       }
       this._result = result;
+      this._learnPeople(result);
     } catch (raw) {
       if (request !== this._request) return;
       if (deciding) this._year = undefined;
@@ -507,7 +872,12 @@ class WineInventoryHistoryView extends LitElement {
         limit: HISTORY_PAGE,
       });
       if (request !== this._request || this._result !== result) return;
-      this._result = { ...page, entries: [...result.entries, ...page.entries] };
+      this._result = {
+        ...page,
+        entries: [...result.entries, ...page.entries],
+        users: { ...result.users, ...page.users },
+      };
+      this._learnPeople(page);
     } catch (raw) {
       if (request === this._request) this._error = toInventoryError(raw);
       return;
@@ -536,8 +906,22 @@ class WineInventoryHistoryView extends LitElement {
     this._observer.observe(target);
   }
 
+  /** Remembers the people a page of `history` names (B.8.9). */
+  _learnPeople(result) {
+    this._people = mergePeople(this._people, {
+      users: result.users,
+      ids: result.entries.map((entry) => entry.user_id ?? null),
+    });
+  }
+
   _setYear(value) {
     this._year = value === "" ? ALL_YEARS : Number(value);
+    this._reload();
+  }
+
+  /** `value` of the person choice: "*" for all people, "~" for unknown, else an ID. */
+  _setPerson(value) {
+    this._person = value === "*" ? ALL_PEOPLE : value === "~" ? UNKNOWN_PERSON : value;
     this._reload();
   }
 
@@ -603,6 +987,28 @@ class WineInventoryHistoryView extends LitElement {
   // -------------------------------------------------------------------------
   // Rendering
 
+  /** The person choice next to the year, once two people appear (B.8.9). */
+  _renderPerson() {
+    const t = this.t;
+    if (!showsPeople(this._people) && this._person === ALL_PEOPLE) return nothing;
+    const encode = (value) => (value === ALL_PEOPLE ? "*" : value === UNKNOWN_PERSON ? "~" : value);
+    const chosen = encode(this._person);
+    const choices = personChoices(t, this._people, this._person, localeFor(t.lang));
+    return html`<label class="sr-only" for="history-person">${t("history_person")}</label>
+      <select
+        id="history-person"
+        .value=${chosen}
+        @change=${(event) => this._setPerson(event.target.value)}
+      >
+        ${choices.map(
+          (choice) =>
+            html`<option value=${encode(choice.value)} ?selected=${chosen === encode(choice.value)}>
+              ${choice.label}
+            </option>`,
+        )}
+      </select>`;
+  }
+
   _renderYear(years) {
     const t = this.t;
     const value = Number.isInteger(this._year) ? String(this._year) : "";
@@ -624,6 +1030,7 @@ class WineInventoryHistoryView extends LitElement {
             </option>`,
         )}
       </select>
+      ${this._renderPerson()}
     </div>`;
   }
 
@@ -713,6 +1120,185 @@ class WineInventoryHistoryView extends LitElement {
     </section>`;
   }
 
+  /** The year in review below the chart (B.8.9), collapsed by default. */
+  _renderStats() {
+    const t = this.t;
+    const year = Number.isInteger(this._year) ? this._year : ALL_YEARS;
+    const open = this._statsOpen;
+    return html`<section class="card stats">
+      <h2>
+        <button
+          type="button"
+          class="stats-toggle"
+          aria-expanded=${open ? "true" : "false"}
+          aria-controls="stats-body"
+          @click=${this._toggleStats}
+        >
+          <span>${statsTitle(t, year)}</span>${icon(CHEVRON)}
+        </button>
+      </h2>
+      ${open
+        ? html`<div
+            class="stats-body"
+            id="stats-body"
+            aria-busy=${this._statsLoading ? "true" : "false"}
+          >
+            ${this._renderStatsBody()}
+          </div>`
+        : nothing}
+    </section>`;
+  }
+
+  _renderStatsBody() {
+    const t = this.t;
+    const stats = this._stats;
+    const failed = this._statsError
+      ? html`<p class="stats-state" role="alert">
+          <span>${t("stats_load_failed")} ${errorText(t, this._statsError)}</span>
+          <button
+            type="button"
+            class="btn"
+            ?disabled=${!this.connected}
+            @click=${() => this._loadStats()}
+          >
+            ${t("retry")}
+          </button>
+        </p>`
+      : nothing;
+    if (!stats) {
+      return html`${failed}
+        ${this._statsError
+          ? nothing
+          : html`<p class="stats-state secondary">${t("stats_loading")}</p>`}`;
+    }
+    const drunk = stats.totals?.by_reason?.drunk?.bottles ?? 0;
+    const basis = runwayBasis(t, stats.runway);
+    return html`
+      ${failed}
+      <div class="facts">
+        <div class="fact average">
+          <span class="term">${t("stats_average_price")}</span>
+          <span class="figure">${averagePriceText(t, stats.average_value_cents)}</span>
+          ${stats.average_value_cents === null && drunk > 0
+            ? html`<span class="basis">${t("stats_average_none")}</span>`
+            : nothing}
+        </div>
+        <div class="fact runway">
+          <p class="sentence">${runwayText(t, stats.runway)}</p>
+          ${basis ? html`<span class="basis">${basis}</span>` : nothing}
+        </div>
+      </div>
+      ${drunk > 0
+        ? html`${this._renderTypeBar(stats.by_type)}
+            <div class="rankings">
+              ${this._renderRanking("regions", t("stats_top_regions"), stats.top_regions)}
+              ${this._renderRanking("grapes", t("stats_top_grapes"), stats.top_grapes)}
+              ${this._renderRanking("producers", t("stats_top_producers"), stats.top_producers)}
+            </div>`
+        : html`<p class="stats-state secondary">${t("stats_nothing_drunk")}</p>`}
+      ${this._renderBestRated(stats.best_rated)} ${this._renderWho(stats)}
+    `;
+  }
+
+  _renderTypeBar(byType) {
+    const t = this.t;
+    const { segments } = typeBar(byType);
+    if (segments.length === 0) return nothing;
+    const items = segments.map((segment) =>
+      t("stats_type_item", {
+        type: t(`type_${segment.wine_type}`),
+        bottles: t.count("bottles", segment.bottles),
+      }),
+    );
+    return html`<section class="types" aria-labelledby="stats-types">
+      <h3 id="stats-types">${t("stats_by_type")}</h3>
+      <div class="type-bar" role="img" aria-label=${items.join(", ")}>
+        ${segments.map(
+          (segment, index) =>
+            html`<span
+              data-type=${segment.wine_type}
+              title=${items[index]}
+              style=${styleMap({ flex: `${segment.width} 0 0` })}
+            ></span>`,
+        )}
+      </div>
+      <ul class="legend type-legend" aria-hidden="true">
+        ${segments.map(
+          (segment) =>
+            html`<li data-type=${segment.wine_type}>
+              <span class="swatch"></span>${t(`type_${segment.wine_type}`)} ${segment.bottles}
+            </li>`,
+        )}
+      </ul>
+    </section>`;
+  }
+
+  /** A short list with bars: the name, the bottles and a bar relative to the first. */
+  _renderRanking(name, title, items, options = {}) {
+    const { key = "name", label = (value) => value, people = false } = options;
+    const t = this.t;
+    const rows = barList(items, key);
+    if (rows.length === 0) return nothing;
+    return html`<section aria-labelledby="stats-${name}">
+      <h3 id="stats-${name}">${title}</h3>
+      <ol class="ranking ${people ? "people" : ""}">
+        ${rows.map(
+          (row) => html`<li>
+            <span class="label" title=${label(row.name)}>${label(row.name)}</span>
+            <span class="count"
+              ><span aria-hidden="true">${row.bottles}</span
+              ><span class="sr-only">${t.count("bottles", row.bottles)}</span></span
+            >
+            <span class="meter" aria-hidden="true"
+              ><span style=${styleMap({ width: `${row.share}%` })}></span
+            ></span>
+          </li>`,
+        )}
+      </ol>
+    </section>`;
+  }
+
+  _renderBestRated(bestRated) {
+    const t = this.t;
+    const items = (bestRated ?? []).filter((item) => Number.isFinite(item?.average));
+    if (items.length === 0) return nothing;
+    return html`<section aria-labelledby="stats-best">
+      <h3 id="stats-best">${t("stats_best_rated")}</h3>
+      <ol class="best">
+        ${items.map((item) => {
+          const average = t("stats_rating_average", {
+            average: formatDecimal(item.average, t.lang),
+          });
+          return html`<li>
+            ${bottle(item.wine?.wine_type, "small")}
+            <span class="about">
+              <span class="name">${wineName(item.wine) || "–"}</span>
+              <span class="score">
+                <span class="stars" aria-hidden="true">${averageStars(item.average)}</span>
+                <span>${average} · ${t.count("stats_ratings", item.ratings ?? 0)}</span>
+              </span>
+            </span>
+          </li>`;
+        })}
+      </ol>
+    </section>`;
+  }
+
+  /** Bottles per person, once two people with a user appear (B.8.9). */
+  _renderWho(stats) {
+    const t = this.t;
+    const ids = stats.by_user.map((item) => item.user_id).filter((id) => typeof id === "string");
+    if (new Set(ids).size < 2) return nothing;
+    const items = stats.by_user.map((item) => ({
+      name: item.user_id ?? UNKNOWN_PERSON,
+      bottles: item.bottles,
+    }));
+    return this._renderRanking("who", t("stats_who"), items, {
+      label: (id) => personName(t, id, stats.users),
+      people: true,
+    });
+  }
+
   _renderSearch() {
     const t = this.t;
     return html`<div class="search-row">
@@ -790,10 +1376,15 @@ class WineInventoryHistoryView extends LitElement {
     const reason = t(`reason_${entry.reason}`);
     const rating = isRating(entry.rating) ? entry.rating : null;
     const day = dayLabel(entry.at, locale, this._zone);
+    // The first name of who took it, once two people appear (B.8.9).
+    const person = showsPeople(this._people)
+      ? rowPerson(t, entry.user_id, this._people.users)
+      : "";
     const label = [
       day,
       name,
       `${count} ${reason}`,
+      person ? t("history_by_person", { person }) : "",
       rating ? t("history_rating", { rating }) : "",
       entry.note ?? "",
       wine.archived ? t("history_archived") : "",
@@ -817,6 +1408,7 @@ class WineInventoryHistoryView extends LitElement {
             <span>${count} ${reason}</span>
             ${rating ? html`<span class="stars">${ratingStars(rating)}</span>` : nothing}
             ${wine.archived ? html`<span class="archived">${t("history_archived")}</span>` : nothing}
+            ${person ? html`<span class="person">${person}</span>` : nothing}
           </span>
           ${entry.note ? html`<span class="note">${entry.note}</span>` : nothing}
         </span>
@@ -898,7 +1490,8 @@ class WineInventoryHistoryView extends LitElement {
     }
     return html`
       ${this._renderError()} ${this._renderYear(result.years)} ${this._renderTiles(result.totals)}
-      ${this._renderChart(result)} ${this._renderSearch()} ${this._renderChips(result.totals)}
+      ${this._renderChart(result)} ${this._renderStats()} ${this._renderSearch()}
+      ${this._renderChips(result.totals)}
       ${isFiltered(filters) || result.entries.length > 0 ? this._renderTools() : nothing}
       <div aria-busy=${this._loading ? "true" : "false"}>${this._renderTimeline(result)}</div>
     `;

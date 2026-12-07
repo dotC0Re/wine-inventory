@@ -153,13 +153,21 @@ export function defaultYear(years, current) {
 
 /**
  * The filters of `history` and `history_csv` from the view's state. Empty
- * choices are left out; the search is trimmed.
+ * choices are left out; the search is trimmed. `person` is null for all
+ * people, a user ID, or the empty text for entries without a user (B.8.9).
  */
-export function historyFilters({ year = ALL_YEARS, reason = "", wineId = "", query = "" } = {}) {
+export function historyFilters({
+  year = ALL_YEARS,
+  reason = "",
+  wineId = "",
+  query = "",
+  person = null,
+} = {}) {
   const filters = {};
   if (Number.isInteger(year)) filters.year = year;
   if (REASONS.includes(reason)) filters.reason = reason;
   if (wineId) filters.wine_id = wineId;
+  if (typeof person === "string") filters.user_id = person;
   const text = String(query ?? "").trim();
   if (text) filters.query = text;
   return filters;

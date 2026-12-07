@@ -26,6 +26,9 @@ const WINE_FIELDS = [
   "note",
   "location",
 ];
+/** Fields `save` takes besides those of a new wine (B.8.9). */
+const SAVE_FIELDS = [...WINE_FIELDS, "reserved", "reserved_note"];
+const MAX_RESERVED_NOTE = 160;
 const REASONS = ["drunk", "gifted", "other"];
 const MAX_ENTRIES = 20000;
 const MAX_NOTE = 500;
@@ -42,8 +45,9 @@ const SCHEMAS = {
   consumption: [[], ["wine_id"]],
   consumption_update: [["revision", "entry_id", "reason", "note"], ["at", "rating"]],
   consumption_delete: [["revision", "entry_id"], []],
-  history: [[], ["year", "reason", "wine_id", "query", "before", "limit"]],
-  history_csv: [[], ["year", "reason", "wine_id", "query", "language"]],
+  history: [[], ["year", "reason", "wine_id", "query", "user_id", "before", "limit"]],
+  history_csv: [[], ["year", "reason", "wine_id", "query", "user_id", "language"]],
+  history_stats: [[], ["year"]],
   set_quantity: [["revision", "wine_id", "quantity"], []],
   delete: [["revision", "wine_id"], ["with_history"]],
   undo: [["revision"], []],
@@ -130,6 +134,50 @@ function validateWine(wine) {
   }
   if (!SOURCES.includes(wine.maturity_source)) bad("maturity_source");
   if ((wine.maturity_source === "unknown") !== (from === null)) bad("maturity_source");
+  const reserved = wine.reserved ?? 0;
+  if (!isInt(reserved, 0, 1000)) {
+    fail("invalid_input", "Reserved: whole number required.", "invalid_integer", {
+      field: "reserved",
+      min: 0,
+      max: wine.quantity,
+    });
+  }
+  if (reserved > wine.quantity) {
+    fail("invalid_input", "More bottles reserved than in stock.", "reserved_above_quantity", {
+      quantity: wine.quantity,
+    });
+  }
+  const note = wine.reserved_note ?? null;
+  if (note !== null) {
+    if (typeof note !== "string") {
+      fail("invalid_input", "Reservation note: text required.", "text_required", {
+        field: "reserved_note",
+      });
+    }
+    if ([...note].length > MAX_RESERVED_NOTE) {
+      fail("invalid_input", "Reservation note too long.", "text_too_long", {
+        field: "reserved_note",
+        max: MAX_RESERVED_NOTE,
+      });
+    }
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(note)) {
+      fail("invalid_input", "Reservation note: control characters.", "control_characters", {
+        field: "reserved_note",
+      });
+    }
+  }
+}
+
+/**
+ * The reservation after a change of the stock (B.8.9): never above the stock,
+ * and without a note at 0.
+ */
+function clampReserved(wine) {
+  wine.reserved = Math.min(wine.reserved ?? 0, wine.quantity);
+  if (wine.reserved === 0) wine.reserved_note = null;
+  wine.reserved_note ??= null;
+  return wine;
 }
 
 function normalizeText(wine) {
@@ -158,6 +206,8 @@ function withDefaults(wine) {
     note: null,
     location: null,
     ...wine,
+    reserved: 0,
+    reserved_note: null,
   });
 }
 
@@ -169,9 +219,22 @@ export function statusFor(wine, year) {
   return "ready";
 }
 
+/** Invented Home Assistant users (B.8.9): ID to name. */
+export const SAMPLE_USERS = {
+  dev: "Alex Muster",
+  "c0ffee00c0ffee00c0ffee00c0ffee01": "Kim Beispiel",
+};
+
 export class MockServer {
-  constructor({ wines = [], year = new Date().getFullYear(), timeZone = undefined } = {}) {
+  constructor({
+    wines = [],
+    year = new Date().getFullYear(),
+    timeZone = undefined,
+    users = SAMPLE_USERS,
+  } = {}) {
     this.year = year;
+    /** Home Assistant's user list: ID to name; an ID missing here is a removed user. */
+    this.users = { ...users };
     /** Home Assistant's time zone (IANA name); undefined: the local one. */
     this.timeZone = timeZone;
     /** Clock of the server, replaceable in tests. */
@@ -258,6 +321,8 @@ export class MockServer {
       grape: null,
       note: null,
       location: null,
+      reserved: 0,
+      reserved_note: null,
       added_at: now,
       updated_at: now,
       ...wine,
@@ -284,11 +349,14 @@ export class MockServer {
       value_cents: 0,
       unvalued_bottles: 0,
       active_wines: 0,
+      reserved_bottles: 0,
     };
     for (const wine of wines) {
       summary.bottles += wine.quantity;
+      summary.reserved_bottles += wine.reserved;
+      // Only unreserved bottles are a priority (B.8.9).
       if (wine.status === "due_soon" || wine.status === "past_window") {
-        summary.priority_bottles += wine.quantity;
+        summary.priority_bottles += wine.quantity - wine.reserved;
       }
       if (wine.value_cents === null) summary.unvalued_bottles += wine.quantity;
       else summary.value_cents += wine.quantity * wine.value_cents;
@@ -314,10 +382,13 @@ export class MockServer {
 
   _book(wine, quantity, user) {
     const previous = wine.quantity;
+    // Undo brings the reservation back as it was (F-73).
+    const reservation = { reserved: wine.reserved, reserved_note: wine.reserved_note };
     wine.quantity = quantity;
+    clampReserved(wine);
     wine.updated_at = new Date().toISOString();
     const revision = this.revision + 1;
-    this.lastBooking.set(user.id, { revision, wineId: wine.id, previous });
+    this.lastBooking.set(user.id, { revision, wineId: wine.id, previous, reservation });
     this._changed();
     return { revision, wine_id: wine.id, quantity, undo: true };
   }
@@ -453,7 +524,7 @@ export class MockServer {
     const entity = this._aiEntity(attempt);
     const rank = { past_window: 0, due_soon: 1, ready: 2, too_early: 3, unknown: 4 };
     const stock = this._list()
-      .wines.filter((wine) => wine.quantity > 0)
+      .wines.filter((wine) => wine.quantity - wine.reserved > 0)
       .sort((a, b) => rank[a.status] - rank[b.status]);
     if (stock.length === 0) {
       fail("invalid_input", "There are no wines in stock.", "no_stock");
@@ -479,7 +550,7 @@ export class MockServer {
         if ("wine" in entry) {
           if (keys.length !== 1) fail("invalid_format", "extra keys not allowed");
           for (const key of Object.keys(entry.wine)) {
-            if (!WINE_FIELDS.includes(key)) {
+            if (!WINE_FIELDS.includes(key) || key === "reserved" || key === "reserved_note") {
               fail("invalid_input", `Unknown field: ${key}`, "unknown_fields", { subject: "wine" });
             }
           }
@@ -551,14 +622,19 @@ export class MockServer {
 
   _cmd_save({ revision, wine_id: id, fields, confirm_duplicate: confirmed }) {
     for (const key of Object.keys(fields)) {
-      if (key === "quantity" || !WINE_FIELDS.includes(key)) {
+      if (key === "quantity" || !SAVE_FIELDS.includes(key)) {
         fail("invalid_input", `Field not allowed: ${key}`, "unknown_fields", { subject: "change" });
       }
     }
     this._checkRevision(revision);
     const wine = this._find(id);
     const next = normalizeText({ ...wine, ...fields });
+    if (typeof next.reserved_note === "string") {
+      next.reserved_note = next.reserved_note.trim() || null;
+    }
     validateWine(next);
+    // A note needs a reservation; with 0 it is stored as null (B.8.9).
+    if (next.reserved === 0) next.reserved_note = null;
     if (identityKey(next) !== identityKey(wine)) this._checkDuplicate(next, id, confirmed);
     Object.assign(wine, next, { updated_at: new Date().toISOString() });
     return { revision: this._changed() };
@@ -593,6 +669,7 @@ export class MockServer {
         note: this._note(note),
         value_cents: wine.value_cents,
         rating: null,
+        user_id: user.id ?? null,
       };
       this._insert(entry);
       // At most 20,000 entries; an archived wine without entries goes too (B.8.8).
@@ -696,7 +773,15 @@ export class MockServer {
   }
 
   /** The entries `history` and `history_csv` choose, newest first, and the year of each. */
-  _historyMatches({ year, reason, wine_id: wineId, query }, { ignoreReason = false } = {}) {
+  _historyMatches(
+    { year, reason, wine_id: wineId, query, user_id: userId },
+    { ignoreReason = false } = {},
+  ) {
+    if (userId !== undefined && (typeof userId !== "string" || userId.length > 64)) {
+      fail("invalid_input", "User: text required.", "text_too_long", { field: "user_id", max: 64 });
+    }
+    // The empty text chooses the entries without a user (B.8.9).
+    const person = userId === "" ? null : userId;
     if (year !== undefined && !isInt(year, 1900, 2200)) {
       fail("invalid_input", "Year.", "invalid_integer", { field: "year", min: 1900, max: 2200 });
     }
@@ -716,6 +801,7 @@ export class MockServer {
       if (year !== undefined && zonedParts(entry.at, this.timeZone).year !== year) continue;
       if (!ignoreReason && reason !== undefined && entry.reason !== reason) continue;
       if (wineId !== undefined && entry.wine_id !== wineId) continue;
+      if (userId !== undefined && (entry.user_id ?? null) !== person) continue;
       if (!words.every((word) => text.includes(word))) continue;
       matches.push({ index, entry, wine });
     }
@@ -784,6 +870,114 @@ export class MockServer {
       totals,
       years,
       months: [...months.values()],
+      users: this._userNames(shown.map(({ entry }) => entry.user_id)),
+    };
+  }
+
+  /** `users` of `history` (B.8.9): a name per user ID, null for a removed user. */
+  _userNames(ids) {
+    const names = {};
+    for (const id of ids) {
+      if (id === null || id === undefined) continue;
+      names[id] = Object.hasOwn(this.users, id) ? this.users[id] : null;
+    }
+    return names;
+  }
+
+  /** The year in review (B.8.9): lists over the drunk bottles, runway over the last 365 days. */
+  _cmd_history_stats({ year }) {
+    const matches = this._historyMatches(year === undefined ? {} : { year });
+    const zeros = () => ({ bottles: 0, value_cents: 0 });
+    const totals = {
+      bottles: 0,
+      value_cents: 0,
+      unvalued: 0,
+      by_reason: { drunk: zeros(), gifted: zeros(), other: zeros() },
+    };
+    const types = new Map();
+    const regions = new Map();
+    const grapes = new Map();
+    const producers = new Map();
+    const ratings = new Map();
+    const people = new Map();
+    let valuedBottles = 0;
+    let valuedCents = 0;
+    const add = (map, key, count) => map.set(key, (map.get(key) ?? 0) + count);
+    for (const { entry, wine } of matches) {
+      totals.bottles += entry.count;
+      if (entry.value_cents === null) totals.unvalued += entry.count;
+      else totals.value_cents += entry.count * entry.value_cents;
+      const part = totals.by_reason[entry.reason];
+      part.bottles += entry.count;
+      if (entry.value_cents !== null) part.value_cents += entry.count * entry.value_cents;
+      add(people, entry.user_id ?? null, entry.count);
+      if (Number.isInteger(entry.rating)) {
+        if (!ratings.has(entry.wine_id)) ratings.set(entry.wine_id, { wine, sum: 0, count: 0 });
+        const item = ratings.get(entry.wine_id);
+        item.sum += entry.rating;
+        item.count += 1;
+      }
+      if (entry.reason !== "drunk") continue;
+      add(types, wine.wine_type, entry.count);
+      if (wine.region) add(regions, wine.region, entry.count);
+      if (wine.producer) add(producers, wine.producer, entry.count);
+      for (const grape of (wine.grape ?? "").split(",")) {
+        if (grape.trim()) add(grapes, grape.trim(), entry.count);
+      }
+      if (entry.value_cents !== null) {
+        valuedBottles += entry.count;
+        valuedCents += entry.count * entry.value_cents;
+      }
+    }
+    const ranked = (map, limit, key = "name") =>
+      [...map]
+        .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+        .slice(0, limit)
+        .map(([name, bottles]) => ({ [key]: name, bottles }));
+    const bestRated = [...ratings]
+      .map(([wineId, { wine, sum, count }]) => ({
+        wine: this._historyWine(wine),
+        wine_id: wineId,
+        average: Math.round((sum / count) * 10) / 10,
+        ratings: count,
+      }))
+      .sort(
+        (a, b) =>
+          b.average - a.average || b.ratings - a.ratings || a.wine.name.localeCompare(b.wine.name),
+      )
+      .slice(0, 5);
+    // Equal counts by name, unknown last (F-79).
+    const nameOf = (userId) => (userId === null ? null : (this.users[userId] ?? ""));
+    const byUser = [...people]
+      .sort(
+        (a, b) =>
+          b[1] - a[1] ||
+          (a[0] === null) - (b[0] === null) ||
+          String(nameOf(a[0])).localeCompare(String(nameOf(b[0]))),
+      )
+      .map(([userId, bottles]) => ({ user_id: userId, bottles }));
+    const since = this.now().getTime() - 365 * 86400000;
+    const consumed = this.consumption
+      .filter((entry) => new Date(entry.at).getTime() >= since)
+      .reduce((sum, entry) => sum + entry.count, 0);
+    const stock = this.wines.reduce((sum, wine) => sum + wine.quantity, 0);
+    return {
+      revision: this.revision,
+      year: year ?? null,
+      totals,
+      by_type: ranked(types, Infinity, "wine_type"),
+      top_regions: ranked(regions, 5),
+      top_grapes: ranked(grapes, 5),
+      top_producers: ranked(producers, 5),
+      best_rated: bestRated,
+      average_value_cents: valuedBottles ? Math.round(valuedCents / valuedBottles) : null,
+      by_user: byUser,
+      users: this._userNames(byUser.map((item) => item.user_id)),
+      runway: {
+        bottles: stock,
+        consumed_365: consumed,
+        years: consumed ? Math.round((stock / consumed) * 10) / 10 : null,
+      },
     };
   }
 
@@ -796,8 +990,8 @@ export class MockServer {
     const de = language === "de";
     const separator = de ? ";" : ",";
     const headers = de
-      ? ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße ml", "Anzahl", "Grund", "Wert pro Flasche", "Notiz", "Bewertung", "Archiviert"]
-      : ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size ml", "Count", "Reason", "Value per bottle", "Note", "Rating", "Archived"];
+      ? ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße ml", "Anzahl", "Grund", "Person", "Wert pro Flasche", "Notiz", "Bewertung", "Archiviert"]
+      : ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size ml", "Count", "Reason", "Person", "Value per bottle", "Note", "Rating", "Archived"];
     const reasons = de
       ? { drunk: "getrunken", gifted: "verschenkt", other: "anderweitig" }
       : { drunk: "drunk", gifted: "gifted", other: "other" };
@@ -821,6 +1015,7 @@ export class MockServer {
       wine.bottle_size_ml,
       entry.count,
       reasons[entry.reason],
+      entry.user_id ? (this.users[entry.user_id] ?? "") : "",
       money(entry.value_cents),
       entry.note,
       entry.rating,
@@ -835,8 +1030,21 @@ export class MockServer {
 
   /** Fills the history with entries and archived wines, e.g. sampleHistory(). */
   seedHistory({ consumption = [], archive = [] }) {
-    this.archive = structuredClone(archive);
-    this.consumption = structuredClone(consumption);
+    this.archive = structuredClone(archive).map((wine) => ({
+      reserved: 0,
+      reserved_note: null,
+      ...wine,
+    }));
+    this.consumption = structuredClone(consumption).map((entry) => ({ user_id: null, ...entry }));
+    this._changed();
+  }
+
+  /** Reserves bottles of a wine of the sample (B.8.9), as `save` would. */
+  seedReservation(name, reserved, note = null) {
+    const wine = this.findByName(name);
+    if (!wine) return;
+    wine.reserved = Math.min(reserved, wine.quantity);
+    wine.reserved_note = wine.reserved > 0 ? note : null;
     this._changed();
   }
 
@@ -879,6 +1087,8 @@ export class MockServer {
     }
     const wine = this._find(booking.wineId);
     wine.quantity = booking.previous;
+    Object.assign(wine, booking.reservation);
+    clampReserved(wine);
     if (booking.consumptionId) {
       this.consumption = this.consumption.filter((entry) => entry.id !== booking.consumptionId);
     }
@@ -889,7 +1099,7 @@ export class MockServer {
     return {
       json: JSON.stringify(
         {
-          format_version: 4,
+          format_version: 5,
           wines: this.wines,
           consumption: this.consumption,
           archive: this.archive,
@@ -945,7 +1155,7 @@ export class MockServer {
     } catch {
       fail("invalid_input", "Backup: not valid JSON.", "backup_not_json");
     }
-    if (![1, 2, 3, 4].includes(document?.format_version) || !Array.isArray(document.wines)) {
+    if (![1, 2, 3, 4, 5].includes(document?.format_version) || !Array.isArray(document.wines)) {
       fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
     }
     const version = document.format_version;
@@ -963,6 +1173,11 @@ export class MockServer {
     }
     const ids = new Set();
     for (const wine of [...document.wines, ...archive]) {
+      // Format 5 brings the reservation (B.8.9); older ones get none.
+      if (version < 5) {
+        wine.reserved = 0;
+        wine.reserved_note = null;
+      }
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {
         fail("invalid_input", "Duplicate or missing ID.", "duplicate_wine_id", {
@@ -978,6 +1193,7 @@ export class MockServer {
       }
       if (version === 3) entry.value_cents = values.get(entry.wine_id) ?? null;
       entry.rating ??= null;
+      if (version < 5) entry.user_id = null;
     });
     this.preRestore = structuredClone(this.wines);
     this.wines = structuredClone(document.wines);

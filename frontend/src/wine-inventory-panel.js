@@ -34,6 +34,7 @@ import {
   sheetChanged,
 } from "./main-view.js";
 import { panelStyles } from "./panel-styles.js";
+import { reservedOf } from "./reservation.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
 import { describeVariant, statusText, windowText } from "./text.js";
@@ -487,6 +488,13 @@ class WineInventoryPanel extends LitElement {
         <div class="tile bottles">
           <span class="term">${t("summary_bottles")}</span>
           <span class="number">${summary.bottles}</span>
+          ${
+            summary.reserved_bottles > 0
+              ? html`<span class="sub"
+                  >${t("summary_reserved", { count: summary.reserved_bottles })}</span
+                >`
+              : nothing
+          }
         </div>
         <button
           type="button"
@@ -579,6 +587,7 @@ class WineInventoryPanel extends LitElement {
     const store = this._store;
     const label = wineLabel(wine);
     const windowLabel = windowText(t, wine);
+    const reserved = reservedOf(wine);
     return html`
       <li class="row ${wine.quantity === 0 ? "out-of-stock" : ""}" data-id=${wine.id}>
         <button type="button" class="info" @click=${() => this._openDialog("edit", wine.id)}>
@@ -589,6 +598,7 @@ class WineInventoryPanel extends LitElement {
             <span class="status-line">
               ${statusLabel(wine.status, statusText(t, wine, store.data.as_of_year))}
               ${windowLabel ? html`<span class="window">${windowLabel}</span>` : nothing}
+              ${reserved > 0 ? this._renderReserved(reserved, wine.reserved_note) : nothing}
             </span>
           </span>
         </button>
@@ -623,6 +633,20 @@ class WineInventoryPanel extends LitElement {
         </div>
       </li>
     `;
+  }
+
+  /**
+   * The label of reserved bottles; the note is its tooltip and part of the
+   * row's text for screen readers (B.8.9).
+   */
+  _renderReserved(count, note) {
+    const t = this._t;
+    return html`<span
+      class="reserved-label"
+      title=${note || nothing}
+      aria-label=${note ? t("reserved_label_note", { count, note }) : nothing}
+      >${t("reserved_label", { count })}</span
+    >`;
   }
 
   _renderList() {

@@ -5,6 +5,7 @@
 
 import { textLength } from "./capture.js";
 import { parseForm } from "./logic.js";
+import { unreservedBottles } from "./reservation.js";
 
 /** Most characters a dish may have (B.8.4). */
 export const MAX_DISH_CHARS = 500;
@@ -42,9 +43,12 @@ export function canEnrich(settings, form) {
   return Boolean(settings?.ai_entity) && String(form?.name ?? "").trim() !== "";
 }
 
-/** Whether the main view shows "What goes with …?": AI set up and bottles in stock. */
+/**
+ * Whether the main view shows "What goes with …?": AI set up and an unreserved
+ * bottle in stock, as the server offers only those (B.8.9).
+ */
 export function canPair(settings, wines) {
-  return Boolean(settings?.ai_entity) && (wines ?? []).some((wine) => wine.quantity > 0);
+  return Boolean(settings?.ai_entity) && (wines ?? []).some((wine) => unreservedBottles(wine) > 0);
 }
 
 /**
