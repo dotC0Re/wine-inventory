@@ -498,7 +498,7 @@ export const STRINGS = {
     reason_go_to_wine: "Go to wine",
     consumption_show_history: "Show in history",
     exc_restore_payload_required: "Restore: send the export either as text or compressed.",
-    exc_restore_too_large: "The export is too large to restore.",
+    exc_restore_too_large: "The export is larger than {maximum} MiB after decompressing and cannot be restored.",
     exc_restore_bad_encoding: "The compressed export could not be read.",
     fieldname_rating: "Rating",
     fieldname_year: "Year",
@@ -1020,7 +1020,7 @@ export const STRINGS = {
     consumption_show_history: "In der Historie zeigen",
     exc_restore_payload_required:
       "Wiederherstellung: Den Export entweder als Text oder komprimiert senden.",
-    exc_restore_too_large: "Der Export ist zu groß für die Wiederherstellung.",
+    exc_restore_too_large: "Der Export ist entpackt größer als {maximum} MiB und kann nicht wiederhergestellt werden.",
     exc_restore_bad_encoding: "Der komprimierte Export konnte nicht gelesen werden.",
     fieldname_rating: "Bewertung",
     fieldname_year: "Jahr",
