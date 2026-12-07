@@ -1,4 +1,4 @@
-"""Two sensors with bottle counts, without list attributes (B.8)."""
+"""Sensors with bottle counts, without list attributes (B.8, B.8.8)."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ async def async_setup_entry(
             ("priority", "priority_bottles", "mdi:glass-wine"),
         )
     )
+    async_add_entities([WineInventoryConsumedSensor(entry.runtime_data)])
 
 
 class WineInventorySensor(SensorEntity):
@@ -77,3 +78,23 @@ class WineInventorySensor(SensorEntity):
         self.async_on_remove(
             async_track_time_change(self.hass, new_day, hour=0, minute=0, second=1)
         )
+
+
+class WineInventoryConsumedSensor(WineInventorySensor):
+    """Bottles consumed in the current local year (B.8.8)."""
+
+    _attr_state_class = SensorStateClass.TOTAL
+
+    def __init__(self, inventory: WineInventory) -> None:
+        """Describe the sensor."""
+        super().__init__(inventory, "consumed_this_year", "", "mdi:glass-fragile")
+
+    @property
+    def native_value(self) -> int:
+        """Return the bottles of all reasons."""
+        return sum(self._inventory.consumed_this_year().values())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int]:
+        """Return the bottles by reason, numbers only."""
+        return self._inventory.consumed_this_year()

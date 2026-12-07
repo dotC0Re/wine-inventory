@@ -394,6 +394,8 @@ They never contain purchase texts.
 
 - `sensor.wine_inventory_bottles`: total bottles.
 - `sensor.wine_inventory_priority`: bottles with status "soon" or "past window".
+- `sensor.wine_inventory_consumed_this_year`: bottles consumed in the current local year, with
+  the attributes `drunk`, `gifted`, `other` (B.8.8, H3).
 
 No attributes with lists.
 

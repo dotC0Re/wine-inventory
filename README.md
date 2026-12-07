@@ -36,8 +36,9 @@ Assistant's AI Task.
   editor creates the next vintage of a wine with its details already filled in.
 - JSON export for everyone, restore for administrators, both in the ⋮ menu of
   the panel. The previous state is kept before every restore.
-- Sensors `sensor.wine_inventory_bottles` and `sensor.wine_inventory_priority`,
-  and the actions `wine_inventory.adjust` and `wine_inventory.list` for
+- Sensors `sensor.wine_inventory_bottles`, `sensor.wine_inventory_priority` and
+  `sensor.wine_inventory_consumed_this_year` (bottles consumed this year, with the
+  attributes `drunk`, `gifted` and `other`), and the actions `wine_inventory.adjust` and `wine_inventory.list` for
   automations, scripts and notifications.
 - A blueprint for a monthly drinking reminder on your phone.
 
