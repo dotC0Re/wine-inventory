@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-07 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6); E-14 (consumption history, B.8.8) decided on 2026-12-07, built as H1 to H3 and released as 0.7.0 on 2026-12-07 with the client's yes (B.10.7) and installed on the production system the same day
+As of: 2026-12-07 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6); E-14 (consumption history, B.8.8) decided on 2026-12-07, built as H1 to H3 and released as 0.7.0 on 2026-12-07 with the client's yes (B.10.7) and installed on the production system the same day; E-15 (statistics, reservations, who took a bottle, B.8.9) decided on 2026-12-07
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -1117,6 +1117,89 @@ toast after archiving reads "Removed from the catalog: {wine}. The history is ke
 | F-61 | `restore`: `json` or `json_gzip` that is `null` counts as missing. The base64 text must be strict (no other characters), the gzip stream complete and without trailing data and the text valid UTF-8, else `restore_bad_encoding`; `restore_too_large` carries the placeholder `maximum` (64, in MiB). The text is inflated in chunks of 1 MiB in the executor, never in one piece, and refused as soon as the limit is passed. The checks of the text itself are those of a plain restore. | A corrupt or hostile payload must be refused early and cheaply and must not block the event loop. |
 | F-62 | `rating` is the last key of an entry. It is validated like the other integers (`invalid_integer`, field `rating`, bounds 1 and 5); an entry in format 4 or in the store without the key is refused (`consumption_fields_missing`). The longer note of 500 characters applies to entries only, the notes of wines keep their limit. `by_reason` in `totals` ignores only the reason filter; year, wine and search still apply. | Same strictness as for the other entry fields; the chips of the history must stay stable while the reason is chosen. |
 
+#### B.8.9 Contract for statistics, reservations and who took a bottle (E-15, fixed 2026-12-07)
+
+Decided by the client on 2026-12-07 (E-15): package 0.8.0 of `docs/feature-ideas.md` with
+V-13 (statistics and year in review), V-14 (reserved with a note) and V-15 (who took it).
+
+**Data (`Store` minor version 5, export format 5):**
+
+- Entry field `user_id`: the ID of the Home Assistant user who booked the withdrawal, text of
+  1–64 characters, or `null` (unknown, for example an automation without a user). A
+  withdrawal through the panel or WebSocket takes the connection's user, the action
+  `wine_inventory.adjust` the user of the call context. `consumption_update` does not change
+  it.
+- Wine fields `reserved` (integer 0 to `quantity`, default 0) and `reserved_note` (`null` or
+  text of 1–160 characters, one line, like an entry note). A note needs `reserved` ≥ 1; with
+  `reserved` 0 the note is stored as `null`. Archived wines have `reserved` 0.
+- `save` sets both fields (`reserved` above the stock is `reserved_above_quantity` with the
+  placeholder `quantity`). `create` and `import` take `reserved` 0 and no note; *Add as new
+  vintage* does not carry them over.
+- Every change that lowers the stock below `reserved` (withdrawal, actual-count correction,
+  undo, import undo) lowers `reserved` to the new stock; at 0 the note goes. A stored or
+  restored wine with `reserved` above its stock is refused (`reserved_above_quantity`). A withdrawal never needs a reservation to be lifted
+  first.
+- Migration 1.4 → 1.5: every wine and archived wine gets `reserved: 0` and
+  `reserved_note: null`, every entry `user_id: null`; checked like F-25; 1.6 and newer
+  refused. Export format 5 = format 4 plus the three fields; restore accepts 1 to 5 (older
+  formats get the defaults).
+
+**Effect of a reservation:**
+
+- `summary.priority_bottles` (and `sensor.wine_inventory_priority`) count only unreserved
+  bottles of wines with `due_soon` or `past_window`; the summary gets `reserved_bottles`.
+  Bottles and value still count every bottle.
+- *What goes with …?* (V-08) only offers wines with at least one unreserved bottle.
+- The action `wine_inventory.list` and the `list` command return both fields.
+
+**Who took it:**
+
+- `history` entries carry `user_id`; the result gets `users`: `{user_id: name}` for every
+  user ID of the returned entries (name from Home Assistant's user list; a removed user gets
+  `null`). New optional filter `user_id` (an ID, or the empty text for "unknown").
+- `history_csv` gets the column *Person* (*Person*), after *Reason*.
+
+**Statistics:** new command `history_stats` with optional `year` (local year; without it all
+years). Result `{revision, year, totals, by_type, top_regions, top_grapes, top_producers,
+best_rated, average_value_cents, by_user, users, runway}`:
+
+- `totals`: as in `history` (all reasons; `by_reason` per reason).
+- The lists count only *drunk* entries of the period, bottles each, sorted by bottles, then
+  name; ties keep alphabetical order:
+  - `by_type`: `[{wine_type, bottles}]` for every type with bottles.
+  - `top_regions`: up to 5 `[{name, bottles}]`; the name is the stored region text.
+  - `top_grapes`: up to 5; the grape text is split at commas, each grape counts the whole
+    count of the entry.
+  - `top_producers`: up to 5; wines without producer are left out.
+  - `best_rated`: up to 5 `[{wine: {…as in history…}, wine_id, average, ratings}]` over all
+    rated entries of the period (any reason), sorted by average, then number of ratings;
+    `average` with one decimal.
+- `average_value_cents`: value per bottle over the valued *drunk* bottles of the period, or
+  `null`.
+- `by_user`: `[{user_id, bottles}]` over all reasons, sorted by bottles; `users` as in
+  `history`.
+- `runway` (independent of `year`): `{bottles, consumed_365, years}`: bottles in stock now,
+  bottles of all reasons in the last 365 days, and `bottles / consumed_365` with one decimal,
+  or `null` when nothing was consumed in that time.
+- Reading needs a signed-in user, like `history`.
+
+**Panel:**
+
+- **History view, statistics:** below the chart a card *Year in review {year}* (*Jahresrückblick
+  {year}*; *Statistics* / *Statistik* for all years), collapsed by default, remembered per
+  device. Opened: average price per bottle; *The stock lasts about {years} years at the pace of
+  the last 12 months* (*Der Vorrat reicht beim Tempo der letzten 12 Monate etwa {years}
+  Jahre*), or *Nothing consumed in the last 12 months*; bottles by type as a single stacked bar
+  in the type colours; top regions, grapes and producers as short lists with bars; *Best rated*
+  with stars; *Who* per person when more than one person appears.
+- **History view, person:** when the loaded data name more than one person, a choice *All
+  people* / each name / *Unknown* next to the year; each row shows the first name of the
+  person in small text.
+- **Reservations:** the editor gets a section *Reserved* (*Reserviert*) with a stepper from 0
+  to the stock and a note field (shown only when ≥ 1), e.g. "for Christmas". A list row shows
+  the label *{n} reserved* (*{n} reserviert*) and the note as its tooltip; the priority chip
+  and tile follow the new `priority_bottles`. The quantity dialog and minus work as before.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1316,6 +1399,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-12 | Local wine knowledge for *Complete with AI*? | **Yes**, decided by the client on 2026-12-06: own related entries as context, a self-written style table of rules of thumb as context and plausibility hint, and grape and region names from Wikidata (CC0) for consistent spelling and suggestions. No value is filled from the knowledge alone (E-07 unchanged). Contract in B.8.6. |
 | E-13 | Record how a wine left the stock? | **Yes**, decided by the client on 2026-12-06: every withdrawal is logged with date, count and reason (*drunk*, *gifted*, *other*) and an optional note; minus stays one tap with *drunk* as the default, changeable afterwards from the toast or the editor. An actual-count correction is not logged. Contract in B.8.7. |
 | E-14 | Keep the consumption log as a history that can be searched apart from the stock, with a timeline? | **Yes**, decided by the client on 2026-12-07 with the recommendations of `docs/history-concept.md`: a wine with history is archived instead of deleted (deleting with history stays possible), an entry keeps its value and its date can be changed, the history is its own view behind a switch *Stock | History*, at most 20,000 entries with a warning from 18,000; rating and tasting notes later. The current storage is kept (measurement in the concept). Contract in B.8.8. |
+| E-15 | Build package 0.8.0 of the feature ideas: statistics and year in review (V-13), reserved with a note (V-14), who took a bottle (V-15)? | **Yes**, decided by the client on 2026-12-07. Contract in B.8.9. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
