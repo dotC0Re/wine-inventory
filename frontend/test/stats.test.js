@@ -1,15 +1,14 @@
-// The year in review and who took a bottle (B.8.9): formatting, bar data,
+// The review figures and who took a bottle (B.8.9): formatting, bar data,
 // the person choice, and `history_stats` and `user_id` of the in-memory server.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
-import { historyFilters } from "../src/history.js";
+import { historyFilters, today } from "../src/history.js";
 import { STRINGS, translator } from "../src/i18n.js";
 import {
   ALL_PEOPLE,
-  STATS_OPEN_KEY,
   UNKNOWN_PERSON,
   averagePriceText,
   averageStars,
@@ -19,28 +18,18 @@ import {
   mergePeople,
   personChoices,
   personName,
-  readStatsOpen,
   rowPerson,
   runwayBasis,
   runwayText,
   shortNames,
   showsPeople,
-  statsTitle,
   typeBar,
-  writeStatsOpen,
 } from "../src/stats.js";
 import { InventoryStore } from "../src/store.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
 const en = translator("en");
 const de = translator("de");
-
-test("the card is titled by the year, or Statistics for all years", () => {
-  assert.equal(statsTitle(en, 2026), "Year in review 2026");
-  assert.equal(statsTitle(de, 2026), "Jahresrückblick 2026");
-  assert.equal(statsTitle(en, null), "Statistics");
-  assert.equal(statsTitle(de, null), "Statistik");
-});
 
 test("one decimal in both languages", () => {
   assert.equal(formatDecimal(2.5, "en"), "2.5");
@@ -180,32 +169,6 @@ test("the person filter sends an ID, the empty text for unknown, nothing for all
   assert.deepEqual(historyFilters({ year: 2026, person: "a" }), { year: 2026, user_id: "a" });
 });
 
-test("the open card is remembered per device, closed by default", () => {
-  const store = new Map();
-  const storage = {
-    getItem: (key) => store.get(key) ?? null,
-    setItem: (key, value) => store.set(key, value),
-    removeItem: (key) => store.delete(key),
-  };
-  assert.equal(readStatsOpen(storage), false);
-  writeStatsOpen(storage, true);
-  assert.equal(store.get(STATS_OPEN_KEY), "1");
-  assert.equal(readStatsOpen(storage), true);
-  writeStatsOpen(storage, false);
-  assert.equal(readStatsOpen(storage), false);
-  const broken = {
-    getItem() {
-      throw new Error("denied");
-    },
-    setItem() {
-      throw new Error("denied");
-    },
-  };
-  assert.equal(readStatsOpen(broken), false);
-  assert.doesNotThrow(() => writeStatsOpen(broken, true));
-  assert.equal(readStatsOpen(null), false);
-});
-
 test("every new text exists in both languages with the same placeholders", () => {
   const keys = Object.keys(STRINGS.en).filter((key) =>
     /^(stats_|history_person|history_all_people|history_by_person|reserved_|summary_reserved)/.test(key),
@@ -284,7 +247,7 @@ test("history_stats counts drunk bottles in the lists and everything in totals a
   await store.adjust(id("Beta"), -2, "Beta", { reason: "gifted" });
   const entry = server.consumption.find((item) => item.count === 3);
   entry.rating = 4;
-  const stats = await store.historyStats(new Date().getFullYear());
+  const stats = await store.historyStats({ start: "2000-01-01", end: today(undefined) });
   assert.equal(stats.totals.bottles, 6);
   assert.deepEqual(stats.by_type, [
     { wine_type: "red", bottles: 3 },
@@ -310,13 +273,20 @@ test("history_stats counts drunk bottles in the lists and everything in totals a
   assert.deepEqual(stats.users, { dev: "Alex Muster", kim: "Kim Beispiel" });
   assert.deepEqual(stats.runway, { bottles: 24, consumed_365: 6, years: 4 });
   const sent = server.log.filter((message) => message.type === "wine_inventory/history_stats");
-  assert.equal(sent.at(-1).year, new Date().getFullYear());
-  await store.historyStats(null);
-  assert.equal("year" in server.log.at(-1), false, "all years send no year");
+  assert.equal(sent.at(-1).start, "2000-01-01");
+  assert.equal("year" in sent.at(-1), false);
+  assert.equal(stats.start, "2000-01-01");
+  assert.equal("year" in stats, false);
+  assert.equal(stats.months.length, 1, "one month with withdrawals");
+  await store.historyStats({});
+  const last = server.log.at(-1);
+  assert.equal("start" in last || "end" in last || "year" in last, false, "all time sends no period");
 });
 
 test("history_stats of an empty history", async () => {
-  const stats = await store.historyStats(null);
+  const stats = await store.historyStats({});
+  assert.equal(stats.start, null);
+  assert.deepEqual(stats.months, []);
   assert.deepEqual(stats.by_type, []);
   assert.equal(stats.average_value_cents, null);
   assert.deepEqual(stats.runway, { bottles: 30, consumed_365: 0, years: null });

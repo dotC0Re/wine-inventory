@@ -144,20 +144,14 @@ export function shortMonthLabel(number, locale) {
 }
 
 /**
- * The year chosen when the view opens: the current year if it has entries,
- * otherwise all years.
- */
-export function defaultYear(years, current) {
-  return Array.isArray(years) && years.includes(current) ? current : ALL_YEARS;
-}
-
-/**
  * The filters of `history` and `history_csv` from the view's state. Empty
  * choices are left out; the search is trimmed. `person` is null for all
  * people, a user ID, or the empty text for entries without a user (B.8.9).
+ * `range` is the {start, end} of a period (B.8.9 revision), {} for all time.
  */
 export function historyFilters({
   year = ALL_YEARS,
+  range = {},
   reason = "",
   wineId = "",
   query = "",
@@ -165,6 +159,8 @@ export function historyFilters({
 } = {}) {
   const filters = {};
   if (Number.isInteger(year)) filters.year = year;
+  if (range?.start) filters.start = range.start;
+  if (range?.end) filters.end = range.end;
   if (REASONS.includes(reason)) filters.reason = reason;
   if (wineId) filters.wine_id = wineId;
   if (typeof person === "string") filters.user_id = person;
@@ -267,6 +263,25 @@ export function chartData({ year = ALL_YEARS, months = [], years = [] } = {}) {
       key: String(axisYear),
       label: axisYear,
       total: REASONS.reduce((sum, r) => sum + byReason[r], 0),
+      by_reason: byReason,
+    };
+  });
+}
+
+/**
+ * The bars of the Review chart for the months of a period (B.8.9 revision):
+ * one bar per "YYYY-MM" of `monthKeys`, zero-filled, from the server's
+ * `months`. Each bar: {key, label: month number, total, by_reason}.
+ */
+export function monthBars(monthKeys, months = []) {
+  const known = new Map((months ?? []).map((item) => [String(item.month), item.by_reason]));
+  return monthKeys.map((key) => {
+    const byReason = emptyReasons();
+    addReasons(byReason, known.get(key));
+    return {
+      key,
+      label: Number(key.slice(5, 7)),
+      total: REASONS.reduce((sum, reason) => sum + byReason[reason], 0),
       by_reason: byReason,
     };
   });

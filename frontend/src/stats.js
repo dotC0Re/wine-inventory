@@ -1,39 +1,12 @@
-// The year in review of the history view and the people who took bottles
-// (spec B.8.9, V-13 and V-15). No DOM access, except the remembered state of
-// the statistics card, which is read and written through a given storage.
+// Formatting and bar data of the Review and Statistics views and the people
+// who took bottles (spec B.8.9, V-13 and V-15). No DOM access.
 
 import { localeFor } from "./format.js";
 
-/** Key in localStorage: whether the statistics card is open on this device. */
-export const STATS_OPEN_KEY = "wine_inventory.history_stats_open";
 /** "All people" as a value of the person choice. */
 export const ALL_PEOPLE = null;
 /** "Unknown" (entries without a user) as a value of the person choice and of `user_id`. */
 export const UNKNOWN_PERSON = "";
-
-/** Whether the card was left open on this device; closed by default and on any error. */
-export function readStatsOpen(storage) {
-  try {
-    return storage?.getItem(STATS_OPEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** Remembers the card's state; a storage that refuses (private mode) is ignored. */
-export function writeStatsOpen(storage, open) {
-  try {
-    if (open) storage?.setItem(STATS_OPEN_KEY, "1");
-    else storage?.removeItem(STATS_OPEN_KEY);
-  } catch {
-    // Remembering is a convenience only.
-  }
-}
-
-/** Heading of the card: the year in review of a year, or the statistics of all years. */
-export function statsTitle(t, year) {
-  return Number.isInteger(year) ? t("stats_title_year", { year }) : t("stats_title_all");
-}
 
 /** A number with exactly one decimal in the language, e.g. "2.5" or "2,5". */
 export function formatDecimal(value, lang) {
