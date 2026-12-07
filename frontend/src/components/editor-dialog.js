@@ -135,6 +135,10 @@ class WineInventoryEditorDialog extends WineFormContent {
         background: color-mix(in srgb, currentColor 6%, transparent);
       }
 
+      .consumed .history-link {
+        padding-bottom: 8px;
+      }
+
       .consumed .entry .note {
         color: var(--wi-text-2);
         overflow-wrap: anywhere;
@@ -516,6 +520,11 @@ class WineInventoryEditorDialog extends WineFormContent {
             </li>`;
           })}
         </ul>
+        <div class="history-link">
+          <button type="button" class="btn text show-history" @click=${this._showInHistory}>
+            ${icon(ICONS.search)} ${t("consumption_show_history")}
+          </button>
+        </div>
       </details>
     `;
   }
@@ -551,6 +560,17 @@ class WineInventoryEditorDialog extends WineFormContent {
         this._followLogChange();
       }}
     ></wine-inventory-reason-dialog>`;
+  }
+
+  /** Leaves the editor for the history view, filtered to this wine (B.8.8). */
+  _showInHistory() {
+    this.dispatchEvent(
+      new CustomEvent("wi-show-history", {
+        detail: { wineId: this.wineId, label: this._label },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   /** Leaves the editor and opens the quantity dialog of another wine. */

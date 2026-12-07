@@ -3,7 +3,7 @@
 // "more" menu (spec B.6).
 
 import { css, html, nothing } from "lit";
-import { MAX_RESTORE_BYTES, inspectExport } from "../backup.js";
+import { inspectExport, restoreFileLimit, restorePayload } from "../backup.js";
 import { define } from "../define.js";
 import { DialogContent } from "./base.js";
 
@@ -29,6 +29,10 @@ class WineInventoryDataDialog extends DialogContent {
     this._fileError = "";
   }
 
+  /**
+   * Checks the chosen file and prepares what is sent: compressed when the
+   * browser can (`json_gzip`, up to 32 MiB), else as text (3 MiB, B.8.8).
+   */
   async _choose(event) {
     const input = event.target;
     const file = input.files?.[0];
@@ -37,24 +41,40 @@ class WineInventoryDataDialog extends DialogContent {
     if (!file) return;
     this._fileError = "";
     this._error = null;
-    if (file.size > MAX_RESTORE_BYTES) {
-      this._fileError = "restore_too_large";
+    const limit = restoreFileLimit();
+    const tooLarge = () => {
+      this._fileError = this.t("restore_too_large", { max: limit / (1024 * 1024) });
+    };
+    if (file.size > limit) {
+      tooLarge();
       return;
     }
-    const text = await file.text();
-    const content = inspectExport(text);
-    if (!content) {
-      this._fileError = "restore_bad_file";
-      return;
+    this._busy = true;
+    try {
+      const text = await file.text();
+      const content = inspectExport(text);
+      if (!content) {
+        this._fileError = this.t("restore_bad_file");
+        return;
+      }
+      const payload = await restorePayload(text);
+      if (!payload) {
+        tooLarge();
+        return;
+      }
+      this._file = { name: file.name, payload, revision: this.data.revision, ...content };
+      this.focusLater("[data-autofocus]");
+    } catch {
+      this._fileError = this.t("restore_bad_file");
+    } finally {
+      this._busy = false;
     }
-    this._file = { name: file.name, text, revision: this.data.revision, ...content };
-    this.focusLater("[data-autofocus]");
   }
 
   async _restore() {
     if (!this.canWrite) return;
     const done = await this.send(
-      () => this.store.restore(this._file.revision, this._file.text),
+      () => this.store.restore(this._file.revision, this._file.payload),
       (error) => {
         if (error.code !== "conflict") return false;
         this._file = { ...this._file, revision: this.store.data.revision };
@@ -121,7 +141,7 @@ class WineInventoryDataDialog extends DialogContent {
             @change=${this._choose}
           />
           ${this._fileError
-            ? html`<span class="field-error" role="alert">${t(this._fileError)}</span>`
+            ? html`<span class="field-error" role="alert">${this._fileError}</span>`
             : nothing}
         </div>
         ${this.renderStatus()}

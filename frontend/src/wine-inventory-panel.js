@@ -10,6 +10,7 @@ import "./components/data-dialog.js";
 import "./components/dialog.js";
 import "./components/editor-dialog.js";
 import "./components/filter-sheet.js";
+import "./components/history-view.js";
 import "./components/import-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
@@ -40,6 +41,14 @@ import { describeVariant, statusText, windowText } from "./text.js";
 /** The integration's page in the Home Assistant settings, for its options. */
 const SETTINGS_PATH = "/config/integrations/integration/wine_inventory";
 
+/** The two views of the panel (B.8.8); the history is kept in the address. */
+const VIEWS = ["stock", "history"];
+
+/** The view named in the address (`?view=history`), else the stock. */
+function viewFromAddress() {
+  return new URLSearchParams(location.search).get("view") === "history" ? "history" : "stock";
+}
+
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
 function viewKey(hass, narrow) {
   return JSON.stringify([
@@ -64,6 +73,10 @@ class WineInventoryPanel extends LitElement {
     _dialog: { state: true },
     /** The open header menu: "ai", "more" or null. */
     _menu: { state: true },
+    /** "stock" or "history" (B.8.8). */
+    _view: { state: true },
+    /** The wine the history is filtered to from the editor, {id, label}, or null. */
+    _historyWine: { state: true },
   };
 
   static styles = [baseStyles, formStyles, lookStyles, panelStyles];
@@ -80,6 +93,10 @@ class WineInventoryPanel extends LitElement {
     this._sort = DEFAULT_SORT;
     this._dialog = null;
     this._menu = null;
+    this._view = "stock";
+    this._historyWine = null;
+    /** The history view stays once shown, so its filters survive a switch. */
+    this._historySeen = false;
     this._onOutsidePointer = (event) => {
       const host = this.renderRoot.querySelector(`.menu-host.${this._menu}`);
       if (!event.composedPath().includes(host)) this._menu = null;
@@ -122,6 +139,7 @@ class WineInventoryPanel extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this._view = viewFromAddress();
     this._store.attach();
     // The toast is fixed to the viewport; keep it centred over the panel, not
     // under the sidebar. The panel's width changes whenever the sidebar does.
@@ -132,6 +150,9 @@ class WineInventoryPanel extends LitElement {
   _trackPanelLeft() {
     const left = Math.max(0, Math.round(this.getBoundingClientRect().left));
     this.style.setProperty("--wi-panel-left", `${left}px`);
+    // Sticky month headers of the history sit below the app bar.
+    const appbar = this.renderRoot.querySelector(".appbar");
+    if (appbar) this.style.setProperty("--wi-appbar-height", `${appbar.offsetHeight}px`);
   }
 
   disconnectedCallback() {
@@ -145,6 +166,9 @@ class WineInventoryPanel extends LitElement {
 
   willUpdate(changed) {
     if (changed.has("narrow")) this._updateView();
+    // A link into the panel (e.g. from the Companion app) may name the view.
+    if (changed.has("route") && changed.get("route") !== undefined) this._view = viewFromAddress();
+    if (this._view === "history") this._historySeen = true;
     this.lang = this._t.lang;
     // The places in use; a chosen place that no longer exists falls back to all.
     this._places = usedLocations(this._store.data?.wines ?? [], localeFor(this._t.lang));
@@ -154,6 +178,10 @@ class WineInventoryPanel extends LitElement {
       this._menu = null;
     }
     if (this._menu === "more" && this._moreEntries().length === 0) this._menu = null;
+  }
+
+  firstUpdated() {
+    this._trackPanelLeft();
   }
 
   updated(changed) {
@@ -175,8 +203,31 @@ class WineInventoryPanel extends LitElement {
   async _closeDialog() {
     this._dialog = null;
     await this.updateComplete;
-    if (this._opener?.isConnected) this._opener.focus();
+    const opener = this._opener;
     this._opener = null;
+    if (!opener?.isConnected) return;
+    // The history view puts the focus back on the entry inside it.
+    if (typeof opener.restoreFocus === "function") opener.restoreFocus();
+    else opener.focus();
+  }
+
+  /** Switches between stock and history and keeps the choice in the address. */
+  _setView(view) {
+    if (!VIEWS.includes(view) || view === this._view) return;
+    this._view = view;
+    const url = new URL(location.href);
+    if (view === "history") url.searchParams.set("view", "history");
+    else url.searchParams.delete("view");
+    history.replaceState(history.state, "", url);
+  }
+
+  /** "Show in history" in the editor: the history of that wine, all years. */
+  _showHistory(wineId, label) {
+    this._dialog = null;
+    this._opener = null;
+    this._historyWine = { id: wineId, label };
+    this._setView("history");
+    window.scrollTo?.({ top: 0 });
   }
 
   _toggleSidebar() {
@@ -695,7 +746,9 @@ class WineInventoryPanel extends LitElement {
                         class="btn reason"
                         ?disabled=${!store.writable}
                         @click=${() =>
-                          this._openDialog("reason", message.wineId, message.consumption)}
+                          this._openDialog("reason", message.wineId, {
+                            entry: message.consumption,
+                          })}
                       >
                         ${t("toast_reason")}
                       </button>`
@@ -760,7 +813,10 @@ class WineInventoryPanel extends LitElement {
           .writable=${writable}
           .connected=${connected}
           .wineId=${wineId}
-          .entry=${payload}
+          .entry=${payload?.entry}
+          .revision=${payload?.revision}
+          .deletable=${Boolean(payload?.deletable)}
+          .linkable=${true}
         ></wine-inventory-reason-dialog>`,
       pair: () =>
         html`<wine-inventory-pair-dialog
@@ -814,6 +870,7 @@ class WineInventoryPanel extends LitElement {
       @wi-close=${this._closeDialog}
       @wi-open=${(event) =>
         this._openDialog(event.detail.type, event.detail.wineId, event.detail.payload)}
+      @wi-show-history=${(event) => this._showHistory(event.detail.wineId, event.detail.label)}
     >
       ${keyed(key, dialog)}
     </div>`;
@@ -833,6 +890,50 @@ class WineInventoryPanel extends LitElement {
     ></wine-inventory-capture-dialog>`;
   }
 
+  _renderSwitch() {
+    const t = this._t;
+    return html`<div class="view-switch" role="group" aria-label=${t("view_label")}>
+      ${VIEWS.map(
+        (view) =>
+          html`<button
+            type="button"
+            class="segment ${view}"
+            aria-pressed=${this._view === view ? "true" : "false"}
+            @click=${() => this._setView(view)}
+          >
+            ${t(`view_${view}`)}
+          </button>`,
+      )}
+    </div>`;
+  }
+
+  _renderHistory() {
+    if (!this._historySeen) return nothing;
+    const store = this._store;
+    return html`<wine-inventory-history-view
+      ?hidden=${this._view !== "history"}
+      .store=${store}
+      .t=${this._t}
+      .data=${store.data}
+      .writable=${store.writable}
+      .connected=${store.connected}
+      .active=${this._view === "history"}
+      .dark=${Boolean(this._hass?.themes?.darkMode)}
+      .wine=${this._historyWine}
+      @wi-open=${(event) =>
+        this._openDialog(event.detail.type, event.detail.wineId, event.detail.payload)}
+      @wi-history-wine=${() => {
+        this._historyWine = null;
+      }}
+    ></wine-inventory-history-view>`;
+  }
+
+  _renderStock() {
+    if (this._view !== "stock") return nothing;
+    return html`${this._renderSummary()}
+    ${this._store.data.wines.length > 0 ? this._renderControls() : nothing} ${this._renderList()}`;
+  }
+
   render() {
     return html`
       ${this._renderAppBar()}
@@ -840,9 +941,7 @@ class WineInventoryPanel extends LitElement {
         ${this._renderBanners()}
         ${
           this._store.data
-            ? html`${this._renderSummary()}
-              ${this._store.data.wines.length > 0 ? this._renderControls() : nothing}
-              ${this._renderList()}`
+            ? html`${this._renderSwitch()} ${this._renderStock()} ${this._renderHistory()}`
             : this._renderNoData()
         }
       </main>

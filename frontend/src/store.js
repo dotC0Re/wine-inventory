@@ -60,6 +60,15 @@ export class InventoryStore {
     };
   }
 
+  /**
+   * Home Assistant's time zone, in which the server counts days, months and
+   * years of the history (F-47); undefined for the browser's own.
+   */
+  get timeZone() {
+    const zone = this._hass?.config?.time_zone;
+    return typeof zone === "string" && zone ? zone : undefined;
+  }
+
   /** Whether write buttons may be used. */
   get writable() {
     return this.connected && !this.stale && this.data !== null;
@@ -326,9 +335,12 @@ export class InventoryStore {
         extra.wineId = wineId;
         extra.consumption = {
           id: result.consumption_id,
+          // The server's time differs by the latency at most; the day is what counts.
+          at: new Date().toISOString(),
           count: removal,
           reason: reason ?? DEFAULT_REASON,
           note: note ?? null,
+          rating: null,
         };
       }
       this._showBooking(
@@ -358,23 +370,52 @@ export class InventoryStore {
   }
 
   /**
-   * Changes reason and note of a log entry. If the toast still shows the
-   * withdrawal of that entry, it follows along and keeps its Undo, which the
-   * server moves to the new revision.
+   * One page of the history (B.8.8): `filters` as built by historyFilters,
+   * `before` the ID of the last entry shown, `limit` the page size.
    */
-  async updateConsumption(revision, entryId, reason, note) {
-    const result = await this._change("consumption_update", {
-      revision,
-      entry_id: entryId,
-      reason,
-      note,
-    });
+  async history(filters, { before, limit } = {}) {
+    const payload = { ...filters };
+    if (before) payload.before = before;
+    if (limit !== undefined) payload.limit = limit;
+    const result = await this._send("history", payload);
+    return {
+      revision: result?.revision,
+      entries: Array.isArray(result?.entries) ? result.entries : [],
+      next: typeof result?.next === "string" ? result.next : null,
+      totals: result?.totals ?? null,
+      years: Array.isArray(result?.years) ? result.years : [],
+      months: Array.isArray(result?.months) ? result.months : null,
+    };
+  }
+
+  /** The filtered history as CSV (H3): {filename, csv}. Changes nothing. */
+  async historyCsv(filters, language) {
+    return this._send("history_csv", { ...filters, language: language === "de" ? "de" : "en" });
+  }
+
+  /**
+   * Changes reason and note of a log entry, and its time (`at`) and rating
+   * when given (B.8.8). If the toast still shows the withdrawal of that entry,
+   * it follows along and keeps its Undo, which the server moves to the new
+   * revision.
+   */
+  async updateConsumption(revision, entryId, reason, note, { at, rating } = {}) {
+    const payload = { revision, entry_id: entryId, reason, note };
+    if (at !== undefined) payload.at = at;
+    if (rating !== undefined) payload.rating = rating;
+    const result = await this._change("consumption_update", payload);
     const message = this.message;
     if (message?.consumption?.id === entryId && message.undoRevision !== undefined) {
       this.message = {
         ...message,
         undoRevision: result.revision,
-        consumption: { ...message.consumption, reason, note },
+        consumption: {
+          ...message.consumption,
+          reason,
+          note,
+          ...(at !== undefined ? { at } : {}),
+          ...(rating !== undefined ? { rating } : {}),
+        },
         params: { ...message.params, reason },
       };
       this._onChange();
@@ -488,8 +529,13 @@ export class InventoryStore {
     return this._send("export");
   }
 
-  async restore(revision, json) {
-    const result = await this._change("restore", { revision, json, confirmed: true });
+  /**
+   * Replaces the inventory. `payload` is `{json}` or `{json_gzip}` (B.8.8); a
+   * string is sent as `json`.
+   */
+  async restore(revision, payload) {
+    const content = typeof payload === "string" ? { json: payload } : payload;
+    const result = await this._change("restore", { revision, ...content, confirmed: true });
     this.showMessage({ key: "toast_restored" });
     return result;
   }

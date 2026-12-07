@@ -1,8 +1,14 @@
 // Export download and a first look at a file chosen for restore. The server
 // validates the whole document before it writes anything.
 
-/** HA's WebSocket accepts messages up to 4 MiB; 1000 wines stay well below. */
+/**
+ * HA's WebSocket accepts messages up to 4 MiB. A file sent as plain `json` may
+ * have 3 MiB; a compressed one (`json_gzip`, B.8.8) 32 MiB, and its encoded
+ * payload again at most 3 MiB.
+ */
 export const MAX_RESTORE_BYTES = 3 * 1024 * 1024;
+export const MAX_COMPRESSED_FILE_BYTES = 32 * 1024 * 1024;
+export const MAX_PAYLOAD_BYTES = MAX_RESTORE_BYTES;
 
 /** Export formats the server restores (B.8.5, B.8.7, B.8.8). */
 const RESTORE_FORMATS = [1, 2, 3, 4];
@@ -25,8 +31,47 @@ export function inspectExport(text) {
   return { wines: document.wines.length, bottles };
 }
 
-export function downloadText(filename, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+/** Whether the browser can compress the file before sending it. */
+export function canCompress() {
+  return typeof globalThis.CompressionStream === "function";
+}
+
+/** The largest file the panel accepts for restore, in bytes. */
+export function restoreFileLimit(compress = canCompress()) {
+  return compress ? MAX_COMPRESSED_FILE_BYTES : MAX_RESTORE_BYTES;
+}
+
+/** Bytes as base64, in chunks, so that large arrays do not overflow the stack. */
+export function toBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let start = 0; start < bytes.length; start += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(start, start + chunk));
+  }
+  return btoa(binary);
+}
+
+/** The text as UTF-8, gzip-compressed and base64-encoded (`json_gzip`). */
+export async function gzipBase64(text) {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  return toBase64(bytes);
+}
+
+/**
+ * The payload of `restore` for a file's text: `{json_gzip}` when the browser
+ * can compress, else `{json}`. Returns null if it would be too large to send.
+ */
+export async function restorePayload(text, compress = canCompress()) {
+  if (compress) {
+    const encoded = await gzipBase64(text);
+    return encoded.length > MAX_PAYLOAD_BYTES ? null : { json_gzip: encoded };
+  }
+  return new Blob([text]).size > MAX_RESTORE_BYTES ? null : { json: text };
+}
+
+export function downloadText(filename, text, type = "application/json") {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

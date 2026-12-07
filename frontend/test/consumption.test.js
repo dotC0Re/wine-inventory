@@ -58,12 +58,12 @@ test("entries are sorted newest first, ties by later position first", () => {
   );
 });
 
-test("note: trimmed, empty is null, one line, at most 160 characters", () => {
+test("note: trimmed, empty is null, one line, at most 500 characters", () => {
   assert.deepEqual(parseNote("  for Anna "), { note: "for Anna" });
   assert.deepEqual(parseNote("   "), { note: null });
   assert.deepEqual(parseNote(undefined), { note: null });
-  assert.deepEqual(parseNote("a".repeat(160)), { note: "a".repeat(160) });
-  assert.deepEqual(parseNote("a".repeat(161)), { error: "error_note" });
+  assert.deepEqual(parseNote("a".repeat(500)), { note: "a".repeat(500) });
+  assert.deepEqual(parseNote("a".repeat(501)), { error: "error_note" });
   assert.deepEqual(parseNote("two\nlines"), { error: "error_note" });
   assert.deepEqual(parseNote("tab\there"), { error: "error_note" });
 });

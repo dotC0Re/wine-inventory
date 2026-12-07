@@ -169,3 +169,64 @@ export function manyWines(count, year) {
     return { ...wine, name: `${wine.name.slice(0, 120)} #${index + 1}` };
   });
 }
+
+/** The same invented sequence on every load (a small linear congruential generator). */
+function sequence(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+}
+
+const SAMPLE_NOTES = ["for Anna", "birthday dinner", "with the neighbours", "corked", null, null, null];
+
+/**
+ * An invented consumption history for the dev harness (B.8.8): about two
+ * years of entries for the given wines (as stored, with IDs), plus one wine
+ * that has left the catalog. Returns {consumption, archive}, oldest first.
+ */
+export function sampleHistory(wines, now = new Date()) {
+  const random = sequence(7);
+  const archived = {
+    id: "00000000-0000-4000-8000-00000000a001",
+    name: "Altes Beispiel Grauburgunder",
+    producer: "Weingut Vergangen",
+    vintage: now.getFullYear() - 6,
+    vintage_kind: "known",
+    wine_type: "white",
+    bottle_size_ml: 750,
+    quantity: 0,
+    value_cents: 1100,
+    drink_from: null,
+    drink_until: null,
+    maturity_source: "unknown",
+    region: null,
+    grape: null,
+    note: null,
+    location: null,
+    added_at: new Date(now.getTime() - 900 * 86400000).toISOString(),
+    updated_at: new Date(now.getTime() - 400 * 86400000).toISOString(),
+  };
+  const candidates = [...wines, archived];
+  const consumption = [];
+  // From about 22 months ago until yesterday, every few days.
+  for (let days = 670; days > 0; days -= 2 + Math.floor(random() * 9)) {
+    const wine = candidates[Math.floor(random() * candidates.length)];
+    const roll = random();
+    const reason = roll < 0.72 ? "drunk" : roll < 0.9 ? "gifted" : "other";
+    const at = new Date(now.getTime() - days * 86400000 + Math.floor(random() * 36000000));
+    consumption.push({
+      id: crypto.randomUUID(),
+      wine_id: wine.id,
+      at: at.toISOString(),
+      count: random() < 0.85 ? 1 : 2 + Math.floor(random() * 3),
+      reason,
+      note: SAMPLE_NOTES[Math.floor(random() * SAMPLE_NOTES.length)],
+      value_cents: wine.value_cents,
+      rating: reason === "drunk" && random() < 0.5 ? 1 + Math.floor(random() * 5) : null,
+    });
+  }
+  consumption.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  return { consumption, archive: [archived] };
+}
