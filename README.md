@@ -152,9 +152,10 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Exports use format 3, which includes the storage place and the consumption
-log. Older exports can still be restored: format 2 (0.5.x) without a log,
-format 1 (0.4.x) also without storage places. Versions 0.5.0 and 0.6.0 update the stored data on their first start, and going
+Exports use format 4, which includes the storage place, the consumption
+log and the archive of wines removed from the catalog. Older exports can still
+be restored: format 3 (0.6.x) without an archive, format 2 (0.5.x) without a
+log, format 1 (0.4.x) also without storage places. Versions 0.5.0 and 0.6.0 update the stored data on their first start, and going
 back to an older version afterwards is not supported: it does not start with
 the updated data. Make an export before updating.
 

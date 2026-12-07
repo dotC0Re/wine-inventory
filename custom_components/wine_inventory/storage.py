@@ -12,13 +12,14 @@ from typing import Any, Final
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .inventory import Inventory, InventoryError
+from .inventory import Inventory, InventoryError, fill_entry_values
 
 STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"
 STORAGE_VERSION: Final = 1
-# 2 adds the storage place to every wine (B.8.5), 3 the consumption log (B.8.7).
-STORAGE_MINOR_VERSION: Final = 3
+# 2 adds the storage place to every wine (B.8.5), 3 the consumption log (B.8.7),
+# 4 the archive and the value of every entry (B.8.8).
+STORAGE_MINOR_VERSION: Final = 4
 
 
 class StorageUnreadableError(Exception):
@@ -79,6 +80,22 @@ class _CheckedStore(Store[dict[str, Any]]):
                 }
         if old_minor_version < 3 and isinstance(old_data, dict):
             old_data = {**old_data, "consumption": []}
+        if old_minor_version < 4 and isinstance(old_data, dict):
+            wines = old_data.get("wines")
+            values = (
+                {
+                    wine.get("id"): wine.get("value_cents")
+                    for wine in wines
+                    if isinstance(wine, dict) and isinstance(wine.get("id"), str)
+                }
+                if isinstance(wines, list)
+                else {}
+            )
+            old_data = {
+                **old_data,
+                "consumption": fill_entry_values(old_data.get("consumption"), values),
+                "archive": [],
+            }
         Inventory.from_dict(old_data)
         return old_data
 

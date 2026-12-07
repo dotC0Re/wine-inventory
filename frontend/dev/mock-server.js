@@ -39,7 +39,7 @@ const SCHEMAS = {
   consumption_update: [["revision", "entry_id", "reason", "note"], []],
   consumption_delete: [["revision", "entry_id"], []],
   set_quantity: [["revision", "wine_id", "quantity"], []],
-  delete: [["revision", "wine_id"], []],
+  delete: [["revision", "wine_id"], ["with_history"]],
   undo: [["revision"], []],
   export: [[], []],
   restore: [["revision", "json", "confirmed"], []],
@@ -173,6 +173,8 @@ export class MockServer {
     this.lastBooking = new Map();
     /** The consumption log (B.8.7), oldest first. */
     this.consumption = [];
+    /** Wines removed from the catalog that keep their entries (B.8.8). */
+    this.archive = [];
     /** Code with which the next command fails, e.g. "storage_error". */
     this.failNext = null;
     /** Every message received, for inspecting payloads. */
@@ -636,13 +638,19 @@ export class MockServer {
     return this._book(this._find(id), quantity, user);
   }
 
-  _cmd_delete({ revision, wine_id: id }) {
+  _cmd_delete({ revision, wine_id: id, with_history: withHistory = false }) {
     this._checkRevision(revision);
     const wine = this._find(id);
     if (wine.quantity !== 0) fail("invalid_input", "A wine can only be deleted at quantity 0.", "delete_needs_empty");
+    if (typeof withHistory !== "boolean") {
+      fail("invalid_input", "with_history: boolean required.", "flag_required", { field: "with_history" });
+    }
     this.wines = this.wines.filter((entry) => entry !== wine);
-    this.consumption = this.consumption.filter((entry) => entry.wine_id !== wine.id);
-    return { revision: this._changed() };
+    // A wine with entries keeps them in the archive, unless told otherwise (B.8.8).
+    const archived = !withHistory && this.consumption.some((entry) => entry.wine_id === wine.id);
+    if (archived) this.archive.push(wine);
+    else this.consumption = this.consumption.filter((entry) => entry.wine_id !== wine.id);
+    return { revision: this._changed(), archived };
   }
 
   _cmd_undo({ revision }, user) {

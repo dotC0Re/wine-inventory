@@ -184,17 +184,41 @@ async def ws_consumption(
     return inventory.consumption(msg.get("wine_id"))
 
 
-@_command("consumption_update", "revision", "entry_id", "reason", "note", write=True)
+@_command(
+    "history",
+    "year",
+    "reason",
+    "wine_id",
+    "query",
+    "before",
+    "limit",
+)
+async def ws_history(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the filtered history with totals and years (B.8.8)."""
+    return inventory.history(
+        **{
+            key: msg.get(key)
+            for key in ("year", "reason", "wine_id", "query", "before", "limit")
+        }
+    )
+
+
+@_command(
+    "consumption_update", "revision", "entry_id", "reason", "note", "at", write=True
+)
 async def ws_consumption_update(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Change reason and note of a consumption entry."""
+    """Change reason, note and optionally the time of a consumption entry."""
     return await inventory.async_consumption_update(
         msg.get("revision"),
         msg.get("entry_id"),
         msg.get("reason"),
         msg.get("note"),
         user_id=user.id,
+        at=msg.get("at"),
     )
 
 
@@ -218,12 +242,16 @@ async def ws_set_quantity(
     )
 
 
-@_command("delete", "revision", "wine_id", write=True)
+@_command("delete", "revision", "wine_id", "with_history", write=True)
 async def ws_delete(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Delete an empty wine."""
-    return await inventory.async_delete(msg.get("revision"), msg.get("wine_id"))
+    """Delete an empty wine; with a history it is archived unless told otherwise."""
+    return await inventory.async_delete(
+        msg.get("revision"),
+        msg.get("wine_id"),
+        with_history=_flag(msg, "with_history"),
+    )
 
 
 @_command("undo", "revision", write=True)
@@ -356,6 +384,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_save,
         ws_adjust,
         ws_consumption,
+        ws_history,
         ws_consumption_update,
         ws_consumption_delete,
         ws_set_quantity,

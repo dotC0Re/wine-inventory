@@ -12,6 +12,7 @@ SIGNAL_CHANGED: Final = f"{DOMAIN}_changed"
 CONF_CREATE_EMPTY: Final = "create_empty"
 
 ISSUE_DATA_UNAVAILABLE: Final = "data_unavailable"
+ISSUE_LOG_NEARLY_FULL: Final = "consumption_log_nearly_full"
 
 SERVICE_ADJUST: Final = "adjust"
 SERVICE_LIST: Final = "list"

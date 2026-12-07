@@ -36,6 +36,7 @@ def entry_of(**changes: Any) -> dict[str, Any]:
         "wine_id": str(uuid.uuid4()),
         "at": NOW,
         "count": 1,
+        "value_cents": None,
         "reason": "drunk",
         "note": None,
     }
@@ -99,6 +100,7 @@ def test_adjust_logs_a_withdrawal() -> None:
         "wine_id": wine_id,
         "at": LATER,
         "count": 2,
+        "value_cents": None,
         "reason": "drunk",
         "note": None,
     }
@@ -172,7 +174,7 @@ def test_set_quantity_and_import_never_log() -> None:
 
 
 def test_the_oldest_entry_is_dropped_beyond_the_cap() -> None:
-    """At most 5,000 entries; the newest 5,000 stay, oldest first."""
+    """At most 20,000 entries; the newest stay, oldest first."""
     stock = Inventory()
     wine_id = add(stock, quantity=1000)
     for _ in range(MAX_CONSUMPTION):
@@ -191,7 +193,7 @@ def test_the_oldest_entry_is_dropped_beyond_the_cap() -> None:
 
 
 def test_a_log_beyond_the_cap_is_unreadable() -> None:
-    """Storage and export hold at most 5,000 entries."""
+    """Storage and export hold at most 20,000 entries."""
     stock = Inventory()
     wine_id = add(stock)
     data = stock.as_dict()
@@ -203,7 +205,7 @@ def test_a_log_beyond_the_cap_is_unreadable() -> None:
     assert error.key == "too_many_consumption"
 
 
-def test_deleting_a_wine_removes_its_entries() -> None:
+def test_deleting_a_wine_with_history_removes_its_entries() -> None:
     """Only the entries of the deleted wine go; a wine at zero keeps its log."""
     stock = Inventory()
     gone = add(stock, name="Gone")
@@ -212,9 +214,10 @@ def test_deleting_a_wine_removes_its_entries() -> None:
     stock.adjust(kept, -1, now=LATER)
 
     assert [e["wine_id"] for e in stock.consumption] == [gone, kept]
-    stock.delete(gone)
+    assert stock.delete(gone, with_history=True) is False
 
     assert [e["wine_id"] for e in stock.consumption] == [kept]
+    assert stock.archive == {}
     assert Inventory.from_dict(stock.as_dict()) == stock
 
 
@@ -318,21 +321,23 @@ def test_stored_object_checks_references() -> None:
         )
 
 
-def test_export_format_3_and_restore_of_all_formats() -> None:
-    """Format 3 carries the log; formats 1 and 2 restore with an empty log."""
+def test_export_format_4_and_restore_of_all_formats() -> None:
+    """Format 4 carries the log; formats 1 and 2 restore with an empty log."""
     stock = Inventory()
     wine_id = add(stock, quantity=3, location="Cellar")
     stock.adjust(wine_id, -1, now=LATER, reason="gifted", note="for Anna")
     document = json.loads(export_json(stock))
 
-    assert document["format_version"] == 3
-    assert list(document) == ["format_version", "wines", "consumption"]
-    wines, consumption = parse_export(json.dumps(document))
-    assert (wines, consumption) == (stock.wines, stock.consumption)
+    assert document["format_version"] == 4
+    assert list(document) == ["format_version", "wines", "consumption", "archive"]
+    wines, consumption, archive = parse_export(json.dumps(document))
+    assert (wines, consumption, archive) == (stock.wines, stock.consumption, {})
 
-    format_2 = {k: v for k, v in document.items() if k != "consumption"}
+    format_2 = {
+        k: v for k, v in document.items() if k not in ("consumption", "archive")
+    }
     format_2["format_version"] = 2
-    assert parse_export(json.dumps(format_2)) == (stock.wines, [])
+    assert parse_export(json.dumps(format_2)) == (stock.wines, [], {})
 
     format_1 = {**format_2, "format_version": 1}
     format_1["wines"] = [
@@ -369,7 +374,7 @@ def test_restore_rejects_a_bad_log() -> None:
         ({"consumption": ...}, "backup_unknown_format"),
         ({"format_version": 2}, "backup_unknown_format"),
         ({"format_version": 1}, "backup_unknown_format"),
-        ({"format_version": 4}, "backup_unsupported_version"),
+        ({"format_version": 5}, "backup_unsupported_version"),
     ):
         error = rejected("invalid_input", parse_export, _changed(document, changes))
         assert error.key == key, changes
@@ -652,17 +657,19 @@ async def test_update_and_delete_errors(entry, connect, hass_storage) -> None:
     assert stored(hass_storage) == before
 
 
-async def test_deleting_a_wine_removes_its_entries_in_storage(
+async def test_deleting_a_wine_with_history_removes_its_entries_in_storage(
     entry, connect, hass_storage
 ) -> None:
-    """The log of a deleted wine is gone, in storage too."""
+    """The log of a wine deleted with its history is gone, in storage too."""
     panel = await connect()
     gone = await panel.add(name="Gone", quantity=1)
     kept = await panel.add(name="Kept", quantity=2)
     await panel.ok("adjust", wine_id=gone, delta=-1)
     await panel.ok("adjust", wine_id=kept, delta=-1)
 
-    await panel.ok("delete", revision=await panel.revision(), wine_id=gone)
+    await panel.ok(
+        "delete", revision=await panel.revision(), wine_id=gone, with_history=True
+    )
 
     entries = (await panel.ok("consumption"))["entries"]
     assert [e["wine_id"] for e in entries] == [kept]
@@ -670,13 +677,13 @@ async def test_deleting_a_wine_removes_its_entries_in_storage(
 
 
 async def test_export_and_restore_round_trip(entry, connect) -> None:
-    """Format 3 restores the log; an older export empties it."""
+    """Format 4 restores the log; an older export empties it."""
     panel = await connect()
     wine_id = await panel.add(quantity=4)
     await panel.ok("adjust", wine_id=wine_id, delta=-1, reason="gifted", note="Anna")
     exported = await panel.ok("export")
     document = json.loads(exported["json"])
-    assert document["format_version"] == 3
+    assert document["format_version"] == 4
     log = (await panel.ok("consumption"))["entries"]
 
     await panel.ok("adjust", wine_id=wine_id, delta=-2)
@@ -688,7 +695,7 @@ async def test_export_and_restore_round_trip(entry, connect) -> None:
     )
     assert (await panel.ok("consumption"))["entries"] == log
 
-    del document["consumption"]
+    del document["consumption"], document["archive"]
     document["format_version"] = 2
     await panel.ok(
         "restore",

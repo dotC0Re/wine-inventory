@@ -81,6 +81,8 @@ const OWN_POSITION = new Set([
   "duplicate_wine_id",
   "consumption_wine_unknown",
   "duplicate_consumption_id",
+  "archive_wine_not_empty",
+  "archive_wine_unused",
 ]);
 
 /** The text of the server's translation key, or "" if the panel has none. */

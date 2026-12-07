@@ -46,6 +46,7 @@ from .const import (
     CONF_CREATE_EMPTY,
     DOMAIN,
     ISSUE_DATA_UNAVAILABLE,
+    ISSUE_LOG_NEARLY_FULL,
     PANEL_COMPONENT,
     PANEL_ICON,
     PANEL_TITLE_DE,
@@ -60,6 +61,8 @@ from .inventory import (
     ANY_LOCATION,
     ANY_VINTAGE,
     CONSUMPTION_REASONS,
+    CONSUMPTION_WARN,
+    MAX_CONSUMPTION,
     STATUSES,
     WINE_TYPES,
     ImportUndoEntry,
@@ -114,6 +117,7 @@ class WineInventory:
         self._lock = asyncio.Lock()
         self._undo = UndoBook()
         self._closed = False
+        self.sync_log_issue()
 
     @property
     def hass(self) -> HomeAssistant:
@@ -135,7 +139,7 @@ class WineInventory:
         return self._stock.summary(_local_year())
 
     def export(self) -> dict[str, str]:
-        """Return the stock in export format 3 and a file name for it."""
+        """Return the stock in export format 4 and a file name for it."""
         return {
             "json": export_json(self._stock),
             "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
@@ -171,8 +175,29 @@ class WineInventory:
             await self._async_reload()
             raise
         self._stock = draft
+        self.sync_log_issue()
         self._notify()
         return draft.revision
+
+    @callback
+    def sync_log_issue(self) -> None:
+        """Warn while the consumption log is nearly full (B.8.8)."""
+        size = len(self._stock.consumption)
+        if size >= CONSUMPTION_WARN:
+            ir.async_create_issue(
+                self._hass,
+                DOMAIN,
+                ISSUE_LOG_NEARLY_FULL,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_LOG_NEARLY_FULL,
+                translation_placeholders={
+                    "count": str(size),
+                    "maximum": str(MAX_CONSUMPTION),
+                },
+            )
+        else:
+            ir.async_delete_issue(self._hass, DOMAIN, ISSUE_LOG_NEARLY_FULL)
 
     async def _async_reload(self) -> None:
         """Return to what is stored after a failed write."""
@@ -185,6 +210,7 @@ class WineInventory:
             _LOGGER.error("Stored stock is gone, keeping the last state")
         elif stored != self._stock:
             self._stock = stored
+            self.sync_log_issue()
             self._notify()
 
     @callback
@@ -305,14 +331,16 @@ class WineInventory:
             result["consumption_id"] = consumption_id
         return result
 
-    async def async_delete(self, revision: Any, wine_id: Any) -> dict[str, Any]:
-        """Delete a wine without bottles."""
+    async def async_delete(
+        self, revision: Any, wine_id: Any, *, with_history: bool = False
+    ) -> dict[str, Any]:
+        """Delete a wine without bottles; archive it if it has a history (B.8.8)."""
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)
             draft = self._stock.copy()
-            draft.delete(wine_id)
-            return {"revision": await self._async_commit(draft)}
+            archived = draft.delete(wine_id, with_history=with_history)
+            return {"revision": await self._async_commit(draft), "archived": archived}
 
         return await self._async_run_locked(change)
 
@@ -323,16 +351,31 @@ class WineInventory:
             "entries": self._stock.consumption_entries(wine_id),
         }
 
+    def history(self, **filters: Any) -> dict[str, Any]:
+        """Return the history view of the log (B.8.8)."""
+        result = self._stock.history(dt_util.get_default_time_zone(), **filters)
+        return {"revision": self._stock.revision, **result}
+
     async def async_consumption_update(
-        self, revision: Any, entry_id: Any, reason: Any, note: Any, *, user_id: str
+        self,
+        revision: Any,
+        entry_id: Any,
+        reason: Any,
+        note: Any,
+        *,
+        user_id: str,
+        at: Any = None,
     ) -> dict[str, Any]:
-        """Change reason and note of an entry; the user's undo stays possible."""
+        """Change reason, note and optionally time of an entry.
+
+        The user's undo stays possible.
+        """
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)
             current = self._stock.revision
             draft = self._stock.copy()
-            draft.update_consumption(entry_id, reason, note)
+            draft.update_consumption(entry_id, reason, note, at=at, now=_now())
             new_revision = await self._async_commit(draft)
             self._undo.carry_forward(user_id, entry_id, current, new_revision)
             return {"revision": new_revision}
@@ -412,10 +455,10 @@ class WineInventory:
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)
-            wines, consumption = parse_export(text)
+            wines, consumption, archive = parse_export(text)
             await self._storage.async_save_pre_restore(self._stock)
             new_revision = await self._async_commit(
-                Inventory(self._stock.revision, wines, consumption)
+                Inventory(self._stock.revision, wines, consumption, archive)
             )
             self._undo.clear()
             return {"revision": new_revision}
@@ -686,5 +729,6 @@ async def async_unload_entry(
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Keep the data (B.4); only drop the repair issue."""
+    """Keep the data (B.4); only drop the repair issues."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_LOG_NEARLY_FULL)

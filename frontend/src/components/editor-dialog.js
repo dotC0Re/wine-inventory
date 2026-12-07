@@ -386,10 +386,11 @@ class WineInventoryEditorDialog extends WineFormContent {
     await this._save(fields, false);
   }
 
-  async _delete() {
+  async _delete(withHistory = false) {
     if (!this.canWrite) return;
     const done = await this.send(
-      () => this.store.delete(this._base.revision, this.wineId, this._label),
+      () =>
+        this.store.delete(this._base.revision, this.wineId, this._label, { withHistory }),
       (error) => this._handleChangeError(error),
     );
     if (done) this.close();
@@ -576,12 +577,13 @@ class WineInventoryEditorDialog extends WineFormContent {
 
   _renderDeleteQuestion() {
     const t = this.t;
+    const entries = this._log?.entries.length ?? 0;
     return html`
       <div class="stack">
         <p>
-          ${t(this._log?.entries.length ? "delete_text_log" : "delete_text", {
-            wine: this._label,
-          })}
+          ${entries
+            ? t.count("delete_text_history", entries, { wine: this._label })
+            : t("delete_text", { wine: this._label })}
         </p>
         ${this.renderWineLine(this._currentWine ?? this._base.wine)}
         ${this.renderStatus()}
@@ -595,14 +597,35 @@ class WineInventoryEditorDialog extends WineFormContent {
           >
             ${t("cancel")}
           </button>
-          <button
-            type="button"
-            class="btn danger filled confirm-delete"
-            ?disabled=${!this.canWrite}
-            @click=${this._delete}
-          >
-            ${t("delete_confirm")}
-          </button>
+          ${entries
+            ? html`
+                <button
+                  type="button"
+                  class="btn primary confirm-archive"
+                  ?disabled=${!this.canWrite}
+                  @click=${() => this._delete(false)}
+                >
+                  ${t("delete_archive")}
+                </button>
+                <button
+                  type="button"
+                  class="btn danger filled confirm-delete"
+                  ?disabled=${!this.canWrite}
+                  @click=${() => this._delete(true)}
+                >
+                  ${t("delete_with_history")}
+                </button>
+              `
+            : html`
+                <button
+                  type="button"
+                  class="btn danger filled confirm-delete"
+                  ?disabled=${!this.canWrite}
+                  @click=${() => this._delete(false)}
+                >
+                  ${t("delete_confirm")}
+                </button>
+              `}
         </div>
       </div>
     `;

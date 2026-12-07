@@ -57,6 +57,24 @@
     "analyze_input": {
       "message": "Entweder einen Text oder ein bis {max} Fotos senden."
     },
+    "archive_list_required": {
+      "message": "Archiv: Liste erforderlich."
+    },
+    "archive_wine_not_empty": {
+      "message": "Archivierter Wein {position}: Die Menge muss 0 sein."
+    },
+    "archive_wine_unused": {
+      "message": "Archivierter Wein {position}: Er hat keinen Verbrauchseintrag."
+    },
+    "at_in_future": {
+      "message": "{field}: nicht in der Zukunft."
+    },
+    "at_invalid": {
+      "message": "{field}: Zeitangabe nach ISO 8601 mit Zeitzonenversatz erforderlich."
+    },
+    "at_too_old": {
+      "message": "{field}: nicht vor {year}."
+    },
     "backup_not_json": {
       "message": "Sicherung: kein gültiges JSON."
     },
@@ -239,6 +257,10 @@
     "data_unavailable": {
       "title": "Bestandsdaten fehlen oder sind nicht lesbar",
       "description": "Wine Inventory wurde nicht gestartet, damit kein leerer Bestand deine Daten ersetzt. Stelle die Datei wine_inventory.data im Ordner .storage wieder her, zum Beispiel aus einem Home-Assistant-Backup, und starte Home Assistant neu. Eine beschädigte Datei liegt dort möglicherweise unter einem Namen mit der Endung .corrupt und einem Zeitstempel. Nur wenn du ohne die alten Daten neu beginnen willst: Verschiebe die Datei, falls vorhanden, entferne die Integration und richte sie neu ein."
+    },
+    "consumption_log_nearly_full": {
+      "title": "Verbrauchshistorie ist fast voll",
+      "description": "Die Verbrauchshistorie enthält {count} Einträge; es werden höchstens {maximum} aufbewahrt. Ist sie voll, fällt bei jeder neuen Entnahme der älteste Eintrag weg. Um die alten Einträge zu behalten, lade vorher im Panel einen Export herunter. Gelöschte Einträge schaffen wieder Platz."
     }
   },
   "services": {

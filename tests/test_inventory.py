@@ -521,18 +521,22 @@ def sample_stock() -> Inventory:
 
 
 def test_export_round_trip() -> None:
-    """T-15: export format 3 restores the same stock, empty wines included."""
+    """T-15: export format 4 restores the same stock, empty wines included."""
     stock = sample_stock()
 
     text = export_json(stock)
     document = json.loads(text)
 
-    assert document["format_version"] == 3
-    assert set(document) == {"format_version", "wines", "consumption"}
+    assert document["format_version"] == 4
+    assert set(document) == {"format_version", "wines", "consumption", "archive"}
     assert all(tuple(wine) == STORED_FIELDS for wine in document["wines"])
     assert len(document["consumption"]) == 1
-    wines, consumption = parse_export(text)
-    assert (wines, consumption) == (stock.wines, stock.consumption)
+    wines, consumption, archive = parse_export(text)
+    assert (wines, consumption, archive) == (
+        stock.wines,
+        stock.consumption,
+        stock.archive,
+    )
     assert export_json(Inventory(wines=wines, consumption=consumption)) == text
 
 
@@ -556,7 +560,7 @@ def _set(key: str, value: Any):
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda d: d.__setitem__("format_version", 4),
+        lambda d: d.__setitem__("format_version", 5),
         lambda d: d.__setitem__("format_version", 0),
         lambda d: d.__setitem__("format_version", "3"),
         lambda d: d.__setitem__("format_version", "1"),
@@ -736,7 +740,7 @@ def _format_1(stock: Inventory) -> dict[str, Any]:
     """Write the stock the way 0.4.x exported it."""
     document = json.loads(export_json(stock))
     document["format_version"] = 1
-    del document["consumption"]
+    del document["consumption"], document["archive"]
     for wine in document["wines"]:
         del wine["location"]
     return document
@@ -747,9 +751,9 @@ def test_restore_of_format_1() -> None:
     stock = sample_stock()
     document = _format_1(stock)
 
-    wines, consumption = parse_export(json.dumps(document))
+    wines, consumption, archive = parse_export(json.dumps(document))
 
-    assert consumption == []
+    assert (consumption, archive) == ([], {})
     assert all(tuple(wine) == STORED_FIELDS for wine in wines.values())
     assert all(wine["location"] is None for wine in wines.values())
     assert {key: {**wine, "location": None} for key, wine in stock.wines.items()} == (

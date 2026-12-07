@@ -196,3 +196,92 @@ test("a stale revision is a conflict, a missing entry is consumption_not_found",
     (error) => error.code === "not_found" && error.key === "consumption_not_found",
   );
 });
+
+// ---------------------------------------------------------------------------
+// Deleting a wine with a history (B.8.8)
+
+test("a wine without entries is deleted as before", async () => {
+  const id = store.data.wines[0].id;
+  await store.setQuantity(store.data.revision, id, 0, "Test");
+  assert.equal(server.consumption.length, 0);
+
+  const result = await store.delete(store.data.revision, id, "Test");
+
+  assert.equal(result.archived, false);
+  assert.equal(sent("delete")[0].with_history, undefined);
+  assert.equal(store.data.wines.length, 0);
+  assert.equal(store.message.key, "toast_deleted");
+});
+
+test("a wine with entries is archived and the toast says the history is kept", async () => {
+  const id = store.data.wines[0].id;
+  await store.adjust(id, -6, "Test");
+  assert.equal(store.data.wines[0].quantity, 0);
+
+  const result = await store.delete(store.data.revision, id, "Test");
+
+  assert.equal(result.archived, true);
+  assert.equal(sent("delete")[0].with_history, undefined);
+  assert.equal(store.data.wines.length, 0);
+  assert.equal(store.message.key, "toast_archived");
+  assert.equal(server.consumption.length, 1);
+  assert.equal(server.archive.length, 1);
+  assert.equal((await store.loadConsumption(id)).entries.length, 1);
+});
+
+test("deleting with the history sends the flag and removes the entries", async () => {
+  const id = store.data.wines[0].id;
+  await store.adjust(id, -6, "Test");
+
+  const result = await store.delete(store.data.revision, id, "Test", { withHistory: true });
+
+  assert.equal(result.archived, false);
+  assert.equal(sent("delete")[0].with_history, true);
+  assert.equal(store.message.key, "toast_deleted");
+  assert.deepEqual([server.consumption.length, server.archive.length], [0, 0]);
+});
+
+test("the texts of the delete confirmation exist in both languages", () => {
+  const text = (lang, count) =>
+    translator(lang).count("delete_text_history", count, { wine: "Merlot" });
+  assert.equal(text("en", 3), "Merlot leaves the catalog. Its history (3 entries) is kept.");
+  assert.equal(text("en", 1), "Merlot leaves the catalog. Its history (1 entry) is kept.");
+  assert.equal(text("de", 3), "Merlot verlässt den Katalog. Die Historie (3 Einträge) bleibt erhalten.");
+  assert.equal(text("de", 1), "Merlot verlässt den Katalog. Die Historie (1 Eintrag) bleibt erhalten.");
+  assert.equal(STRINGS.en.delete_archive, "Remove from catalog");
+  assert.equal(STRINGS.de.delete_archive, "Aus dem Katalog entfernen");
+  assert.equal(STRINGS.en.delete_with_history, "Delete with history");
+  assert.equal(STRINGS.de.delete_with_history, "Mit Historie löschen");
+  assert.equal(
+    translator("en")("toast_archived", { wine: "Merlot" }),
+    "Removed from the catalog: Merlot. The history is kept.",
+  );
+  assert.equal(
+    translator("de")("toast_archived", { wine: "Merlot" }),
+    "Aus dem Katalog entfernt: Merlot. Die Historie bleibt erhalten.",
+  );
+});
+
+test("the new server errors of the archive and the entry time are translated", () => {
+  for (const lang of ["de", "en"]) {
+    const t = translator(lang);
+    for (const key of [
+      "archive_list_required",
+      "archive_wine_not_empty",
+      "archive_wine_unused",
+      "at_invalid",
+      "at_too_old",
+      "at_in_future",
+    ]) {
+      assert.ok(STRINGS[lang][`exc_${key}`], `${lang} ${key}`);
+      const error = toInventoryError({
+        code: "invalid_input",
+        message: "x",
+        translation_key: key,
+        translation_placeholders: { position: 2, field: "at", year: 1900 },
+      });
+      const text = errorText(t, error);
+      assert.ok(!text.includes("{"), text);
+    }
+  }
+});

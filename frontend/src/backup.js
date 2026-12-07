@@ -4,7 +4,10 @@
 /** HA's WebSocket accepts messages up to 4 MiB; 1000 wines stay well below. */
 export const MAX_RESTORE_BYTES = 3 * 1024 * 1024;
 
-/** Returns {wines, bottles} for a format 1 export, otherwise null. */
+/** Export formats the server restores (B.8.5, B.8.7, B.8.8). */
+const RESTORE_FORMATS = [1, 2, 3, 4];
+
+/** Returns {wines, bottles} for an export the server reads, otherwise null. */
 export function inspectExport(text) {
   let document;
   try {
@@ -12,7 +15,9 @@ export function inspectExport(text) {
   } catch {
     return null;
   }
-  if (document?.format_version !== 1 || !Array.isArray(document.wines)) return null;
+  if (!RESTORE_FORMATS.includes(document?.format_version) || !Array.isArray(document.wines)) {
+    return null;
+  }
   const bottles = document.wines.reduce(
     (sum, wine) => sum + (Number.isInteger(wine?.quantity) ? wine.quantity : 0),
     0,

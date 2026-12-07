@@ -419,9 +419,20 @@ export class InventoryStore {
     return result;
   }
 
-  async delete(revision, wineId, label) {
-    const result = await this._change("delete", { revision, wine_id: wineId });
-    this.showMessage({ key: "toast_deleted", params: { wine: label } });
+  /**
+   * Deletes an empty wine. A wine with a history is moved out of the catalog and
+   * keeps its entries (`archived`), unless `withHistory` removes them too (B.8.8).
+   */
+  async delete(revision, wineId, label, { withHistory = false } = {}) {
+    const result = await this._change("delete", {
+      revision,
+      wine_id: wineId,
+      ...(withHistory ? { with_history: true } : {}),
+    });
+    this.showMessage({
+      key: result.archived ? "toast_archived" : "toast_deleted",
+      params: { wine: label },
+    });
     return result;
   }
 

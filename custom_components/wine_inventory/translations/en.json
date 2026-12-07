@@ -57,6 +57,24 @@
     "analyze_input": {
       "message": "Send either a text or one to {max} photos."
     },
+    "archive_list_required": {
+      "message": "Archive: list required."
+    },
+    "archive_wine_not_empty": {
+      "message": "Archived wine {position}: the quantity must be 0."
+    },
+    "archive_wine_unused": {
+      "message": "Archived wine {position}: it has no consumption entry."
+    },
+    "at_in_future": {
+      "message": "{field}: not in the future."
+    },
+    "at_invalid": {
+      "message": "{field}: ISO 8601 time with offset required."
+    },
+    "at_too_old": {
+      "message": "{field}: not before {year}."
+    },
     "backup_not_json": {
       "message": "Backup: not valid JSON."
     },
@@ -239,6 +257,10 @@
     "data_unavailable": {
       "title": "Wine stock data is missing or unreadable",
       "description": "Wine Inventory has not started, so that no empty stock replaces your data. Restore the file wine_inventory.data in the .storage folder, for example from a Home Assistant backup, then restart Home Assistant. A damaged file may have been kept there under a name ending in .corrupt and a time stamp. Only if you want to start over without the old data: move the file away if it exists, remove the integration and set it up again."
+    },
+    "consumption_log_nearly_full": {
+      "title": "Consumption history is nearly full",
+      "description": "The consumption history holds {count} entries; at most {maximum} are kept. When it is full, the oldest entry is dropped with every new withdrawal. To keep the old entries, download an export in the panel first. Deleting entries makes room again."
     }
   },
   "services": {
