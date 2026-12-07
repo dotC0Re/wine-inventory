@@ -103,12 +103,15 @@ export function cardSize(config) {
 }
 
 /**
- * Wines in stock with status past_window or due_soon, in priority order
- * (spec B.5.3), at most `maxItems`.
+ * Wines with an unreserved bottle and status past_window or due_soon, in
+ * priority order (spec B.5.3, B.8.9), at most `maxItems`.
  */
 export function dueWines(wines, maxItems, locale = "en-GB") {
   if (!Array.isArray(wines) || maxItems <= 0) return [];
-  const due = wines.filter((wine) => wine.quantity > 0 && PRIORITY_STATUSES.has(wine.status));
+  const due = wines.filter((wine) => {
+    const reserved = Number.isInteger(wine.reserved) ? wine.reserved : 0;
+    return wine.quantity - reserved > 0 && PRIORITY_STATUSES.has(wine.status);
+  });
   return sortWines(due, "priority", locale).slice(0, maxItems);
 }
 

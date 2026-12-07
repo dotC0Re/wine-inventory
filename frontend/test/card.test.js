@@ -79,6 +79,17 @@ test("only wines in stock that are due are shown, in priority order", () => {
   assert.equal(wines[0].name, "Ready", "the input is not reordered");
 });
 
+test("wines whose bottles are all reserved are not due on the card", () => {
+  const wines = [
+    wine({ name: "All reserved", status: "past_window", quantity: 2, reserved: 2 }),
+    wine({ name: "One free", status: "due_soon", quantity: 2, reserved: 1 }),
+  ];
+  assert.deepEqual(
+    dueWines(wines, 10).map((item) => item.name),
+    ["One free"],
+  );
+});
+
 test("the value reads as in the panel header", () => {
   const en = cardTranslator("en");
   const de = cardTranslator("de");
