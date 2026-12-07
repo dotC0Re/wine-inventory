@@ -13,7 +13,6 @@ import {
   chartData,
   currentYear,
   dayLabel,
-  defaultYear,
   entryDay,
   groupByMonth,
   historyFilters,
@@ -92,12 +91,6 @@ test("today's noon still to come becomes now; the future and before 1900 are ref
 
 // ---------------------------------------------------------------------------
 // Year choice, filters and paging
-
-test("the view opens on the current year if it has entries, else on all years", () => {
-  assert.equal(defaultYear([2026, 2025], 2026), 2026);
-  assert.equal(defaultYear([2025, 2024], 2026), ALL_YEARS);
-  assert.equal(defaultYear([], 2026), ALL_YEARS);
-});
 
 test("filters leave out empty choices and trim the search", () => {
   assert.deepEqual(historyFilters({}), {});

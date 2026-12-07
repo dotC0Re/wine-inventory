@@ -3,7 +3,7 @@
 // unknown keys, so that a payload that drifts from the contract is noticed.
 // For development and tests only; never part of the bundle.
 
-import { entryDay, entryMonth, zonedParts } from "../src/history.js";
+import { entryDay, entryMonth, isDay, zonedParts } from "../src/history.js";
 import { WINE_TYPES, foldSearch, identityKey, normalizeIdentity } from "../src/logic.js";
 import { sampleSuggestions } from "./sample-wines.js";
 
@@ -45,9 +45,12 @@ const SCHEMAS = {
   consumption: [[], ["wine_id"]],
   consumption_update: [["revision", "entry_id", "reason", "note"], ["at", "rating"]],
   consumption_delete: [["revision", "entry_id"], []],
-  history: [[], ["year", "reason", "wine_id", "query", "user_id", "before", "limit"]],
-  history_csv: [[], ["year", "reason", "wine_id", "query", "user_id", "language"]],
-  history_stats: [[], ["year"]],
+  history: [
+    [],
+    ["year", "start", "end", "reason", "wine_id", "query", "user_id", "before", "limit"],
+  ],
+  history_csv: [[], ["year", "start", "end", "reason", "wine_id", "query", "user_id", "language"]],
+  history_stats: [[], ["year", "start", "end"]],
   set_quantity: [["revision", "wine_id", "quantity"], []],
   delete: [["revision", "wine_id"], ["with_history"]],
   undo: [["revision"], []],
@@ -773,10 +776,33 @@ export class MockServer {
   }
 
   /** The entries `history` and `history_csv` choose, newest first, and the year of each. */
+  /**
+   * The period of `history`, `history_csv` and `history_stats` (B.8.9 revision):
+   * `year`, or `start`/`end` as local days (both inclusive, either may be open).
+   */
+  _period({ year, start, end }) {
+    if (year != null && (start != null || end != null)) {
+      fail("invalid_input", "Give a year or start and end, not both.", "period_conflict");
+    }
+    const day = (value, field) => {
+      if (value != null && !isDay(value)) {
+        fail("invalid_input", `${field}: a day YYYY-MM-DD required.`, "period_invalid", { field });
+      }
+      return value ?? undefined;
+    };
+    const from = day(start, "start");
+    const to = day(end, "end");
+    if (from !== undefined && to !== undefined && to < from) {
+      fail("invalid_input", "end: before start.", "period_invalid", { field: "end" });
+    }
+    return { from, to };
+  }
+
   _historyMatches(
-    { year, reason, wine_id: wineId, query, user_id: userId },
+    { year, start, end, reason, wine_id: wineId, query, user_id: userId },
     { ignoreReason = false } = {},
   ) {
+    const { from, to } = this._period({ year, start, end });
     if (userId !== undefined && (typeof userId !== "string" || userId.length > 64)) {
       fail("invalid_input", "User: text required.", "text_too_long", { field: "user_id", max: 64 });
     }
@@ -799,6 +825,10 @@ export class MockServer {
       const wine = this._anyWine(entry.wine_id);
       const text = foldSearch(`${wine.name} ${wine.producer ?? ""} ${entry.note ?? ""}`);
       if (year !== undefined && zonedParts(entry.at, this.timeZone).year !== year) continue;
+      if (from !== undefined || to !== undefined) {
+        const day = entryDay(entry.at, this.timeZone);
+        if ((from !== undefined && day < from) || (to !== undefined && day > to)) continue;
+      }
       if (!ignoreReason && reason !== undefined && entry.reason !== reason) continue;
       if (wineId !== undefined && entry.wine_id !== wineId) continue;
       if (userId !== undefined && (entry.user_id ?? null) !== person) continue;
@@ -885,8 +915,18 @@ export class MockServer {
   }
 
   /** The year in review (B.8.9): lists over the drunk bottles, runway over the last 365 days. */
-  _cmd_history_stats({ year }) {
-    const matches = this._historyMatches(year === undefined ? {} : { year });
+  _cmd_history_stats({ year, start, end }) {
+    const matches = this._historyMatches({ year, start, end });
+    const months = new Map();
+    for (const { entry } of matches) {
+      const month = entryMonth(entry.at, this.timeZone);
+      if (!months.has(month)) {
+        months.set(month, { month, bottles: 0, by_reason: { drunk: 0, gifted: 0, other: 0 } });
+      }
+      const item = months.get(month);
+      item.bottles += entry.count;
+      item.by_reason[entry.reason] += entry.count;
+    }
     const zeros = () => ({ bottles: 0, value_cents: 0 });
     const totals = {
       bottles: 0,
@@ -963,7 +1003,10 @@ export class MockServer {
     const stock = this.wines.reduce((sum, wine) => sum + wine.quantity, 0);
     return {
       revision: this.revision,
-      year: year ?? null,
+      // `start` and `end` as sent, and `months` as in `history` (B.8.9 revision).
+      start: start ?? null,
+      end: end ?? null,
+      months: [...months.values()],
       totals,
       by_type: ranked(types, Infinity, "wine_type"),
       top_regions: ranked(regions, 5),

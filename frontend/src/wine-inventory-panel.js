@@ -15,6 +15,8 @@ import "./components/import-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
 import "./components/reason-dialog.js";
+import "./components/review-view.js";
+import "./components/stats-view.js";
 import { canPair } from "./assist.js";
 import { downloadText } from "./backup.js";
 import { captureModes } from "./capture.js";
@@ -34,6 +36,8 @@ import {
   sheetChanged,
 } from "./main-view.js";
 import { panelStyles } from "./panel-styles.js";
+import { ALL_TIME, PERIOD_DEFAULTS, VIEWS, readAddress, writeAddress } from "./period.js";
+import { currentYear } from "./history.js";
 import { reservedOf } from "./reservation.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
@@ -42,13 +46,6 @@ import { describeVariant, statusText, windowText } from "./text.js";
 /** The integration's page in the Home Assistant settings, for its options. */
 const SETTINGS_PATH = "/config/integrations/integration/wine_inventory";
 
-/** The two views of the panel (B.8.8); the history is kept in the address. */
-const VIEWS = ["stock", "history"];
-
-/** The view named in the address (`?view=history`), else the stock. */
-function viewFromAddress() {
-  return new URLSearchParams(location.search).get("view") === "history" ? "history" : "stock";
-}
 
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
 function viewKey(hass, narrow) {
@@ -74,8 +71,10 @@ class WineInventoryPanel extends LitElement {
     _dialog: { state: true },
     /** The open header menu: "ai", "more" or null. */
     _menu: { state: true },
-    /** "stock" or "history" (B.8.8). */
+    /** "stock", "history", "stats" or "review" (B.8.9 revision). */
     _view: { state: true },
+    /** The period of History and Review: {history, review} (B.8.9 revision). */
+    _periods: { state: true },
     /** The wine the history is filtered to from the editor, {id, label}, or null. */
     _historyWine: { state: true },
   };
@@ -95,9 +94,10 @@ class WineInventoryPanel extends LitElement {
     this._dialog = null;
     this._menu = null;
     this._view = "stock";
+    this._periods = { ...PERIOD_DEFAULTS };
     this._historyWine = null;
-    /** The history view stays once shown, so its filters survive a switch. */
-    this._historySeen = false;
+    /** Views that stay once shown, so that their state survives a switch (F-58). */
+    this._seen = new Set();
     this._onOutsidePointer = (event) => {
       const host = this.renderRoot.querySelector(`.menu-host.${this._menu}`);
       if (!event.composedPath().includes(host)) this._menu = null;
@@ -140,12 +140,28 @@ class WineInventoryPanel extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this._view = viewFromAddress();
+    this._readAddress();
     this._store.attach();
     // The toast is fixed to the viewport; keep it centred over the panel, not
     // under the sidebar. The panel's width changes whenever the sidebar does.
     this._resizeObserver ??= new ResizeObserver(() => this._trackPanelLeft());
     this._resizeObserver.observe(this);
+  }
+
+  /** View and period from the address (`?view=…&period=…`, B.8.9 revision). */
+  _readAddress() {
+    const { view, period } = readAddress(location.search, currentYear(this._store.timeZone));
+    this._view = view;
+    if (view in PERIOD_DEFAULTS) {
+      this._periods = { ...this._periods, [view]: period ?? PERIOD_DEFAULTS[view] };
+    }
+  }
+
+  /** Puts the shown view and its period into the address (replaced, not pushed). */
+  _writeAddress() {
+    const url = new URL(location.href);
+    url.search = writeAddress(url.search, this._view, this._periods[this._view] ?? null);
+    history.replaceState(history.state, "", url);
   }
 
   _trackPanelLeft() {
@@ -168,8 +184,8 @@ class WineInventoryPanel extends LitElement {
   willUpdate(changed) {
     if (changed.has("narrow")) this._updateView();
     // A link into the panel (e.g. from the Companion app) may name the view.
-    if (changed.has("route") && changed.get("route") !== undefined) this._view = viewFromAddress();
-    if (this._view === "history") this._historySeen = true;
+    if (changed.has("route") && changed.get("route") !== undefined) this._readAddress();
+    this._seen.add(this._view);
     this.lang = this._t.lang;
     // The places in use; a chosen place that no longer exists falls back to all.
     this._places = usedLocations(this._store.data?.wines ?? [], localeFor(this._t.lang));
@@ -216,10 +232,14 @@ class WineInventoryPanel extends LitElement {
   _setView(view) {
     if (!VIEWS.includes(view) || view === this._view) return;
     this._view = view;
-    const url = new URL(location.href);
-    if (view === "history") url.searchParams.set("view", "history");
-    else url.searchParams.delete("view");
-    history.replaceState(history.state, "", url);
+    this._writeAddress();
+  }
+
+  /** A period chosen in History or Review; kept per view and in the address. */
+  _setPeriod(view, period) {
+    if (!(view in PERIOD_DEFAULTS)) return;
+    this._periods = { ...this._periods, [view]: period };
+    if (view === this._view) this._writeAddress();
   }
 
   /** "Show in history" in the editor: the history of that wine, all years. */
@@ -227,7 +247,10 @@ class WineInventoryPanel extends LitElement {
     this._dialog = null;
     this._opener = null;
     this._historyWine = { id: wineId, label };
-    this._setView("history");
+    // The whole history of the wine (B.8.9 revision).
+    this._periods = { ...this._periods, history: ALL_TIME };
+    if (this._view === "history") this._writeAddress();
+    else this._setView("history");
     window.scrollTo?.({ top: 0 });
   }
 
@@ -932,7 +955,7 @@ class WineInventoryPanel extends LitElement {
   }
 
   _renderHistory() {
-    if (!this._historySeen) return nothing;
+    if (!this._seen.has("history")) return nothing;
     const store = this._store;
     return html`<wine-inventory-history-view
       ?hidden=${this._view !== "history"}
@@ -944,12 +967,44 @@ class WineInventoryPanel extends LitElement {
       .active=${this._view === "history"}
       .dark=${Boolean(this._hass?.themes?.darkMode)}
       .wine=${this._historyWine}
+      .period=${this._periods.history}
+      @wi-period=${(event) => this._setPeriod(event.detail.view, event.detail.period)}
       @wi-open=${(event) =>
         this._openDialog(event.detail.type, event.detail.wineId, event.detail.payload)}
       @wi-history-wine=${() => {
         this._historyWine = null;
       }}
     ></wine-inventory-history-view>`;
+  }
+
+  /** Statistics of the stock and the Review of a period (B.8.9 revision). */
+  _renderInsights() {
+    const store = this._store;
+    const dark = Boolean(this._hass?.themes?.darkMode);
+    return html`${this._seen.has("stats")
+      ? html`<wine-inventory-stats-view
+          ?hidden=${this._view !== "stats"}
+          .store=${store}
+          .t=${this._t}
+          .data=${store.data}
+          .connected=${store.connected}
+          .active=${this._view === "stats"}
+          .dark=${dark}
+        ></wine-inventory-stats-view>`
+      : nothing}
+    ${this._seen.has("review")
+      ? html`<wine-inventory-review-view
+          ?hidden=${this._view !== "review"}
+          .store=${store}
+          .t=${this._t}
+          .data=${store.data}
+          .connected=${store.connected}
+          .active=${this._view === "review"}
+          .dark=${dark}
+          .period=${this._periods.review}
+          @wi-period=${(event) => this._setPeriod(event.detail.view, event.detail.period)}
+        ></wine-inventory-review-view>`
+      : nothing}`;
   }
 
   _renderStock() {
@@ -965,7 +1020,8 @@ class WineInventoryPanel extends LitElement {
         ${this._renderBanners()}
         ${
           this._store.data
-            ? html`${this._renderSwitch()} ${this._renderStock()} ${this._renderHistory()}`
+            ? html`${this._renderSwitch()} ${this._renderStock()} ${this._renderHistory()}
+              ${this._renderInsights()}`
             : this._renderNoData()
         }
       </main>

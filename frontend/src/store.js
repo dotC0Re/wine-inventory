@@ -398,16 +398,21 @@ export class InventoryStore {
   }
 
   /**
-   * The year in review (B.8.9) for a local year, or all years without one.
-   * Lists the server leaves out come back empty; `runway` and the average
-   * may be null.
+   * The consumption of a period (B.8.9 revision): `range` is {start, end}
+   * as periodRange builds it, {} for all time. Lists the server leaves out
+   * come back empty; `runway`, `months` and the average may be null.
    */
-  async historyStats(year) {
-    const result = await this._send("history_stats", Number.isInteger(year) ? { year } : {});
+  async historyStats(range = {}) {
+    const payload = {};
+    if (range?.start) payload.start = range.start;
+    if (range?.end) payload.end = range.end;
+    const result = await this._send("history_stats", payload);
     const list = (value) => (Array.isArray(value) ? value : []);
     return {
       revision: result?.revision,
-      year: Number.isInteger(result?.year) ? result.year : null,
+      start: typeof result?.start === "string" ? result.start : null,
+      end: typeof result?.end === "string" ? result.end : null,
+      months: Array.isArray(result?.months) ? result.months : null,
       totals: result?.totals ?? null,
       by_type: list(result?.by_type),
       top_regions: list(result?.top_regions),
@@ -421,6 +426,18 @@ export class InventoryStore {
       users: plainUsers(result?.users),
       runway: result?.runway ?? null,
     };
+  }
+
+  /**
+   * The local years with entries (B.8.8 `years`), newest first, for the
+   * period choice of the Review. One small `history` request per revision.
+   */
+  async historyYears() {
+    const revision = this.data?.revision;
+    if (this._years && this._years.revision === revision) return this._years.years;
+    const result = await this.history({}, { limit: 1 });
+    this._years = { revision, years: result.years };
+    return result.years;
   }
 
   /** The filtered history as CSV (H3): {filename, csv}. Changes nothing. */

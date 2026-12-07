@@ -131,9 +131,10 @@ export const panelStyles = css`
   }
 
   /* Stock | History (B.8.8): a segmented switch above the tiles. */
+  /* Four views (B.8.9 revision): one row also at 375 px, the labels shrink. */
   .view-switch {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     padding: 0;
     border: 1px solid var(--wi-divider);
@@ -142,8 +143,13 @@ export const panelStyles = css`
   }
 
   .view-switch .segment {
+    min-width: 0;
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 4px;
+    overflow: hidden;
+    font-size: clamp(0.75rem, 3.4vw, 0.875rem);
+    text-overflow: ellipsis;
+    white-space: nowrap;
     border: 0;
     border-radius: 21px;
     background: none;
@@ -164,7 +170,8 @@ export const panelStyles = css`
     .view-switch {
       justify-self: start;
       align-self: flex-start;
-      width: 20rem;
+      width: 34rem;
+      max-width: 100%;
     }
   }
 
