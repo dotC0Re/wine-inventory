@@ -685,7 +685,11 @@ def _validate_consumption_list(
             raise _invalid(
                 err.key,
                 f"Consumption entry {position}: {err.message}",
-                **{**(err.placeholders or {}), "position": position},
+                **{
+                    **(err.placeholders or {}),
+                    "position": position,
+                    "log": "consumption",
+                },
             ) from err
         if entry["id"] in seen:
             raise _invalid(
@@ -748,7 +752,11 @@ def _validate_acquisition_list(
             raise _invalid(
                 err.key,
                 f"Acquisition entry {position}: {err.message}",
-                **{**(err.placeholders or {}), "position": position},
+                **{
+                    **(err.placeholders or {}),
+                    "position": position,
+                    "log": "acquisition",
+                },
             ) from err
         if entry["id"] in seen:
             raise _invalid(
@@ -852,7 +860,11 @@ def _validate_wine_list(
             raise _invalid(
                 err.key,
                 f"{label} {position}: {err.message}",
-                **{**(err.placeholders or {}), "position": position},
+                **{
+                    **(err.placeholders or {}),
+                    "position": position,
+                    "log": "archive" if label != "Wine" else "wine",
+                },
             ) from err
         if wine["id"] in wines or wine["id"] in taken:
             raise _invalid(

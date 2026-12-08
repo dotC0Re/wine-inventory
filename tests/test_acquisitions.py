@@ -888,6 +888,19 @@ def test_stored_log_is_sorted_and_checked() -> None:
         {**data, "acquisitions": [one, {**one, "id": str(uuid.uuid4()), "count": 0}]},
     )
     assert position.placeholders["position"] == 2
+    assert position.placeholders["log"] == "acquisition"
+    # The panel names the log from the placeholder, not "Wine N".
+    data = stock.as_dict()
+    data["consumption"] = [{"id": "x"}]
+    assert rejected("invalid_input", Inventory.from_dict, data).placeholders == {
+        "position": 1,
+        "log": "consumption",
+    }
+    data = stock.as_dict()
+    data["wines"][0]["name"] = None
+    assert rejected("invalid_input", Inventory.from_dict, data).placeholders[
+        "log"
+    ] == "wine"
     missing = {k: v for k, v in data.items() if k != "acquisitions"}
     error = rejected("invalid_input", Inventory.from_dict, missing)
     assert error.key == "stored_state_incomplete"
