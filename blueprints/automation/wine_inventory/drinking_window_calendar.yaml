@@ -68,8 +68,7 @@ triggers:
 conditions:
   # The uid of the grouped events is "<kind>-<year>", for example
   # "due_soon-2027". A match on the summary is not possible because it is
-  # translated. To be verified in the development instance: that
-  # trigger.calendar_event.uid is filled for this calendar.
+  # translated. Home Assistant passes the uid in trigger.calendar_event.
   - condition: template
     value_template: >-
       {% set uid = trigger.calendar_event.uid | default('', true) | string %}

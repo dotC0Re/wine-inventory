@@ -1961,6 +1961,15 @@ LICENSE              MIT
 | Open | The AI capture with a real order text (shop and order date) only covered by tests; the card's retry after a restart not watched on a wall tablet; the CSV of the additions not opened in a spreadsheet |
 | Release | 0.9.0 released on 2026-12-08 with the client's yes |
 
+#### B.10.10 Evidence for the calendar and the drinking sensors (as of 2026-12-08)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_drinking_calendar.py`, `tests/test_blueprint.py`): `due_soon` + `past_window` equals `priority`, reserved and empty wines left out, cap and fields of `most_urgent` without private fields, events for windows of 1, 2, 3 and 10 years, same-day collapse, grouping, `uid`, texts in English and German with singular forms, description cap, the entity read-only with `event` under a frozen clock, the new day, `calendar.get_events` including short ranges around midnight and in the evening (the windows the calendar trigger asks for), unload; the blueprint's inputs, trigger and `uid` filter. 1085 Python and 275 frontend tests pass |
+| Development instance | HA 2026.11.3 after a restart: the three sensors and the calendar exist; *Drink soon* 8 and *Past window* 0 add up to *Priority* 8, *Ready to drink* 2; `most_urgent` carries name, producer (`null` when empty), vintage, bottles, window end and ID only. The calendar API lists grouped events on 1 January (for example `due_soon-2026`, `ready-2027`, `past_window-2028`) and returns the event for a 15-minute range around midnight. The blueprint loads with its four inputs. Home Assistant's `CalendarEvent.as_dict()` passes every field of the event to `trigger.calendar_event`, including `uid`, so the blueprint's kind filter works |
+| Open | A real notification from the blueprint on 1 January not watched (it needs the date); German event texts only covered by tests (the instance runs in English); the native calendar card not opened |
+
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.
