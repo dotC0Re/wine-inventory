@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.wine_inventory import advice
+from custom_components.wine_inventory import advice_rules
 from custom_components.wine_inventory.inventory import (
     Inventory,
     export_json,
@@ -343,6 +343,6 @@ def test_pairing_offers_open_bottles_only() -> None:
         {"id": "open", "quantity": 1, "reserved": 0},
     ]
 
-    refs = advice.pair_wines(wines)
+    refs = advice_rules.pair_wines(wines)
 
     assert [wine["id"] for wine in refs.values()] == ["part", "open"]

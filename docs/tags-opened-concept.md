@@ -38,7 +38,7 @@ everything new is optional.
 - **Filter and list (B.6):** a row of scope chips (*All*, *Priority*, *Ready*, *Catalog*, with
   counts) and a *Filter and sorting* sheet (wine type, storage place, sorting). `filterWines`
   in `frontend/src/logic.js` applies them; `usedValues` builds the suggestions.
-- **Undo (B.5.5, B.8.7, B.8.10):** an in-memory `UndoBook` holds each user's last quantity
+- **Undo (B.5.5, B.8.7, B.8.10):** an in-memory `UndoBook` (`undo.py`) holds each user's last quantity
   booking; log entries written by it are removed again, and an edit of such an entry moves
   the undo along (`carry_forward`, `end_for_entry`).
 - **Storage and export:** `Store` minor version 6, export format 6 (acquisitions); restore
@@ -250,7 +250,7 @@ once (as 0.9.0 did with its log).
 
 ### 4.4 Keeping time and the warning
 
-The server owns one table (`OPEN_KEEPING_DAYS` in `const.py`, next to `WINE_TYPES`), so that
+The server owns one table (`OPEN_KEEPING_DAYS` in `model.py`, next to `WINE_TYPES`), so that
 the panel, the card, the sensors and the blueprint agree; each record in a `list` result
 carries `keeps_min_days` and `keeps_max_days` for its wine type and `preservation`.
 
@@ -319,7 +319,7 @@ Rating the bottle when finishing (a link to the consumption entry) is a good fol
 is not proposed now (section 6).
 
 **Undo.** Opening is a quantity booking in the sense of B.5.5: *Undo* in the toast removes the
-record and puts the bottle back (`UndoEntry` gets `opened_id`; `_writes`, `carry_forward`
+record and puts the bottle back (`UndoEntry` in `undo.py` gets `opened_id`; `_writes`, `carry_forward`
 and `end_for_entry` treat it like `acquisition_id`). Editing the record moves the undo along,
 finishing it ends the undo. Marking as open after a − replaces the undo of that −, as
 every booking does (the undo book keeps one booking per user); the toast says what was
@@ -387,7 +387,7 @@ the booking permission, bulk changes check the revision, relative bookings (`ope
   entry, `user_id`), then writes the record under the same lock and revision.
 - `delete` of a wine removes its records (4.8). `set_quantity`, `import` and `restore` leave the
   records alone, except that `restore` replaces everything.
-- **Actions** (`services.yaml`, `__init__.py`):
+- **Actions** (`services.yaml`, `services.py`):
   - `wine_inventory.list` gets `tags` (a list of texts; all must match, compared like names)
     and `open` (boolean: only wines with an open bottle); every listed wine carries `tags` and
     `open_bottles`.
@@ -438,7 +438,7 @@ of them* in the sheet (K-3).
 
 | Stage | Content |
 |:--|:--|
-| D1 | Data layer shared by both: `tags` and `opened` in `inventory.py` (validation, caps, stored/restored checks, error keys), migration 1.6 → 1.7, export and restore format 7, the table `OPEN_KEEPING_DAYS`, server tests |
+| D1 | Data layer shared by both: `tags` and `opened` in `validation.py` and `inventory.py` (validation, caps, stored/restored checks, error keys), migration 1.6 → 1.7, export and restore format 7, the table `OPEN_KEEPING_DAYS`, server tests |
 | T1 | Tags server: `create`/`save`, `tag_rename`, `tag_delete`, the action filter `tags`, `translations`, tests |
 | T2 | Tags panel: field in editor and add dialog, suggestions, filter sheet and active chips, search, *Manage tags*, `logic.js`, `i18n.js`, stand-in server |
 | O1 | Opened server: `open`, `opened_update`, `opened_finish`, `open_bottles` in `list`, undo, delete rule, actions `open` and `finish`, filter `open`, tests |
