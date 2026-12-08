@@ -148,8 +148,12 @@ export class InventoryStore {
     if (!this._active) return;
     const day = today(this.timeZone);
     if (day !== this.today) {
+      const yearChanged = this.today !== "" && day.slice(0, 4) !== this.today.slice(0, 4);
       this.today = day;
       this._onChange();
+      // The server computes the statuses per local year, and a new year sends
+      // no event.
+      if (yearChanged && this.connected) this.refresh();
     }
     this._dayTimer = setTimeout(() => this._tickDay(), nextDayDelay(this.timeZone));
     this._dayTimer.unref?.();
@@ -633,7 +637,6 @@ export class InventoryStore {
    * keeps its Undo, which the server moves to the new revision.
    */
   async updateAcquisition(revision, entryId, origin) {
-    const before = this.data?.revision;
     const result = await this._change("acquisition_update", {
       revision,
       entry_id: entryId,
@@ -647,11 +650,11 @@ export class InventoryStore {
         acquisition: { ...message.acquisition, ...entryFields(origin) },
       };
       this._onChange();
-    } else if (isImportMessage(message) && message.undoRevision === before) {
-      // The server moves the undo of an import along when the entry is one of
-      // its own (F-108); for any other entry it was out of date at once (F-162).
-      this.message = { ...message, undoRevision: result.revision };
-      this._onChange();
+    } else if (isImportMessage(message)) {
+      // The server moves the undo of an import along only for an entry of the
+      // import itself (F-108), and `import` does not return their IDs. Any
+      // edit could be a foreign one, which would leave a dead Undo: end it.
+      this.clearMessage();
     }
     return result;
   }
@@ -916,6 +919,15 @@ export class InventoryStore {
 /** Whether the message is the toast of an import that still offers Undo. */
 function isImportMessage(message) {
   return message?.key === "toast_imported" && message.undoRevision !== undefined;
+}
+
+/**
+ * What the Reason and Origin dialogs open with from a toast: the entry built at
+ * booking time and the revision of that booking, so that any change since gives
+ * `conflict` and the dialog reloads the entry (B.4).
+ */
+export function toastEntryPayload(message, field) {
+  return { entry: message[field], revision: message.undoRevision };
 }
 
 /** Short name of a wine for messages and button labels. */

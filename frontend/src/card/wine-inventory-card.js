@@ -63,6 +63,7 @@ class WineInventoryCard extends LitElement {
     this._climateStates = {};
     this._hass = null;
     this._feed = new CardFeed({
+      getTimeZone: () => this._hass?.config?.time_zone || undefined,
       onData: (data) => {
         this._data = data;
         this._error = null;
