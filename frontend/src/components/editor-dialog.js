@@ -14,15 +14,15 @@ import {
   withWindowSource,
 } from "../assist.js";
 import { entityName, fallbackOffer } from "../capture.js";
-import { entryLine, lastPaid, originSummary, takesBookedValue } from "../acquisition.js";
+import { entryLine, lastPaid, originSummary } from "../acquisition.js";
 import { formatEntryDate, summaryText } from "../consumption.js";
 import { define } from "../define.js";
+import { followOwnBooking, openSession, rebaseOnConflict } from "../editor-session.js";
 import { errorText, toInventoryError } from "../errors.js";
 import { centsToInput, localeFor, parseEuro } from "../format.js";
 import { ICONS, bottle, icon, openedPill, statusLabel } from "../look.js";
 import {
   daysLabel,
-  differsOnlyInStock,
   keepingHint,
   openedOf,
   openedSummary,
@@ -31,20 +31,11 @@ import {
   wineOpenView,
 } from "../opened.js";
 import { formatEuros } from "../stats.js";
-import {
-  changedFields,
-  findDuplicates,
-  formFromWine,
-  needsWindowQuestion,
-  parseForm,
-  rebaseForm,
-} from "../logic.js";
+import { changedFields, findDuplicates, needsWindowQuestion, parseForm } from "../logic.js";
 import {
   clampReserved,
   parseReservation,
-  rebaseReservation,
   reservationChanges,
-  reservationForm,
   reservedOf,
   reservedSteps,
   showsReservedNote,
@@ -298,10 +289,7 @@ class WineInventoryEditorDialog extends WineFormContent {
         this._gone = true;
         return;
       }
-      this._base = { revision: this.data.revision, wine };
-      this._baseForm = formFromWine(wine, this.t.lang);
-      this._baseReservation = reservationForm(wine);
-      this._form = { ...this._baseForm, ...this._baseReservation };
+      this._takeSession(openSession(wine, this.data.revision, this.t.lang));
     } else if (this._form && this.data) {
       // The stock may fall while the editor is open: never reserve more than it.
       const quantity = this._currentWine?.quantity;
@@ -357,6 +345,25 @@ class WineInventoryEditorDialog extends WineFormContent {
     this.focusLater(focus);
   }
 
+  /** The editor's session for the pure decisions of `editor-session.js`. */
+  get _session() {
+    return {
+      base: this._base,
+      baseForm: this._baseForm,
+      baseReservation: this._baseReservation,
+      form: this._form,
+    };
+  }
+
+  /** Takes a session over; null (the base is left alone) changes nothing. */
+  _takeSession(session) {
+    if (!session) return;
+    this._base = session.base;
+    this._baseForm = session.baseForm;
+    this._baseReservation = session.baseReservation;
+    this._form = session.form;
+  }
+
   /** After a conflict: keep the input, take over what others changed. */
   _rebase() {
     // The store is ahead of the `data` property until the next render.
@@ -366,15 +373,9 @@ class WineInventoryEditorDialog extends WineFormContent {
       this._gone = true;
       return;
     }
-    const baseForm = formFromWine(wine, this.t.lang);
-    const baseReservation = reservationForm(wine);
-    this._form = {
-      ...rebaseForm(this._baseForm, this._form, baseForm),
-      ...rebaseReservation(this._baseReservation, this._form, baseReservation, wine.quantity),
-    };
-    this._baseForm = baseForm;
-    this._baseReservation = baseReservation;
-    this._base = { revision: this.store.data.revision, wine };
+    this._takeSession(
+      rebaseOnConflict(this._session, wine, this.t.lang, this.store.data.revision),
+    );
     this._windowAnswered = false;
     this._notice = this.t("conflict_notice");
   }
@@ -685,18 +686,12 @@ class WineInventoryEditorDialog extends WineFormContent {
     const data = this.store.data;
     const wine = data?.wines.find((entry) => entry.id === this.wineId);
     if (!wine) return;
-    // Another change of the wine (a cancelled dialog, master data edited
-    // elsewhere) stays a conflict at the next Save (B.4).
-    if (!differsOnlyInStock(this._base.wine, wine)) return;
-    const baseForm = formFromWine(wine, this.t.lang);
-    const baseReservation = reservationForm(wine);
-    this._form = {
-      ...rebaseForm(this._baseForm, this._form, baseForm),
-      ...rebaseReservation(this._baseReservation, this._form, baseReservation, wine.quantity),
-    };
-    this._baseForm = baseForm;
-    this._baseReservation = baseReservation;
-    this._base = { revision: data.revision, wine };
+    this._takeSession(
+      followOwnBooking(this._session, wine, this.t.lang, {
+        kind: "opened",
+        revision: data.revision,
+      }),
+    );
   }
 
   async _finishOpened(record) {
@@ -859,18 +854,15 @@ class WineInventoryEditorDialog extends WineFormContent {
     const data = this.store.data;
     const wine = data?.wines.find((entry) => entry.id === this.wineId);
     if (!wine) return;
-    if (JSON.stringify(wine) === JSON.stringify(this._base.wine)) {
-      this._base = { revision: data.revision, wine: this._base.wine };
-      return;
-    }
     // A bought entry with a price gives a wine without a reference value that
-    // value (B.8.10): take that over quietly, keeping what was typed. Any
-    // other change of the wine is reported as a conflict at the next Save.
-    if (!takesBookedValue(this._base.wine, wine, bookedCents)) return;
-    const baseForm = formFromWine(wine, this.t.lang);
-    this._form = rebaseForm(this._baseForm, this._form, baseForm);
-    this._baseForm = baseForm;
-    this._base = { revision: data.revision, wine };
+    // value (B.8.10); any other change of the wine is a conflict at the next Save.
+    this._takeSession(
+      followOwnBooking(this._session, wine, this.t.lang, {
+        kind: "log",
+        bookedCents,
+        revision: data.revision,
+      }),
+    );
   }
 
   /** "Last paid: …" with a button, when the newest priced purchase differs from the field. */
