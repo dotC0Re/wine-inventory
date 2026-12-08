@@ -440,6 +440,36 @@ def test_additions_of_the_statistics() -> None:
     assert result["average_price_cents"] == (6 * 1190 + 4 * 900 + 5) // 10
 
 
+@pytest.mark.parametrize(
+    ("prices", "average"),
+    [
+        ([100, 101], 101),  # 100.5 rounds half up
+        ([100, 100, 101], 100),  # 100.33 rounds down
+        ([100, 101, 101], 101),  # 100.67 rounds up, a floor would give 100
+        ([0, 1], 1),  # 0.5
+        ([0, 0], 0),
+    ],
+)
+def test_the_average_price_is_rounded_to_the_nearest_cent(
+    prices: list[int], average: int
+) -> None:
+    """F-106: whole cents, half up."""
+    stock = Inventory()
+    wine_id = add(stock, quantity=100)
+    stock.acquisitions.clear()
+    for price in prices:
+        record(
+            stock,
+            wine_id,
+            1,
+            "2027-05-01T10:00:00+00:00",
+            source_type="bought",
+            price_cents=price,
+        )
+
+    assert stats(stock)["average_price_cents"] == average
+
+
 def test_additions_follow_the_period_only() -> None:
     """A year or days narrow it; the other statistics are untouched."""
     stock, riesling, *_ = additions_stock()

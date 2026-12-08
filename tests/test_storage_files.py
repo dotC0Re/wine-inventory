@@ -6,13 +6,14 @@ corrupt file, and that a failed write is noticed although
 """
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -621,3 +622,56 @@ async def test_broken_log_is_left_alone(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert data_file.read_text(encoding="utf-8") == text
+
+
+async def test_loading_and_restoring_check_the_data_off_the_event_loop(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """F-132: the full check of a load and of a restore runs in an executor."""
+    from custom_components.wine_inventory import inventory
+
+    threads: list[int] = []
+    original = inventory.validate_log
+
+    def recording(*args: Any, **kwargs: Any) -> Any:
+        threads.append(threading.get_ident())
+        return original(*args, **kwargs)
+
+    first = await set_up(hass, {CONF_CREATE_EMPTY: True})
+    text = first.runtime_data.export()["json"]
+    await hass.config_entries.async_unload(first.entry_id)
+    with patch.object(inventory, "validate_log", recording):
+        entry = await set_up(hass, {})
+        assert entry.state is ConfigEntryState.LOADED
+        loaded = list(threads)
+        threads.clear()
+        await entry.runtime_data.async_restore(0, text, confirmed=True)
+
+    loop_thread = threading.get_ident()
+    assert loaded and threads
+    assert loop_thread not in loaded
+    assert loop_thread not in threads
+
+
+async def test_a_change_while_stopping_is_written_before_it_is_reported(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """F-133: Store only queues a save while stopping; it is written at once."""
+    entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
+    inventory = entry.runtime_data
+    hass.set_state(CoreState.stopping)
+
+    await inventory.async_create({"name": "Last", "quantity": 2})
+
+    assert [wine["name"] for wine in on_disk(data_file)["wines"]] == ["Last"]
+
+    before = data_file.read_bytes()
+    with (
+        patch(ATOMIC_WRITE, side_effect=WriteError("disk full")),
+        pytest.raises(InventoryError) as caught,
+    ):
+        await inventory.async_create({"name": "Lost", "quantity": 1})
+
+    assert caught.value.code == "storage_error"
+    assert data_file.read_bytes() == before
+    hass.set_state(CoreState.running)

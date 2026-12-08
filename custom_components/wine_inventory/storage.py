@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from typing import Any, Final
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .inventory import Inventory, InventoryError, fill_entry_values
@@ -112,7 +112,7 @@ class _CheckedStore(Store[dict[str, Any]]):
             }
         if old_minor_version < 6 and isinstance(old_data, dict):
             old_data = {**old_data, "acquisitions": []}
-        Inventory.from_dict(old_data)
+        await self.hass.async_add_executor_job(Inventory.from_dict, old_data)
         return old_data
 
     async def _async_write_data(self, data: dict[str, Any]) -> None:
@@ -127,6 +127,11 @@ class _CheckedStore(Store[dict[str, Any]]):
         self._failure = None
         try:
             await self.async_save(data)
+            if self.hass.state is CoreState.stopping:
+                # While Home Assistant stops, ``async_save`` only queues the
+                # data for the final write, after the change was reported as
+                # saved. Write it now, where a failure is seen (F-133).
+                await self._async_handle_write_data()
         except Exception as err:
             raise _write_failed() from err
         if self._failure is not None:
@@ -156,7 +161,10 @@ class InventoryStorage:
         """Return the stored stock, or None if there is none."""
         try:
             data = await self._data.async_load()
-            return None if data is None else Inventory.from_dict(data)
+            if data is None:
+                return None
+            # Checking a full log takes long: not on the event loop (F-132).
+            return await self._hass.async_add_executor_job(Inventory.from_dict, data)
         except Exception as err:
             # Broken file, foreign structure or newer version: all unusable.
             raise StorageUnreadableError(str(err)) from err

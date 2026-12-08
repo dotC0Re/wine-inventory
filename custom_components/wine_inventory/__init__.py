@@ -11,7 +11,7 @@ import hashlib
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
@@ -681,7 +681,14 @@ class WineInventory:
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)
-            wines, consumption, archive, acquisitions = parse_export(text)
+            # Parsing a full export takes long: not on the event loop. The lock
+            # is held, so nothing changes meanwhile (F-132).
+            (
+                wines,
+                consumption,
+                archive,
+                acquisitions,
+            ) = await self.hass.async_add_executor_job(parse_export, text)
             await self._storage.async_save_pre_restore(self._stock)
             new_revision = await self._async_commit(
                 Inventory(
@@ -734,11 +741,17 @@ def _euros_to_cents(value: Any) -> int:
         raise vol.Invalid("expected a price in euros")
     try:
         euros = Decimal(str(value).strip())
-    except InvalidOperation as err:
+        # Signalling NaN and huge exponents raise here, not at the parse.
+        cents = euros * 100
+        # A tiny value underflows to zero and would pass as a free bottle.
+        if (
+            not cents.is_finite()
+            or cents != cents.to_integral_value()
+            or (cents == 0 and euros != 0)
+        ):
+            raise vol.Invalid("at most two decimals")
+    except ArithmeticError as err:
         raise vol.Invalid("expected a price in euros") from err
-    cents = euros * 100
-    if not cents.is_finite() or cents != cents.to_integral_value():
-        raise vol.Invalid("at most two decimals")
     if not 0 <= cents <= MAX_VALUE_CENTS:
         raise vol.Invalid("price from 0 to 100000 euros")
     return int(cents)
