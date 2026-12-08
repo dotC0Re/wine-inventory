@@ -112,7 +112,7 @@ class _CheckedStore(Store[dict[str, Any]]):
             }
         if old_minor_version < 6 and isinstance(old_data, dict):
             old_data = {**old_data, "acquisitions": []}
-        Inventory.from_dict(old_data)
+        await self.hass.async_add_executor_job(Inventory.from_dict, old_data)
         return old_data
 
     async def _async_write_data(self, data: dict[str, Any]) -> None:
@@ -156,7 +156,10 @@ class InventoryStorage:
         """Return the stored stock, or None if there is none."""
         try:
             data = await self._data.async_load()
-            return None if data is None else Inventory.from_dict(data)
+            if data is None:
+                return None
+            # Checking a full log takes long: not on the event loop (F-132).
+            return await self._hass.async_add_executor_job(Inventory.from_dict, data)
         except Exception as err:
             # Broken file, foreign structure or newer version: all unusable.
             raise StorageUnreadableError(str(err)) from err
