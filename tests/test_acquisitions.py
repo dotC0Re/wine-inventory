@@ -785,6 +785,68 @@ def test_the_cap_keeps_an_archived_wine_with_a_consumption_entry() -> None:
     assert all(e["wine_id"] != old for e in stock.acquisitions)
 
 
+def test_the_cap_gives_no_reference_value_to_an_entry_dropped_at_once() -> None:
+    """An entry older than all the others falls out and sets nothing."""
+    stock = Inventory()
+    live = add(stock, name="Live", quantity=500, value_cents=None)
+    stock.acquisitions.extend(
+        acquisition_of(wine_id=live, at=NOW) for _ in range(MAX_ACQUISITIONS - 1)
+    )
+
+    stock.add_acquisition(
+        live,
+        1,
+        source_type="bought",
+        price_cents=900,
+        at="2019-01-01T10:00:00+00:00",
+        now=LATER,
+    )
+
+    assert len(stock.acquisitions) == MAX_ACQUISITIONS
+    assert all(e["at"] != "2019-01-01T10:00:00+00:00" for e in stock.acquisitions)
+    assert stock.get(live)["value_cents"] is None
+    # An entry that stays at the cap still sets it.
+    stock.add_acquisition(
+        live, 1, source_type="bought", price_cents=700, at=LATER, now=LATER
+    )
+    assert stock.get(live)["value_cents"] == 700
+
+
+# --- Archive across both logs ----------------------------------------------
+
+
+def archived_with_one_acquisition() -> tuple[Inventory, str, str]:
+    """Return a stock with an archived wine that only has an acquisition."""
+    stock = Inventory()
+    wine_id = add(stock, name="Gone", quantity=1)
+    stock.set_quantity(wine_id, 0, now=LATER)
+    stock.delete(wine_id)
+    assert wine_id in stock.archive
+    return stock, wine_id, stock.acquisitions[0]["id"]
+
+
+def test_removing_the_last_acquisition_removes_the_archived_wine() -> None:
+    """Undo of an addition (remove_acquisition) cleans the archive as well."""
+    stock, wine_id, entry_id = archived_with_one_acquisition()
+
+    stock.remove_acquisition(entry_id)
+
+    assert wine_id not in stock.archive
+    assert Inventory.from_dict(stock.as_dict()) == stock
+
+
+def test_the_consumption_log_keeps_an_archived_wine_with_an_acquisition() -> None:
+    """Clearing the other log's entry must not take a wine the acquisition holds."""
+    stock, wine_id, _ = archived_with_one_acquisition()
+    other = add(stock, name="Other", quantity=1)
+    entry_id = book(stock, other, LATER)
+
+    stock.remove_consumption(entry_id)
+
+    assert wine_id in stock.archive
+    assert Inventory.from_dict(stock.as_dict()) == stock
+
+
 # --- Stored and restored data ----------------------------------------------
 
 
@@ -794,8 +856,10 @@ def test_stored_log_is_sorted_and_checked() -> None:
     wine_id = add(stock, quantity=2)
     stock.add_acquisition(wine_id, 1, source_type="gift", at=NOW, now=LATER)
     data = stock.as_dict()
+    data["acquisitions"][1]["at"] = LATER
     data["acquisitions"].reverse()
-    assert [e["at"] for e in Inventory.from_dict(data).acquisitions] == [NOW, NOW]
+    assert data["acquisitions"][0]["at"] == LATER
+    assert [e["at"] for e in Inventory.from_dict(data).acquisitions] == [NOW, LATER]
 
     data = stock.as_dict()
     one = data["acquisitions"][0]
@@ -1008,7 +1072,9 @@ def test_undo_book_follows_acquisition_entries() -> None:
 # --- Server ----------------------------------------------------------------
 
 
-async def test_adjust_adds_an_entry_and_the_undo_removes_it(entry, connect) -> None:
+async def test_adjust_adds_an_entry_and_the_undo_removes_it(
+    entry, connect, hass_admin_user
+) -> None:
     """An addition answers with the entry; undo takes it back with the value."""
     panel = await connect()
     wine_id = await panel.add(quantity=2)
@@ -1035,8 +1101,7 @@ async def test_adjust_adds_an_entry_and_the_undo_removes_it(entry, connect) -> N
         1190,
     )
     assert (entry_["note"], entry_["at"]) == ("case", "2026-01-02T11:00:00+00:00")
-    assert (entry_["stock_neutral"], entry_["user_id"]) == (False, entry_["user_id"])
-    assert entry_["user_id"] is not None
+    assert (entry_["stock_neutral"], entry_["user_id"]) == (False, hass_admin_user.id)
     # The first wine had no value: the price became the reference value.
     assert (await panel.wine(wine_id))["value_cents"] == 1190
 
@@ -1300,6 +1365,55 @@ async def test_acquisition_command_errors(entry, connect, hass_storage) -> None:
         assert error["translation_key"] == "acquisition_not_found"
     await panel.error("not_found", "acquisitions", wine_id="nope")
     assert stored(hass_storage) == before
+
+
+async def test_update_and_delete_check_the_revision(
+    entry, connect, hass_storage
+) -> None:
+    """A stale revision is a conflict for both commands and changes nothing."""
+    panel = await connect()
+    await panel.add(quantity=2)
+    entry_id = (await panel.ok("acquisitions"))["entries"][0]["id"]
+    revision = await panel.revision()
+    before = stored(hass_storage)
+
+    await panel.error(
+        "conflict",
+        "acquisition_update",
+        revision=revision - 1,
+        entry_id=entry_id,
+        source_type="gift",
+    )
+    await panel.error(
+        "conflict", "acquisition_delete", revision=revision + 1, entry_id=entry_id
+    )
+
+    assert stored(hass_storage) == before
+    assert await panel.revision() == revision
+
+
+async def test_the_user_is_recorded_for_every_way_in(
+    entry, connect, hass_admin_user
+) -> None:
+    """create, import and acquisition_add book the entry for the caller."""
+    panel = await connect()
+    created = await panel.ok("create", wine={"name": "Made", "quantity": 2})
+    imported = await panel.ok(
+        "import", items=[{"wine": {"name": "Imported", "quantity": 1}}]
+    )
+    known = created["wine_id"]
+    await panel.ok(
+        "acquisition_add",
+        revision=imported["revision"],
+        wine_id=known,
+        count=1,
+        source_type="gift",
+    )
+
+    entries = (await panel.ok("acquisitions"))["entries"]
+
+    assert len(entries) == 3
+    assert {e["user_id"] for e in entries} == {hass_admin_user.id}
 
 
 async def test_permissions(hass: HomeAssistant, entry, connect) -> None:
