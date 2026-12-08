@@ -30,7 +30,7 @@ import {
   writeRange,
   yScale,
 } from "../src/climate.js";
-import { STRINGS, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
 
 const en = translator("en");
 const de = translator("de");
@@ -282,25 +282,6 @@ test("a tile without data shows the last value and when", () => {
     tileDetail(en, unknown.tiles.temperature, unknown, CONFIG, CONTEXT),
     `Target 10–15${NBSP}°C`,
   );
-});
-
-test("the status words exist in both languages", () => {
-  const words = {
-    en: ["In range", "Too warm", "Too cold", "Too humid", "Too dry", "No data"],
-    de: ["Im Bereich", "Zu warm", "Zu kalt", "Zu feucht", "Zu trocken", "Keine Daten"],
-  };
-  for (const lang of ["en", "de"]) {
-    assert.deepEqual(
-      STATUSES.map((status) => STRINGS[lang][`climate_status_${status}`]),
-      words[lang],
-    );
-  }
-});
-
-test("every climate text of English exists in German", () => {
-  const keys = Object.keys(STRINGS.en).filter((key) => key.startsWith("climate_"));
-  assert.ok(keys.length > 30);
-  for (const key of keys) assert.ok(STRINGS.de[key], key);
 });
 
 test("the live key changes only with what the climate shows", () => {

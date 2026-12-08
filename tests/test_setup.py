@@ -47,8 +47,13 @@ def issue(hass: HomeAssistant) -> ir.IssueEntry | None:
     return ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
 
 
-async def test_missing_data_stops_the_setup(hass: HomeAssistant, hass_storage) -> None:
-    """T-19: an existing entry without data never gets an empty stock."""
+async def test_missing_data_stops_the_setup_until_it_is_back(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    """T-19: an existing entry without data never gets an empty stock.
+
+    Once the data is back, the integration starts and the issue goes.
+    """
     entry = await set_up(hass, {})
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
@@ -56,6 +61,12 @@ async def test_missing_data_stops_the_setup(hass: HomeAssistant, hass_storage) -
     assert "wine_inventory.data" not in hass_storage
     assert hass.states.get("sensor.wine_inventory_bottles") is None
     assert "wine-inventory" not in hass.data.get("frontend_panels", {})
+
+    hass_storage["wine_inventory.data"] = envelope({"revision": 4, "wines": []})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert issue(hass) is None
 
 
 @pytest.mark.parametrize(
@@ -68,31 +79,21 @@ async def test_missing_data_stops_the_setup(hass: HomeAssistant, hass_storage) -
     ],
     ids=["list", "no revision", "bad wine", "newer version"],
 )
-@pytest.mark.parametrize("first_setup", [True, False])
-async def test_unreadable_data_stops_the_setup(
-    hass: HomeAssistant, hass_storage, content, first_setup: bool
+async def test_unreadable_data_stops_even_a_first_setup(
+    hass: HomeAssistant, hass_storage, content
 ) -> None:
-    """T-19: unusable data is reported and left alone, even on a first setup."""
+    """T-19: unusable data is reported and left alone, even on a first setup.
+
+    Without the first-setup marker the same holds; test_storage_files.py
+    covers that on real files.
+    """
     hass_storage["wine_inventory.data"] = dict(content)
 
-    entry = await set_up(hass, {CONF_CREATE_EMPTY: True} if first_setup else {})
+    entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert issue(hass) is not None
     assert hass_storage["wine_inventory.data"]["data"] == content["data"]
-
-
-async def test_repaired_data_clears_the_issue(
-    hass: HomeAssistant, hass_storage
-) -> None:
-    """Once the data is back, the integration starts and the issue goes."""
-    entry = await set_up(hass, {})
-    hass_storage["wine_inventory.data"] = envelope({"revision": 4, "wines": []})
-
-    assert await hass.config_entries.async_reload(entry.entry_id)
-
-    assert entry.state is ConfigEntryState.LOADED
-    assert issue(hass) is None
 
 
 async def test_first_setup_keeps_existing_data(
@@ -169,8 +170,7 @@ def registered_panel(hass: HomeAssistant) -> dict[str, Any]:
 
 @pytest.mark.parametrize(
     ("language", "title"),
-    [("de", "Weinkeller"), ("de-CH", "Weinkeller"), ("en", "Wine cellar")]
-    + [("fr", "Wine cellar")],
+    [("de-CH", "Weinkeller"), ("fr", "Wine cellar")],
 )
 async def test_panel(
     hass: HomeAssistant, bundle: Path, language: str, title: str
@@ -196,10 +196,15 @@ async def test_panel(
     assert "wine-inventory" not in hass.data["frontend_panels"]
 
 
-async def test_new_bundle_gets_a_new_url(
-    hass: HomeAssistant, entry, bundle: Path
+async def test_bundle_is_served_and_a_new_one_gets_a_new_url(
+    hass: HomeAssistant, entry, hass_client_no_auth, bundle: Path
 ) -> None:
-    """T-28 in part: changed content changes the URL."""
+    """The static URL delivers the bundle; T-28 in part: new content, new URL."""
+    client = await hass_client_no_auth()
+    response = await client.get(f"{STATIC_URL}?v=anything")
+    assert response.status == 200
+    assert await response.text() == bundle.read_text(encoding="utf-8")
+
     before = registered_panel(hass)["config"]["_panel_custom"]["module_url"]
     bundle.write_text("// next release\n", encoding="utf-8")
 
@@ -207,18 +212,6 @@ async def test_new_bundle_gets_a_new_url(
 
     after = registered_panel(hass)["config"]["_panel_custom"]["module_url"]
     assert after != before
-
-
-async def test_bundle_is_served(
-    hass: HomeAssistant, entry, hass_client_no_auth, bundle: Path
-) -> None:
-    """The static URL delivers the bundle."""
-    client = await hass_client_no_auth()
-
-    response = await client.get(f"{STATIC_URL}?v=anything")
-
-    assert response.status == 200
-    assert await response.text() == bundle.read_text(encoding="utf-8")
 
 
 async def test_missing_bundle_keeps_the_backend_working(

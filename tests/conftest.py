@@ -13,12 +13,25 @@ from custom_components.wine_inventory.const import CONF_CREATE_EMPTY, DOMAIN
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Load custom_components/ in every test."""
-    return
+def home_assistant_test(request: pytest.FixtureRequest) -> None:
+    """Prepare every test that runs Home Assistant.
+
+    Only those tests load custom_components/, the stand-in bundles and the
+    empty knowledge: a pure domain test then starts no Home Assistant.
+    """
+    if "hass" not in request.fixturenames:
+        return
+    for name in (
+        "enable_custom_integrations",
+        "stub_frontend",
+        "bundle",
+        "card_bundle",
+        "no_repository_knowledge",
+    ):
+        request.getfixturevalue(name)
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def stub_frontend(hass: HomeAssistant) -> None:
     """Treat the frontend as loaded.
 
@@ -30,7 +43,7 @@ def stub_frontend(hass: HomeAssistant) -> None:
     hass.data[DATA_EXTRA_MODULE_URL] = UrlManager(lambda *_: None, [])
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Stand in for the panel bundle, which is built separately."""
     path = tmp_path / "wine-inventory-panel.js"
@@ -39,7 +52,7 @@ def bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def card_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Stand in for the card bundle, which is built separately."""
     path = tmp_path / "wine-inventory-card.js"
@@ -48,7 +61,7 @@ def card_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def no_repository_knowledge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Load no repository knowledge, so that tests do not depend on its data."""
     path = tmp_path / "empty-knowledge"

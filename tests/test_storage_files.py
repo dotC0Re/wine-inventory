@@ -61,7 +61,10 @@ def on_disk(data_file: Path) -> dict[str, Any]:
 async def test_changes_are_on_disk_at_once(
     hass: HomeAssistant, data_file: Path
 ) -> None:
-    """T-17: every change is written immediately and survives a reload."""
+    """T-17: every change is written immediately and survives a reload.
+
+    An archived wine reaches the file and comes back as well.
+    """
     entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
     assert on_disk(data_file) == {
         "revision": 0,
@@ -71,13 +74,22 @@ async def test_changes_are_on_disk_at_once(
         "acquisitions": [],
         "opened": [],
     }
+    inventory = entry.runtime_data
 
-    created = await entry.runtime_data.async_create({"name": "Disk", "quantity": 3})
-    await entry.runtime_data.async_adjust(-1, wine_id=created["wine_id"])
-
+    created = await inventory.async_create({"name": "Disk", "quantity": 3})
+    await inventory.async_adjust(-1, wine_id=created["wine_id"])
     assert on_disk(data_file)["wines"][0]["quantity"] == 2
+
+    gone = (await inventory.async_create({"name": "Gone", "quantity": 1}))["wine_id"]
+    await inventory.async_adjust(-1, wine_id=gone)
+    result = await inventory.async_delete(inventory.view()["revision"], gone)
+    assert result["archived"] is True
+    assert [w["id"] for w in on_disk(data_file)["archive"]] == [gone]
+
     assert await hass.config_entries.async_reload(entry.entry_id)
-    assert entry.runtime_data.view()["wines"][0]["quantity"] == 2
+    assert [w["quantity"] for w in entry.runtime_data.view()["wines"]] == [2]
+    history = await entry.runtime_data.async_history()
+    assert [e["wine"]["archived"] for e in history["entries"]] == [True, False]
 
 
 @pytest.mark.parametrize(
@@ -154,15 +166,6 @@ async def test_flow_leaves_a_corrupt_file_alone(
     assert data_file.read_text(encoding="utf-8") == "{ not json"
 
 
-async def test_flow_without_a_file(hass: HomeAssistant) -> None:
-    """With no file at all this is a first setup."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": SOURCE_USER}
-    )
-
-    assert result["step_id"] == "user"
-
-
 # --- Storage place (B.8.5) ---------------------------------------------------
 
 OLD_WINE = {
@@ -224,39 +227,6 @@ async def test_minor_version_1_is_migrated(
     assert view["revision"] == 7
     assert view["wines"][0]["location"] is None
     assert view["wines"][0]["note"] == "Kept"
-
-
-@pytest.mark.parametrize(
-    ("version", "minor_version", "data"),
-    [
-        (2, 1, {"revision": 1, "wines": []}),
-        (
-            1,
-            8,
-            {
-                "revision": 1,
-                "wines": [],
-                "consumption": [],
-                "archive": [],
-                "acquisitions": [],
-                "opened": [],
-            },
-        ),
-        (1, 1, {"revision": 1, "wines": [{**OLD_WINE, "quantity": -1}]}),
-    ],
-    ids=["newer major", "newer minor", "invalid wine"],
-)
-async def test_unusable_versions_are_left_alone(
-    hass: HomeAssistant, data_file: Path, version: int, minor_version: int, data: Any
-) -> None:
-    """A newer or broken file stops the setup and is not rewritten."""
-    text = write_file(data_file, version, minor_version, data)
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
-    assert data_file.read_text(encoding="utf-8") == text
 
 
 # --- Consumption log (B.8.7) ---------------------------------------------------------
@@ -440,204 +410,6 @@ async def test_minor_version_5_is_migrated_to_6(
     assert len(entry.runtime_data.consumption()["entries"]) == 2
 
 
-async def test_broken_minor_version_5_file_is_left_alone(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """A 1.5 file that is not valid is not migrated."""
-    wine = {**FORMAT_4_WINE, **UNRESERVED, "quantity": -1}
-    text = write_file(
-        data_file,
-        1,
-        5,
-        {"revision": 2, "wines": [wine], "consumption": [], "archive": []},
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert data_file.read_text(encoding="utf-8") == text
-
-
-@pytest.mark.parametrize(
-    "changes",
-    [
-        {"wines": [{**FORMAT_4_WINE, "quantity": -1}]},
-        {"consumption": [{**ENTRY, "rating": 6}]},
-        {"archive": {}},
-    ],
-    ids=["invalid wine", "invalid entry", "invalid archive"],
-)
-async def test_broken_minor_version_4_file_is_left_alone(
-    hass: HomeAssistant, data_file: Path, changes: dict[str, Any]
-) -> None:
-    """The result of the migration is checked before anything is written."""
-    data = {
-        "revision": 2,
-        "wines": [FORMAT_4_WINE],
-        "consumption": [ENTRY],
-        "archive": [],
-    }
-    text = write_file(data_file, 1, 4, {**data, **changes})
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert data_file.read_text(encoding="utf-8") == text
-
-
-async def test_more_reserved_than_stored_is_left_alone(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """A 1.5 file with an impossible reservation is not repaired silently."""
-    wine = {**FORMAT_4_WINE, "reserved": 5, "reserved_note": None}
-    text = write_file(
-        data_file,
-        1,
-        5,
-        {"revision": 2, "wines": [wine], "consumption": [], "archive": []},
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
-    assert data_file.read_text(encoding="utf-8") == text
-
-
-async def test_broken_minor_version_3_file_is_left_alone(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """A 1.3 file with an unknown wine in the log is not migrated."""
-    wine = {**OLD_WINE, "location": None}
-    text = write_file(
-        data_file,
-        1,
-        3,
-        {
-            "revision": 2,
-            "wines": [wine],
-            "consumption": [
-                {
-                    **{k: v for k, v in ENTRY.items() if k in FORMAT_3_FIELDS},
-                    "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b99",
-                }
-            ],
-        },
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert data_file.read_text(encoding="utf-8") == text
-
-
-async def test_archive_is_written_and_survives_a_reload(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """An archived wine reaches the file and comes back after a reload."""
-    entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
-    inventory = entry.runtime_data
-    created = await inventory.async_create({"name": "Disk", "quantity": 1})
-    await inventory.async_adjust(-1, wine_id=created["wine_id"])
-    revision = inventory.view()["revision"]
-    result = await inventory.async_delete(revision, created["wine_id"])
-
-    assert result["archived"] is True
-    assert [w["id"] for w in on_disk(data_file)["archive"]] == [created["wine_id"]]
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    assert entry.runtime_data.view()["wines"] == []
-    history = await entry.runtime_data.async_history()
-    assert [e["wine"]["archived"] for e in history["entries"]] == [True]
-
-
-@pytest.mark.parametrize(
-    "archive",
-    [
-        {},
-        [{**OLD_WINE, "location": None, "quantity": 1}],
-        [{**OLD_WINE, "location": None, "id": "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a00"}],
-    ],
-    ids=["not a list", "not empty", "no entry"],
-)
-async def test_broken_archive_is_left_alone(
-    hass: HomeAssistant, data_file: Path, archive: Any
-) -> None:
-    """A 1.4 file with a bad archive stops the setup and is not rewritten."""
-    text = write_file(
-        data_file,
-        1,
-        4,
-        {"revision": 2, "wines": [], "consumption": [], "archive": archive},
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
-    assert data_file.read_text(encoding="utf-8") == text
-
-
-async def test_current_version_keeps_the_log(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """A 1.5 file is read as it is and the log survives a reload."""
-    wine = {**OLD_WINE, "location": None, **UNRESERVED}
-    write_file(
-        data_file,
-        1,
-        5,
-        {"revision": 2, "wines": [wine], "consumption": [CURRENT_ENTRY], "archive": []},
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.LOADED
-    assert entry.runtime_data.consumption()["entries"] == [CURRENT_ENTRY]
-    await entry.runtime_data.async_adjust(-1, wine_id=wine["id"])
-    assert len(on_disk(data_file)["consumption"]) == 2
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    assert len(entry.runtime_data.consumption()["entries"]) == 2
-
-
-@pytest.mark.parametrize(
-    "consumption",
-    [
-        [{**CURRENT_ENTRY, "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b11"}],
-        [{**CURRENT_ENTRY, "reason": "spilled"}],
-        [CURRENT_ENTRY, CURRENT_ENTRY],
-        [{**CURRENT_ENTRY, "rating": 6}],
-        [{k: v for k, v in CURRENT_ENTRY.items() if k != "rating"}],
-        [ENTRY],
-        [{**CURRENT_ENTRY, "user_id": "x" * 65}],
-    ],
-    ids=[
-        "unknown wine",
-        "invalid entry",
-        "duplicate id",
-        "invalid rating",
-        "missing rating",
-        "missing user",
-        "user too long",
-    ],
-)
-async def test_broken_log_is_left_alone(
-    hass: HomeAssistant, data_file: Path, consumption: Any
-) -> None:
-    """A 1.5 file with a bad log stops the setup and is not rewritten."""
-    wine = {**OLD_WINE, "location": None, **UNRESERVED}
-    text = write_file(
-        data_file,
-        1,
-        5,
-        {"revision": 2, "wines": [wine], "consumption": consumption, "archive": []},
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.SETUP_ERROR
-    assert data_file.read_text(encoding="utf-8") == text
-
-
 async def test_loading_and_restoring_check_the_data_off_the_event_loop(
     hass: HomeAssistant, data_file: Path
 ) -> None:
@@ -730,25 +502,116 @@ async def test_minor_version_6_is_migrated_to_7(
     assert (view["summary"]["open_bottles"], view["summary"]["open_overdue"]) == (0, 0)
 
 
-async def test_broken_minor_version_6_file_is_left_alone(
-    hass: HomeAssistant, data_file: Path
+# --- Unusable files ----------------------------------------------------------------
+
+# A wine of a 1.5 or 1.6 file, and the wine every log entry below belongs to.
+FORMAT_5_WINE = {**OLD_WINE, "location": None, **UNRESERVED}
+LOGS = {"consumption": [], "archive": []}
+
+
+@pytest.mark.parametrize(
+    ("version", "minor_version", "data"),
+    [
+        (2, 1, {"revision": 1, "wines": []}),
+        (1, 8, {"revision": 1, "wines": [], **LOGS, "acquisitions": [], "opened": []}),
+        (1, 1, {"revision": 1, "wines": [{**OLD_WINE, "quantity": -1}]}),
+        (
+            1,
+            3,
+            {
+                "revision": 2,
+                "wines": [{**OLD_WINE, "location": None}],
+                "consumption": [
+                    {
+                        **{k: v for k, v in ENTRY.items() if k in FORMAT_3_FIELDS},
+                        "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b99",
+                    }
+                ],
+            },
+        ),
+        (
+            1,
+            4,
+            {
+                "revision": 2,
+                "wines": [FORMAT_4_WINE],
+                "consumption": [{**ENTRY, "rating": 6}],
+                "archive": [],
+            },
+        ),
+        (1, 4, {"revision": 2, "wines": [], "consumption": [], "archive": {}}),
+        (
+            1,
+            5,
+            {"revision": 2, "wines": [{**FORMAT_5_WINE, "reserved": 5}], **LOGS},
+        ),
+        (
+            1,
+            5,
+            {"revision": 2, "wines": [FORMAT_5_WINE], **LOGS, "consumption": [ENTRY]},
+        ),
+        (
+            1,
+            5,
+            {
+                "revision": 2,
+                "wines": [FORMAT_5_WINE],
+                **LOGS,
+                "consumption": [
+                    {k: v for k, v in CURRENT_ENTRY.items() if k != "rating"}
+                ],
+            },
+        ),
+        (
+            1,
+            6,
+            {
+                "revision": 1,
+                "wines": [{**FORMAT_5_WINE, "quantity": -1}],
+                **LOGS,
+                "acquisitions": [],
+            },
+        ),
+        (
+            1,
+            7,
+            {
+                "revision": 1,
+                "wines": [{**FORMAT_5_WINE, **UNTAGGED, "quantity": -1}],
+                **LOGS,
+                "acquisitions": [],
+                "opened": [],
+            },
+        ),
+    ],
+    ids=[
+        "newer major",
+        "newer minor",
+        "1.1 invalid wine",
+        "1.3 entry of an unknown wine",
+        "1.4 invalid entry",
+        "1.4 archive not a list",
+        "1.5 more reserved than stored",
+        "1.5 entry without user",
+        "1.5 entry without rating",
+        "1.6 invalid wine",
+        "1.7 invalid wine",
+    ],
+)
+async def test_unusable_file_is_left_alone(
+    hass: HomeAssistant, data_file: Path, version: int, minor_version: int, data: Any
 ) -> None:
-    """An invalid wine stops the migration and the file stays as it is."""
-    broken = {**FORMAT_4_WINE, **UNRESERVED, "quantity": -1}
-    text = write_file(
-        data_file,
-        1,
-        6,
-        {
-            "revision": 1,
-            "wines": [broken],
-            "consumption": [],
-            "archive": [],
-            "acquisitions": [],
-        },
-    )
+    """A newer or invalid file stops the setup and is not rewritten.
+
+    The migration checks its result before Home Assistant writes it, and it
+    never fills a field that the file's own version already had to carry. The
+    single rules of a valid stock are covered by the domain tests of
+    ``Inventory.from_dict``; one case per version is enough here.
+    """
+    text = write_file(data_file, version, minor_version, data)
 
     entry = await set_up(hass, {})
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
     assert data_file.read_text(encoding="utf-8") == text

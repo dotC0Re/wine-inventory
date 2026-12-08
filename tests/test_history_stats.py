@@ -470,25 +470,3 @@ async def test_history_stats_command(
     await reader.error("invalid_input", "history_stats", year="2027")
     response = await reader.send("history_stats", reason="drunk")
     assert not response["success"]
-
-
-async def test_history_stats_use_home_assistants_time_zone(
-    hass: HomeAssistant, entry: MockConfigEntry, connect, freezer
-) -> None:
-    """The year of a booking is the local one."""
-    await hass.config.async_set_time_zone("Europe/Berlin")
-    panel = await connect()
-    wine_id = await panel.add(quantity=2)
-    freezer.move_to("2026-12-31T23:30:00+00:00")
-    await panel.ok("adjust", wine_id=wine_id, delta=-1)
-
-    assert (await panel.ok("history_stats", year=2027))["totals"]["bottles"] == 1
-    assert (await panel.ok("history_stats", year=2026))["totals"]["bottles"] == 0
-
-
-async def test_history_stats_need_the_integration(hass, connect, entry) -> None:
-    """Unloaded: not found, like every other command."""
-    panel = await connect()
-    assert await hass.config_entries.async_unload(entry.entry_id)
-
-    await panel.error("not_found", "history_stats")

@@ -22,42 +22,25 @@ def card_urls(hass: HomeAssistant) -> set[str]:
     }
 
 
-async def test_card_is_loaded_while_set_up(
-    hass: HomeAssistant, entry: MockConfigEntry, card_bundle: Path
+async def test_card_is_served_and_loaded_while_set_up(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_client_no_auth, card_bundle: Path
 ) -> None:
-    """The card URL carries the hash and goes away on unload."""
+    """The URL carries the hash, changes with the content and goes on unload."""
     digest = hashlib.sha256(card_bundle.read_bytes()).hexdigest()[:16]
-
     assert card_urls(hass) == {f"{CARD_URL}?v={digest}"}
+    client = await hass_client_no_auth()
+    response = await client.get(f"{CARD_URL}?v=anything")
+    assert response.status == 200
+    assert await response.text() == card_bundle.read_text(encoding="utf-8")
+
+    card_bundle.write_text("// next release\n", encoding="utf-8")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    after = card_urls(hass)
+    assert len(after) == 1
+    assert after != {f"{CARD_URL}?v={digest}"}
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert card_urls(hass) == set()
-
-
-async def test_new_card_bundle_replaces_the_url(
-    hass: HomeAssistant, entry: MockConfigEntry, card_bundle: Path
-) -> None:
-    """After a reload only the URL of the new content is loaded."""
-    before = card_urls(hass)
-    card_bundle.write_text("// next release\n", encoding="utf-8")
-
-    assert await hass.config_entries.async_reload(entry.entry_id)
-
-    after = card_urls(hass)
-    assert len(after) == 1
-    assert after != before
-
-
-async def test_card_bundle_is_served(
-    hass: HomeAssistant, entry: MockConfigEntry, hass_client_no_auth, card_bundle: Path
-) -> None:
-    """The static URL delivers the card bundle."""
-    client = await hass_client_no_auth()
-
-    response = await client.get(f"{CARD_URL}?v=anything")
-
-    assert response.status == 200
-    assert await response.text() == card_bundle.read_text(encoding="utf-8")
 
 
 async def test_missing_card_bundle_keeps_the_rest_working(

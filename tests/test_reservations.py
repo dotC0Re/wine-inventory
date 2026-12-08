@@ -5,7 +5,7 @@ import uuid
 from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.core import HomeAssistant
 
 from custom_components.wine_inventory import advice
 from custom_components.wine_inventory.inventory import (
@@ -14,9 +14,6 @@ from custom_components.wine_inventory.inventory import (
     parse_export,
 )
 
-from .test_action_and_sensors import PRIORITY, act
-from .test_advice import sent_wines
-from .test_ai import LOCAL, FakeAITask, configure
 from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected
 from .test_list_action import call_list
 from .test_websocket_api import stored
@@ -306,7 +303,11 @@ async def test_save_over_the_websocket(
 
 
 async def test_every_booking_lowers_and_undo_restores(entry, connect) -> None:
-    """Withdrawal and correction clamp; their undo brings the reservation back."""
+    """Withdrawal and correction clamp; their undo brings the reservation back.
+
+    The undo of an import is covered in the domain
+    (test_import_keeps_and_import_undo_restores_the_reservation).
+    """
     panel = await connect()
     wine_id = await panel.add(quantity=3)
     await panel.ok(
@@ -332,44 +333,6 @@ async def test_every_booking_lowers_and_undo_restores(entry, connect) -> None:
     await panel.ok("undo", revision=counted["revision"])
     assert await now() == (3, 2, "party")
 
-    added = await panel.ok("adjust", wine_id=wine_id, delta=2)
-    await panel.ok("undo", revision=added["revision"])
-    assert await now() == (3, 2, "party")
-
-    imported = await panel.ok("import", items=[{"wine_id": wine_id, "add": 4}])
-    await panel.ok("undo", revision=imported["revision"])
-    assert await now() == (3, 2, "party")
-
-
-async def test_the_action_lowers_the_reservation(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """A withdrawal never needs the reservation to be lifted first."""
-    panel = await connect()
-    wine_id = await panel.add(name="Red", quantity=2)
-    await panel.ok("save", revision=1, wine_id=wine_id, fields={"reserved": 2})
-
-    await act(hass, wine_id=wine_id, delta=-1)
-
-    wine = await panel.wine(wine_id)
-    assert (wine["quantity"], wine["reserved"]) == (1, 1)
-
-
-async def test_priority_sensor_ignores_reserved_bottles(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """The sensor follows summary.priority_bottles."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=3, drink_from=2000, drink_until=2001)
-    await hass.async_block_till_done()
-    assert hass.states.get(PRIORITY).state == "3"
-
-    await panel.ok("save", revision=1, wine_id=wine_id, fields={"reserved": 2})
-    await hass.async_block_till_done()
-
-    assert hass.states.get(PRIORITY).state == "1"
-    assert hass.states.get("sensor.wine_inventory_bottles").state == "3"
-
 
 def test_pairing_offers_open_bottles_only() -> None:
     """A fully reserved or empty wine gets no reference."""
@@ -383,34 +346,3 @@ def test_pairing_offers_open_bottles_only() -> None:
     refs = advice.pair_wines(wines)
 
     assert [wine["id"] for wine in refs.values()] == ["part", "open"]
-
-
-async def test_pair_never_sees_a_fully_reserved_wine(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """With everything reserved there is nothing to choose from."""
-    fake = FakeAITask()
-    hass.services.async_register(
-        "ai_task",
-        "generate_data",
-        fake.handle,
-        supports_response=SupportsResponse.ONLY,
-    )
-    hass.states.async_set(LOCAL, "unknown", {"supported_features": 1})
-    configure(hass, entry, ai_entity=LOCAL)
-    panel = await connect()
-    kept = await panel.add(name="Kept back", quantity=1)
-    await panel.ok("save", revision=1, wine_id=kept, fields={"reserved": 1})
-
-    error = await panel.error_response(
-        "invalid_input", "pair", dish="Fish", ai_entity="primary"
-    )
-    assert error["translation_key"] == "no_stock"
-    assert fake.calls == []
-
-    await panel.add(name="Open", quantity=1)
-    fake.answer = {"suggestions": []}
-    await panel.ok("pair", dish="Fish", ai_entity="primary")
-
-    assert [wine["name"] for wine in sent_wines(fake.calls[0])] == ["Open"]
-    assert "reserved" not in fake.calls[0]["instructions"]

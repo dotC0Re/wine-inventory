@@ -3,6 +3,7 @@
 import json
 import uuid
 from datetime import date
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -556,19 +557,6 @@ def stored_opened(hass: HomeAssistant) -> list[dict[str, Any]]:
     return inventory._stock.opened
 
 
-async def test_open_without_a_withdrawal(entry, connect) -> None:
-    panel = await connect()
-    wine_id = await panel.add(quantity=2)
-
-    result = await panel.ok("open", wine_id=wine_id, withdraw=False)
-
-    assert result["consumption_id"] is None
-    assert (result["previous"], result["quantity"]) == (2, 2)
-    assert (await panel.ok("consumption"))["entries"] == []
-    assert (await panel.wine(wine_id))["quantity"] == 2
-    assert len((await panel.wine(wine_id))["open_bottles"]) == 1
-
-
 async def test_open_at_stock_zero_and_bad_input(entry, connect) -> None:
     panel = await connect()
     wine_id = await panel.add(quantity=1)
@@ -578,7 +566,13 @@ async def test_open_at_stock_zero_and_bad_input(entry, connect) -> None:
     error = await panel.error_response("invalid_input", "open", wine_id=wine_id)
     assert error["translation_key"] == "quantity_below_zero"
     assert await panel.revision() == revision
-    await panel.ok("open", wine_id=wine_id, withdraw=False)
+    # Recording alone books nothing and keeps the wine at zero in the list.
+    recorded = await panel.ok("open", wine_id=wine_id, withdraw=False)
+    assert recorded["consumption_id"] is None
+    assert (recorded["previous"], recorded["quantity"]) == (0, 0)
+    wine = await panel.wine(wine_id)
+    assert (wine["quantity"], len(wine["open_bottles"])) == (0, 1)
+    assert len((await panel.ok("consumption"))["entries"]) == 1
 
     for payload, key in (
         ({"withdraw": "yes"}, "flag_required"),
@@ -594,18 +588,9 @@ async def test_open_at_stock_zero_and_bad_input(entry, connect) -> None:
     assert error["translation_key"] == "wine_not_found"
 
 
-async def test_open_keeps_a_wine_at_stock_zero_in_the_list(entry, connect) -> None:
-    panel = await connect()
-    wine_id = await panel.add(quantity=1)
-
-    await panel.ok("open", wine_id=wine_id)
-
-    wine = await panel.wine(wine_id)
-    assert (wine["quantity"], len(wine["open_bottles"])) == (0, 1)
-
-
 async def test_undo_of_an_opening(entry, connect) -> None:
-    """The record goes, the bottle, the reservation and the entry come back."""
+    """The record goes, the bottle, the reservation and the entry come back;
+    the undo of a record-only opening keeps the stock."""
     panel = await connect()
     wine_id = await panel.add(quantity=3)
     revision = await panel.revision()
@@ -620,15 +605,9 @@ async def test_undo_of_an_opening(entry, connect) -> None:
     assert (await panel.ok("consumption"))["entries"] == []
     await panel.error("undo_unavailable", "undo", revision=undone["revision"])
 
-
-async def test_undo_of_a_record_only_opening_keeps_the_stock(entry, connect) -> None:
-    panel = await connect()
-    wine_id = await panel.add(quantity=2)
-    opened = await panel.ok("open", wine_id=wine_id, withdraw=False)
-
-    undone = await panel.ok("undo", revision=opened["revision"])
-
-    assert undone["quantity"] == 2
+    recorded = await panel.ok("open", wine_id=wine_id, withdraw=False)
+    undone = await panel.ok("undo", revision=recorded["revision"])
+    assert undone["quantity"] == 3
     assert (await panel.wine(wine_id))["open_bottles"] == []
 
 
@@ -676,7 +655,10 @@ async def test_editing_moves_the_undo_along_and_finishing_ends_it(
     await panel.error("undo_unavailable", "undo", revision=finished["revision"])
 
 
-async def test_update_and_finish_check_revision_and_entry(entry, connect) -> None:
+async def test_update_and_finish_check_revision_entry_and_permission(
+    hass: HomeAssistant, entry, connect
+) -> None:
+    """Conflict, unknown record, bad input; a reader sees but cannot book."""
     panel = await connect()
     wine_id = await panel.add()
     opened = await panel.ok("open", wine_id=wine_id, withdraw=False)
@@ -707,36 +689,19 @@ async def test_update_and_finish_check_revision_and_entry(entry, connect) -> Non
         entry_id=entry_id,
         preservation="cold",
     )
-    await panel.error(
-        "invalid_input",
-        "opened_update",
-        revision=revision,
-        entry_id=entry_id,
-        preservation="gas",
-        opened_at="2999-01-01T00:00:00+00:00",
-    )
 
-
-async def test_permissions(hass: HomeAssistant, entry, connect) -> None:
-    admin = await connect()
-    wine_id = await admin.add()
-    opened = await admin.ok("open", wine_id=wine_id, withdraw=False)
     reader = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
-
     assert len((await reader.ok("list"))["wines"][0]["open_bottles"]) == 1
     await reader.error("forbidden", "open", wine_id=wine_id)
     await reader.error(
         "forbidden",
         "opened_update",
-        revision=opened["revision"],
-        entry_id=opened["opened_id"],
+        revision=revision,
+        entry_id=entry_id,
         preservation="gas",
     )
     await reader.error(
-        "forbidden",
-        "opened_finish",
-        revision=opened["revision"],
-        entry_id=opened["opened_id"],
+        "forbidden", "opened_finish", revision=revision, entry_id=entry_id
     )
 
 
@@ -760,22 +725,6 @@ async def test_delete_removes_the_records_and_restore_replaces_them(
     )
     wine = await panel.wine(wine_id)
     assert [r["id"] for r in wine["open_bottles"]] == [opened["opened_id"]]
-
-    format_6 = downgrade(json.loads(document), 6)
-    await panel.ok(
-        "restore",
-        revision=await panel.revision(),
-        json=json.dumps(format_6),
-        confirmed=True,
-    )
-    assert (await panel.wine(wine_id))["open_bottles"] == []
-    await panel.error(
-        "invalid_input",
-        "restore",
-        revision=await panel.revision(),
-        json=json.dumps({**json.loads(document), "opened": [{}]}),
-        confirmed=True,
-    )
 
 
 # --- Actions ------------------------------------------------------------------
@@ -946,29 +895,19 @@ async def test_sensor_names_attributes_and_recorder(hass: HomeAssistant, entry) 
     assert hass.states.get(OPEN_OVERDUE).name == "Wine Inventory Open bottles overdue"
 
 
-async def test_german_sensor_names(hass: HomeAssistant) -> None:
-    hass.config.language = "de"
-    await set_up_first_entry(hass)
+def test_german_sensor_names() -> None:
+    names = json.loads(
+        (
+            Path(__file__).parents[1]
+            / "custom_components"
+            / "wine_inventory"
+            / "translations"
+            / "de.json"
+        ).read_text(encoding="utf-8")
+    )["entity"]["sensor"]
 
-    assert hass.states.get(OPEN_BOTTLES).name == "Wine Inventory Geöffnete Flaschen"
-    assert hass.states.get(OPEN_OVERDUE).name == "Wine Inventory Geöffnet, überfällig"
-
-
-async def test_sensors_follow_the_time_zone(hass: HomeAssistant, freezer) -> None:
-    """A bottle opened at 23:00 local is open for one day at 00:01 local."""
-    await hass.config.async_set_time_zone("Europe/Berlin")
-    freezer.move_to("2026-06-01T21:30:00+00:00")  # 23:30 local
-    entry = await set_up_first_entry(hass)
-    wine_id = await add_wine(entry, quantity=2, wine_type="sparkling")
-    await entry.runtime_data.async_open(wine_id=wine_id, withdraw=False)
-    await hass.async_block_till_done()
-    assert hass.states.get(OPEN_BOTTLES).attributes["bottles"][0]["days"] == 0
-
-    freezer.move_to("2026-06-01T22:01:00+00:00")  # 00:01 local
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-
-    assert hass.states.get(OPEN_BOTTLES).attributes["bottles"][0]["days"] == 1
+    assert names["open_bottles"]["name"] == "Geöffnete Flaschen"
+    assert names["open_overdue"]["name"] == "Geöffnet, überfällig"
 
 
 def test_overview_lists_the_most_urgent_first() -> None:

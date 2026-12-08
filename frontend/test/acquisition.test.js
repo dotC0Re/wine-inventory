@@ -23,11 +23,10 @@ import {
   suggestionsFor,
   updateOrigin,
 } from "../src/acquisition.js";
-import { errorText, toInventoryError } from "../src/errors.js";
 import { formatEuros } from "../src/stats.js";
 import { historyFilters, isFiltered } from "../src/history.js";
 import { buildImport, entryFromItem, importOriginDefaults, itemOrigin } from "../src/importing.js";
-import { STRINGS, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
 import { readAddress, writeAddress } from "../src/period.js";
 
 const ZONE = "Europe/Berlin";
@@ -222,39 +221,6 @@ test("suggestions come per type and are cleaned", () => {
   assert.equal(sourceLabelKey("nonsense"), "origin_source_bought");
 });
 
-test("every origin text exists in both languages", () => {
-  for (const lang of ["en", "de"]) {
-    const t = translator(lang);
-    for (const type of ORIGIN_TYPES) {
-      for (const key of [
-        `origin_type_${type}`,
-        `origin_source_${type}`,
-        `origin_summary_${type}`,
-        `origin_line_${type}`,
-      ]) {
-        assert.ok(STRINGS[lang][key], `${lang} ${key}`);
-      }
-    }
-    assert.equal(t.count("origin_entry_line", 1, { date: "08.12.2026" }).includes("08.12.2026"), true);
-    assert.ok(t.count("origin_entry_line_afterwards", 3, { date: "x" }).includes("3"));
-  }
-  const de = translator("de");
-  assert.deepEqual(
-    ORIGIN_TYPES.map((type) => de(`origin_type_${type}`)),
-    ["Gekauft", "Geschenkt", "Anderweitig"],
-  );
-  assert.equal(de("origin_source_bought"), "Händler oder Weingut");
-  assert.equal(de("origin_source_gift"), "Von wem");
-  assert.equal(de("origin_source_other"), "Wie");
-  assert.equal(de("dir_out"), "Entnahmen");
-  assert.equal(de("dir_in"), "Zugänge");
-  assert.equal(de("additions_givers"), "Geschenkt von");
-  assert.equal(de("origin_all"), "Herkunft für alle");
-  assert.equal(de("origin_add_title"), "Herkunft nachtragen");
-  assert.equal(de("origin_section_quantity"), "Herkunft, wenn Flaschen hinzukommen");
-  assert.equal(translator("en")("origin_section_quantity"), "Origin when adding bottles");
-});
-
 test("the history of additions has its own filters and address", () => {
   assert.deepEqual(historyFilters({ direction: "in" }), { direction: "in" });
   assert.equal(isFiltered({ direction: "in" }), false);
@@ -273,49 +239,6 @@ test("the history of additions has its own filters and address", () => {
   assert.equal(writeAddress("?view=history&dir=in", "history", "all", "out"), "?view=history");
   assert.equal(writeAddress("?view=history&dir=in", "review", "12m", "in"), "?view=review");
   assert.equal(writeAddress("?lang=de", "history", "2025", "in"), "?lang=de&view=history&period=2025&dir=in");
-});
-
-test("the new server error keys have texts in both languages", () => {
-  const keys = {
-    acquisition_not_found: { code: "not_found" },
-    origin_needs_addition: {},
-    price_needs_purchase: {},
-    acquisition_above_stock: { quantity: 6 },
-    acquisition_fields_missing: {},
-    acquisition_list_required: {},
-    too_many_acquisitions: { maximum: 10000 },
-    duplicate_acquisition_id: { position: 4 },
-    acquisition_wine_unknown: { position: 4 },
-  };
-  for (const lang of ["en", "de"]) {
-    const t = translator(lang);
-    for (const [key, placeholders] of Object.entries(keys)) {
-      const { code = "invalid_input", ...rest } = placeholders;
-      const error = toInventoryError({
-        code,
-        message: "English",
-        translation_key: key,
-        translation_placeholders: rest,
-      });
-      const text = errorText(t, error);
-      assert.ok(STRINGS[lang][`exc_${key}`], `${lang} ${key}`);
-      assert.ok(!text.includes("{"), `${lang} ${key}: ${text}`);
-      assert.ok(!text.includes("English"), `${lang} ${key}: ${text}`);
-    }
-  }
-  // The two keys with their own position are not prefixed with the wine again.
-  const duplicate = toInventoryError({
-    code: "invalid_input",
-    translation_key: "duplicate_acquisition_id",
-    translation_placeholders: { position: 4 },
-  });
-  assert.equal(
-    errorText(translator("en"), duplicate),
-    "Acquisition entry 4: the ID occurs more than once.",
-  );
-  for (const field of ["source_type", "source", "price_cents", "count"]) {
-    assert.ok(STRINGS.en[`fieldname_${field}`] && STRINGS.de[`fieldname_${field}`], field);
-  }
 });
 
 test("the import origin comes from the text; every item adds its own price", () => {

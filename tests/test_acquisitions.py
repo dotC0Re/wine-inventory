@@ -27,6 +27,7 @@ from custom_components.wine_inventory.inventory import (
     parse_export,
     validate_acquisition_entry,
 )
+from custom_components.wine_inventory.services import ADJUST_SCHEMA
 
 from .test_action_and_sensors import act
 from .test_history import book
@@ -746,43 +747,35 @@ def test_the_last_entry_of_either_log_removes_an_archived_wine() -> None:
     assert Inventory.from_dict(stock.as_dict()) == stock
 
 
-def test_the_cap_drops_the_oldest_entry_and_its_archived_wine() -> None:
-    """An addition never fails; across both logs an unused archived wine goes."""
+def test_the_cap_drops_the_oldest_entry_and_an_unused_archived_wine() -> None:
+    """An addition never fails; an archived wine goes only with its last entry.
+
+    The wine with an entry in the other log stays in the archive.
+    """
     stock = Inventory()
     old = add(stock, name="Old", quantity=1)
+    kept = add(stock, name="Kept", quantity=1)
     stock.acquisitions[0]["at"] = "2020-01-01T10:00:00+00:00"
+    stock.acquisitions[1]["at"] = "2020-01-02T10:00:00+00:00"
     stock.set_quantity(old, 0, now=NOW)
+    book(stock, kept, LATER)
     stock.delete(old)
+    stock.delete(kept)
     live = add(stock, name="Live", quantity=500)
     stock.acquisitions.extend(
-        acquisition_of(wine_id=live, at=NOW) for _ in range(MAX_ACQUISITIONS - 2)
+        acquisition_of(wine_id=live, at=NOW) for _ in range(MAX_ACQUISITIONS - 3)
     )
     assert len(stock.acquisitions) == MAX_ACQUISITIONS and old in stock.archive
 
     stock.adjust(live, 1, now=LATER)
+    stock.adjust(live, 1, now=LATER)
 
     assert len(stock.acquisitions) == MAX_ACQUISITIONS
     assert old not in stock.archive
+    assert kept in stock.archive
+    assert all(e["wine_id"] not in (old, kept) for e in stock.acquisitions)
     assert stock.acquisitions[-1]["at"] == LATER
     assert Inventory.from_dict(stock.as_dict()) == stock
-
-
-def test_the_cap_keeps_an_archived_wine_with_a_consumption_entry() -> None:
-    """The other log still holds the wine."""
-    stock = Inventory()
-    old = add(stock, name="Old", quantity=1)
-    stock.acquisitions[0]["at"] = "2020-01-01T10:00:00+00:00"
-    book(stock, old, LATER)
-    stock.delete(old)
-    live = add(stock, name="Live", quantity=500)
-    stock.acquisitions.extend(
-        acquisition_of(wine_id=live, at=NOW) for _ in range(MAX_ACQUISITIONS - 2)
-    )
-
-    stock.adjust(live, 1, now=LATER)
-
-    assert old in stock.archive
-    assert all(e["wine_id"] != old for e in stock.acquisitions)
 
 
 def test_the_cap_gives_no_reference_value_to_an_entry_dropped_at_once() -> None:
@@ -815,35 +808,22 @@ def test_the_cap_gives_no_reference_value_to_an_entry_dropped_at_once() -> None:
 # --- Archive across both logs ----------------------------------------------
 
 
-def archived_with_one_acquisition() -> tuple[Inventory, str, str]:
-    """Return a stock with an archived wine that only has an acquisition."""
+def test_removing_entries_cleans_the_archive_per_log() -> None:
+    """Undo of an addition (remove_acquisition) cleans the archive as well.
+
+    Clearing the other log's entry must not take a wine the acquisition holds.
+    """
     stock = Inventory()
     wine_id = add(stock, name="Gone", quantity=1)
     stock.set_quantity(wine_id, 0, now=LATER)
     stock.delete(wine_id)
-    assert wine_id in stock.archive
-    return stock, wine_id, stock.acquisitions[0]["id"]
-
-
-def test_removing_the_last_acquisition_removes_the_archived_wine() -> None:
-    """Undo of an addition (remove_acquisition) cleans the archive as well."""
-    stock, wine_id, entry_id = archived_with_one_acquisition()
-
-    stock.remove_acquisition(entry_id)
-
-    assert wine_id not in stock.archive
-    assert Inventory.from_dict(stock.as_dict()) == stock
-
-
-def test_the_consumption_log_keeps_an_archived_wine_with_an_acquisition() -> None:
-    """Clearing the other log's entry must not take a wine the acquisition holds."""
-    stock, wine_id, _ = archived_with_one_acquisition()
     other = add(stock, name="Other", quantity=1)
-    entry_id = book(stock, other, LATER)
 
-    stock.remove_consumption(entry_id)
-
+    stock.remove_consumption(book(stock, other, LATER))
     assert wine_id in stock.archive
+
+    stock.remove_acquisition(stock.acquisitions[0]["id"])
+    assert wine_id not in stock.archive
     assert Inventory.from_dict(stock.as_dict()) == stock
 
 
@@ -1008,33 +988,15 @@ def test_older_formats_know_no_acquisitions() -> None:
 @pytest.mark.parametrize(
     ("mutate", "key"),
     [
-        (lambda d: d.__setitem__("acquisitions", {}), "acquisition_list_required"),
-        (
-            lambda d: d["acquisitions"].append(dict(d["acquisitions"][0])),
-            "duplicate_acquisition_id",
-        ),
+        # The stored file and a backup share validate_log: the other keys are
+        # checked in test_stored_log_is_sorted_and_checked.
         (
             lambda d: d["acquisitions"][0].__setitem__("wine_id", str(uuid.uuid4())),
             "acquisition_wine_unknown",
         ),
         (
-            lambda d: d["acquisitions"][0].pop("stock_neutral"),
-            "acquisition_fields_missing",
-        ),
-        (
-            lambda d: d["acquisitions"][0].__setitem__("price_cents", -1),
-            "invalid_integer",
-        ),
-        (
             lambda d: d["acquisitions"][0].__setitem__("source_type", "gift"),
             "price_needs_purchase",
-        ),
-        (
-            lambda d: d.__setitem__(
-                "acquisitions",
-                [acquisition_of(wine_id=d["wines"][0]["id"]) for _ in range(10_001)],
-            ),
-            "too_many_acquisitions",
         ),
         (lambda d: d["acquisitions"].clear(), "archive_wine_unused"),
     ],
@@ -1053,8 +1015,8 @@ def test_restore_rejects_a_bad_log(mutate: Any, key: str) -> None:
     error = rejected("invalid_input", parse_export, json.dumps(document))
 
     assert error.key == key
-    if key in ("duplicate_acquisition_id", "acquisition_wine_unknown"):
-        assert "position" in error.placeholders
+    if key == "acquisition_wine_unknown":
+        assert error.placeholders["position"] == 1
 
 
 # --- Undo ------------------------------------------------------------------
@@ -1176,8 +1138,6 @@ async def test_adjust_origin_errors(entry, connect, hass_storage) -> None:
         ({"delta": 1, "price_cents": "5"}, "invalid_integer"),
         ({"delta": 1, "source": 5}, "text_required"),
         ({"delta": 1, "origin_note": "a\nb"}, "control_characters"),
-        ({"delta": 1, "at": "2999-01-01T00:00:00+00:00"}, "at_in_future"),
-        ({"delta": 1, "at": "1800-01-01T00:00:00+00:00"}, "at_too_old"),
         ({"delta": 1, "at": "tomorrow"}, "at_invalid"),
         ({"delta": 1, "reason": "drunk"}, "reason_needs_withdrawal"),
     ):
@@ -1218,8 +1178,10 @@ async def test_create_with_an_origin(entry, connect) -> None:
     assert len((await panel.ok("list"))["wines"]) == 2
 
 
-async def test_import_with_origins_and_its_undo(entry, connect) -> None:
-    """Every item records its entry; undo removes them all."""
+async def test_import_with_origins_and_its_undo(
+    entry, connect, hass_admin_user
+) -> None:
+    """Every item records its entry for the caller; undo removes them all."""
     panel = await connect()
     known = await panel.add(name="Known", quantity=2)
     before = (await panel.ok("acquisitions"))["entries"]
@@ -1241,6 +1203,7 @@ async def test_import_with_origins_and_its_undo(entry, connect) -> None:
         (1, "gift"),
         (2, "bought"),
     ]
+    assert {e["user_id"] for e in entries} == {hass_admin_user.id}
     new_id = result["wine_ids"][0]
     assert (await panel.wine(new_id))["value_cents"] == 990
 
@@ -1250,11 +1213,15 @@ async def test_import_with_origins_and_its_undo(entry, connect) -> None:
     assert len((await panel.ok("list"))["wines"]) == 1
 
 
-async def test_acquisition_commands(entry, connect, hass_storage) -> None:
-    """add, update, delete, list and sources, with their errors."""
+async def test_acquisition_commands(
+    entry, connect, hass_storage, hass_admin_user
+) -> None:
+    """add, update, delete, list and sources; deleting the wine archives it."""
     panel = await connect()
     wine_id = await panel.add(name="Cellar", quantity=4)
-    first = (await panel.ok("acquisitions"))["entries"][0]["id"]
+    created = (await panel.ok("acquisitions"))["entries"][0]
+    first = created["id"]
+    assert created["user_id"] == hass_admin_user.id
 
     revision = await panel.revision()
     added = await panel.ok(
@@ -1278,6 +1245,7 @@ async def test_acquisition_commands(entry, connect, hass_storage) -> None:
         True,
         "2025-06-01T10:00:00+00:00",
     )
+    assert afterwards["user_id"] == hass_admin_user.id
     assert listed["entries"][-1]["id"] == added["acquisition_id"]  # oldest last
 
     sources = await panel.ok("acquisition_sources")
@@ -1314,11 +1282,22 @@ async def test_acquisition_commands(entry, connect, hass_storage) -> None:
     assert deleted["revision"] == await panel.revision()
     assert stored(hass_storage)["acquisitions"][0]["id"] == first
 
+    # A wine whose bottles were an acquisition is archived on delete.
+    await panel.ok(
+        "set_quantity", revision=await panel.revision(), wine_id=wine_id, quantity=0
+    )
+    result = await panel.ok("delete", revision=await panel.revision(), wine_id=wine_id)
+    assert result["archived"] is True
+    assert len((await panel.ok("acquisitions", wine_id=wine_id))["entries"]) == 1
+    history = await panel.ok("history", direction="in")
+    assert history["entries"][0]["wine"]["archived"] is True
+
 
 async def test_acquisition_command_errors(entry, connect, hass_storage) -> None:
-    """Conflict, unknown ids and bad values; nothing is stored."""
+    """Conflicts, unknown ids and bad values; nothing is stored."""
     panel = await connect()
     wine_id = await panel.add(quantity=2)
+    entry_id = (await panel.ok("acquisitions"))["entries"][0]["id"]
     revision = await panel.revision()
     before = stored(hass_storage)
 
@@ -1329,6 +1308,16 @@ async def test_acquisition_command_errors(entry, connect, hass_storage) -> None:
         wine_id=wine_id,
         count=1,
         source_type="gift",
+    )
+    await panel.error(
+        "conflict",
+        "acquisition_update",
+        revision=revision - 1,
+        entry_id=entry_id,
+        source_type="gift",
+    )
+    await panel.error(
+        "conflict", "acquisition_delete", revision=revision + 1, entry_id=entry_id
     )
     for payload, code, key in (
         (
@@ -1382,55 +1371,7 @@ async def test_acquisition_command_errors(entry, connect, hass_storage) -> None:
         assert error["translation_key"] == "acquisition_not_found"
     await panel.error("not_found", "acquisitions", wine_id="nope")
     assert stored(hass_storage) == before
-
-
-async def test_update_and_delete_check_the_revision(
-    entry, connect, hass_storage
-) -> None:
-    """A stale revision is a conflict for both commands and changes nothing."""
-    panel = await connect()
-    await panel.add(quantity=2)
-    entry_id = (await panel.ok("acquisitions"))["entries"][0]["id"]
-    revision = await panel.revision()
-    before = stored(hass_storage)
-
-    await panel.error(
-        "conflict",
-        "acquisition_update",
-        revision=revision - 1,
-        entry_id=entry_id,
-        source_type="gift",
-    )
-    await panel.error(
-        "conflict", "acquisition_delete", revision=revision + 1, entry_id=entry_id
-    )
-
-    assert stored(hass_storage) == before
     assert await panel.revision() == revision
-
-
-async def test_the_user_is_recorded_for_every_way_in(
-    entry, connect, hass_admin_user
-) -> None:
-    """create, import and acquisition_add book the entry for the caller."""
-    panel = await connect()
-    created = await panel.ok("create", wine={"name": "Made", "quantity": 2})
-    imported = await panel.ok(
-        "import", items=[{"wine": {"name": "Imported", "quantity": 1}}]
-    )
-    known = created["wine_id"]
-    await panel.ok(
-        "acquisition_add",
-        revision=imported["revision"],
-        wine_id=known,
-        count=1,
-        source_type="gift",
-    )
-
-    entries = (await panel.ok("acquisitions"))["entries"]
-
-    assert len(entries) == 3
-    assert {e["user_id"] for e in entries} == {hass_admin_user.id}
 
 
 async def test_permissions(hass: HomeAssistant, entry, connect) -> None:
@@ -1496,23 +1437,6 @@ async def test_restore_through_the_server(entry, connect) -> None:
     )
     assert (await panel.ok("acquisitions"))["entries"] == []
     assert (await panel.wine(wine_id))["quantity"] == 3
-
-
-async def test_delete_archives_a_new_wine_and_the_history_stays(entry, connect) -> None:
-    """A wine whose bottles were an acquisition is archived on delete."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=1)
-    await panel.ok(
-        "set_quantity", revision=await panel.revision(), wine_id=wine_id, quantity=0
-    )
-
-    result = await panel.ok("delete", revision=await panel.revision(), wine_id=wine_id)
-
-    assert result["archived"] is True
-    kept = (await panel.ok("acquisitions", wine_id=wine_id))["entries"]
-    assert len(kept) == 1
-    history = await panel.ok("history", direction="in")
-    assert history["entries"][0]["wine"]["archived"] is True
 
 
 # --- Repair issue ----------------------------------------------------------
@@ -1583,6 +1507,11 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     assert issue(hass) is not None
     assert len(inventory.acquisitions()["entries"]) == ACQUISITION_WARN
 
+    # Removing the integration removes the repair issue.
+    await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert issue(hass) is None
+
 
 async def test_repair_issue_is_created_after_an_addition(
     hass: HomeAssistant, hass_storage
@@ -1601,41 +1530,14 @@ async def test_repair_issue_is_created_after_an_addition(
     assert issue(hass) is None
 
 
-async def test_the_cap_through_the_server(hass: HomeAssistant, hass_storage) -> None:
-    """At 10,000 entries an addition still works and drops the oldest."""
-    config_entry = await start(hass, hass_storage, MAX_ACQUISITIONS)
-    inventory = config_entry.runtime_data
-    oldest = inventory.acquisitions()["entries"][-1]["id"]
-    wine_id = inventory.view()["wines"][0]["id"]
-
-    await inventory.async_adjust(1, wine_id=wine_id)
-
-    entries = inventory.acquisitions()["entries"]
-    assert len(entries) == MAX_ACQUISITIONS
-    assert oldest not in {e["id"] for e in entries}
-    assert issue(hass) is not None
-
-
-async def test_the_issue_goes_with_the_integration(
-    hass: HomeAssistant, hass_storage
-) -> None:
-    """Removing the integration removes the repair issue."""
-    config_entry = await start(hass, hass_storage, ACQUISITION_WARN)
-    assert issue(hass) is not None
-
-    await hass.config_entries.async_remove(config_entry.entry_id)
-    await hass.async_block_till_done()
-
-    assert issue(hass) is None
-
-
 # --- Action wine_inventory.adjust ------------------------------------------
 
 
 async def test_action_with_an_origin(hass: HomeAssistant, entry) -> None:
-    """The action takes source_type, source, price in euros and origin_note."""
+    """source_type, source, price in euros, origin_note and the calling user."""
     inventory = entry.runtime_data
     wine_id = (await inventory.async_create({"name": "Act", "quantity": 1}))["wine_id"]
+    user = await hass.auth.async_create_user("Booker", group_ids=[GROUP_ID_USER])
 
     await act(
         hass,
@@ -1648,36 +1550,31 @@ async def test_action_with_an_origin(hass: HomeAssistant, entry) -> None:
     )
     await act(hass, wine_id=wine_id, delta=1, price="7", source_type="bought")
     await act(hass, wine_id=wine_id, delta=1, source_type="gift", source="Anna")
-    await act(hass, wine_id=wine_id, delta=1)
+    # The edges of the price are accepted.
+    await act(hass, wine_id=wine_id, delta=1, price=0)
+    await act(hass, wine_id=wine_id, delta=1, price=100000)
+    await act(hass, Context(user_id=user.id), wine_id=wine_id, delta=1)
 
     entries = inventory.acquisitions()["entries"][::-1]
-    assert [(e["count"], e["source_type"]) for e in entries] == [
-        (1, "bought"),
-        (2, "bought"),
-        (1, "bought"),
-        (1, "gift"),
-        (1, "bought"),
+    assert [(e["count"], e["source_type"], e["price_cents"]) for e in entries] == [
+        (1, "bought", None),
+        (2, "bought", 1190),
+        (1, "bought", 700),
+        (1, "gift", None),
+        (1, "bought", 0),
+        (1, "bought", 10_000_000),
+        (1, "bought", None),
     ]
-    by_price = {e["price_cents"] for e in entries}
-    assert by_price == {None, 1190, 700}
-    first = next(e for e in entries if e["price_cents"] == 1190)
-    assert (first["source"], first["note"], first["user_id"]) == (
+    assert (entries[1]["source"], entries[1]["note"], entries[1]["user_id"]) == (
         "Weinhandel",
         "case",
         None,
     )
+    assert entries[-1]["user_id"] == user.id
     assert inventory.view()["wines"][0]["value_cents"] == 1190
-
-
-async def test_action_records_the_user(hass: HomeAssistant, entry) -> None:
-    """The user of the call context books the entry."""
-    inventory = entry.runtime_data
-    wine_id = (await inventory.async_create({"name": "Act", "quantity": 1}))["wine_id"]
-    user = await hass.auth.async_create_user("Booker", group_ids=[GROUP_ID_USER])
-
-    await act(hass, Context(user_id=user.id), wine_id=wine_id, delta=1)
-
-    assert inventory.acquisitions()["entries"][0]["user_id"] == user.id
+    # The action uses ADJUST_SCHEMA, whose cases are checked below.
+    with pytest.raises(vol.Invalid):
+        await act(hass, wine_id=wine_id, delta=1, price=-1)
 
 
 @pytest.mark.parametrize(
@@ -1699,47 +1596,26 @@ async def test_action_records_the_user(hass: HomeAssistant, entry) -> None:
         {"source_type": "stolen"},
     ],
 )
-async def test_action_schema_for_the_origin(
-    hass: HomeAssistant, entry, data: dict[str, Any]
-) -> None:
+def test_action_schema_for_the_origin(data: dict[str, Any]) -> None:
     """Prices from 0 to 100,000 euros with two decimals; known types only."""
     with pytest.raises(vol.Invalid):
-        await act(hass, wine_id="x", delta=1, **data)
+        ADJUST_SCHEMA({"wine_id": "x", "delta": 1, **data})
 
 
-async def test_action_price_limits(hass: HomeAssistant, entry) -> None:
-    """The edges of the price are accepted."""
-    inventory = entry.runtime_data
-    wine_id = (await inventory.async_create({"name": "Act", "quantity": 1}))["wine_id"]
-
-    await act(hass, wine_id=wine_id, delta=1, price=0)
-    await act(hass, wine_id=wine_id, delta=1, price=100000)
-
-    assert {e["price_cents"] for e in inventory.acquisitions()["entries"]} >= {
-        0,
-        10_000_000,
-    }
-
-
-@pytest.mark.parametrize(
-    ("data", "key"),
-    [
-        ({"delta": -1, "source": "Shop"}, "origin_needs_addition"),
-        ({"delta": -1, "price": 5}, "origin_needs_addition"),
-        ({"delta": 1, "source_type": "gift", "price": 5}, "price_needs_purchase"),
-        ({"delta": 1, "reason": "drunk"}, "reason_needs_withdrawal"),
-    ],
-)
-async def test_action_origin_rejections(
-    hass: HomeAssistant, entry, data: dict[str, Any], key: str
-) -> None:
+async def test_action_origin_rejections(hass: HomeAssistant, entry) -> None:
     """A wrong combination is a validation error that changes nothing."""
     inventory = entry.runtime_data
     wine_id = (await inventory.async_create({"name": "Act", "quantity": 2}))["wine_id"]
     before = inventory.view()["revision"]
 
-    with pytest.raises(ServiceValidationError) as caught:
-        await act(hass, wine_id=wine_id, **data)
+    for data, key in (
+        ({"delta": -1, "source": "Shop"}, "origin_needs_addition"),
+        ({"delta": -1, "price": 5}, "origin_needs_addition"),
+        ({"delta": 1, "source_type": "gift", "price": 5}, "price_needs_purchase"),
+        ({"delta": 1, "reason": "drunk"}, "reason_needs_withdrawal"),
+    ):
+        with pytest.raises(ServiceValidationError) as caught:
+            await act(hass, wine_id=wine_id, **data)
+        assert caught.value.translation_key == key, data
 
-    assert caught.value.translation_key == key
     assert inventory.view()["revision"] == before

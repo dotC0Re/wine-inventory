@@ -3,7 +3,6 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import {
   ALL_YEARS,
@@ -23,10 +22,14 @@ import {
   reloadLimits,
   shortMonthLabel,
 } from "../src/history.js";
-import { STRINGS, translator } from "../src/i18n.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 
 const BERLIN = "Europe/Berlin";
 const NEW_YORK = "America/New_York";
@@ -204,30 +207,12 @@ test("a very wide span of years shows only the years with entries", () => {
 // ---------------------------------------------------------------------------
 // Texts
 
-test("the history texts exist in both languages", () => {
-  const keys = Object.keys(STRINGS.en).filter((key) =>
-    /^(view_|history_|reason_(date|rating|go_to)|consumption_show_history|error_date)/.test(key),
-  );
-  assert.ok(keys.length >= 30, `${keys.length} keys`);
-  for (const lang of ["en", "de"]) {
-    for (const key of keys) assert.ok(STRINGS[lang][key], `${lang} ${key}`);
-  }
-  assert.equal(STRINGS.de.view_history, "Historie");
-  assert.equal(STRINGS.de.view_stock, "Bestand");
-  const t = translator("de");
-  assert.equal(
-    t("history_month", { month: monthLabel("2026-12", "de-DE"), bottles: t.count("bottles", 5) }),
-    "Dezember 2026 · 5 Flaschen",
-  );
-  assert.equal(t.count("reason_rating_stars", 1), "1 Stern");
-});
-
 // ---------------------------------------------------------------------------
 // The store against the in-memory server
 
 let server;
 let store;
-const settle = () => sleep(40);
+const settle = () => wait(40);
 const sent = (command) =>
   server.log.filter((message) => message.type === `wine_inventory/${command}`);
 

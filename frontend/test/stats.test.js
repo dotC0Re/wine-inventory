@@ -3,10 +3,9 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import { historyFilters, today } from "../src/history.js";
-import { STRINGS, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
 import {
   ALL_PEOPLE,
   UNKNOWN_PERSON,
@@ -26,8 +25,13 @@ import {
   typeBar,
 } from "../src/stats.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 const en = translator("en");
 const de = translator("de");
 
@@ -169,22 +173,12 @@ test("the person filter sends an ID, the empty text for unknown, nothing for all
   assert.deepEqual(historyFilters({ year: 2026, person: "a" }), { year: 2026, user_id: "a" });
 });
 
-test("every new text exists in both languages with the same placeholders", () => {
-  const keys = Object.keys(STRINGS.en).filter((key) =>
-    /^(stats_|history_person|history_all_people|history_by_person|reserved_|summary_reserved)/.test(key),
-  );
-  assert.ok(keys.length >= 30, String(keys.length));
-  for (const key of keys) assert.ok(STRINGS.de[key], `de ${key}`);
-  assert.equal(STRINGS.en.exc_reserved_above_quantity.includes("{quantity}"), true);
-  assert.equal(STRINGS.de.exc_reserved_above_quantity.includes("{quantity}"), true);
-});
-
 // ---------------------------------------------------------------------------
 // The in-memory server (B.8.9)
 
 let server;
 let store;
-const settle = () => sleep(40);
+const settle = () => wait(40);
 const user = { id: "dev", is_admin: true };
 
 beforeEach(async () => {

@@ -2,19 +2,23 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import { changedFields, emptyForm, formFromWine, parseForm } from "../src/logic.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 // The store only listens for visibility changes.
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 
 let server;
 let connection;
 let store;
 
-const settle = () => sleep(40);
+const settle = () => wait(40);
 const commands = (from) => server.log.slice(from).map((message) => message.type.split("/")[1]);
 
 beforeEach(async () => {

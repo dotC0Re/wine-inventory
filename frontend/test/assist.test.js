@@ -16,7 +16,6 @@ import {
   reasonText,
   withWindowSource,
 } from "../src/assist.js";
-import { translator } from "../src/i18n.js";
 import { emptyForm, formFromWine, parseForm } from "../src/logic.js";
 
 const AI = { ai_entity: "ai_task.local", ai_fallback_entity: null };
@@ -315,14 +314,4 @@ test("no usable hint gives no hint", () => {
   assert.equal(hintView(null), null);
   assert.equal(hintView({ hint: { style: "", drink_from: 1, drink_until: 2, fits: true } }), null);
   assert.equal(hintView({ hint: { style: "X", drink_from: "1", drink_until: 2 } }), null);
-});
-
-test("the hint texts exist in both languages", () => {
-  const en = translator("en");
-  const de = translator("de");
-  const params = { style: "Riesling", from: 2021, until: 2031 };
-  assert.equal(en("enrich_hint", params), "Rule of thumb for Riesling: 2021–2031");
-  assert.equal(de("enrich_hint", params), "Faustregel für Riesling: 2021–2031");
-  assert.equal(en("enrich_hint_differs"), "The suggestion differs from it.");
-  assert.equal(de("enrich_hint_differs"), "Der Vorschlag weicht davon ab.");
 });

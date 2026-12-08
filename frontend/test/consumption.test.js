@@ -11,11 +11,15 @@ import {
   sortEntries,
   summaryText,
 } from "../src/consumption.js";
-import { errorText, toInventoryError } from "../src/errors.js";
-import { STRINGS, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 
 const entry = (at, count, reason, note = null) => ({ id: at, wine_id: "w", at, count, reason, note });
 
@@ -77,31 +81,6 @@ test("dates are shown in the local format of the language", () => {
   assert.equal(formatEntryDate("2026-12-06T23:30:00Z", "de-DE", "America/New_York"), "06.12.2026");
 });
 
-test("every new text exists in both languages, and the new server errors are translated", () => {
-  const keys = [
-    ...REASONS.map((reason) => `reason_${reason}`),
-    ...REASONS.map((reason) => `consumption_summary_${reason}`),
-    "reason_title",
-    "reason_delete_entry",
-    "consumption_title",
-    "toast_reason",
-    "error_note",
-    "delete_text_log",
-    "exc_consumption_not_found",
-    "exc_reason_needs_withdrawal",
-  ];
-  for (const lang of ["de", "en"]) {
-    for (const key of keys) assert.ok(STRINGS[lang][key], `${lang} ${key}`);
-    const t = translator(lang);
-    for (const key of ["consumption_not_found", "reason_needs_withdrawal"]) {
-      const error = toInventoryError({ code: "not_found", message: "x", translation_key: key });
-      assert.equal(errorText(t, error), STRINGS[lang][`exc_${key}`]);
-    }
-  }
-  assert.equal(STRINGS.en.reason_drunk, "Drunk");
-  assert.equal(STRINGS.de.reason_other, "Anderweitig");
-});
-
 test("the removal toast names the reason", () => {
   for (const lang of ["de", "en"]) {
     const t = translator(lang);
@@ -115,7 +94,7 @@ test("the removal toast names the reason", () => {
 
 let server;
 let store;
-const settle = () => sleep(40);
+const settle = () => wait(40);
 const sent = (command) =>
   server.log.filter((message) => message.type === `wine_inventory/${command}`);
 
@@ -243,49 +222,4 @@ test("deleting with the history sends the flag and removes the entries", async (
   assert.equal(sent("delete")[0].with_history, true);
   assert.equal(store.message.key, "toast_deleted");
   assert.deepEqual([server.consumption.length, server.archive.length], [0, 0]);
-});
-
-test("the texts of the delete confirmation exist in both languages", () => {
-  const text = (lang, count) =>
-    translator(lang).count("delete_text_history", count, { wine: "Merlot" });
-  assert.equal(text("en", 3), "Merlot leaves the catalog. Its history (3 entries) is kept.");
-  assert.equal(text("en", 1), "Merlot leaves the catalog. Its history (1 entry) is kept.");
-  assert.equal(text("de", 3), "Merlot verlässt den Katalog. Die Historie (3 Einträge) bleibt erhalten.");
-  assert.equal(text("de", 1), "Merlot verlässt den Katalog. Die Historie (1 Eintrag) bleibt erhalten.");
-  assert.equal(STRINGS.en.delete_archive, "Remove from catalog");
-  assert.equal(STRINGS.de.delete_archive, "Aus dem Katalog entfernen");
-  assert.equal(STRINGS.en.delete_with_history, "Delete with history");
-  assert.equal(STRINGS.de.delete_with_history, "Mit Historie löschen");
-  assert.equal(
-    translator("en")("toast_archived", { wine: "Merlot" }),
-    "Removed from the catalog: Merlot. The history is kept.",
-  );
-  assert.equal(
-    translator("de")("toast_archived", { wine: "Merlot" }),
-    "Aus dem Katalog entfernt: Merlot. Die Historie bleibt erhalten.",
-  );
-});
-
-test("the new server errors of the archive and the entry time are translated", () => {
-  for (const lang of ["de", "en"]) {
-    const t = translator(lang);
-    for (const key of [
-      "archive_list_required",
-      "archive_wine_not_empty",
-      "archive_wine_unused",
-      "at_invalid",
-      "at_too_old",
-      "at_in_future",
-    ]) {
-      assert.ok(STRINGS[lang][`exc_${key}`], `${lang} ${key}`);
-      const error = toInventoryError({
-        code: "invalid_input",
-        message: "x",
-        translation_key: key,
-        translation_placeholders: { position: 2, field: "at", year: 1900 },
-      });
-      const text = errorText(t, error);
-      assert.ok(!text.includes("{"), text);
-    }
-  }
 });

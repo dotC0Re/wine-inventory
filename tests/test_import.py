@@ -1,80 +1,74 @@
-"""Stage 2 import and its undo (B.8.3, B.5.5, T-32, T-34, T-35)."""
+"""Stage 2 import and its undo (B.8.3, B.5.5, T-32, T-34, T-35).
+
+The rules of an item are checked on the stock itself. The WebSocket tests
+cover the command, its error mapping, the all-or-nothing change and the undo.
+The undo's end by a later change or a restart is the same for every booking
+and is covered in test_websocket_api.py.
+"""
 
 import uuid
 from typing import Any
 
 import pytest
-from homeassistant.auth.const import GROUP_ID_USER
-from homeassistant.core import HomeAssistant
 
-from .test_websocket_api import stored, token_for
+from custom_components.wine_inventory.inventory import Inventory, InventoryError
+
+from .test_websocket_api import stored
+
+NOW = "2026-12-08T10:00:00+00:00"
 
 
-async def test_import_adds_and_creates(entry, connect, hass_storage) -> None:
-    """One change: additions to existing wines, new wines created."""
-    panel = await connect()
-    known = await panel.add(name="Known", quantity=6)
-
-    result = await panel.ok(
-        "import",
-        items=[
-            {"wine": {"name": "New", "quantity": 2, "vintage": 2020}},
-            {"wine_id": known, "add": 3},
-            {
-                "wine": {
-                    "name": "Window",
-                    "quantity": 1,
-                    "drink_from": 2025,
-                    "drink_until": 2030,
-                    "maturity_source": "source_text",
-                    "value_cents": 1290,
-                }
-            },
-        ],
+def stock_with(**wine: Any) -> tuple[Inventory, str]:
+    """Return a stock with one wine "Known" of six bottles."""
+    stock = Inventory()
+    wine_id = str(uuid.uuid4())
+    stock.create(
+        {"name": "Known", "quantity": 6, **wine},
+        wine_id=wine_id,
+        now="2026-01-01T10:00:00+00:00",
     )
-
-    assert set(result) == {"revision", "wine_ids", "undo"}
-    assert result["revision"] == 2
-    assert result["undo"] is True
-    new, added, window = result["wine_ids"]
-    assert added == known
-    assert uuid.UUID(new).version == 4
-    assert (await panel.wine(known))["quantity"] == 9
-    created = await panel.wine(new)
-    assert (created["quantity"], created["vintage_kind"]) == (2, "known")
-    assert (await panel.wine(window))["maturity_source"] == "source_text"
-    assert stored(hass_storage)["revision"] == 2
-    assert len(stored(hass_storage)["wines"]) == 3
+    return stock, wine_id
 
 
-async def test_import_keeps_master_data(entry, connect) -> None:
-    """T-32: an addition without fields leaves value, window and data alone."""
-    panel = await connect()
-    known = await panel.add(
-        name="Known", value_cents=1500, drink_from=2024, drink_until=2030
-    )
-    before = await panel.wine(known)
+def run_import(stock: Inventory, items: Any) -> tuple[list[str], dict[str, Any]]:
+    """Import into the stock as the runtime does."""
+    return stock.import_items(items, now=NOW, new_id=lambda: str(uuid.uuid4()))
 
-    await panel.ok("import", items=[{"wine_id": known, "add": 2}])
 
-    after = await panel.wine(known)
-    assert after["quantity"] == 3
-    assert {k: v for k, v in after.items() if k not in ("quantity", "updated_at")} == {
-        k: v for k, v in before.items() if k not in ("quantity", "updated_at")
+# --- Rules of an item ---------------------------------------------------------------
+
+
+def test_an_addition_keeps_master_data_unless_fields_are_chosen() -> None:
+    """T-32: an addition alone changes the quantity; ``fields`` work like save."""
+    stock, known = stock_with(value_cents=1500, drink_from=2024, drink_until=2030)
+    before = dict(stock.get(known))
+
+    run_import(stock, [{"wine_id": known, "add": 2}])
+
+    after = stock.get(known)
+    assert after["quantity"] == 8
+    unchanged = {"quantity", "updated_at"}
+    assert {k: v for k, v in after.items() if k not in unchanged} == {
+        k: v for k, v in before.items() if k not in unchanged
     }
 
+    run_import(stock, [{"wine_id": known, "add": 1, "fields": {"value_cents": 1700}}])
+    assert stock.get(known)["value_cents"] == 1700
 
-async def test_import_overwrites_only_when_chosen(entry, connect) -> None:
-    """B.8.3: ``fields`` are applied like ``save``."""
-    panel = await connect()
-    known = await panel.add(name="Known", value_cents=1500)
 
-    await panel.ok(
-        "import",
-        items=[{"wine_id": known, "add": 1, "fields": {"value_cents": 1700}}],
+def test_a_repeated_wine_is_reverted_to_its_state_before_both() -> None:
+    """The state before the first touch is kept for the undo."""
+    stock, known = stock_with()
+
+    wine_ids, previous = run_import(
+        stock, [{"wine_id": known, "add": 1}, {"wine_id": known, "add": 2}]
     )
 
-    assert (await panel.wine(known))["value_cents"] == 1700
+    assert wine_ids == [known, known]
+    assert stock.get(known)["quantity"] == 9
+    assert previous[known]["quantity"] == 6
+    stock.revert(previous, now=NOW)
+    assert stock.get(known)["quantity"] == 6
 
 
 @pytest.mark.parametrize(
@@ -144,19 +138,11 @@ async def test_import_overwrites_only_when_chosen(entry, connect) -> None:
         ),
     ],
 )
-async def test_invalid_import_changes_nothing(
-    entry,
-    connect,
-    hass_storage,
-    items: Any,
-    code: str,
-    key: str,
-    placeholders: dict[str, Any],
+def test_a_bad_item_is_named(
+    items: Any, code: str, key: str, placeholders: dict[str, Any]
 ) -> None:
-    """T-34: one bad item rejects the whole import; the item is named."""
-    panel = await connect()
-    known = await panel.add(name="Known", quantity=6)
-    before = await panel.ok("list")
+    """T-34: the first bad item names the error, counted from 1."""
+    stock, known = stock_with()
     if isinstance(items, list):
         items = [
             {k: known if v == "{id}" else v for k, v in item.items()}
@@ -165,56 +151,101 @@ async def test_invalid_import_changes_nothing(
             for item in items
         ]
 
-    error = await panel.error_response(code, "import", items=items)
+    with pytest.raises(InventoryError) as caught:
+        run_import(stock, items)
 
-    assert error["translation_key"] == key
-    assert error["translation_placeholders"] == placeholders
-    assert error["message"].isascii()
-    assert await panel.ok("list") == before
-    assert stored(hass_storage)["revision"] == before["revision"]
+    assert (caught.value.code, caught.value.key) == (code, key)
+    assert caught.value.placeholders == placeholders
+    assert caught.value.message.isascii()
 
 
-async def test_import_rejects_duplicates(entry, connect) -> None:
-    """B.8.3: new wines may not repeat stock or each other."""
+def test_new_wines_may_not_repeat_the_stock_or_each_other() -> None:
+    """B.8.3 and B.7: case and spaces do not matter, a different size does."""
+    stock, _ = stock_with(vintage=2019)
+
+    for items, item in (
+        (
+            [
+                {"wine": {"name": "Other", "quantity": 1}},
+                {"wine": {"name": " KNOWN ", "vintage": 2019, "quantity": 1}},
+            ],
+            2,
+        ),
+        (
+            [
+                {"wine": {"name": "Twice", "quantity": 1}},
+                {"wine": {"name": "Known", "vintage": 2020, "quantity": 1}},
+                {"wine": {"name": "twice", "quantity": 3}},
+            ],
+            3,
+        ),
+    ):
+        with pytest.raises(InventoryError) as caught:
+            run_import(stock.copy(), items)
+        assert caught.value.code == "duplicate"
+        assert caught.value.placeholders == {"item": item}
+
+    sized = {"name": "Known", "vintage": 2019, "bottle_size_ml": 375, "quantity": 1}
+    run_import(stock, [{"wine": sized}])
+    assert len(stock.wines) == 2
+
+
+# --- Through the panel --------------------------------------------------------------
+
+
+async def test_import_adds_and_creates(entry, connect, hass_storage) -> None:
+    """One change: additions to existing wines, new wines created."""
     panel = await connect()
-    await panel.add(name="Known", vintage=2019)
+    known = await panel.add(name="Known", quantity=6)
 
-    error = await panel.error_response(
-        "duplicate",
+    result = await panel.ok(
         "import",
         items=[
-            {"wine": {"name": "Other", "quantity": 1}},
-            {"wine": {"name": " KNOWN ", "vintage": 2019, "quantity": 1}},
-        ],
-    )
-    assert error["translation_placeholders"] == {"item": 2}
-
-    error = await panel.error_response(
-        "duplicate",
-        "import",
-        items=[
-            {"wine": {"name": "Twice", "quantity": 1}},
-            {"wine": {"name": "Known", "vintage": 2020, "quantity": 1}},
-            {"wine": {"name": "twice", "quantity": 3}},
-        ],
-    )
-    assert error["translation_placeholders"] == {"item": 3}
-    assert await panel.revision() == 1
-
-    # A different size is a different wine (B.7).
-    await panel.ok(
-        "import",
-        items=[
+            {"wine": {"name": "New", "quantity": 2, "vintage": 2020}},
+            {"wine_id": known, "add": 3},
             {
                 "wine": {
-                    "name": "Known",
-                    "vintage": 2019,
-                    "bottle_size_ml": 375,
+                    "name": "Window",
                     "quantity": 1,
+                    "drink_from": 2025,
+                    "drink_until": 2030,
+                    "maturity_source": "source_text",
+                    "value_cents": 1290,
                 }
-            }
+            },
         ],
     )
+
+    assert set(result) == {"revision", "wine_ids", "undo"}
+    assert result["revision"] == 2
+    assert result["undo"] is True
+    new, added, window = result["wine_ids"]
+    assert added == known
+    assert uuid.UUID(new).version == 4
+    assert (await panel.wine(known))["quantity"] == 9
+    created = await panel.wine(new)
+    assert (created["quantity"], created["vintage_kind"]) == (2, "known")
+    assert (await panel.wine(window))["maturity_source"] == "source_text"
+    assert stored(hass_storage)["revision"] == 2
+    assert len(stored(hass_storage)["wines"]) == 3
+
+
+async def test_invalid_import_changes_nothing(entry, connect, hass_storage) -> None:
+    """T-34: a bad second item rejects the first as well; the item is named."""
+    panel = await connect()
+    known = await panel.add(name="Known", quantity=6)
+    before = await panel.ok("list")
+
+    error = await panel.error_response(
+        "invalid_input",
+        "import",
+        items=[{"wine_id": known, "add": 1}, {"wine": {"name": "No qty"}}],
+    )
+
+    assert error["translation_key"] == "field_required"
+    assert error["translation_placeholders"] == {"field": "quantity", "item": 2}
+    assert await panel.ok("list") == before
+    assert stored(hass_storage)["revision"] == before["revision"]
 
 
 async def test_import_and_undo(entry, connect, hass_storage) -> None:
@@ -250,65 +281,3 @@ async def test_import_and_undo(entry, connect, hass_storage) -> None:
     assert [wine["id"] for wine in stored(hass_storage)["wines"]] == [known]
     # The undo itself cannot be undone.
     await panel.error("undo_unavailable", "undo", revision=undone["revision"])
-
-
-async def test_import_undo_with_repeated_wine(entry, connect) -> None:
-    """Two additions to the same wine are undone to the state before both."""
-    panel = await connect()
-    known = await panel.add(name="Known", quantity=6)
-
-    result = await panel.ok(
-        "import",
-        items=[{"wine_id": known, "add": 1}, {"wine_id": known, "add": 2}],
-    )
-    assert result["wine_ids"] == [known, known]
-    assert (await panel.wine(known))["quantity"] == 9
-
-    await panel.ok("undo", revision=result["revision"])
-    assert (await panel.wine(known))["quantity"] == 6
-
-
-async def test_import_undo_only_while_unchanged(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """B.5.5: any later change, also by others, ends the undo."""
-    anna = await connect()
-    ben = await connect(await token_for(hass, GROUP_ID_USER))
-    known = await anna.add(name="Known", quantity=6)
-    imported = await anna.ok("import", items=[{"wine_id": known, "add": 3}])
-
-    await ben.error("undo_unavailable", "undo", revision=imported["revision"])
-    await ben.ok("adjust", wine_id=known, delta=-1)
-
-    await anna.error("undo_unavailable", "undo", revision=imported["revision"])
-    assert (await anna.wine(known))["quantity"] == 8
-
-
-async def test_booking_after_import_replaces_its_undo(entry, connect) -> None:
-    """Only the last own booking can be undone, as in stage 1."""
-    panel = await connect()
-    known = await panel.add(name="Known", quantity=6)
-    imported = await panel.ok("import", items=[{"wine_id": known, "add": 3}])
-    booked = await panel.ok("adjust", wine_id=known, delta=-1)
-
-    await panel.error("undo_unavailable", "undo", revision=imported["revision"])
-    assert await panel.ok("undo", revision=booked["revision"]) == {
-        "revision": booked["revision"] + 1,
-        "wine_id": known,
-        "quantity": 9,
-    }
-
-
-async def test_import_undo_is_forgotten_on_restart(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """B.5.5: undo is held in memory only."""
-    panel = await connect()
-    imported = await panel.ok(
-        "import", items=[{"wine": {"name": "New", "quantity": 1}}]
-    )
-
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-
-    await panel.error("undo_unavailable", "undo", revision=imported["revision"])

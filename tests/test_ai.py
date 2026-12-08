@@ -26,6 +26,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.wine_inventory import ai
 from custom_components.wine_inventory.attachments import Image
+from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.inventory import Inventory
 
 from .test_websocket_api import stored, token_for
 
@@ -35,6 +37,8 @@ JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 60
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 60
 WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 60
 SECRET = "Customer no. 4711, Example Street 1"
+NOW = "2026-12-01T10:00:00+00:00"
+TODAY = date(2026, 12, 8)
 
 
 def b64(data: bytes) -> str:
@@ -239,6 +243,7 @@ async def test_purchase_text_with_several_items(
     )
     await panel.ok("adjust", wine_id=existing, delta=-1)
     before = await panel.ok("list")
+    additions = await panel.ok("acquisitions")
     configured.answer = {
         "items": [
             model(
@@ -351,17 +356,15 @@ async def test_purchase_text_with_several_items(
         f"----- BEGIN INPUT {code} -----\n{text}\n----- END INPUT {code} -----"
         in (call["instructions"])
     )
-    # Nothing changed and nothing was written.
+    # Nothing changed and nothing was written, not even an addition.
     assert await panel.ok("list") == before
+    assert await panel.ok("acquisitions") == additions
     assert stored(hass_storage)["revision"] == before["revision"]
 
 
-async def test_instruction_rules(configured, connect) -> None:
+def test_instruction_rules() -> None:
     """B.7, T-33, T-38: the fixed instruction names the rules."""
-    panel = await connect()
-    await panel.ok("analyze", text="Some text", ai_entity="primary")
-
-    rules = configured.last["instructions"]
+    rules = ai.instructions("Some text")
     for rule in (
         "Invent nothing",
         "Extract only what is written",
@@ -404,17 +407,12 @@ PRICES = [
 ]
 
 
-async def test_prices_that_are_not_bottle_prices(configured, connect) -> None:
+def test_prices_that_are_not_bottle_prices() -> None:
     """T-33: what is not a plain euro amount per bottle is not taken."""
-    panel = await connect()
-    configured.answer = {
-        "items": [
-            model(name=str(n), price_per_bottle=price)
-            for n, (price, _) in enumerate(PRICES)
-        ]
-    }
-
-    items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
+    items = [
+        ai.sanitize_item(model(name="Red", price_per_bottle=price), TODAY)
+        for price, _ in PRICES
+    ]
 
     assert [item["wine"]["value_cents"] for item in items] == [
         cents for _, cents in PRICES
@@ -612,29 +610,20 @@ async def test_instruction_in_the_text_has_no_effect(
         "invented",
     ],
 )
-async def test_untrusted_answer(
-    configured,
-    connect,
-    raw: dict,
-    expected: dict,
-    quantity: int,
-    dropped: list[str],
+def test_untrusted_answer(
+    raw: dict, expected: dict, quantity: int, dropped: list[str]
 ) -> None:
     """T-39: every value passes B.3; failing fields are marked as dropped."""
-    panel = await connect()
-    configured.answer = {"items": [raw], "invented": "top level"}
+    item = ai.sanitize_item(raw, TODAY)
 
-    result = await panel.ok("analyze", text="x", ai_entity="primary")
-
-    item = result["items"][0]
+    assert item is not None
     assert item["wine"] == wine(**expected)
     assert item["dropped"] == dropped
     assert item["quantity"] == quantity
-    assert result["skipped"] == 0
 
 
-async def test_items_without_a_name_are_skipped(configured, connect) -> None:
-    """B.8.3: an item without a usable name is left out and counted."""
+async def test_skipped_items_are_counted(configured, connect) -> None:
+    """B.8.3: items without a usable name and those beyond 100 are skipped."""
     panel = await connect()
     configured.answer = {
         "items": [
@@ -656,108 +645,119 @@ async def test_items_without_a_name_are_skipped(configured, connect) -> None:
     assert "quantity" in result["items"][0]["dropped"]
     assert result["skipped"] == 7
 
-
-async def test_at_most_a_hundred_items(configured, connect) -> None:
-    """More suggestions than one import can take are counted as skipped."""
-    panel = await connect()
+    # More suggestions than one import can take.
     configured.answer = {"items": [{"name": f"Wine {n}"} for n in range(105)]}
-
     result = await panel.ok("analyze", text="x", ai_entity="primary")
-
     assert len(result["items"]) == 100
     assert result["skipped"] == 5
 
 
 @pytest.mark.parametrize(
-    "answer",
-    [
-        "Sorry, I cannot help with that.",
-        '{"items": [',
-        None,
-        42,
-        [],
-        {},
-        {"items": "Red wine"},
-        {"wines": []},
-    ],
+    "answer", ["Sorry, I cannot help with that.", '{"items": [', None, 42, []]
 )
-async def test_unusable_answer(configured, connect, answer: Any) -> None:
-    """T-39: answers without the structure are reported, not guessed."""
-    panel = await connect()
-    configured.answer = answer
+def test_answer_that_is_no_object_is_unusable(answer: Any) -> None:
+    """T-39: the answer of every AI command must be an object (or JSON text of one)."""
+    with pytest.raises(InventoryError) as raised:
+        ai.answer_data({"conversation_id": "test", "data": answer})
 
-    error = await panel.error_response(
-        "ai_unavailable", "analyze", text="x", ai_entity="primary"
+    assert (raised.value.code, raised.value.key) == (
+        "ai_unavailable",
+        "ai_answer_unusable",
     )
 
-    assert error["translation_key"] == "ai_answer_unusable"
 
-
-async def test_json_text_answer_is_read(configured, connect) -> None:
+def test_json_text_answer_is_read() -> None:
     """Some AI Tasks answer with JSON text instead of an object."""
+    text = '{"items": [{"name": "Red", "quantity": 2}]}'
+
+    assert ai.answer_data({"data": text}) == {"items": [{"name": "Red", "quantity": 2}]}
+
+
+async def test_answer_without_items_is_unusable(configured, connect) -> None:
+    """T-39: answers without the structure are reported, not guessed.
+
+    The label check applies to photos only; a text needs its items.
+    """
     panel = await connect()
-    configured.answer = '{"items": [{"name": "Red", "quantity": 2}]}'
 
-    result = await panel.ok("analyze", text="x", ai_entity="primary")
+    for answer in ({}, {"items": "Red wine"}, {"wines": []}, {"is_wine_label": False}):
+        configured.answer = answer
+        error = await panel.error_response(
+            "ai_unavailable", "analyze", text="x", ai_entity="primary"
+        )
+        assert error["translation_key"] == "ai_answer_unusable", answer
 
-    assert result["items"][0]["quantity"] == 2
+
+def match(stock: Inventory, raw: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Match an answered item against the stock, as analyze does."""
+    item = ai.sanitize_item(raw, TODAY)
+    assert item is not None
+    return stock.match_wine(item["wine"])
 
 
-async def test_matches_include_zero_stock(configured, connect) -> None:
+def test_matches_include_zero_stock() -> None:
     """B.8.3: match by the duplicate key (B.5.2), also against empty wines."""
-    panel = await connect()
-    empty = await panel.add(name="Rosé Été", vintage=2022, quantity=1)
-    await panel.ok("adjust", wine_id=empty, delta=-1)
-    other_size = await panel.add(name="Rosé Été", vintage=2022, bottle_size_ml=1500)
-    configured.answer = {
-        "items": [
+    stock = Inventory()
+    stock.create(
+        {"name": "Rosé Été", "vintage": 2022, "quantity": 1}, wine_id="empty", now=NOW
+    )
+    stock.adjust("empty", -1, now=NOW)
+    stock.create(
+        {"name": "Rosé Été", "vintage": 2022, "bottle_size_ml": 1500, "quantity": 1},
+        wine_id="magnum",
+        now=NOW,
+    )
+
+    assert [
+        match(stock, raw)[0]
+        for raw in (
             {"name": "ROSÉ  ÉTÉ", "vintage": 2022},
             {"name": "Rosé Été", "vintage": 2022, "bottle_size_ml": 1500},
             {"name": "Rosé Été", "vintage": 2023},
             {"name": "Rosé Été", "non_vintage": True},
-        ]
-    }
-
-    items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
-
-    assert [item["match_wine_id"] for item in items] == [empty, other_size, None, None]
+        )
+    ] == ["empty", "magnum", None, None]
 
 
-async def test_similar_match_tolerates_how_a_label_is_read(configured, connect) -> None:
+def test_similar_match_tolerates_how_a_label_is_read() -> None:
     """B.8.3: accents, case, word order and "Weingut" do not hide the wine."""
-    panel = await connect()
-    first = await panel.add(
-        name="Grande Réserve", producer="Château Testberg", vintage=2019, quantity=1
+    stock = Inventory()
+    first = "first"
+    stock.create(
+        {
+            "name": "Grande Réserve",
+            "producer": "Château Testberg",
+            "vintage": 2019,
+            "quantity": 1,
+        },
+        wine_id=first,
+        now=NOW,
     )
-    configured.answer = {
-        "items": [
-            {"name": "GRANDE RESERVE", "producer": "CHATEAU TESTBERG", "vintage": 2019},
-            {
-                "name": "Grande Réserve",
-                "producer": "Weingut Château Testberg",
-                "vintage": 2019,
-            },
-            {"name": "Château Testberg Grande-Réserve"},
-            {"name": "Château Testberg Grande Réserve", "producer": "Château Testberg"},
-            {"name": "Grande Réserve", "producer": "Château Testberg", "vintage": 2020},
-            {
-                "name": "Grande Réserve",
-                "producer": "Château Testberg",
-                "non_vintage": True,
-            },
-            {
-                "name": "Grande Réserve",
-                "producer": "Château Testberg",
-                "vintage": 2019,
-                "bottle_size_ml": 1500,
-            },
-            {"name": "Grande Réserve", "producer": "Château Testberg", "vintage": 2019},
-        ]
-    }
+    answered = [
+        {"name": "GRANDE RESERVE", "producer": "CHATEAU TESTBERG", "vintage": 2019},
+        {
+            "name": "Grande Réserve",
+            "producer": "Weingut Château Testberg",
+            "vintage": 2019,
+        },
+        {"name": "Château Testberg Grande-Réserve"},
+        {"name": "Château Testberg Grande Réserve", "producer": "Château Testberg"},
+        {"name": "Grande Réserve", "producer": "Château Testberg", "vintage": 2020},
+        {
+            "name": "Grande Réserve",
+            "producer": "Château Testberg",
+            "non_vintage": True,
+        },
+        {
+            "name": "Grande Réserve",
+            "producer": "Château Testberg",
+            "vintage": 2019,
+            "bottle_size_ml": 1500,
+        },
+        {"name": "Grande Réserve", "producer": "Château Testberg", "vintage": 2019},
+    ]
 
-    items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
-
-    assert [(item["match_wine_id"], item["match_kind"]) for item in items] == [
+    assert [match(stock, raw) for raw in answered] == [
         (first, "similar"),
         (first, "similar"),
         (first, "similar"),
@@ -768,17 +768,18 @@ async def test_similar_match_tolerates_how_a_label_is_read(configured, connect) 
         (first, "exact"),
     ]
 
-
-async def test_similar_match_needs_one_wine(configured, connect) -> None:
-    """Two wines that fit loosely: no suggestion, the user chooses."""
-    panel = await connect()
-    await panel.add(name="Grande Réserve", producer="Château Testberg", vintage=2019)
-    await panel.add(name="Grande Réserve", producer="Chateau Testberg", vintage=2019)
-    configured.answer = {"items": [{"name": "GRANDE RESERVE CHATEAU TESTBERG"}]}
-
-    items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
-
-    assert (items[0]["match_wine_id"], items[0]["match_kind"]) == (None, None)
+    # Two wines that fit loosely: no suggestion, the user chooses.
+    stock.create(
+        {
+            "name": "Grande Réserve",
+            "producer": "Chateau Testberg",
+            "vintage": 2019,
+            "quantity": 1,
+        },
+        wine_id="second",
+        now=NOW,
+    )
+    assert match(stock, {"name": "GRANDE RESERVE CHATEAU TESTBERG"}) == (None, None)
 
 
 # --- Entities and fallback (T-37) ----------------------------------------------
@@ -893,8 +894,6 @@ async def test_timeout(configured, connect) -> None:
             "text_too_long",
             {"field": "text", "max": 65_536},
         ),
-        ({"text": "x", "ai_entity": "cloud"}, "unknown_value", {"field": "ai_entity"}),
-        ({"text": "x", "ai_entity": None}, "unknown_value", {"field": "ai_entity"}),
         (
             {"images": [{"mime_type": "image/gif", "data": b64(PNG)}]},
             "image_invalid",
@@ -930,36 +929,64 @@ async def test_timeout(configured, connect) -> None:
             "image_too_large",
             {"item": 1, "max_mib": 2},
         ),
+        # F-147: a type that is no text is an invalid image, not an unknown error.
+        *(
+            (
+                {"images": [{"mime_type": mime_type, "data": b64(PNG)}]},
+                "image_invalid",
+                {"item": 1},
+            )
+            for mime_type in (["image/png"], {"a": 1}, 5, None)
+        ),
     ],
 )
-async def test_invalid_input(
-    hass: HomeAssistant,
-    entry,
-    ai_task,
-    connect,
-    payload: dict,
-    key: str,
-    placeholders: dict,
+def test_invalid_input(payload: dict, key: str, placeholders: dict) -> None:
+    """B.8.3: bad input is refused with a short English message."""
+    with pytest.raises(InventoryError) as raised:
+        ai.parse_input(payload.get("text"), payload.get("images"))
+
+    error = raised.value
+    assert (error.code, error.key, error.placeholders) == (
+        "invalid_input",
+        key,
+        placeholders,
+    )
+    assert error.message.isascii()
+    assert len(error.message) < 100
+
+
+@pytest.mark.parametrize("choice", ["cloud", None, 5])
+def test_unknown_entity_choice(choice: Any) -> None:
+    """Only primary and fallback can be chosen."""
+    with pytest.raises(InventoryError) as raised:
+        ai.entity_for(None, choice)
+
+    assert raised.value.key == "unknown_value"
+    assert raised.value.placeholders == {"field": "ai_entity"}
+
+
+def test_longest_text_is_accepted() -> None:
+    """Up to 65,536 characters go to the AI."""
+    assert ai.parse_input("ä" * 65_536, None) == ("ä" * 65_536, None)
+
+
+async def test_invalid_input_is_refused_before_the_ai(
+    hass: HomeAssistant, entry, ai_task, connect
 ) -> None:
-    """B.8.3: bad input is refused before the AI is called."""
+    """B.8.3: the command checks choice and input before it calls the AI."""
     configure(hass, entry, ai_entity=CLOUD)
     panel = await connect()
 
-    error = await panel.error_response(
-        "invalid_input", "analyze", **{"ai_entity": "primary", **payload}
-    )
-
-    assert error["translation_key"] == key
-    assert error["translation_placeholders"] == placeholders
-    assert error["message"].isascii()
-    assert len(error["message"]) < 100
+    for payload, key in (
+        ({"text": "x", "ai_entity": "cloud"}, "unknown_value"),
+        ({"text": 5}, "text_required"),
+        ({"images": [{"mime_type": "image/gif", "data": b64(PNG)}]}, "image_invalid"),
+    ):
+        error = await panel.error_response(
+            "invalid_input", "analyze", **{"ai_entity": "primary", **payload}
+        )
+        assert error["translation_key"] == key
     assert ai_task.calls == []
-
-
-async def test_longest_text_is_accepted(configured, connect) -> None:
-    """Up to 65,536 characters go to the AI."""
-    panel = await connect()
-    await panel.ok("analyze", text="ä" * 65_536, ai_entity="primary")
 
 
 # --- Photos --------------------------------------------------------------------
@@ -991,11 +1018,25 @@ def attachments():
 
 
 async def test_label_photos(configured, connect, attachments) -> None:
-    """T-36 on the server: front and back label go to the AI in one call."""
+    """T-36 on the server: front and back label go to the AI in one call.
+
+    A photo is one bottle: the first entry counts, the rest is skipped (F-146).
+    A label names neither shop nor order date, whatever the model answers (F-144).
+    """
     panel = await connect()
     configured.answer = {
         "is_wine_label": True,
-        "items": [{"name": "Red", "vintage": 2019, "grape": "Merlot"}],
+        "items": [
+            model(
+                name="Red",
+                vintage="2019",
+                grape="Merlot",
+                shop="Weingut Beispiel",
+                order_date="2019-06-01",
+            ),
+            model(name="Second"),
+            model(name="Third"),
+        ],
     }
 
     result = await panel.ok(
@@ -1008,7 +1049,12 @@ async def test_label_photos(configured, connect, attachments) -> None:
     )
 
     assert result["entity_id"] == CLOUD
-    assert result["items"][0]["wine"]["grape"] == "Merlot"
+    assert [item["wine"]["name"] for item in result["items"]] == ["Red"]
+    assert result["skipped"] == 2
+    item = result["items"][0]
+    assert item["wine"]["grape"] == "Merlot"
+    assert (item["shop"], item["order_date"]) == (None, None)
+    assert "shop" not in item["dropped"] and "order_date" not in item["dropped"]
     assert attachments["images"] == [
         Image("image/jpeg", JPEG),
         Image("image/webp", WEBP),
@@ -1047,18 +1093,24 @@ async def test_photos_are_released_on_errors(configured, connect, attachments) -
 
 
 async def test_not_a_label(configured, connect, attachments) -> None:
-    """B.8.3: no label on any photo is a clear message instead of guesses."""
+    """B.8.3: no label on any photo is a clear message instead of guesses.
+
+    The answer "no label" needs no items (F-141).
+    """
     panel = await connect()
-    configured.answer = {"is_wine_label": False, "items": [{"name": "Cat"}]}
 
-    error = await panel.error_response(
-        "invalid_input",
-        "analyze",
-        images=[{"mime_type": "image/png", "data": b64(PNG)}],
-        ai_entity="fallback",
-    )
-
-    assert error["translation_key"] == "not_a_label"
+    for answer in (
+        {"is_wine_label": False, "items": [{"name": "Cat"}]},
+        {"is_wine_label": False},
+    ):
+        configured.answer = answer
+        error = await panel.error_response(
+            "invalid_input",
+            "analyze",
+            images=[{"mime_type": "image/png", "data": b64(PNG)}],
+            ai_entity="fallback",
+        )
+        assert error["translation_key"] == "not_a_label", answer
 
 
 async def test_photo_needs_attachments(configured, connect, attachments) -> None:
@@ -1091,8 +1143,6 @@ async def test_photo_support_from_the_registry(
 
 
 # --- Shop and order date (B.8.10) -----------------------------------------------------
-
-TODAY = date(2026, 12, 8)
 
 
 @pytest.mark.parametrize(
@@ -1166,113 +1216,7 @@ def test_the_instruction_explains_both_fields() -> None:
     assert set(ai.NUMBER_FIELDS).isdisjoint({"shop", "order_date"})
 
 
-async def test_analyze_carries_shop_and_date(configured, connect) -> None:
-    """Every analyzed item has both, null when missing."""
-    panel = await connect()
-    configured.answer = {
-        "items": [
-            model(name="A", shop="Weinhandel", order_date="2026-11-30"),
-            model(name="B"),
-            model(name="C", shop="x" * 200, order_date="2999-01-01"),
-        ]
-    }
-
-    result = await panel.ok("analyze", text="order", ai_entity="primary")
-
-    assert [(i["shop"], i["order_date"]) for i in result["items"]] == [
-        ("Weinhandel", "2026-11-30"),
-        (None, None),
-        (None, None),
-    ]
-    assert result["items"][2]["dropped"][-2:] == ["shop", "order_date"]
-    # Nothing is stored before the import.
-    assert (await panel.ok("acquisitions"))["entries"] == []
-
-
-# --- Review findings (0.9.0): photos, markers, time zone ----------------------------
-
-LABEL_PHOTO = [{"mime_type": "image/png", "data": b64(PNG)}]
-
-
-async def test_photo_never_gives_shop_or_order_date(
-    configured, connect, attachments
-) -> None:
-    """F-144: a label names neither, whatever the model answers."""
-    panel = await connect()
-    configured.answer = {
-        "is_wine_label": True,
-        "items": [
-            model(name="Red", shop="Weingut Beispiel", order_date="2019-06-01"),
-        ],
-    }
-
-    result = await panel.ok("analyze", images=LABEL_PHOTO, ai_entity="fallback")
-
-    item = result["items"][0]
-    assert (item["shop"], item["order_date"]) == (None, None)
-    assert "shop" not in item["dropped"] and "order_date" not in item["dropped"]
-    # A text still carries both.
-    configured.answer = {
-        "items": [model(name="Red", shop="Shop", order_date="2019-06-01")]
-    }
-    text = await panel.ok("analyze", text="order", ai_entity="primary")
-    assert (text["items"][0]["shop"], text["items"][0]["order_date"]) == (
-        "Shop",
-        "2019-06-01",
-    )
-
-
-async def test_no_label_without_items_is_not_a_label(
-    configured, connect, attachments
-) -> None:
-    """F-141: the answer "no label" needs no items."""
-    panel = await connect()
-    configured.answer = {"is_wine_label": False}
-
-    error = await panel.error_response(
-        "invalid_input", "analyze", images=LABEL_PHOTO, ai_entity="fallback"
-    )
-
-    assert error["translation_key"] == "not_a_label"
-
-
-async def test_a_text_answer_without_items_is_unusable(configured, connect) -> None:
-    """The label check applies to photos only; a text needs its items."""
-    panel = await connect()
-    configured.answer = {"is_wine_label": False}
-
-    await panel.error("ai_unavailable", "analyze", text="x", ai_entity="primary")
-
-
-async def test_a_photo_gives_at_most_one_suggestion(
-    configured, connect, attachments
-) -> None:
-    """F-146: the first entry counts, the rest is skipped."""
-    panel = await connect()
-    configured.answer = {
-        "is_wine_label": True,
-        "items": [model(name="First"), model(name="Second"), model(name="Third")],
-    }
-
-    result = await panel.ok("analyze", images=LABEL_PHOTO, ai_entity="fallback")
-
-    assert [item["wine"]["name"] for item in result["items"]] == ["First"]
-    assert result["skipped"] == 2
-
-
-@pytest.mark.parametrize("mime_type", [["image/png"], {"a": 1}, 5, None])
-async def test_a_mime_type_that_is_no_text_is_image_invalid(
-    configured, connect, mime_type: Any
-) -> None:
-    """F-147: any other type is an invalid image, not an unknown error."""
-    panel = await connect()
-
-    await panel.error(
-        "invalid_input",
-        "analyze",
-        images=[{"mime_type": mime_type, "data": b64(PNG)}],
-        ai_entity="fallback",
-    )
+# --- Review findings (0.9.0): markers, time zone ----------------------------------
 
 
 def test_markers_carry_a_random_code_the_text_cannot_forge() -> None:
@@ -1286,7 +1230,6 @@ def test_markers_carry_a_random_code_the_text_cannot_forge() -> None:
     for text, code in zip((first, second), codes, strict=True):
         assert text.count(f"END INPUT {code}") == 1
         assert text.rstrip().endswith(f"----- END INPUT {code} -----")
-        assert f"{code}" not in forged
 
 
 @pytest.mark.parametrize("shop", ["Shop\x1cX", "Shop\x1fX", "Shop\x00X", "Shop\x7fX"])

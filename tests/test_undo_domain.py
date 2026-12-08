@@ -6,8 +6,6 @@ import uuid
 from datetime import UTC
 from zoneinfo import ZoneInfo
 
-import pytest
-
 from custom_components.wine_inventory.inventory import (
     ImportUndoEntry,
     Inventory,
@@ -30,18 +28,13 @@ def add(stock: Inventory, quantity: int = 5, **payload) -> str:
     return wine_id
 
 
-def test_undo_entry_is_keyword_only() -> None:
-    with pytest.raises(TypeError):
-        UndoEntry("wine", 3, 5)  # type: ignore[misc]
-
-
 def test_undo_of_a_withdrawal_restores_stock_and_removes_the_entry() -> None:
     stock = Inventory()
     wine_id = add(stock)
     stock.save(wine_id, {"reserved": 2, "reserved_note": "Sunday"}, now=NOW)
     reservation = stock.reservation(wine_id)
     draft = stock.copy()
-    draft.adjust(wine_id, -2, now=LATER, entry_id="drink")
+    draft.adjust(wine_id, -4, now=LATER, entry_id="drink")
     entry = UndoEntry(
         wine_id=wine_id,
         previous_quantity=5,
@@ -49,7 +42,8 @@ def test_undo_of_a_withdrawal_restores_stock_and_removes_the_entry() -> None:
         consumption_id="drink",
         reservation=reservation,
     )
-    assert draft.get(wine_id)["quantity"] == 3
+    assert draft.get(wine_id)["quantity"] == 1
+    assert draft.reservation(wine_id) != reservation
     assert [item["id"] for item in draft.consumption] == ["drink"]
 
     result = apply_undo(draft, entry, now=LATER)

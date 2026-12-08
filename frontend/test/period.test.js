@@ -5,7 +5,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import { monthBars } from "../src/history.js";
 import { STRINGS, translator } from "../src/i18n.js";
@@ -29,10 +28,15 @@ import {
   stockStatistics,
 } from "../src/stock-stats.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), {
   visibilityState: "visible",
 });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 const en = translator("en");
 const de = translator("de");
 const BERLIN = "Europe/Berlin";
@@ -448,22 +452,7 @@ test("an empty stock gives zeros and empty lists", () => {
 // ---------------------------------------------------------------------------
 // Texts
 
-test("every view and period text exists in both languages", () => {
-  for (const view of VIEWS) {
-    assert.ok(STRINGS.en[`view_${view}`], `en view_${view}`);
-    assert.ok(STRINGS.de[`view_${view}`], `de view_${view}`);
-  }
-  assert.equal(de("view_review"), "Rückblick");
-  assert.equal(en("review_empty"), "Nothing consumed in this period.");
-  assert.equal(de("stats_decade", { decade: 2010 }), "2010er");
-  assert.equal(en("stats_decade", { decade: 2010 }), "2010s");
-  for (const name of ["start", "end"]) {
-    assert.ok(STRINGS.en[`fieldname_${name}`]);
-    assert.ok(STRINGS.de[`fieldname_${name}`]);
-  }
-});
-
-test("every text key the panel names literally exists in English", () => {
+test("every text key the panel names literally exists in English, field errors included", () => {
   const sources = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -487,6 +476,9 @@ test("every text key the panel names literally exists in English", () => {
       for (const name of keys)
         if (!(name in STRINGS.en)) missing.push(`${path}: ${name}`);
     }
+    // Field errors are handed on as keys, as `errors.note = "error_note"`.
+    for (const [, key] of text.matchAll(/"(error_[a-z0-9_]+)"/g))
+      if (!(key in STRINGS.en)) missing.push(`${path}: ${key}`);
   }
   assert.deepEqual(missing, []);
 });
@@ -497,7 +489,7 @@ test("every text key the panel names literally exists in English", () => {
 describe("the in-memory server", () => {
   let server;
   let store;
-  const settle = () => sleep(40);
+  const settle = () => wait(40);
 
   beforeEach(async () => {
     server = new MockServer({

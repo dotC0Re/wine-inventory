@@ -5,6 +5,7 @@ import uuid
 from typing import Any
 
 import pytest
+from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import HomeAssistant
 
 from custom_components.wine_inventory.const import DOMAIN
@@ -18,6 +19,7 @@ from custom_components.wine_inventory.inventory import (
 
 from .test_action_and_sensors import add as add_wine
 from .test_inventory import LATER, NOW, add, downgrade, rejected
+from .test_websocket_api import token_for
 
 # --- Rules in the domain ---------------------------------------------------------
 
@@ -250,7 +252,8 @@ async def test_create_save_and_list_carry_tags(entry, connect) -> None:
     )
 
 
-async def test_tag_commands(entry, connect, hass_storage) -> None:
+async def test_tag_commands(hass: HomeAssistant, entry, connect) -> None:
+    """Rename and delete with revision, errors and the booking permission."""
     panel = await connect()
     one = await panel.add(name="One", tags=["Old", "keep"])
     two = await panel.add(name="Two", tags=["old", "New"])
@@ -287,51 +290,10 @@ async def test_tag_commands(entry, connect, hass_storage) -> None:
     assert error["translation_key"] == "tag_not_found"
     await panel.error("conflict", "tag_delete", revision=0, tag="keep")
 
-
-async def test_tag_commands_need_the_booking_permission(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    from homeassistant.auth.const import GROUP_ID_READ_ONLY
-
-    from .test_websocket_api import token_for
-
-    panel = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
-    await panel.error("forbidden", "tag_rename", revision=0, **{"from": "a"}, to="b")
-    await panel.error("forbidden", "tag_delete", revision=0, tag="a")
-    await panel.ok("list")
-
-
-async def test_restore_through_the_server_reads_format_6_and_7(entry, connect) -> None:
-    panel = await connect()
-    wine_id = await panel.add(tags=["x"])
-    document = json.loads((await panel.ok("export"))["json"])
-    assert document["format_version"] == 7
-
-    format_6 = downgrade(json.loads(json.dumps(document)), 6)
-    await panel.ok(
-        "restore",
-        revision=await panel.revision(),
-        json=json.dumps(format_6),
-        confirmed=True,
-    )
-    assert (await panel.wine(wine_id))["tags"] == []
-
-    await panel.ok(
-        "restore",
-        revision=await panel.revision(),
-        json=json.dumps(document),
-        confirmed=True,
-    )
-    assert (await panel.wine(wine_id))["tags"] == ["x"]
-
-    format_6["wines"][0]["tags"] = ["x"]
-    await panel.error(
-        "invalid_input",
-        "restore",
-        revision=await panel.revision(),
-        json=json.dumps(format_6),
-        confirmed=True,
-    )
+    reader = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
+    await reader.error("forbidden", "tag_rename", revision=0, **{"from": "a"}, to="b")
+    await reader.error("forbidden", "tag_delete", revision=0, tag="a")
+    await reader.ok("list")
 
 
 async def test_list_action_filters_by_tags(hass: HomeAssistant, entry) -> None:

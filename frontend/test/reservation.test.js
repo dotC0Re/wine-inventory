@@ -3,11 +3,8 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import { canPair } from "../src/assist.js";
-import { errorText, toInventoryError } from "../src/errors.js";
-import { STRINGS, translator } from "../src/i18n.js";
 import { filterWines } from "../src/logic.js";
 import { priorityWineCount, scopeCounts } from "../src/main-view.js";
 import {
@@ -24,8 +21,13 @@ import {
   unreservedBottles,
 } from "../src/reservation.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 
 test("the stepper stays between 0 and the stock", () => {
   assert.equal(stepReserved(0, -1, 3), 0);
@@ -132,61 +134,12 @@ test("What goes with …? needs an unreserved bottle", () => {
   assert.equal(canPair(settings, [{ quantity: 1 }]), true);
 });
 
-test("texts of the reservation exist in both languages", () => {
-  for (const lang of ["en", "de"]) {
-    for (const key of [
-      "section_reserved",
-      "reserved_count",
-      "reserved_decrease",
-      "reserved_increase",
-      "reserved_note",
-      "reserved_note_hint",
-      "reserved_hint",
-      "error_reserved_note",
-      "error_reserved_above",
-      "fieldname_reserved",
-      "fieldname_reserved_note",
-      "fieldname_user_id",
-      "fieldname_year",
-    ]) {
-      assert.ok(STRINGS[lang][key], `${lang} ${key}`);
-    }
-  }
-  assert.equal(translator("en")("reserved_label", { count: 2 }), "2 reserved");
-  assert.equal(translator("de")("reserved_label", { count: 2 }), "2 reserviert");
-  assert.equal(translator("de")("summary_reserved", { count: 1 }), "1 reserviert");
-});
-
-test("the server's error for too many reserved bottles names the stock", () => {
-  const error = toInventoryError({
-    code: "invalid_input",
-    message: "More bottles reserved than in stock.",
-    translation_key: "reserved_above_quantity",
-    translation_placeholders: { quantity: 3 },
-  });
-  assert.equal(
-    errorText(translator("en"), error),
-    "The stock is 3. No more bottles can be reserved.",
-  );
-  assert.equal(
-    errorText(translator("de"), error),
-    "Der Bestand ist 3. Es können nicht mehr Flaschen reserviert werden.",
-  );
-  const field = toInventoryError({
-    code: "invalid_input",
-    message: "",
-    translation_key: "text_too_long",
-    translation_placeholders: { field: "reserved_note", max: 160 },
-  });
-  assert.equal(errorText(translator("de"), field), "Reservierungsnotiz: höchstens 160 Zeichen.");
-});
-
 // ---------------------------------------------------------------------------
 // The in-memory server (B.8.9)
 
 let server;
 let store;
-const settle = () => sleep(40);
+const settle = () => wait(40);
 
 beforeEach(async () => {
   server = new MockServer({

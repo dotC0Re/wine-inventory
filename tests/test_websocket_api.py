@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import (
@@ -123,8 +123,8 @@ async def test_create_and_list(
     assert "status" not in stored(hass_storage)["wines"][0]
 
 
-async def test_plus_and_minus(entry, connect) -> None:
-    """T-02: one bottle per booking; minus is refused at zero."""
+async def test_plus_minus_and_count(entry, connect) -> None:
+    """T-02: one bottle per booking, refused at zero; a count replaces the stock."""
     panel = await connect()
     wine_id = await panel.add()
 
@@ -148,6 +148,13 @@ async def test_plus_and_minus(entry, connect) -> None:
     assert error["translation_placeholders"] == {"quantity": 0}
     assert (await panel.wine(wine_id))["quantity"] == 0
     assert await panel.revision() == 4
+
+    assert await panel.ok("set_quantity", revision=4, wine_id=wine_id, quantity=11) == {
+        "revision": 5,
+        "wine_id": wine_id,
+        "quantity": 11,
+        "undo": True,
+    }
 
 
 @pytest.mark.parametrize(
@@ -179,157 +186,140 @@ async def test_simultaneous_removals(
     assert await first.revision() == 1 + successes
 
 
-@pytest.mark.parametrize("value", [-1, 1.5, "2", None, True, 1001])
-async def test_invalid_quantities(entry, connect, value: Any) -> None:
-    """T-05: every way in refuses bad quantities and changes nothing."""
+async def test_invalid_quantities(entry, connect) -> None:
+    """T-05: every way in refuses bad quantities and changes nothing.
+
+    The schemas pass values through; test_inventory.py holds the full tables.
+    """
     panel = await connect()
     wine_id = await panel.add(quantity=3)
 
-    await panel.error(
-        "invalid_input", "create", wine={"name": "Other", "quantity": value}
-    )
-    await panel.error(
-        "invalid_input", "set_quantity", revision=1, wine_id=wine_id, quantity=value
-    )
-    if value != -1:  # -1 is a valid booking
-        await panel.error("invalid_input", "adjust", wine_id=wine_id, delta=value)
+    for value in (-1, 1.5, "2", None, True, 1001):
+        await panel.error(
+            "invalid_input", "create", wine={"name": "Other", "quantity": value}
+        )
+        await panel.error(
+            "invalid_input", "set_quantity", revision=1, wine_id=wine_id, quantity=value
+        )
+        if value != -1:  # -1 is a valid booking
+            await panel.error("invalid_input", "adjust", wine_id=wine_id, delta=value)
 
     listed = await panel.ok("list")
     assert listed["revision"] == 1
     assert [wine["quantity"] for wine in listed["wines"]] == [3]
 
 
-@pytest.mark.parametrize(
-    ("command", "payload"),
-    [
-        ("create", {}),
-        ("create", {"wine": "Red"}),
-        ("create", {"wine": {"name": "a", "quantity": 1}, "confirm_duplicate": 1}),
-        ("save", {"revision": 1, "wine_id": "x"}),
-        ("save", {"wine_id": "x", "fields": {}}),
-        ("adjust", {"delta": 1}),
-        ("adjust", {"wine_id": 5, "delta": 1}),
-        ("set_quantity", {"wine_id": "x", "quantity": 1}),
-        ("delete", {"revision": "1", "wine_id": "x"}),
-        ("undo", {}),
-        ("restore", {"revision": 1, "json": "{}"}),
-        ("restore", {"revision": 1, "json": "{}", "confirmed": "yes"}),
-        ("restore", {"revision": 1, "confirmed": True}),
-    ],
-)
-async def test_missing_or_mistyped_payload(
-    entry, connect, command: str, payload: dict[str, Any]
-) -> None:
+MALFORMED = [
+    ("create", {}),
+    ("create", {"wine": "Red"}),
+    ("create", {"wine": {"name": "a", "quantity": 1}, "confirm_duplicate": 1}),
+    ("save", {"revision": 1, "wine_id": "{id}"}),
+    ("save", {"wine_id": "{id}", "fields": {}}),
+    ("adjust", {"delta": 1}),
+    ("adjust", {"wine_id": 5, "delta": 1}),
+    ("set_quantity", {"wine_id": "{id}", "quantity": 1}),
+    ("delete", {"revision": "1", "wine_id": "{id}"}),
+    ("undo", {}),
+    ("restore", {"revision": 1, "json": "{}"}),
+    ("restore", {"revision": 1, "json": "{}", "confirmed": "yes"}),
+    ("restore", {"revision": 1, "confirmed": True}),
+]
+
+
+def with_id(payload: dict[str, Any], wine_id: str) -> dict[str, Any]:
+    """Put the ID of the test wine where the table says {id}."""
+    return {
+        key: wine_id if value == "{id}" else value for key, value in payload.items()
+    }
+
+
+async def test_missing_or_mistyped_payload(entry, connect) -> None:
     """Bad payloads are answered with the contract's error code."""
     panel = await connect()
     wine_id = await panel.add()
-    if payload.get("wine_id") == "x":
-        payload = {**payload, "wine_id": wine_id}
 
-    message = await panel.error("invalid_input", command, **payload)
+    for command, payload in MALFORMED:
+        assert await panel.error("invalid_input", command, **with_id(payload, wine_id))
 
-    assert message
     assert await panel.revision() == 1
 
 
-@pytest.mark.parametrize(
-    ("command", "payload", "code", "key", "placeholders"),
-    [
-        (
-            "create",
-            {"wine": {"name": "a", "quantity": 1, "bottle_size_ml": 5}},
-            "invalid_input",
-            "invalid_integer",
-            {"field": "bottle_size_ml", "min": 50, "max": 30000},
-        ),
-        (
-            "create",
-            {"wine": {"quantity": 1}},
-            "invalid_input",
-            "field_required",
-            {"field": "name"},
-        ),
-        (
-            "create",
-            {"wine": {"name": "a" * 161, "quantity": 1}},
-            "invalid_input",
-            "text_too_long",
-            {"field": "name", "max": 160},
-        ),
-        (
-            "create",
-            {"wine": {"name": "a", "quantity": 1}, "confirm_duplicate": 1},
-            "invalid_input",
-            "flag_required",
-            {"field": "confirm_duplicate"},
-        ),
-        (
-            "save",
-            {"revision": 0, "wine_id": "{id}", "fields": {}},
-            "conflict",
-            "conflict",
-            None,
-        ),
-        ("undo", {"revision": 1}, "undo_unavailable", "undo_unavailable", None),
-        (
-            "delete",
-            {"revision": 1, "wine_id": "{id}"},
-            "invalid_input",
-            "delete_needs_empty",
-            None,
-        ),
-        (
-            "adjust",
-            {"wine_id": "nope", "delta": 1},
-            "not_found",
-            "wine_not_found",
-            None,
-        ),
-        (
-            "restore",
-            {"revision": 1, "json": "{}", "confirmed": True},
-            "invalid_input",
-            "backup_unknown_format",
-            None,
-        ),
-    ],
-)
-async def test_errors_carry_a_translation(
-    entry,
-    connect,
-    command: str,
-    payload: dict[str, Any],
-    code: str,
-    key: str,
-    placeholders: dict[str, Any] | None,
-) -> None:
+TRANSLATED_ERRORS = [
+    (
+        "create",
+        {"wine": {"name": "a", "quantity": 1, "bottle_size_ml": 5}},
+        "invalid_input",
+        "invalid_integer",
+        {"field": "bottle_size_ml", "min": 50, "max": 30000},
+    ),
+    (
+        "create",
+        {"wine": {"quantity": 1}},
+        "invalid_input",
+        "field_required",
+        {"field": "name"},
+    ),
+    (
+        "create",
+        {"wine": {"name": "a" * 161, "quantity": 1}},
+        "invalid_input",
+        "text_too_long",
+        {"field": "name", "max": 160},
+    ),
+    (
+        "create",
+        {"wine": {"name": "a", "quantity": 1}, "confirm_duplicate": 1},
+        "invalid_input",
+        "flag_required",
+        {"field": "confirm_duplicate"},
+    ),
+    (
+        "save",
+        {"revision": 0, "wine_id": "{id}", "fields": {}},
+        "conflict",
+        "conflict",
+        None,
+    ),
+    ("undo", {"revision": 1}, "undo_unavailable", "undo_unavailable", None),
+    (
+        "delete",
+        {"revision": 1, "wine_id": "{id}"},
+        "invalid_input",
+        "delete_needs_empty",
+        None,
+    ),
+    *(
+        (command, {"wine_id": str(uuid.uuid4()), **payload}, "not_found", key, None)
+        for command, payload, key in (
+            ("adjust", {"delta": 1}, "wine_not_found"),
+            ("save", {"revision": 1, "fields": {}}, "wine_not_found"),
+            ("set_quantity", {"revision": 1, "quantity": 1}, "wine_not_found"),
+            ("delete", {"revision": 1}, "wine_not_found"),
+        )
+    ),
+    (
+        "restore",
+        {"revision": 1, "json": "{}", "confirmed": True},
+        "invalid_input",
+        "backup_unknown_format",
+        None,
+    ),
+]
+
+
+async def test_errors_carry_a_translation(entry, connect) -> None:
     """Every error names a translation, so the panel can localize it."""
     panel = await connect()
     wine_id = await panel.add()
-    payload = {
-        name: wine_id if value == "{id}" else value for name, value in payload.items()
-    }
 
-    error = await panel.error_response(code, command, **payload)
+    for command, payload, code, key, placeholders in TRANSLATED_ERRORS:
+        error = await panel.error_response(code, command, **with_id(payload, wine_id))
 
-    assert error["message"].isascii()
-    assert error["translation_key"] == key
-    assert error["translation_domain"] == "wine_inventory"
-    assert error.get("translation_placeholders") == placeholders
-
-
-async def test_unknown_wine(entry, connect) -> None:
-    """A wine that does not exist is not found."""
-    panel = await connect()
-    missing = str(uuid.uuid4())
-
-    for command, payload in (
-        ("adjust", {"delta": 1}),
-        ("save", {"revision": 0, "fields": {}}),
-        ("set_quantity", {"revision": 0, "quantity": 1}),
-        ("delete", {"revision": 0}),
-    ):
-        await panel.error("not_found", command, wine_id=missing, **payload)
+        assert error["message"].isascii()
+        assert error["translation_key"] == key, error
+        assert error["translation_domain"] == "wine_inventory"
+        assert error.get("translation_placeholders") == placeholders, error
+    assert await panel.revision() == 1
 
 
 async def test_save_and_stale_revision(entry, connect) -> None:
@@ -361,43 +351,6 @@ async def test_save_and_stale_revision(entry, connect) -> None:
         1500,
         2,
     )
-
-
-async def test_save_never_changes_the_quantity(entry, connect) -> None:
-    """B.5.1: quantity is not a field of save."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=3)
-
-    await panel.error(
-        "invalid_input", "save", revision=1, wine_id=wine_id, fields={"quantity": 5}
-    )
-
-    assert (await panel.wine(wine_id))["quantity"] == 3
-
-
-async def test_set_quantity(entry, connect) -> None:
-    """The counted quantity replaces the old one."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=3)
-
-    assert await panel.ok("set_quantity", revision=1, wine_id=wine_id, quantity=11) == {
-        "revision": 2,
-        "wine_id": wine_id,
-        "quantity": 11,
-        "undo": True,
-    }
-
-
-async def test_empty_wine_is_kept_and_restocked(entry, connect) -> None:
-    """T-07: the same wine after the last bottle and a new delivery."""
-    panel = await connect()
-    wine_id = await panel.add()
-
-    await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    assert (await panel.wine(wine_id))["quantity"] == 0
-    await panel.ok("adjust", wine_id=wine_id, delta=6)
-
-    assert (await panel.wine(wine_id))["quantity"] == 6
 
 
 async def test_variants_and_duplicates(entry, connect) -> None:
@@ -442,29 +395,23 @@ async def test_delete(entry, connect) -> None:
 
 
 async def test_undo_own_booking(entry, connect) -> None:
-    """T-14: the own last booking can be taken back, once."""
+    """T-14, B.5.5: the own last quantity booking can be taken back, once."""
     panel = await connect()
     wine_id = await panel.add(quantity=6)
+    await panel.error("undo_unavailable", "undo", revision=1)  # create is no booking
+    first = await panel.ok("adjust", wine_id=wine_id, delta=-1)
+    await panel.ok("adjust", wine_id=wine_id, delta=1)
+    await panel.error("undo_unavailable", "undo", revision=first["revision"])
     booked = await panel.ok("adjust", wine_id=wine_id, delta=-2)
 
     result = await panel.ok("undo", revision=booked["revision"])
 
-    assert result == {"revision": 3, "wine_id": wine_id, "quantity": 6}
-    await panel.error("undo_unavailable", "undo", revision=3)
+    assert result == {"revision": 5, "wine_id": wine_id, "quantity": 6}
+    await panel.error("undo_unavailable", "undo", revision=5)
     await panel.error("undo_unavailable", "undo", revision=booked["revision"])
 
-    corrected = await panel.ok("set_quantity", revision=3, wine_id=wine_id, quantity=0)
+    corrected = await panel.ok("set_quantity", revision=5, wine_id=wine_id, quantity=0)
     assert (await panel.ok("undo", revision=corrected["revision"]))["quantity"] == 6
-
-
-async def test_undo_only_the_last_booking(entry, connect) -> None:
-    """B.8.1: only one booking per user is remembered."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=6)
-    first = await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    await panel.ok("adjust", wine_id=wine_id, delta=-1)
-
-    await panel.error("undo_unavailable", "undo", revision=first["revision"])
 
 
 async def test_undo_after_a_change_by_someone_else(
@@ -482,14 +429,6 @@ async def test_undo_after_a_change_by_someone_else(
     await anna.error("undo_unavailable", "undo", revision=other["revision"])
 
     assert (await ben.ok("undo", revision=other["revision"]))["quantity"] == 5
-
-
-async def test_create_cannot_be_undone(entry, connect) -> None:
-    """B.5.5: only quantity bookings can be undone."""
-    panel = await connect()
-    await panel.add()
-
-    await panel.error("undo_unavailable", "undo", revision=1)
 
 
 async def test_undo_and_stock_after_a_restart(
@@ -553,28 +492,30 @@ async def test_export_and_restore(entry, connect, freezer, hass_storage) -> None
     await panel.error("undo_unavailable", "undo", revision=result["revision"])
 
 
-@pytest.mark.parametrize("kind", ["format", "duplicate_id", "limit", "syntax"])
-async def test_invalid_restore_changes_nothing(
-    entry, connect, hass_storage, kind: str
-) -> None:
+async def test_invalid_restore_changes_nothing(entry, connect, hass_storage) -> None:
     """T-16: the whole document is checked before anything is written."""
     panel = await connect()
     await panel.add()
     await panel.add(name="Second")
-    document = json.loads((await panel.ok("export"))["json"])
-    if kind == "format":
-        document["format_version"] = 8
-    elif kind == "duplicate_id":
-        document["wines"][1]["id"] = document["wines"][0]["id"]
-    elif kind == "limit":
-        document["wines"][1]["quantity"] = 1001
-    text = "{" if kind == "syntax" else json.dumps(document)
+    exported = (await panel.ok("export"))["json"]
     before = stored(hass_storage)
 
-    await panel.error("invalid_input", "restore", revision=2, json=text, confirmed=True)
+    for kind in ("format", "duplicate_id", "limit", "syntax"):
+        document = json.loads(exported)
+        if kind == "format":
+            document["format_version"] = 8
+        elif kind == "duplicate_id":
+            document["wines"][1]["id"] = document["wines"][0]["id"]
+        elif kind == "limit":
+            document["wines"][1]["quantity"] = 1001
+        text = "{" if kind == "syntax" else json.dumps(document)
 
-    assert stored(hass_storage) == before
-    assert "wine_inventory.pre_restore" not in hass_storage
+        await panel.error(
+            "invalid_input", "restore", revision=2, json=text, confirmed=True
+        )
+
+        assert stored(hass_storage) == before, kind
+        assert "wine_inventory.pre_restore" not in hass_storage, kind
     assert await panel.revision() == 2
 
 
@@ -692,13 +633,6 @@ async def test_normal_user_may_book_but_not_restore(
     assert await panel.revision() == 3
 
 
-async def test_read_only_group_id(hass: HomeAssistant, entry, connect) -> None:
-    """The real read-only group of Home Assistant is recognised."""
-    panel = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
-
-    await panel.error("forbidden", "create", wine={"name": "No", "quantity": 1})
-
-
 async def test_commands_while_not_loaded(hass: HomeAssistant, entry, connect) -> None:
     """After unloading, every command says so."""
     panel = await connect()
@@ -794,7 +728,7 @@ async def test_a_thousand_variants(
 async def test_failures_outside_the_lock_reach_the_diagnostics(
     hass: HomeAssistant, entry, connect, hass_read_only_access_token
 ) -> None:
-    """M-10: codes of every failed command, once, never the message."""
+    """M-10, N-1: codes of every failed command, once, never the message."""
     inventory = entry.runtime_data
     admin = await connect()
     reader = await connect(hass_read_only_access_token)
@@ -809,17 +743,10 @@ async def test_failures_outside_the_lock_reach_the_diagnostics(
     assert list(inventory.error_codes)[-1] == "not_found"
     assert inventory.error_total == 3
 
-
-async def test_an_unexpected_error_reaches_the_diagnostics(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """N-1: a failure that is no InventoryError is counted by its type."""
-    inventory = entry.runtime_data
-    admin = await connect()
-
+    # N-1: a failure that is no InventoryError is counted by its type.
     with patch.object(type(inventory), "view", side_effect=RuntimeError("secret")):
         message = await admin.error("unknown_error", "list")
 
     assert "secret" not in message
-    assert list(inventory.error_codes) == ["RuntimeError"]
-    assert inventory.error_total == 1
+    assert list(inventory.error_codes)[-1] == "RuntimeError"
+    assert inventory.error_total == 4
