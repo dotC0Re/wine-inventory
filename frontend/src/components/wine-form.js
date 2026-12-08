@@ -4,19 +4,13 @@ import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { formatSize, localeFor } from "../format.js";
 import {
-  COMMON_SIZES_ML,
-  CUSTOM_SIZE,
-  MAX_TAGS,
   WINE_TYPES,
-  addTag,
   mergeSuggestions,
-  removeTag,
-  takeTags,
-  updateForm,
   usedLocations,
   usedValues,
 } from "../logic.js";
-import { suggestTags, usedTags } from "../tags.js";
+import { MAX_TAGS, addTag, removeTag, suggestTags, takeTags, usedTags } from "../tags.js";
+import { COMMON_SIZES_ML, CUSTOM_SIZE, updateForm } from "../wine-form.js";
 import { DialogContent } from "./base.js";
 
 /** The tag field: chips inside a box, suggestions below (B.8.12). */

@@ -5,9 +5,9 @@
 
 import { css, html, nothing } from "lit";
 import { formatEntryDate } from "../consumption.js";
+import { MIN_DAY, today } from "../dates.js";
 import { define } from "../define.js";
 import { localeFor } from "../format.js";
-import { MIN_DAY, today } from "../history.js";
 import { openedPill } from "../look.js";
 import {
   MAX_OPENED_NOTE,

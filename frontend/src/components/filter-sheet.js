@@ -4,11 +4,11 @@
 
 import { css, html, nothing } from "lit";
 import { define } from "../define.js";
-import { NO_LOCATION, WINE_TYPES, matchesTags } from "../logic.js";
+import { NO_LOCATION, WINE_TYPES } from "../logic.js";
 import { bottle, lookStyles } from "../look.js";
 import { DEFAULT_SORT, SORT_ORDERS, sheetChanged } from "../main-view.js";
-import { toggleTag } from "../tags.js";
 import { baseStyles, formStyles } from "../styles.js";
+import { matchesTags, toggleTag } from "../tags.js";
 import { DialogContent } from "./base.js";
 
 /** The filter state key each group of choices sets. */

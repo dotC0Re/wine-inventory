@@ -6,7 +6,7 @@
 import { css, html, nothing } from "lit";
 import { ORIGIN_TYPES, sourceLabelKey, suggestionsFor } from "../acquisition.js";
 import { MAX_NOTE_LENGTH } from "../consumption.js";
-import { MIN_DAY, today } from "../history.js";
+import { MIN_DAY, today } from "../dates.js";
 import { formatEuros } from "../stats.js";
 
 export const originStyles = css`

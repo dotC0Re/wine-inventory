@@ -14,8 +14,8 @@ import {
 import { adjustFields, entryFields, originObject, plainSources } from "./acquisition.js";
 import { plainClimate } from "./climate.js";
 import { sortEntries } from "./consumption.js";
+import { today } from "./dates.js";
 import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
-import { today } from "./history.js";
 import {
   MESSAGE_MS,
   additionExtra,

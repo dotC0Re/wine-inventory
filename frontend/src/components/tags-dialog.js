@@ -6,9 +6,8 @@
 import { css, html, nothing } from "lit";
 import { define } from "../define.js";
 import { localeFor } from "../format.js";
-import { parseTag, tagKey } from "../logic.js";
 import { ICONS, icon } from "../look.js";
-import { usedTags } from "../tags.js";
+import { parseTag, tagKey, usedTags } from "../tags.js";
 import { DialogContent } from "./base.js";
 
 class WineInventoryTagsDialog extends DialogContent {

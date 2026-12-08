@@ -6,9 +6,9 @@ import { css, html, nothing } from "lit";
 import { keepsAiWindow, withWindowSource } from "../assist.js";
 import { define } from "../define.js";
 import { followOwnBooking, openSession, rebaseOnConflict } from "../editor-session.js";
+import { findDuplicates } from "../identity.js";
 import { ICONS, bottle, icon, statusLabel } from "../look.js";
 import { openedOf } from "../opened.js";
-import { changedFields, findDuplicates, needsWindowQuestion, parseForm } from "../logic.js";
 import {
   clampReserved,
   parseReservation,
@@ -20,6 +20,7 @@ import {
 } from "../reservation.js";
 import { wineLabel } from "../store.js";
 import { describeVariant, describeWine } from "../text.js";
+import { changedFields, needsWindowQuestion, parseForm } from "../wine-form.js";
 import {
   enrichStyles,
   renderEnrich,

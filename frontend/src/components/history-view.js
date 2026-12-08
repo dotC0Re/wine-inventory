@@ -10,13 +10,13 @@ import { repeat } from "lit/directives/repeat.js";
 import { DIRECTIONS, entryLine } from "../acquisition.js";
 import { downloadText } from "../backup.js";
 import { ORIGIN_TYPES, REASONS } from "../consumption.js";
+import { currentYear } from "../dates.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
 import { localeFor } from "../format.js";
 import {
   HISTORY_PAGE,
   SEARCH_DELAY_MS,
-  currentYear,
   dayLabel,
   groupByMonth,
   historyFilters,

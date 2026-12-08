@@ -3,7 +3,7 @@
 // (F-161). No DOM access, so it can be tested without a browser.
 
 import { RETRY_DELAYS_MS, Retry, Session, release, sendCommand, subscribeChanges } from "../connection.js";
-import { today } from "../history.js";
+import { today } from "../dates.js";
 import { nextDayDelay } from "../opened.js";
 import { loadErrorKey } from "./card-logic.js";
 

@@ -3,9 +3,9 @@
 import { css, html, nothing } from "lit";
 import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
 import { DEFAULT_REASON, parseNote } from "../consumption.js";
+import { today } from "../dates.js";
 import { define } from "../define.js";
 import { parseInteger } from "../format.js";
-import { today } from "../history.js";
 import { ICONS, icon } from "../look.js";
 import { wineLabel } from "../store.js";
 import { DialogContent } from "./base.js";

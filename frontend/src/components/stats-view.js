@@ -21,9 +21,9 @@ import {
   writeRange,
 } from "../climate.js";
 import { climateStyles } from "../climate-styles.js";
+import { today } from "../dates.js";
 import { define } from "../define.js";
 import { formatEurosRounded, localeFor } from "../format.js";
-import { today } from "../history.js";
 import { bottle, lookStyles } from "../look.js";
 import { panelStyles } from "../panel-styles.js";
 import { runwayBasis, runwayText } from "../stats.js";

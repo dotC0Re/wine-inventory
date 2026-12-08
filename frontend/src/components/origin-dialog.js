@@ -11,10 +11,10 @@ import {
   updateOrigin,
 } from "../acquisition.js";
 import { formatEntryDate } from "../consumption.js";
+import { today } from "../dates.js";
 import { toInventoryError } from "../errors.js";
 import { define } from "../define.js";
 import { localeFor, parseInteger } from "../format.js";
-import { today } from "../history.js";
 import { wineLabel } from "../store.js";
 import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";

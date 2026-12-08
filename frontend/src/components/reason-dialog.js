@@ -5,16 +5,13 @@
 
 import { css, html, nothing } from "lit";
 import { DEFAULT_REASON, formatEntryDate, isReason, parseNote } from "../consumption.js";
+import { MIN_DAY, atForDay, entryDay, today } from "../dates.js";
 import { define } from "../define.js";
 import { toInventoryError } from "../errors.js";
 import { localeFor } from "../format.js";
 import {
   MAX_RATING,
-  MIN_DAY,
-  atForDay,
-  entryDay,
   isRating,
-  today,
 } from "../history.js";
 import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";

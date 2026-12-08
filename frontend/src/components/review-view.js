@@ -4,9 +4,10 @@
 // panel's (kept in the address); a choice asks for another with `wi-period`.
 
 import { LitElement, html, nothing } from "lit";
+import { currentYear, today } from "../dates.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
-import { ALL_YEARS, chartData, currentYear, monthBars, today } from "../history.js";
+import { ALL_YEARS, chartData, monthBars } from "../history.js";
 import { lookStyles } from "../look.js";
 import { panelStyles } from "../panel-styles.js";
 import { ALL_TIME, LAST_12_MONTHS, parsePeriod, periodMonths, periodRange } from "../period.js";

@@ -1,19 +1,13 @@
 import { html, nothing } from "lit";
 import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
+import { today } from "../dates.js";
 import { define } from "../define.js";
 import { formatSize, parseEuro, parseInteger } from "../format.js";
-import { today } from "../history.js";
+import { findDuplicates, findSimilar } from "../identity.js";
 import { ICONS, icon } from "../look.js";
-import {
-  CUSTOM_SIZE,
-  emptyForm,
-  findDuplicates,
-  findSimilar,
-  newVintageForm,
-  parseForm,
-} from "../logic.js";
 import { wineLabel } from "../store.js";
 import { describeVariant } from "../text.js";
+import { CUSTOM_SIZE, emptyForm, newVintageForm, parseForm } from "../wine-form.js";
 import {
   firstOriginError,
   loadOriginSources,
