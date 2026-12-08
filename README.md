@@ -605,6 +605,7 @@ warning switch off sends no recovery notification.
 - Separate Home Assistant instance: `docker compose up -d`, then
   <http://localhost:8123>. The integration is mounted from
   `custom_components/wine_inventory`; restart the container after changes.
+- What is released, proposed and not planned: [docs/roadmap.md](docs/roadmap.md).
 
 ## Privacy
 

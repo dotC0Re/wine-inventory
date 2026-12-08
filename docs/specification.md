@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-08 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6); E-14 (consumption history, B.8.8) decided on 2026-12-07, built as H1 to H3 and released as 0.7.0 on 2026-12-07 with the client's yes (B.10.7) and installed on the production system the same day; E-15 (statistics, reservations, who took a bottle, B.8.9) decided on 2026-12-07, revised to four views with periods the same day and released as 0.8.0 on 2026-12-08 with the client's yes (B.10.8); E-16 (acquisition log and origin, B.8.10) decided on 2026-12-08
+As of: 2026-12-08 · Replaces: project specification v0.02, revision 2 · Status: current release 0.12.3; decisions E-01 to E-19 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -88,7 +88,7 @@ or with AI from pasted text or a label photo.
 | R-07 | Simple, fast operation on a phone takes priority over feature scope. |
 
 **Non-goals:** shelf plan and shelf view, several storage places per variant, single bottles, price
-history (the consumption log came with E-13, B.8.7), ratings and tasting notes, wish and shopping lists, minimum stock,
+history (the consumption log came with E-13, B.8.7), tasting notes per wine (a rating and a note per withdrawal came with E-13 and E-14), wish and shopping lists (proposal V-12 would lift the latter), minimum stock,
 comparison with Vivino or CellarTracker, market prices, storage climate (in part lifted by E-19: reading, showing and warning, B.8.13), mail account access,
 barcode, storing photos, a local text parser of its own.
 
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Chosen on 2026-12-08 for 0.10.0: drinking windows as a calendar and more drinking sensors (E-17, B.8.11), released as 0.10.0. Chosen on 2026-12-08 for 0.11.0: tags and opened bottles (E-18, B.8.12), released as 0.11.0. Chosen on 2026-12-08 for 0.12.0: cellar climate and diagnostics (E-19, B.8.13), released as 0.12.0. |
+| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19) and a contract (B.8.4 to B.8.13); released as 0.3.0 to 0.12.3. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -2124,17 +2124,17 @@ wrong stock. This confirms R-07, undo and the interchangeable bookings (P-01).
 **Done with the visual design:** counters in the filters and status labels (V-02), in 0.4.0
 (B.6).
 
-**Deferred:** CSV export already in
-stage 1 and CSV import through the stage 2 preview (V-05), Assist examples (V-09, follows
-from V-03), "reserved" with a note (V-10), opened bottle (V-11).
+**Deferred, status 2026-12-08:** CSV export came with the history (0.7.0); CSV import (V-05)
+and Assist (V-09) are open as V-25 and V-16; "reserved" with a note (V-10) was built as V-14
+(0.8.0), the opened bottle (V-11) as V-22 (0.11.0). See `docs/roadmap.md`.
 
 **Still excluded:** shelf plans and single bottles (R-02, R-07), barcode (EAN
 often does not distinguish vintages; most frequent complaint), market values and Vivino, offline sync (B.6; not needed after E-10).
 Reason for withdrawal and rating, excluded here on 2026-12-01 for lack of a consumption
 history, came with E-13 and E-14 (B.8.7, B.8.8).
 
-**Second comparison (2026-12-07):** `docs/feature-ideas.md` with proposals V-12 to V-25 and
-a suggested order; the plan for 0.10.0 to 0.12.0 is in B.2.
+**Second comparison (2026-12-07):** `docs/feature-ideas.md` with proposals V-12 to V-25.
+What is built and what is open is kept in `docs/roadmap.md`.
 
 ---
 
