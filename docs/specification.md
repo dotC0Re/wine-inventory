@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Planned on 2026-12-08, concepts written but not decided: 0.10.0 drinking windows as a calendar and more drinking sensors (V-18, V-19, `docs/calendar-sensors-concept.md`), 0.11.0 tags and opened bottles (V-20, V-22, `docs/tags-opened-concept.md`), 0.12.0 cellar climate and diagnostics (V-23, V-24, `docs/climate-diagnostics-concept.md`). |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Chosen on 2026-12-08 for 0.10.0: drinking windows as a calendar and more drinking sensors (E-17, B.8.11). Planned on 2026-12-08, concepts written but not decided: 0.11.0 tags and opened bottles (V-20, V-22, `docs/tags-opened-concept.md`), 0.12.0 cellar climate and diagnostics (V-23, V-24, `docs/climate-diagnostics-concept.md`). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -397,7 +397,9 @@ They never contain purchase texts.
 - `sensor.wine_inventory_consumed_this_year`: bottles consumed in the current local year, with
   the attributes `drunk`, `gifted`, `other` (B.8.8, H3).
 
-No attributes with lists.
+No attributes with lists; the one exception is `most_urgent` of the drinking sensors of
+0.10.0 (B.8.11), which is never recorded. 0.10.0 adds three drinking sensors and a calendar
+(B.8.11).
 
 **Actions** (stage 1): `wine_inventory.adjust` (`wine_id` or unique `name` and
 `vintage`, `delta`). With it, automations, scripts and later Assist can book.
@@ -1500,6 +1502,72 @@ for bottles already in stock. Planned as 0.9.0, all stages (A1 to A3) together.
 | F-167 | The panel takes the list of a restore error from the server's placeholder `log` (F-135) and reads the English message prefix (F-164) only from an older server without it. | Both fixes of review finding 20 were built in parallel; the placeholder is the explicit contract, the prefix a fallback. |
 | F-168 | CI pins `home-assistant/actions/hassfest` and `hacs/action` to commits (master of 2026-11-23, release 22.5.0) and gets a job *version* that runs on tags `v*` and fails when `manifest.json` has another version than the tag. | Review findings 34 and 1: a moving branch can break or change CI without a change in the repository, and AGENTS.md requires equal versions in manifest and tag. |
 
+#### B.8.11 Contract for drinking windows as a calendar and more drinking sensors (E-17, fixed 2026-12-08)
+
+Decided by the client on 2026-12-08 (E-17, with the recommendations K-1 to K-9 of
+`docs/calendar-sensors-concept.md`): V-18 and V-19 of `docs/feature-ideas.md` together as
+0.10.0, stages C1 to C4. Nothing is stored: `Store` minor version 6 and export format 6
+stay, restore reads formats 1 to 6 as before. Panel and dashboard card do not change.
+
+**Calendar** `calendar.wine_inventory_drinking_windows` (*Drinking windows*, *Trinkfenster*;
+unique ID `wine_inventory_drinking_windows`, translation key, the existing device):
+
+- Read-only: no create, update or delete; computed on demand from the stock.
+- **Events** are the changes of the drinking status (B.5.3) of the wines, as all-day events
+  on 1 January of the year in question (`start` that day, `end` the next day, exclusive):
+  `ready` in `drink_from`, `due_soon` in `drink_until` − 1, `past_window` in
+  `drink_until` + 1. An event exists only where `drinking_status()` of that year differs
+  from the year before, so a window of one or two years has no `ready` event.
+- **Grouped:** one event per kind and year, listing the wines; `uid` is `<kind>-<year>`
+  (for example `due_soon-2027`). Two kinds on one day are two events, most urgent first
+  (`past_window`, `due_soon`, `ready`).
+- **Which wines:** wines in the catalog with at least one unreserved bottle
+  (`quantity` − `reserved` ≥ 1, B.8.9). Wines with stock 0, archived wines and fully reserved
+  wines make no events; a wine without a window makes none. Past years list the wines in
+  stock now.
+- **Text:** summary with counts only, for example "Drink soon: 3 wines (7 bottles)" /
+  "Bald trinken: 3 Weine (7 Flaschen)". Description: one line per wine "Name Vintage –
+  Producer (2×)" in priority order (`priority_sort_key`), a `ready` line with "until
+  {drink_until}", at most 20 lines, then "… and n more wines". Names are cut and flattened
+  to one line. German when `hass.config.language` starts with `de`, else English.
+- **Privacy:** only name, producer, vintage, window years and the number of unreserved
+  bottles. Never values, prices, origin, notes, storage place, rating, reservation note or
+  persons; the event's `location` stays empty.
+- **State:** `event` is the running event (on its day) or the next one, else `None`; the
+  entity writes its state on every change of the data and daily at 00:00:01 like the
+  sensors. The calendar trigger of Home Assistant reads calendars up to 15 minutes late;
+  the README says so.
+
+**Sensors** (like the existing ones: state class measurement, no unit, refreshed on every
+change and daily at 00:00:01; state = unreserved bottles with the status):
+
+| Entity | Name (en / de) | Attributes |
+|:--|:--|:--|
+| `sensor.wine_inventory_ready` | Ready to drink / Trinkreif | `wines` |
+| `sensor.wine_inventory_due_soon` | Drink soon / Bald trinken | `wines`, `most_urgent` |
+| `sensor.wine_inventory_past_window` | Past window / Fenster überschritten | `wines`, `most_urgent` |
+
+- `wines` is the number of wines counted. `due_soon` + `past_window` always equals
+  `sensor.wine_inventory_priority` (K-3).
+- `most_urgent`: at most five entries in priority order, each `{name, producer, vintage,
+  bottles, drink_until, wine_id}` (name and producer cut at 60 characters); no value,
+  price, note, place or reservation note. It is in `_unrecorded_attributes` and never
+  reaches the recorder. This is the one exception to "No attributes with lists" (B.8).
+- No "peak" sensor: the data know only a range of years (K-2). The existing sensors
+  `bottles`, `priority` and `consumed_this_year` do not change.
+- The counts come from one function `drinking_overview(wines, year)` next to `summarize()`;
+  `summarize()`, `list`, the action `wine_inventory.list` and the card are not extended.
+
+**Blueprint** `blueprints/automation/wine_inventory/drinking_window_calendar.yaml`
+(*Drinking window reminder (calendar)*): calendar trigger on the event start with an offset
+(default `+18:00:00`), the kinds as input (default `due_soon` and `past_window`), mode
+`queued`, message = summary and description of the event. The monthly blueprint of V-04
+stays unchanged.
+
+**README:** the calendar and the sensors, an example card using `most_urgent`, the
+calendar card, the 15-minute delay of the trigger, the new blueprint and when to choose
+which.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1721,6 +1789,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-14 | Keep the consumption log as a history that can be searched apart from the stock, with a timeline? | **Yes**, decided by the client on 2026-12-07 with the recommendations of `docs/history-concept.md`: a wine with history is archived instead of deleted (deleting with history stays possible), an entry keeps its value and its date can be changed, the history is its own view behind a switch *Stock | History*, at most 20,000 entries with a warning from 18,000; rating and tasting notes later. The current storage is kept (measurement in the concept). Contract in B.8.8. |
 | E-15 | Build package 0.8.0 of the feature ideas: statistics and year in review (V-13), reserved with a note (V-14), who took a bottle (V-15)? | **Yes**, decided by the client on 2026-12-07. Contract in B.8.9. Revised the same day: four views *Stock, History, Statistics, Review* and a period choice with *Last 12 months* as the default of the review (B.8.9, revision). |
 | E-16 | Record where bottles come from: a purchase log with shop and price, gifts with the giver, other ways (V-17 widened)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-7 of `docs/acquisition-concept.md`; labels *Gekauft*, *Geschenkt*, *Anderweitig* chosen by the client. Contract in B.8.10, planned as 0.9.0. |
+| E-17 | Show the drinking windows as a calendar and add drinking sensors (V-18, V-19)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-9 of `docs/calendar-sensors-concept.md`: grouped all-day events at the status changes, three sensors per status without a "peak", a calendar blueprint, no change to panel and card. Contract in B.8.11, planned as 0.10.0. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 

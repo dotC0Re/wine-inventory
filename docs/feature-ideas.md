@@ -77,11 +77,11 @@ drinking maturity) and R-07 (fast on a phone).
    as 0.8.0.
 2. **0.9.0:** instead of "Home Assistant native", the client chose V-17, widened to the
    origin of every addition (E-16). Released as 0.9.0.
-3. **Planned by the client on 2026-12-08** (concepts written, not decided yet):
-   - 0.10.0: V-18 calendar and V-19 sensors, `docs/calendar-sensors-concept.md`;
-   - 0.11.0: V-20 tags and V-22 opened bottle with how long it has been open,
+3. **Planned by the client on 2026-12-08:**
+   - 0.10.0: V-18 calendar and V-19 sensors, `docs/calendar-sensors-concept.md`, decided (E-17);
+   - 0.11.0 (concept, not decided yet): V-20 tags and V-22 opened bottle with how long it has been open,
      `docs/tags-opened-concept.md`;
-   - 0.12.0: V-23 cellar climate and V-24 diagnostics, `docs/climate-diagnostics-concept.md`.
+   - 0.12.0 (concept, not decided yet): V-23 cellar climate and V-24 diagnostics, `docs/climate-diagnostics-concept.md`.
 4. Later, on request: V-12 shopping list, V-16 Assist, V-21, V-25.
 
 ## 5 Sources

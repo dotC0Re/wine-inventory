@@ -1,9 +1,7 @@
 # Drinking windows as a calendar and more drinking sensors – concept (draft, 2026-12-08)
 
-Status: proposal for the client, K-1 to K-9 open. It builds V-18 and V-19 of
-`docs/feature-ideas.md` as release 0.10.0. A decision (E-17) and a contract in the
-specification (B.8.11) follow once the client agrees. It records two points where the
-proposal departs from the specification as written (section 7, "Conflicts").
+Status: decided by the client on 2026-12-08 with all recommendations K-1 to K-9 (E-17); the
+binding contract is B.8.11 of the specification. Planned as 0.10.0.
 
 ## 1 Goal
 
