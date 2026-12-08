@@ -1842,7 +1842,8 @@ custom_components/wine_inventory/
   websocket_api.py
   sensor.py, binary_sensor.py, switch.py, calendar.py
   diagnostics.py
-  ai.py, advice.py, attachments.py, media_source.py
+  ai.py, advice.py   AI Task calls, entity choice, error mapping
+  attachments.py, media_source.py
   # domain, without HA imports (checked by tests/test_domain_boundary.py):
   inventory.py       the aggregate Inventory; re-exports the old names
   model.py           limits, enums, field lists, keeping days
@@ -1854,6 +1855,8 @@ custom_components/wine_inventory/
   undo.py            undo of the last booking per user
   climate.py         the climate rule
   knowledge.py       wine knowledge for "Complete with AI"
+  capture.py         AI capture: input, prompt, structure, answer rules
+  advice_rules.py    AI advice: prompts, context blocks, answer rules
   translations/      de, en
   brand/icon.png     integration icon (in the integration folder since HA 2026.3)
   frontend/          built bundle (in the repository)
