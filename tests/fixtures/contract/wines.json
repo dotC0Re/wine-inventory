@@ -1,0 +1,30 @@
+{
+  "steps": [
+    {"send": {"type": "list"}, "expect": {"result": {"revision": "<int>", "as_of_year": "<int>", "wines": [], "summary": {"bottles": 0, "active_wines": 0}}}},
+    {"send": {"type": "create", "wine": {"name": "Test Red", "quantity": 2}}, "bind": {"wine": "wine_id"}, "expect": {"result": {"revision": "${revision+1}", "wine_id": "<uuid>", "acquisition_id": "<uuid>"}}},
+    {"send": {"type": "list"}, "expect": {"result": {"revision": "${revision}", "wines": [{"id": "${wine}", "name": "Test Red", "producer": null, "vintage": null, "vintage_kind": "unknown", "wine_type": "unknown", "bottle_size_ml": 750, "quantity": 2, "value_cents": null, "drink_from": null, "drink_until": null, "maturity_source": "unknown", "tags": [], "reserved": 0, "reserved_note": null, "added_at": "<timestamp>", "updated_at": "<timestamp>", "status": "unknown", "open_bottles": []}], "summary": {"bottles": 2, "priority_bottles": 0, "reserved_bottles": 0, "value_cents": 0, "unvalued_bottles": 2, "active_wines": 1, "open_bottles": 0, "open_overdue": 0}}}},
+    {"send": {"type": "adjust", "wine_id": "${wine}", "delta": 1}, "expect": {"result": {"revision": "${revision+1}", "wine_id": "${wine}", "quantity": 3, "undo": true, "acquisition_id": "<uuid>"}}},
+    {"send": {"type": "adjust", "wine_id": "${wine}", "delta": -1, "reason": "drunk", "note": "with friends"}, "expect": {"result": {"revision": "${revision+1}", "wine_id": "${wine}", "quantity": 2, "undo": true, "consumption_id": "<uuid>"}}},
+    {"send": {"type": "undo", "revision": "${revision}"}, "expect": {"result": {"revision": "${revision+1}", "wine_id": "${wine}", "quantity": 3}}},
+    {"send": {"type": "undo", "revision": "${revision}"}, "expect": {"error": {"code": "undo_unavailable", "translation_key": "undo_unavailable"}}},
+    {"send": {"type": "set_quantity", "revision": "${revision}", "wine_id": "${wine}", "quantity": 5}, "expect": {"result": {"revision": "${revision+1}", "wine_id": "${wine}", "quantity": 5, "undo": true}}},
+    {"send": {"type": "save", "revision": "${revision}", "wine_id": "${wine}", "fields": {"note": "x", "tags": ["a"], "reserved": 1}}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "list"}, "expect": {"result": {"wines": [{"quantity": 5, "note": "x", "tags": ["a"], "reserved": 1}], "summary": {"bottles": 5, "reserved_bottles": 1}}}},
+    {"send": {"type": "save", "revision": "${revision-1}", "wine_id": "${wine}", "fields": {"note": "y"}}, "expect": {"error": {"code": "conflict", "translation_key": "conflict"}}},
+    {"send": {"type": "set_quantity", "revision": "${revision-1}", "wine_id": "${wine}", "quantity": 1}, "expect": {"error": {"code": "conflict", "translation_key": "conflict"}}},
+    {"send": {"type": "save", "revision": "${revision}", "wine_id": "00000000-0000-4000-8000-000000000000", "fields": {"note": "y"}}, "expect": {"error": {"code": "not_found", "translation_key": "wine_not_found"}}},
+    {"send": {"type": "adjust", "wine_id": "00000000-0000-4000-8000-000000000000", "delta": 1}, "expect": {"error": {"code": "not_found", "translation_key": "wine_not_found"}}},
+    {"send": {"type": "save", "revision": "${revision}", "wine_id": "${wine}", "fields": {"quantity": 1}}, "expect": {"error": {"code": "invalid_input", "translation_key": "unknown_fields"}}},
+    {"send": {"type": "save", "revision": "${revision}", "wine_id": "${wine}", "fields": {"vintage": 1800, "vintage_kind": "known"}}, "expect": {"error": {"code": "invalid_input", "translation_key": "invalid_integer"}}},
+    {"send": {"type": "create", "wine": {"name": "", "quantity": 1}}, "expect": {"error": {"code": "invalid_input", "translation_key": "field_required"}}},
+    {"send": {"type": "adjust", "wine_id": "${wine}", "delta": -9}, "expect": {"error": {"code": "invalid_input", "translation_key": "quantity_below_zero"}}},
+    {"send": {"type": "create", "wine": {"name": "Test Red", "quantity": 1}}, "expect": {"error": {"code": "duplicate", "translation_key": "duplicate"}}},
+    {"send": {"type": "create", "wine": {"name": "Test Red", "quantity": 1}, "confirm_duplicate": true}, "bind": {"second": "wine_id"}, "expect": {"result": {"wine_id": "<uuid>"}}},
+    {"send": {"type": "delete", "revision": "${revision}", "wine_id": "${second}"}, "expect": {"error": {"code": "invalid_input", "translation_key": "delete_needs_empty"}}},
+    {"send": {"type": "adjust", "wine_id": "${second}", "delta": -1, "reason": "gifted"}, "expect": {"result": {"quantity": 0}}},
+    {"send": {"type": "delete", "revision": "${revision}", "wine_id": "${second}"}, "expect": {"result": {"revision": "${revision+1}", "archived": true}}},
+    {"send": {"type": "tag_rename", "revision": "${revision}", "from": "a", "to": "b"}, "expect": {"result": {"revision": "${revision+1}", "changed": 1}}},
+    {"send": {"type": "tag_delete", "revision": "${revision}", "tag": "b"}, "expect": {"result": {"revision": "${revision+1}", "changed": 1}}},
+    {"send": {"type": "list"}, "expect": {"result": {"wines": [{"id": "${wine}", "tags": []}]}}}
+  ]
+}

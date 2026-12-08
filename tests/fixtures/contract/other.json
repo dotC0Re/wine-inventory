@@ -1,0 +1,16 @@
+{
+  "steps": [
+    {"send": {"type": "subscribe"}, "expect": {}},
+    {"send": {"type": "create", "wine": {"name": "W1", "quantity": 3}}, "bind": {"wine": "wine_id"}, "event": {"revision": "${revision}"}},
+    {"send": {"type": "open", "wine_id": "${wine}", "preservation": "gas", "note": "n"}, "bind": {"rec": "opened_id"}, "expect": {"result": {"revision": "${revision+1}", "opened_id": "<uuid>", "consumption_id": "<uuid>", "previous": 3, "quantity": 2, "undo": true}}},
+    {"send": {"type": "list"}, "expect": {"result": {"wines": [{"quantity": 2, "open_bottles": [{"id": "${rec}", "opened_at": "<timestamp>", "preservation": "gas", "note": "n", "keeps_max_days": 28}]}], "summary": {"open_bottles": 1, "open_overdue": 0}}}},
+    {"send": {"type": "opened_update", "revision": "${revision}", "entry_id": "${rec}", "preservation": "standard", "note": null}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "opened_finish", "revision": "${revision}", "entry_id": "${rec}"}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "opened_finish", "revision": "${revision}", "entry_id": "${rec}"}, "expect": {"error": {"code": "not_found", "translation_key": "opened_not_found"}}},
+    {"send": {"type": "climate"}, "expect": {"result": {"configured": "<bool>", "temperature_entity": "<any>", "humidity_entity": "<any>", "temperature_unit": "<string>", "temperature_min": "<number>", "temperature_max": "<number>", "humidity_min": "<number>", "humidity_max": "<number>", "delay_minutes": "<int>", "problem_entity": "<any>", "warning_entity": "<any>"}}},
+    {"send": {"type": "import", "items": [{"wine": {"name": "I1", "quantity": 2}}, {"wine_id": "${wine}", "add": 1}]}, "expect": {"result": {"revision": "${revision+1}", "wine_ids": ["<uuid>", "${wine}"], "acquisition_ids": ["<uuid>", "<uuid>"], "undo": true}}},
+    {"send": {"type": "import", "items": [{"wine": {"name": "I2"}}]}, "expect": {"error": {"code": "invalid_input", "translation_key": "field_required"}}},
+    {"send": {"type": "import", "items": []}, "expect": {"error": {"code": "invalid_input", "translation_key": "import_items"}}},
+    {"send": {"type": "bogus"}, "expect": {"error": {"code": "unknown_command"}}}
+  ]
+}
