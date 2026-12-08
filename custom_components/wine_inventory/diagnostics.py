@@ -23,7 +23,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.loader import async_get_integration
 
-from .ai import _supports_attachments
+from .ai import supports_attachments
 from .const import (
     CLIMATE_PROBLEM_UNIQUE_ID,
     CLIMATE_WARNING_UNIQUE_ID,
@@ -199,7 +199,7 @@ def _ai(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             "configured": configured,
             "platform": registered.platform if registered else None,
             "state": _state_word(hass, entity_id),
-            "supports_photo": configured and _supports_attachments(hass, entity_id),
+            "supports_photo": configured and supports_attachments(hass, entity_id),
         }
     return result
 
