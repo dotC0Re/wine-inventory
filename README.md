@@ -507,6 +507,69 @@ Or in Home Assistant: Settings → Automations & scenes → Blueprints → *Impo
 blueprint*, with
 `https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/open_bottle_reminder.yaml`.
 
+## Cellar climate
+
+Needs Wine Inventory 0.12.0 or newer. The integration reads an existing
+temperature sensor and, optionally, a humidity sensor of your cellar, shows
+them in the panel's Statistics view (current values, range, minimum and
+maximum, a chart for 24 hours or 7 days), as a banner in the Stock view while
+something is out of range, and as a line on the card ("Cellar 12.8 °C · 64 %",
+`show_climate`), and warns through a problem entity.
+
+**Set up:** Settings → Devices & services → Wine Inventory → Configure →
+*Cellar climate*. Choose the temperature sensor (device class temperature)
+and optionally the humidity sensor (device class humidity). The climate is
+off while no temperature sensor is chosen.
+
+| Option | Default |
+|:--|:--|
+| Temperature range | 10–15 °C (in Home Assistant's unit, stored in °C) |
+| Humidity range | 50–80 % |
+| Delay before the problem starts | 30 minutes (0–240) |
+| Hysteresis (fixed) | 0.5 K and 2 percentage points back inside |
+| No data | after 60 minutes (fixed) |
+
+A value must stay outside the range for the delay before the problem starts,
+and it ends only when the value is back inside by the hysteresis. A sensor
+that is unavailable or unknown counts as the problem "no data" after 60
+minutes. Switching the climate on or off reloads the integration once, which
+discards the undo entries; all other changes apply at once. With several
+probes, combine them in a `min_max` helper and choose that helper.
+
+**Entities** (only while the climate is configured):
+
+- `binary_sensor.wine_inventory_climate_problem`, device class `problem`.
+  Attributes: `reason` (`temperature_high`, `temperature_low`,
+  `humidity_high`, `humidity_low`, `no_data`), `since`, `temperature`,
+  `humidity` (last valid values in °C and %) and `warning`.
+- `switch.wine_inventory_climate_warning`, on by default. When it is off, the
+  problem entity stays off (so no automation and no blueprint fires) and the
+  Stock banner is hidden; values, ranges and the chart stay visible, marked
+  "Warning off". The panel has the same switch. Useful while the cellar is
+  aired.
+
+What it never does: control any device, store its own measurements (the chart
+uses Home Assistant's history), or handle a climate per place.
+
+## Blueprint: cellar climate alert
+
+Needs Wine Inventory 0.12.0 or newer. Sends a notification to a phone with the
+Companion app when the cellar climate goes out of range, for example "Too warm
+(18.2 °C, 61 %) since 14:20", and optionally when it is back in range. It
+reacts to `binary_sensor.wine_inventory_climate_problem` and never to
+unavailable or unknown states. Import it separately:
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FdotC0Re%2Fwine-inventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwine_inventory%2Fclimate_alert.yaml)
+
+Or in Home Assistant: Settings → Automations & scenes → Blueprints → *Import
+blueprint*, with
+`https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/climate_alert.yaml`.
+
+Inputs: the problem entity (default as above), the phone, *Notify when back in
+range* (default on), *Repeat every N hours while the problem lasts* (default
+0, no repeat; the repetition stops as soon as the problem ends), and the
+language of the notification (English or German).
+
 ## Development
 
 - Python checks: open the dev container, or use any Python 3.14 environment on
