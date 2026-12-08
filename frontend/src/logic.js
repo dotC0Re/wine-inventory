@@ -68,12 +68,12 @@ export function findDuplicates(wines, candidate, excludeId = null) {
   return wines.filter((wine) => wine.id !== excludeId && identityKey(wine) === key);
 }
 
-/** Every word of the query must occur in name, producer, vintage or storage place. */
+/** Every word of the query must occur in name, producer, vintage, storage place or tags. */
 export function matchesSearch(wine, query) {
   const words = foldSearch(query).split(" ").filter(Boolean);
   if (words.length === 0) return true;
   const haystack = foldSearch(
-    `${wine.name} ${wine.producer ?? ""} ${wine.vintage ?? ""} ${wine.location ?? ""}`,
+    `${wine.name} ${wine.producer ?? ""} ${wine.vintage ?? ""} ${wine.location ?? ""} ${(wine.tags ?? []).join(" ")}`,
   );
   return words.every((word) => haystack.includes(word));
 }
@@ -177,26 +177,122 @@ export function mergeSuggestions(used, vocabulary) {
 }
 
 // ---------------------------------------------------------------------------
+// Tags (spec B.8.12)
+
+export const MAX_TAGS = 8;
+export const MAX_TAG_CHARS = 24;
+
+const TAG_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\p{Cf}]/u;
+
+/** A tag as typed: trimmed, inner whitespace collapsed to one space, case kept. */
+export function normalizeTag(text) {
+  return String(text ?? "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/** What two tags are compared by (B.5.2). */
+export function tagKey(tag) {
+  return normalizeIdentity(tag);
+}
+
+/** The order the server stores tags in: by comparison key. */
+export function sortTags(tags) {
+  const keyed = tags.map((tag) => [tagKey(tag), tag]);
+  return keyed.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, tag]) => tag);
+}
+
+/** Whether two lists hold the same tags (compared like names, order ignored). */
+export function sameTags(a, b) {
+  const keys = (tags) => sortTags(tags ?? []).map(tagKey);
+  return JSON.stringify(keys(a)) === JSON.stringify(keys(b));
+}
+
+/**
+ * Checks one typed tag. Returns {tag, error}: `tag` is "" for nothing typed,
+ * `error` a message key for a comma, more than 24 characters or a control or
+ * format character.
+ */
+export function parseTag(text) {
+  const tag = normalizeTag(text);
+  if (tag === "") return { tag: "", error: "" };
+  if (tag.includes(",")) return { tag, error: "error_tag_comma" };
+  if ([...tag].length > MAX_TAG_CHARS) return { tag, error: "error_tag_too_long" };
+  if (TAG_FORBIDDEN.test(tag)) return { tag, error: "error_control_chars" };
+  return { tag, error: "" };
+}
+
+/**
+ * Adds a typed tag to the list. Returns {tags, error}; a tag the list has
+ * already (compared like names) changes nothing, the first spelling wins; the
+ * ninth is refused with `error_tags_max`.
+ */
+export function addTag(tags, text) {
+  const { tag, error } = parseTag(text);
+  if (error) return { tags, error };
+  if (tag === "" || tags.some((have) => tagKey(have) === tagKey(tag))) return { tags, error: "" };
+  if (tags.length >= MAX_TAGS) return { tags, error: "error_tags_max" };
+  return { tags: sortTags([...tags, tag]), error: "" };
+}
+
+/** The list without a tag (compared like names). */
+export function removeTag(tags, tag) {
+  return tags.filter((have) => tagKey(have) !== tagKey(tag));
+}
+
+/**
+ * Text typed into the tag field: every part before a comma becomes a tag, the
+ * rest stays in the field. Returns {tags, rest, error}; on an error the field
+ * keeps the text from the part that failed.
+ */
+export function takeTags(tags, text) {
+  const parts = String(text ?? "").split(",");
+  let next = tags;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    const result = addTag(next, parts[index]);
+    if (result.error) return { tags: next, rest: parts.slice(index).join(","), error: result.error };
+    next = result.tags;
+  }
+  return { tags: next, rest: parts.at(-1), error: "" };
+}
+
+/** Whether a wine has every chosen tag (a narrowing filter, B.8.12). */
+export function matchesTags(wine, chosen) {
+  if (!chosen || chosen.length === 0) return true;
+  const have = new Set((wine.tags ?? []).map(tagKey));
+  return chosen.every((tag) => have.has(tagKey(tag)));
+}
+
+// ---------------------------------------------------------------------------
 // List
 
 /**
- * `scope` is one of all, priority, ready, catalog. Empty stock is hidden except
- * in the catalogue and, in the "all" scope, while searching (spec B.5.1). The
- * priority scope counts only wines with an unreserved bottle (B.8.9).
- * `location` is a place, NO_LOCATION or "" for every place (B.8.5).
+ * `scope` is one of all, priority, open, ready, catalog. Empty stock is hidden
+ * except in the catalogue and, in the "all" scope, while searching or while
+ * the wine has an open bottle (spec B.5.1, B.8.12). The priority scope counts
+ * only wines with an unreserved bottle (B.8.9). `location` is a place,
+ * NO_LOCATION or "" for every place (B.8.5); `tags` narrow: a wine needs all
+ * of them (B.8.12).
  */
-export function filterWines(wines, { query = "", scope = "all", wineType = "", location = "" }) {
+export function filterWines(
+  wines,
+  { query = "", scope = "all", wineType = "", location = "", tags = [] },
+) {
   const searching = query.trim() !== "";
   return wines.filter((wine) => {
     if (wineType && wine.wine_type !== wineType) return false;
     if (location && !atLocation(wine, location)) return false;
-    if (scope === "priority") {
+    if (!matchesTags(wine, tags)) return false;
+    const opened = Array.isArray(wine.open_bottles) && wine.open_bottles.length > 0;
+    if (scope === "open") {
+      if (!opened) return false;
+    } else if (scope === "priority") {
       const reserved = Number.isInteger(wine.reserved) ? wine.reserved : 0;
       if (wine.quantity - reserved <= 0 || !PRIORITY_STATUSES.has(wine.status)) return false;
     } else if (scope === "ready") {
       if (wine.quantity === 0 || wine.status !== "ready") return false;
     } else if (scope === "all") {
-      if (wine.quantity === 0 && !searching) return false;
+      if (wine.quantity === 0 && !searching && !opened) return false;
     }
     return matchesSearch(wine, query);
   });
@@ -243,6 +339,7 @@ const FORM_GROUPS = [
   ["grape"],
   ["note"],
   ["location"],
+  ["tags"],
 ];
 
 /** Server fields that are always sent together. */
@@ -258,6 +355,7 @@ const FIELD_GROUPS = [
   ["grape"],
   ["note"],
   ["location"],
+  ["tags"],
 ];
 
 export function emptyForm() {
@@ -277,6 +375,9 @@ export function emptyForm() {
     grape: "",
     note: "",
     location: "",
+    tags: [],
+    /** What is typed into the tag field and not yet a chip. */
+    tagInput: "",
   };
 }
 
@@ -297,12 +398,14 @@ export function formFromWine(wine, lang) {
     grape: wine.grape ?? "",
     note: wine.note ?? "",
     location: wine.location ?? "",
+    tags: sortTags(wine.tags ?? []),
+    tagInput: "",
   };
 }
 
 /**
  * The add form for a new vintage of an existing wine (spec B.12, V-01): master
- * data and the storage place are taken over, the vintage is left empty, the
+ * data, the storage place and the tags are taken over, the vintage is left empty, the
  * quantity is 1. Note, value, drinking window and its source describe the old
  * bottles and are not copied.
  */
@@ -362,6 +465,11 @@ export function parseForm(form, { withQuantity = false, baseWine = null } = {}) 
   const grape = text("grape", 160);
   const location = text("location", MAX_LOCATION_CHARS);
   if (errors.location === "error_too_long") errors.location = "error_location_too_long";
+
+  // A tag still in the field counts: Save takes it along.
+  const typed = addTag(form.tags ?? [], form.tagInput ?? "");
+  if (typed.error) errors.tags = typed.error;
+  const tags = typed.tags;
 
   // The note is the one multi-line field.
   const noteText = form.note.replace(/\r\n?/g, "\n").trim();
@@ -425,10 +533,21 @@ export function parseForm(form, { withQuantity = false, baseWine = null } = {}) 
       grape,
       note,
       location,
+      tags,
     },
     quantity,
     errors,
   };
+}
+
+/** Equal values; lists (tags) are equal when they hold the same items in the same order. */
+function sameValue(a, b) {
+  return Array.isArray(a) && Array.isArray(b) ? JSON.stringify(a) === JSON.stringify(b) : a === b;
+}
+
+/** What a wine holds for a field; a list a wine does not carry yet counts as empty. */
+function stored(wine, key) {
+  return key === "tags" ? sortTags(wine.tags ?? []) : (wine[key] ?? null);
 }
 
 /** Only the fields that differ from the wine, so others' changes survive. */
@@ -436,7 +555,7 @@ export function changedFields(wine, fields) {
   const result = {};
   for (const group of FIELD_GROUPS) {
     // A field the wine does not carry yet counts as empty.
-    if (group.some((key) => fields[key] !== (wine[key] ?? null))) {
+    if (group.some((key) => !sameValue(fields[key], stored(wine, key)))) {
       for (const key of group) result[key] = fields[key];
     }
   }
@@ -450,7 +569,7 @@ export function changedFields(wine, fields) {
 export function rebaseForm(oldBase, current, newBase) {
   const result = { ...current };
   for (const group of FORM_GROUPS) {
-    if (group.every((key) => current[key] === oldBase[key])) {
+    if (group.every((key) => sameValue(current[key], oldBase[key]))) {
       for (const key of group) result[key] = newBase[key];
     }
   }

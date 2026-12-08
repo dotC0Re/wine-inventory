@@ -24,6 +24,7 @@ const DETAIL_FIELDS = [
   "region",
   "grape",
   "location",
+  "tags",
   "note",
 ];
 

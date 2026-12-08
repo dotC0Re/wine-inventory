@@ -85,6 +85,8 @@ const OWN_POSITION = new Set([
   "archive_wine_unused",
   "duplicate_acquisition_id",
   "acquisition_wine_unknown",
+  "duplicate_opened_id",
+  "opened_wine_unknown",
 ]);
 
 /** The text of the server's translation key, or "" if the panel has none. */
@@ -108,6 +110,7 @@ const LOG_KEYS = {
   archive: "exc_in_archived",
   consumption: "exc_in_consumption",
   acquisition: "exc_in_acquisition",
+  opened: "exc_in_opened",
 };
 
 /**

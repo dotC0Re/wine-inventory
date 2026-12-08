@@ -270,12 +270,12 @@ test("pairing offers only wines with an unreserved bottle", async () => {
   );
 });
 
-test("an export in format 6 keeps the reservation; older formats get none", async () => {
+test("an export in format 7 keeps the reservation; older formats get none", async () => {
   await store.save(store.data.revision, wine("Due").id, { reserved: 1, reserved_note: "gift" }, "Due");
   await settle();
   const { json } = await store.export();
   const document = JSON.parse(json);
-  assert.equal(document.format_version, 6);
+  assert.equal(document.format_version, 7);
   assert.equal(document.wines.find((item) => item.name === "Due").reserved, 1);
   const old = { ...document, format_version: 4 };
   await store.restore(store.data.revision, { json: JSON.stringify(old) });

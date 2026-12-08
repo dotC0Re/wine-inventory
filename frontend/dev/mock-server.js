@@ -4,6 +4,7 @@
 // For development and tests only; never part of the bundle.
 
 import { entryDay, entryMonth, isDay, zonedParts } from "../src/history.js";
+import { daysOpen, keepingDays, openedState } from "../src/opened.js";
 import { WINE_TYPES, foldSearch, identityKey, normalizeIdentity } from "../src/logic.js";
 import { sampleSuggestions } from "./sample-wines.js";
 
@@ -25,10 +26,16 @@ const WINE_FIELDS = [
   "grape",
   "note",
   "location",
+  "tags",
 ];
 /** Fields `save` takes besides those of a new wine (B.8.9). */
 const SAVE_FIELDS = [...WINE_FIELDS, "reserved", "reserved_note"];
 const MAX_RESERVED_NOTE = 160;
+const MAX_TAGS = 8;
+const MAX_TAG_CHARS = 24;
+const MAX_OPENED = 50;
+const MAX_OPENED_NOTE = 160;
+const PRESERVATIONS = ["standard", "gas"];
 const REASONS = ["drunk", "gifted", "other"];
 const MAX_ENTRIES = 20000;
 const MAX_NOTE = 500;
@@ -63,6 +70,11 @@ const SCHEMAS = {
   ],
   acquisition_delete: [["revision", "entry_id"], []],
   acquisition_sources: [[], []],
+  tag_rename: [["revision", "from", "to"], []],
+  tag_delete: [["revision", "tag"], []],
+  open: [["wine_id"], ["withdraw", "preservation", "note", "opened_at"]],
+  opened_update: [["revision", "entry_id", "preservation"], ["note", "opened_at"]],
+  opened_finish: [["revision", "entry_id"], []],
   history: [
     [],
     [
@@ -99,6 +111,11 @@ const WRITES = [
   "acquisition_add",
   "acquisition_update",
   "acquisition_delete",
+  "tag_rename",
+  "tag_delete",
+  "open",
+  "opened_update",
+  "opened_finish",
   "set_quantity",
   "delete",
   "undo",
@@ -167,6 +184,7 @@ function validateWine(wine) {
   }
   if (!SOURCES.includes(wine.maturity_source)) bad("maturity_source");
   if ((wine.maturity_source === "unknown") !== (from === null)) bad("maturity_source");
+  validateTags(wine.tags ?? []);
   const reserved = wine.reserved ?? 0;
   if (!isInt(reserved, 0, 1000)) {
     fail("invalid_input", "Reserved: whole number required.", "invalid_integer", {
@@ -202,6 +220,43 @@ function validateWine(wine) {
   }
 }
 
+/** Tags as the server checks them (B.8.12): 0 to 8, one line, 1 to 24 characters, no comma. */
+function validateTags(tags) {
+  if (!Array.isArray(tags)) {
+    fail("invalid_input", "Tags: list required.", "tags_list_required");
+  }
+  if (tags.length > MAX_TAGS) {
+    fail("invalid_input", "Too many tags.", "too_many_tags", { maximum: MAX_TAGS });
+  }
+  for (const tag of tags) {
+    if (typeof tag !== "string" || tag === "") {
+      fail("invalid_input", "Tags: text required.", "text_required", { field: "tags" });
+    }
+    if (tag.includes(",")) fail("invalid_input", "A tag has a comma.", "tag_comma");
+    if ([...tag].length > MAX_TAG_CHARS) {
+      fail("invalid_input", "A tag is too long.", "text_too_long", {
+        field: "tags",
+        max: MAX_TAG_CHARS,
+      });
+    }
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(tag)) {
+      fail("invalid_input", "Tags: one line.", "control_characters", { field: "tags" });
+    }
+  }
+}
+
+/** Trimmed, one space inside, no twin (first spelling wins), sorted by key. */
+function normalizeTags(tags) {
+  if (!Array.isArray(tags)) return tags;
+  const seen = new Map();
+  for (const tag of tags) {
+    const text = typeof tag === "string" ? tag.replace(/\s+/g, " ").trim() : tag;
+    const key = typeof text === "string" ? normalizeIdentity(text) : text;
+    if (!seen.has(key)) seen.set(key, text);
+  }
+  return [...seen].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, tag]) => tag);
+}
+
 /**
  * The reservation after a change of the stock (B.8.9): never above the stock,
  * and without a note at 0.
@@ -218,6 +273,7 @@ function normalizeText(wine) {
   for (const field of Object.keys(OPTIONAL_TEXT)) {
     if (typeof wine[field] === "string") wine[field] = wine[field].trim() || null;
   }
+  if ("tags" in wine) wine.tags = normalizeTags(wine.tags);
   return wine;
 }
 
@@ -238,6 +294,7 @@ function withDefaults(wine) {
     grape: null,
     note: null,
     location: null,
+    tags: [],
     ...wine,
     reserved: 0,
     reserved_note: null,
@@ -281,6 +338,8 @@ export class MockServer {
     this.consumption = [];
     /** The acquisition log (B.8.10), oldest first. */
     this.acquisitions = [];
+    /** The open bottles (B.8.12), oldest first. */
+    this.opened = [];
     /** Wines removed from the catalog that keep their entries (B.8.8). */
     this.archive = [];
     /** Code with which the next command fails, e.g. "storage_error". */
@@ -356,6 +415,7 @@ export class MockServer {
       grape: null,
       note: null,
       location: null,
+      tags: [],
       reserved: 0,
       reserved_note: null,
       added_at: now,
@@ -366,6 +426,7 @@ export class MockServer {
     }));
     this.consumption = [];
     this.acquisitions = [];
+    this.opened = [];
     this.archive = [];
     this.lastBooking.clear();
     this._changed();
@@ -378,8 +439,14 @@ export class MockServer {
   }
 
   _list() {
-    const wines = this.wines.map((wine) => ({ ...wine, status: statusFor(wine, this.year) }));
+    const wines = this.wines.map((wine) => ({
+      ...wine,
+      status: statusFor(wine, this.year),
+      open_bottles: this._records(wine.id),
+    }));
     const summary = {
+      open_bottles: 0,
+      open_overdue: 0,
       bottles: 0,
       priority_bottles: 0,
       value_cents: 0,
@@ -388,6 +455,14 @@ export class MockServer {
       reserved_bottles: 0,
     };
     for (const wine of wines) {
+      summary.open_bottles += wine.open_bottles.length;
+      summary.open_overdue += wine.open_bottles.filter(
+        (record) =>
+          openedState(
+            daysOpen(record.opened_at, this.timeZone, this.now()),
+            record.keeps_max_days,
+          ) === "past",
+      ).length;
       summary.bottles += wine.quantity;
       summary.reserved_bottles += wine.reserved;
       // Only unreserved bottles are a priority (B.8.9).
@@ -1445,6 +1520,7 @@ export class MockServer {
     this.archive = structuredClone(archive).map((wine) => ({
       reserved: 0,
       reserved_note: null,
+      tags: [],
       ...wine,
     }));
     this.consumption = structuredClone(consumption).map((entry) => ({ user_id: null, ...entry }));
@@ -1468,6 +1544,173 @@ export class MockServer {
     this._changed();
   }
 
+  /** The records of a wine as `list` sends them, oldest first, with the keeping time. */
+  _records(wineId) {
+    const wine = this.wines.find((entry) => entry.id === wineId);
+    return this.opened
+      .filter((record) => record.wine_id === wineId)
+      .map(({ wine_id: _wine, user_id: _user, ...record }) => {
+        const keeps = keepingDays(wine?.wine_type, record.preservation);
+        return { ...record, keeps_min_days: keeps.min, keeps_max_days: keeps.max };
+      });
+  }
+
+  _record(id) {
+    return (
+      this.opened.find((record) => record.id === id) ??
+      fail("not_found", "The open bottle was not found.", "opened_not_found")
+    );
+  }
+
+  _preservation(value) {
+    if (!PRESERVATIONS.includes(value)) {
+      fail("invalid_input", "Unknown storage.", "unknown_value", { field: "preservation" });
+    }
+    return value;
+  }
+
+  _openedNote(note) {
+    if (note === undefined || note === null) return null;
+    const text = typeof note === "string" ? note.trim() : null;
+    if (text === null) fail("invalid_input", "Note: text required.", "text_required", { field: "note" });
+    if ([...text].length > MAX_OPENED_NOTE) {
+      fail("invalid_input", "Note too long.", "text_too_long", { field: "note", max: MAX_OPENED_NOTE });
+    }
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(text)) {
+      fail("invalid_input", "Note: one line.", "control_characters", { field: "note" });
+    }
+    return text === "" ? null : text;
+  }
+
+  _cmd_tag_rename({ revision, from, to }) {
+    this._checkRevision(revision);
+    if (typeof to !== "string") {
+      fail("invalid_input", "Tag: text required.", "text_required", { field: "to" });
+    }
+    const target = normalizeTags([to]);
+    validateTags(target);
+    const key = normalizeIdentity(from);
+    const wines = [...this.wines, ...this.archive];
+    const hit = wines.filter((wine) => wine.tags.some((tag) => normalizeIdentity(tag) === key));
+    if (hit.length === 0) fail("not_found", "No wine has this tag.", "tag_not_found");
+    for (const wine of hit) {
+      // A merge keeps one tag; a wine with the new name keeps its spelling.
+      const kept = wine.tags.filter((tag) => normalizeIdentity(tag) !== key);
+      const present = kept.some((tag) => normalizeIdentity(tag) === normalizeIdentity(target[0]));
+      wine.tags = normalizeTags(present ? kept : [...kept, target[0]]);
+    }
+    return { revision: this._changed(), changed: hit.length };
+  }
+
+  _cmd_tag_delete({ revision, tag }) {
+    this._checkRevision(revision);
+    const key = normalizeIdentity(tag);
+    const hit = [...this.wines, ...this.archive].filter((wine) =>
+      wine.tags.some((have) => normalizeIdentity(have) === key),
+    );
+    if (hit.length === 0) fail("not_found", "No wine has this tag.", "tag_not_found");
+    for (const wine of hit) {
+      wine.tags = wine.tags.filter((have) => normalizeIdentity(have) !== key);
+    }
+    return { revision: this._changed(), changed: hit.length };
+  }
+
+  _cmd_open({ wine_id: id, withdraw = true, preservation = "standard", note, opened_at: at }, user) {
+    const wine = this._find(id);
+    if (typeof withdraw !== "boolean") {
+      fail("invalid_input", "withdraw: boolean required.", "flag_required", { field: "withdraw" });
+    }
+    this._preservation(preservation);
+    const text = this._openedNote(note);
+    const openedAt = at === undefined ? this.now().toISOString() : this._at(at);
+    if (this.opened.length >= MAX_OPENED) {
+      fail("invalid_input", "Too many open bottles.", "too_many_opened", { maximum: MAX_OPENED });
+    }
+    if (withdraw && wine.quantity < 1) {
+      fail("invalid_input", "Not enough bottles.", "quantity_below_zero", { quantity: wine.quantity });
+    }
+    const record = {
+      id: crypto.randomUUID(),
+      wine_id: wine.id,
+      opened_at: openedAt,
+      preservation,
+      note: text,
+      user_id: user.id ?? null,
+    };
+    this.opened.push(record);
+    this.opened.sort((a, b) => (a.opened_at < b.opened_at ? -1 : a.opened_at > b.opened_at ? 1 : 0));
+    let result;
+    if (withdraw) {
+      // The same code as - 1: reservation, undo, consumption entry, user.
+      result = this._cmd_adjust({ wine_id: wine.id, delta: -1 }, user);
+    } else {
+      result = this._book(wine, wine.quantity, user);
+      result.consumption_id = null;
+    }
+    this.lastBooking.get(user.id).openedId = record.id;
+    const previous = withdraw ? wine.quantity + 1 : wine.quantity;
+    return {
+      revision: result.revision,
+      opened_id: record.id,
+      consumption_id: result.consumption_id ?? null,
+      previous,
+      quantity: wine.quantity,
+    };
+  }
+
+  _cmd_opened_update({ revision, entry_id: id, preservation, note, opened_at: at }, user) {
+    this._checkRevision(revision);
+    const record = this._record(id);
+    record.preservation = this._preservation(preservation);
+    record.note = this._openedNote(note);
+    if (at !== undefined) {
+      record.opened_at = this._at(at);
+      this.opened.sort((a, b) => (a.opened_at < b.opened_at ? -1 : a.opened_at > b.opened_at ? 1 : 0));
+    }
+    // The undo of the opening stays possible, one revision further.
+    const booking = this.lastBooking.get(user.id);
+    if (booking?.openedId === id && booking.revision === this.revision) {
+      booking.revision = this.revision + 1;
+    }
+    return { revision: this._changed() };
+  }
+
+  _cmd_opened_finish({ revision, entry_id: id }, user) {
+    this._checkRevision(revision);
+    this._record(id);
+    this.opened = this.opened.filter((record) => record.id !== id);
+    const booking = this.lastBooking.get(user.id);
+    if (booking?.openedId === id) this.lastBooking.delete(user.id);
+    return { revision: this._changed() };
+  }
+
+  /** Test and harness helper: tags for a wine by name. */
+  seedTags(name, tags) {
+    const wine = this.findByName(name);
+    if (!wine) return;
+    wine.tags = normalizeTags(tags);
+    this._changed();
+  }
+
+  /** Test and harness helper: an open bottle `days` ago (UTC midday). */
+  seedOpened(name, { days = 0, preservation = "standard", note = null } = {}) {
+    const wine = this.findByName(name);
+    if (!wine) return null;
+    const at = new Date(this.now().getTime() - days * 86_400_000).toISOString();
+    const record = {
+      id: crypto.randomUUID(),
+      wine_id: wine.id,
+      opened_at: at,
+      preservation,
+      note,
+      user_id: null,
+    };
+    this.opened.push(record);
+    this.opened.sort((a, b) => (a.opened_at < b.opened_at ? -1 : 1));
+    this._changed();
+    return record;
+  }
+
   _cmd_set_quantity({ revision, wine_id: id, quantity }, user) {
     this._checkRevision(revision);
     if (!isInt(quantity, 0, 1000)) {
@@ -1488,6 +1731,7 @@ export class MockServer {
       fail("invalid_input", "with_history: boolean required.", "flag_required", { field: "with_history" });
     }
     this.wines = this.wines.filter((entry) => entry !== wine);
+    this.opened = this.opened.filter((record) => record.wine_id !== wine.id);
     // A wine with entries keeps them in the archive, unless told otherwise (B.8.8).
     const archived =
       !withHistory &&
@@ -1506,6 +1750,9 @@ export class MockServer {
       fail("undo_unavailable", "Undo is no longer possible.");
     }
     this.lastBooking.delete(user.id);
+    if (booking.openedId) {
+      this.opened = this.opened.filter((record) => record.id !== booking.openedId);
+    }
     if (booking.acquisitionIds) {
       this.acquisitions = this.acquisitions.filter(
         (entry) => !booking.acquisitionIds.includes(entry.id),
@@ -1530,10 +1777,11 @@ export class MockServer {
     return {
       json: JSON.stringify(
         {
-          format_version: 6,
+          format_version: 7,
           wines: this.wines,
           consumption: this.consumption,
           acquisitions: this.acquisitions,
+          opened: this.opened,
           archive: this.archive,
         },
         null,
@@ -1587,7 +1835,7 @@ export class MockServer {
     } catch {
       fail("invalid_input", "Backup: not valid JSON.", "backup_not_json");
     }
-    if (![1, 2, 3, 4, 5, 6].includes(document?.format_version) || !Array.isArray(document.wines)) {
+    if (![1, 2, 3, 4, 5, 6, 7].includes(document?.format_version) || !Array.isArray(document.wines)) {
       fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
     }
     const version = document.format_version;
@@ -1598,6 +1846,7 @@ export class MockServer {
     const consumption = version >= 3 ? document.consumption : [];
     const archive = version >= 4 ? document.archive : [];
     const acquisitions = version >= 6 ? document.acquisitions : [];
+    const opened = version >= 7 ? document.opened : [];
     if (!Array.isArray(acquisitions)) {
       fail("invalid_input", "Acquisition log: list required.", "acquisition_list_required");
     }
@@ -1605,6 +1854,12 @@ export class MockServer {
       fail("invalid_input", "Too many entries.", "too_many_acquisitions", {
         maximum: MAX_ACQUISITIONS,
       });
+    }
+    if (!Array.isArray(opened)) {
+      fail("invalid_input", "Open bottles: list required.", "opened_list_required");
+    }
+    if (opened.length > MAX_OPENED) {
+      fail("invalid_input", "Too many open bottles.", "too_many_opened", { maximum: MAX_OPENED });
     }
     if (!Array.isArray(consumption)) {
       fail("invalid_input", "Consumption log: list required.", "consumption_list_required");
@@ -1619,6 +1874,9 @@ export class MockServer {
         wine.reserved = 0;
         wine.reserved_note = null;
       }
+      // Format 7 brings the tags (B.8.12); older ones get none.
+      if (version < 7) wine.tags = [];
+      else wine.tags = normalizeTags(wine.tags);
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {
         fail("invalid_input", "Duplicate or missing ID.", "duplicate_wine_id", {
@@ -1660,6 +1918,7 @@ export class MockServer {
     this.acquisitions = structuredClone(acquisitions).sort((a, b) =>
       a.at < b.at ? -1 : a.at > b.at ? 1 : 0,
     );
+    this.opened = structuredClone(opened);
     this.archive = structuredClone(archive);
     this.lastBooking.clear();
     return { revision: this._changed() };

@@ -247,7 +247,9 @@ export function buildImport(entries, wines, origin = null) {
     }
     newKeys.set(identity, index + 1);
     const created = itemOrigin(origin, fields.value_cents);
-    items.push({ wine: { ...fields, quantity }, ...(created ? { origin: created } : {}) });
+    // `import` takes no tags (B.8.12): an AI import never carries them.
+    const { tags: _tags, ...wine } = fields;
+    items.push({ wine: { ...wine, quantity }, ...(created ? { origin: created } : {}) });
     keys.push(entry.key);
   });
 
