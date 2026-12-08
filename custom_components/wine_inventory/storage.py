@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from typing import Any, Final
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .inventory import Inventory, InventoryError, fill_entry_values
@@ -127,6 +127,11 @@ class _CheckedStore(Store[dict[str, Any]]):
         self._failure = None
         try:
             await self.async_save(data)
+            if self.hass.state is CoreState.stopping:
+                # While Home Assistant stops, ``async_save`` only queues the
+                # data for the final write, after the change was reported as
+                # saved. Write it now, where a failure is seen (F-133).
+                await self._async_handle_write_data()
         except Exception as err:
             raise _write_failed() from err
         if self._failure is not None:

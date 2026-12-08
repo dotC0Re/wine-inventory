@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -652,3 +652,27 @@ async def test_loading_and_restoring_check_the_data_off_the_event_loop(
     assert loop_thread not in loaded
     assert loop_thread not in threads
 
+
+
+async def test_a_change_while_stopping_is_written_before_it_is_reported(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """F-133: Store only queues a save while stopping; it is written at once."""
+    entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
+    inventory = entry.runtime_data
+    hass.set_state(CoreState.stopping)
+
+    await inventory.async_create({"name": "Last", "quantity": 2})
+
+    assert [wine["name"] for wine in on_disk(data_file)["wines"]] == ["Last"]
+
+    before = data_file.read_bytes()
+    with (
+        patch(ATOMIC_WRITE, side_effect=WriteError("disk full")),
+        pytest.raises(InventoryError) as caught,
+    ):
+        await inventory.async_create({"name": "Lost", "quantity": 1})
+
+    assert caught.value.code == "storage_error"
+    assert data_file.read_bytes() == before
+    hass.set_state(CoreState.running)
