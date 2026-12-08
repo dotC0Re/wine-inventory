@@ -862,7 +862,9 @@ class WineInventoryEditorDialog extends WineFormContent {
 
   _renderDeleteQuestion() {
     const t = this.t;
-    const entries = this._log?.entries.length ?? 0;
+    // Entries of both logs keep a wine in the archive (B.8.8, F-102).
+    const entries =
+      (this._log?.entries.length ?? 0) + (this._acquisitions?.entries.length ?? 0);
     return html`
       <div class="stack">
         <p>

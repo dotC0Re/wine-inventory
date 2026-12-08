@@ -648,6 +648,7 @@ export const STRINGS = {
     exc_acquisition_not_found: "The acquisition entry was not found.",
     exc_origin_needs_addition: "An origin is only possible when adding bottles.",
     exc_price_needs_purchase: "A price is only possible for bought bottles.",
+    exc_filter_wrong_direction: "{field}: this filter does not exist for this direction.",
     exc_acquisition_above_stock: "Not more than the stock ({quantity}) can be recorded afterwards.",
     exc_acquisition_fields_missing: "Acquisition entry: fields are missing.",
     exc_acquisition_list_required: "Acquisition log: list required.",
@@ -1321,6 +1322,7 @@ export const STRINGS = {
     exc_acquisition_not_found: "Der Zugangseintrag wurde nicht gefunden.",
     exc_origin_needs_addition: "Eine Herkunft ist nur beim Hinzufügen von Flaschen möglich.",
     exc_price_needs_purchase: "Ein Preis ist nur bei gekauften Flaschen möglich.",
+    exc_filter_wrong_direction: "{field}: Diesen Filter gibt es für diese Richtung nicht.",
     exc_acquisition_above_stock:
       "Es können höchstens so viele Flaschen nachgetragen werden, wie im Bestand sind ({quantity}).",
     exc_acquisition_fields_missing: "Zugangseintrag: Felder fehlen.",
