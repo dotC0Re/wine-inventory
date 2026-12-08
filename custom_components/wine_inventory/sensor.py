@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.core import HomeAssistant, callback
@@ -29,6 +30,14 @@ async def async_setup_entry(
         )
     )
     async_add_entities([WineInventoryConsumedSensor(entry.runtime_data)])
+    async_add_entities(
+        WineInventoryDrinkingSensor(entry.runtime_data, status, icon)
+        for status, icon in (
+            ("ready", "mdi:glass-wine"),
+            ("due_soon", "mdi:clock-alert-outline"),
+            ("past_window", "mdi:alert-circle-outline"),
+        )
+    )
 
 
 class WineInventorySensor(SensorEntity):
@@ -100,3 +109,29 @@ class WineInventoryConsumedSensor(WineInventorySensor):
     def extra_state_attributes(self) -> dict[str, int]:
         """Return the bottles by reason, numbers only."""
         return self._inventory.consumed_this_year()
+
+
+class WineInventoryDrinkingSensor(WineInventorySensor):
+    """Unreserved bottles in one drinking status (B.8.11)."""
+
+    # The list of the most urgent wines stays out of the recorder.
+    _unrecorded_attributes = frozenset({"most_urgent"})
+
+    def __init__(self, inventory: WineInventory, status: str, icon: str) -> None:
+        """Describe the sensor."""
+        super().__init__(inventory, status, "", icon)
+        self._status = status
+
+    @property
+    def native_value(self) -> int:
+        """Return the unreserved bottles with the status."""
+        return self._inventory.drinking_overview()[self._status]["bottles"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the number of wines and the most urgent ones."""
+        counted = self._inventory.drinking_overview()[self._status]
+        attributes: dict[str, Any] = {"wines": counted["wines"]}
+        if "most_urgent" in counted:
+            attributes["most_urgent"] = counted["most_urgent"]
+        return attributes

@@ -1,0 +1,92 @@
+"""Read-only calendar with the drinking windows (B.8.11)."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+
+from homeassistant.components.calendar import CalendarEntity, CalendarEvent
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.util import dt as dt_util
+
+from . import WineInventory, WineInventoryConfigEntry
+from .const import DOMAIN, NAME, SIGNAL_CHANGED
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: WineInventoryConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the calendar."""
+    async_add_entities([WineInventoryCalendar(entry.runtime_data)])
+
+
+class WineInventoryCalendar(CalendarEntity):
+    """All-day events on the days the drinking status of wines changes."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "drinking_windows"
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, inventory: WineInventory) -> None:
+        """Describe the calendar."""
+        self._inventory = inventory
+        # Fixed by the specification, independent of the system language.
+        self.entity_id = f"calendar.{DOMAIN}_drinking_windows"
+        self._attr_unique_id = f"{DOMAIN}_drinking_windows"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, DOMAIN)},
+            name=NAME,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    def _events(self) -> list[CalendarEvent]:
+        events = []
+        for item in self._inventory.drinking_events():
+            day = date(item["year"], 1, 1)
+            events.append(
+                CalendarEvent(
+                    start=day,
+                    end=day + timedelta(days=1),
+                    summary=item["summary"],
+                    description=item["description"],
+                    uid=item["uid"],
+                )
+            )
+        return events
+
+    @property
+    def event(self) -> CalendarEvent | None:
+        """Return the running event of today or the next one."""
+        today = dt_util.now().date()
+        for event in self._events():
+            if event.end > today:
+                return event
+        return None
+
+    async def async_get_events(
+        self, hass: HomeAssistant, start_date: datetime, end_date: datetime
+    ) -> list[CalendarEvent]:
+        """Return the events whose day lies in the range."""
+        first = dt_util.as_local(start_date).date()
+        last = dt_util.as_local(end_date).date()
+        return [e for e in self._events() if first <= e.start < last]
+
+    async def async_added_to_hass(self) -> None:
+        """Follow changes of the stock and of the date."""
+
+        @callback
+        def refresh(*_: object) -> None:
+            self.async_write_ha_state()
+
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_CHANGED, refresh)
+        )
+        self.async_on_remove(
+            async_track_time_change(self.hass, refresh, hour=0, minute=0, second=1)
+        )
