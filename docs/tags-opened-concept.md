@@ -1,11 +1,8 @@
 # Tags and opened bottles – concept (draft, 2026-12-08)
 
-Status: proposal for the client, not yet decided. The client chose the scope of 0.11.0 on
-2026-12-08: V-20 *Tags* and V-22 *Opened bottle*, the latter explicitly with a display of
-how long a bottle has been open (rows V-20 and V-22 of `docs/feature-ideas.md`). After the
-client's decisions K-1 to K-13 (section 7) a decision (E-18) and a contract (B.8.12) in the
-specification follow, plus a mockup like `docs/mockups/acquisition.html`. This draft
-touches no other file.
+Status: decided by the client on 2026-12-08 with all recommendations K-1 to K-13 (E-18), the
+name *Tags* in both languages and the keeping table of 4.4; the binding contract is B.8.12 of
+the specification. Planned as 0.11.0; a mockup comes before the panel is built.
 
 ## 1 Goal
 

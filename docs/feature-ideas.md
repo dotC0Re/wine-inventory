@@ -55,7 +55,7 @@ drinking maturity) and R-07 (fast on a phone).
 | V-19 | **More drinking sensors:** bottles at their peak, bottles past the window with the five most urgent as attributes. | Cellarion | medium | S | Feeds dashboards and notifications. |
 | V-20 | **Tags** such as "for guests", "special occasion", "gift" as filter chips. | CellarTracker, InVintory, Wine Cellar Manager | medium | M | Only if the storage place and reservation (V-14) are not enough. |
 | V-21 | **Cooking for a wine:** in the editor, "What goes with this wine?" asks the AI Task for three dishes. | Vivino, VinoCell, Cellarion | low–medium | S | The opposite direction of V-08. |
-| V-22 | **Opened bottle** (was V-11): "opened on" with a hint how long it keeps (sparkling 1–3 days, red 3–5 days, fortified weeks). | Wine Cellar Manager | low | S | |
+| V-22 | **Opened bottle** (was V-11): "opened on" with a hint how long it keeps (sparkling 1–3 days, red 3–5 days, fortified weeks). | Wine Cellar Manager | low | M | M with the display of the open time (E-18). |
 | V-23 | **Cellar climate:** choose existing temperature and humidity sensors in the options; the panel and the card show them; a blueprint warns outside a range. | InVintory (Elite only) | low–medium | S | Lifts the non-goal "storage climate" (decision needed). |
 | V-24 | **Diagnostics** download without notes, prices and texts. | Cellarion | low | S | Helps with bug reports. |
 | V-25 | **CSV import** of a list or of another app's export (CellarTracker, Vivino) through the existing import preview (was V-05). | InVintory, VinoCell, CellarTracker | low for this household | M | Mainly for other users of the integration. |
@@ -79,7 +79,7 @@ drinking maturity) and R-07 (fast on a phone).
    origin of every addition (E-16). Released as 0.9.0.
 3. **Planned by the client on 2026-12-08:**
    - 0.10.0: V-18 calendar and V-19 sensors, `docs/calendar-sensors-concept.md`, decided (E-17);
-   - 0.11.0 (concept, not decided yet): V-20 tags and V-22 opened bottle with how long it has been open,
+   - 0.11.0 (decided, E-18): V-20 tags and V-22 opened bottle with how long it has been open,
      `docs/tags-opened-concept.md`;
    - 0.12.0 (concept, not decided yet): V-23 cellar climate and V-24 diagnostics, `docs/climate-diagnostics-concept.md`.
 4. Later, on request: V-12 shopping list, V-16 Assist, V-21, V-25.

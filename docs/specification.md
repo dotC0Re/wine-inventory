@@ -80,7 +80,7 @@ or with AI from pasted text or a label photo.
 | ID | Scope |
 |:--|:--|
 | R-01 | About 50–100 bottles, up to 1,000 variants technically allowed; two to three users. |
-| R-02 | Quantities per wine variant; no single bottles. One optional storage place per variant as free text (E-09), no shelf plan. |
+| R-02 | Quantities per wine variant; no single bottles (one exception: the short-lived record of an opened bottle, E-18, B.8.12). One optional storage place per variant as free text (E-09), no shelf plan. |
 | R-03 | Target system HAOS, Core 2026.11 (runs in the house); minimum version 2026.10 because of the test environment (B.9); Python 3.14. |
 | R-04 | Data local in Home Assistant; AI through AI Task, local (Ollama) preferred, cloud only on explicit choice. |
 | R-05 | Main purpose: current stock and drinking maturity. |
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Chosen on 2026-12-08 for 0.10.0: drinking windows as a calendar and more drinking sensors (E-17, B.8.11). Planned on 2026-12-08, concepts written but not decided: 0.11.0 tags and opened bottles (V-20, V-22, `docs/tags-opened-concept.md`), 0.12.0 cellar climate and diagnostics (V-23, V-24, `docs/climate-diagnostics-concept.md`). |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Chosen on 2026-12-08 for 0.10.0: drinking windows as a calendar and more drinking sensors (E-17, B.8.11). Chosen on 2026-12-08 for 0.11.0: tags and opened bottles (E-18, B.8.12). Planned on 2026-12-08, concept written but not decided: 0.12.0 cellar climate and diagnostics (V-23, V-24, `docs/climate-diagnostics-concept.md`). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -397,8 +397,9 @@ They never contain purchase texts.
 - `sensor.wine_inventory_consumed_this_year`: bottles consumed in the current local year, with
   the attributes `drunk`, `gifted`, `other` (B.8.8, H3).
 
-No attributes with lists; the one exception is `most_urgent` of the drinking sensors of
-0.10.0 (B.8.11), which is never recorded. 0.10.0 adds three drinking sensors and a calendar
+No attributes with lists; the exceptions are `most_urgent` of the drinking sensors of
+0.10.0 (B.8.11) and `bottles` of the open-bottles sensor of 0.11.0 (B.8.12), which are never
+recorded. 0.10.0 adds three drinking sensors and a calendar
 (B.8.11).
 
 **Actions** (stage 1): `wine_inventory.adjust` (`wine_id` or unique `name` and
@@ -1568,6 +1569,108 @@ stays unchanged.
 calendar card, the 15-minute delay of the trigger, the new blueprint and when to choose
 which.
 
+#### B.8.12 Contract for tags and opened bottles (E-18, fixed 2026-12-08)
+
+Decided by the client on 2026-12-08 (E-18, with the recommendations K-1 to K-13 of
+`docs/tags-opened-concept.md`, the name *Tags* in both languages and the keeping table
+below): V-20 *Tags* and V-22 *Opened bottle* with the time it has been open, together as
+0.11.0, stages D1, T1/T2, O1/O2, O3. A mockup comes before the panel is built. Where this
+contract is silent, sections 4.1 to 4.9 of the concept apply.
+
+**Data (`Store` minor version 7, export format 7):**
+
+- **Wine field `tags`** in `wines` and `archive`, after `location`: a list of 0–8 texts,
+  each 1–24 characters, one line, no control or format characters (F-134), no comma.
+  Trimmed, inner whitespace collapsed, case kept; two tags that compare equal (B.5.2) are
+  one, the first spelling wins; stored sorted by the comparison key. Not part of the
+  duplicate key; copied by *Add as new vintage*; never sent to or set by the AI.
+- **New top-level key `opened`**, ordered by `opened_at`, oldest first, at most 50 records
+  (more is refused with `too_many_opened`, nothing is dropped):
+  `{"id", "wine_id", "opened_at", "preservation", "note", "user_id"}`; `wine_id` is a wine
+  of the catalog (never the archive); `opened_at` UTC, not later than now, not before 1900
+  (F-42); `preservation` `standard` (resealed and chilled) or `gas` (Coravin or inert gas);
+  `note` `null` or 1–160 characters, one line.
+- Migration 1.6 → 1.7 adds `tags: []` to every wine and archived wine and an empty
+  `opened`. Export format 7 adds both; restore reads formats 1 to 7, older formats get empty
+  values, and a `tags` or `opened` key in an older format is refused (F-74). Going back to
+  0.10.x after the migration is not supported.
+- New error keys as listed in 4.3 of the concept; positioned errors carry `log` = `opened`.
+
+**Opened bottle – model:** an independent, short-lived record, not a state of the stock.
+
+- *Open a bottle* (*Flasche öffnen*) takes one bottle out of the stock as an ordinary
+  withdrawal `drunk` (the code of −1, with reservation, undo, consumption entry and user)
+  and writes the record in the same revision. A switch *Take one bottle out of the stock*
+  (on by default, off and disabled at stock 0) records only. The toast after − offers
+  *Mark as open* (*Als geöffnet merken*), which records only.
+- *Finished* (*Ausgetrunken*) deletes the record and books nothing; no confirmation.
+- Several records per wine are allowed. Undo of the opening removes the record and puts
+  the bottle back; editing the record moves the undo along, finishing ends it.
+- Deleting a wine removes its records; the delete confirmation says so. Records never
+  make a wine archived.
+
+**Keeping time** (server table `OPEN_KEEPING_DAYS`; every record in `list` carries
+`keeps_min_days` and `keeps_max_days`):
+
+| `wine_type` | `standard` | `gas` |
+|:--|:--|:--|
+| `sparkling` | 1–3 days | up to 28 |
+| `white`, `rose`, `red`, `orange`, `other`, `unknown` | 3–5 days | up to 28 |
+| `dessert` | 5–7 days | up to 28 |
+| `fortified` | 7–28 days | up to 28 |
+
+- Days are whole local calendar days in Home Assistant's time zone (F-155):
+  "opened today", "open for 1 day", "open for n days" (*heute geöffnet*, *seit 1 Tag
+  geöffnet*, *seit n Tagen geöffnet*).
+- State: `fresh` below `keeps_max_days` (neutral), `last_day` on it ("drink today",
+  *heute austrinken*, warning colour), `past` beyond it ("past its usual time", *über die
+  übliche Zeit*, error colour); always with the word, never colour alone (B.6). The hint
+  says the rule of thumb for type and preservation and "Taste before serving."
+- The panel counts the days itself and redraws at local midnight and when the tab comes
+  back; the server computes the same state for the sensors.
+
+**Panel:**
+
+- **Tags:** field in the editor and in the add dialog under *More details*, committed by
+  Enter or comma, suggestions of the tags in use; section *Tags* in the filter sheet (only
+  when a tag exists); several chosen tags narrow (all of them); chosen tags as removable
+  chips under the search field; the search matches tags; rows unchanged, tags in the
+  tooltip and the screen-reader text; *Manage tags* (*Tags verwalten*) in ⋮ renames
+  (merging into an existing tag) or deletes a tag everywhere, catalog and archive.
+- **Opened bottles:** a label in the row's status line ("Open for 2 days", with several
+  "2 open · oldest 4 days"), a tap opens the open dialog; a scope chip *Open* (*Geöffnet*)
+  only while a record exists, longest open first, with *Finished* in the row; "{n} open"
+  under the *Bottles* tile; an editor section *Open bottles* (*Geöffnete Flaschen*) after
+  *Reserved*; the open dialog with date, *Resealed* / *With gas (Coravin)*, note and the
+  switch. History, review, statistics and the card are unchanged.
+
+**WebSocket and actions:** `list` carries `tags` and `open_bottles` per wine and
+`open_bottles`, `open_overdue` in the summary; `create` and `save` take `tags`; `import`
+refuses `tags`; new commands `tag_rename`, `tag_delete` (revision checked), `open`
+(relative, no revision), `opened_update`, `opened_finish` (revision checked), payloads and
+results as in 4.7 of the concept. The action `wine_inventory.list` gets the filters `tags`
+(all must match) and `open`; new actions `wine_inventory.open` (wine as for `adjust`,
+optional `withdraw`, `preservation`, `note`) and `wine_inventory.finish` (ends the oldest
+record of the wine, `no_open_bottle` without one).
+
+**Sensors and blueprint** (built last, dropped first if time is short):
+`sensor.wine_inventory_open_bottles` (records; attribute `bottles`, at most 10 entries
+`{wine, days, state}`, not recorded) and `sensor.wine_inventory_open_overdue` (records in
+state `past`); blueprint `open_bottle_reminder.yaml` with a daily time, phone, language
+and "notify on the last day too".
+
+**Deviations from earlier rules (decided with E-18):**
+
+- **R-02 and the non-goal "single bottles" (B.1):** an open bottle is the one exception,
+  a short-lived record of a bottle that has left the stock or is in use; it carries no
+  identity of the cellar's bottles.
+- **B.5.1:** a wine with an open record stays in the active list at stock 0.
+- **B.6:** a fifth scope chip *Open*, shown only while a record exists; the tag filter
+  joins the filter sheet.
+- **B.5.5:** opening a bottle can be undone like a withdrawal.
+- **B.8:** `bottles` of the open-bottles sensor is a second list attribute, never
+  recorded, like `most_urgent` (B.8.11).
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1790,6 +1893,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-15 | Build package 0.8.0 of the feature ideas: statistics and year in review (V-13), reserved with a note (V-14), who took a bottle (V-15)? | **Yes**, decided by the client on 2026-12-07. Contract in B.8.9. Revised the same day: four views *Stock, History, Statistics, Review* and a period choice with *Last 12 months* as the default of the review (B.8.9, revision). |
 | E-16 | Record where bottles come from: a purchase log with shop and price, gifts with the giver, other ways (V-17 widened)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-7 of `docs/acquisition-concept.md`; labels *Gekauft*, *Geschenkt*, *Anderweitig* chosen by the client. Contract in B.8.10, planned as 0.9.0. |
 | E-17 | Show the drinking windows as a calendar and add drinking sensors (V-18, V-19)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-9 of `docs/calendar-sensors-concept.md`: grouped all-day events at the status changes, three sensors per status without a "peak", a calendar blueprint, no change to panel and card. Contract in B.8.11, planned as 0.10.0. |
+| E-18 | Tags and opened bottles with the time they have been open (V-20, V-22)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/tags-opened-concept.md`: free tags (at most 8, 24 characters, *Tags* in both languages, AND filter, *Manage tags*), an opened bottle as an independent short-lived record that by default takes the bottle out of the stock, the keeping table of B.8.12, sensors and a blueprint. Contract in B.8.12, planned as 0.11.0; a mockup comes first. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
