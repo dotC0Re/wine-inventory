@@ -46,7 +46,8 @@ import { panelStyles } from "./panel-styles.js";
 import { ALL_TIME, PERIOD_DEFAULTS, VIEWS, readAddress, writeAddress } from "./period.js";
 import { currentYear } from "./history.js";
 import { reservedOf } from "./reservation.js";
-import { InventoryStore, toastEntryPayload, wineLabel } from "./store.js";
+import { messageText, toastEntryPayload } from "./messages.js";
+import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
 import { activeTags, tagsText, toggleTag, usedTags } from "./tags.js";
 import { describeVariant, statusText, windowText } from "./text.js";
@@ -925,20 +926,6 @@ class WineInventoryPanel extends LitElement {
     return html`<p class="empty secondary">${t("loading")}</p>`;
   }
 
-  _messageText(message) {
-    const t = this._t;
-    const params = { ...message.params };
-    if (message.error) {
-      const text = errorText(t, message.error);
-      return params.wine ? t("toast_error", { wine: params.wine, message: text }) : text;
-    }
-    if (params.reason !== undefined) params.reason = t(`reason_inline_${params.reason}`);
-    if (message.bottles !== undefined) params.bottles = t.count("bottles", message.bottles);
-    return message.count === undefined
-      ? t(message.key, params)
-      : t.count(message.key, message.count, params);
-  }
-
   _renderMessage() {
     const t = this._t;
     const store = this._store;
@@ -955,7 +942,7 @@ class WineInventoryPanel extends LitElement {
                 @focusin=${() => store.holdMessage(true)}
                 @focusout=${() => store.holdMessage(false)}
               >
-                <span class="text">${this._messageText(message)}</span>
+                <span class="text">${messageText(t, message)}</span>
                 ${
                   message.undoRevision === undefined
                     ? nothing

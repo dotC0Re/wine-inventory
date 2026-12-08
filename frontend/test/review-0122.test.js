@@ -7,7 +7,8 @@ import { emptyOrigin, parseOrigin } from "../src/acquisition.js";
 import { CardFeed } from "../src/card/card-feed.js";
 import { followOwnBooking } from "../src/editor-session.js";
 import { differsOnlyInStock } from "../src/opened.js";
-import { InventoryStore, toastEntryPayload } from "../src/store.js";
+import { toastEntryPayload } from "../src/messages.js";
+import { InventoryStore } from "../src/store.js";
 import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
