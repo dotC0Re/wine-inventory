@@ -76,8 +76,8 @@ New list `acquisitions` next to `consumption`, entries sorted by time:
 | `id`, `wine_id` | as for consumption |
 | `at` | date of the acquisition (editable, may lie in the past like a withdrawal) |
 | `count` | bottles, 1–999 |
-| `source_type` | `bought`, `received` (received as a gift) or `other` |
-| `source` | text 1–100 characters or `null`: the shop, winery or online shop for `bought`, the person for `received`, a free word for `other` ("inherited", "trip to Piedmont") |
+| `source_type` | `bought`, `gift` (received as a gift) or `other`; not to be confused with the withdrawal reason `gifted` (*Verschenkt*), which keeps its own colour |
+| `source` | text 1–100 characters or `null`: the shop, winery or online shop for `bought`, the person for `gift`, a free word for `other` ("inherited", "trip to Piedmont") |
 | `price_cents` | price per bottle actually paid, only for `bought`, or `null` |
 | `note` | text up to 500 characters or `null` ("for my birthday", "order 4711") |
 | `stock_neutral` | `true` for an entry recorded afterwards for bottles already in stock (4.3); `false` otherwise |
@@ -102,7 +102,8 @@ The rule from R-07 holds: + stays one tap. Details are offered, never demanded.
   toast offers *Undo* and *Origin* (*Herkunft*), like *Reason* after −. *Origin* opens the
   origin dialog.
 - **Origin dialog** (also used for editing an entry): type as three chips *Bought* /
-  *Received* / *Other*, then one field that changes its label with the type (*Shop or
+  *Gift* / *Other* (*Gekauft* / *Geschenkt* / *Anderweitig*, the client's choice of
+  2026-12-08), then one field that changes its label with the type (*Shop or
   winery* / *From whom* / *How*), with suggestions from earlier entries (like the storage
   place); *Price per bottle* only for *Bought*; date; note; *Delete entry*.
 - **Quantity dialog** (*Change stock*): below *Reason when removing bottles* a collapsed
@@ -124,7 +125,7 @@ The rule from R-07 holds: + stays one tap. Details are offered, never demanded.
 ### 4.4 Showing
 
 - **Editor:** a section *Origin* (*Herkunft*) under *Consumed*, collapsed with a summary
-  "6 bought · 1 received", opened a list like "12.03.2026 · 6 × bought · Wine shop · €12.90"
+  "6 bought · 1 gift", opened a list like "12.03.2026 · 6 × bought · Wine shop · €12.90"
   and "24.12.2025 · 1 × from Anna · for my birthday". Tap opens the origin dialog.
 - **List row:** nothing new, to keep the row short. Search finds a wine also by the source
   of its entries ("Anna", the shop).
@@ -132,9 +133,9 @@ The rule from R-07 holds: + stays one tap. Details are offered, never demanded.
   quantity dialog already uses) above the timeline. *Additions* shows the acquisitions with
   the same period, search, chips by type, person and CSV export. Default stays
   *Withdrawals*.
-- **Review:** a second block *Additions*: bottles bought, received and other; money spent
+- **Review:** a second block *Additions*: bottles bought, gifts and other; money spent
   (sum of `count × price_cents` over priced entries, with "n without price"); average price
-  paid per bottle; top shops; *Received from* with the givers.
+  paid per bottle; top shops; *Gift from* (*Geschenkt von*) with the givers.
 - **Statistics (stock):** no origin of the current stock: without single bottles it cannot
   be said which of the bought bottles are still there.
 
@@ -174,7 +175,7 @@ acceptable, and reached only after decades. No change of the storage is needed.
 |:--|:--|:--|
 | K-1 | Acquisition log per addition instead of fields on the wine | Yes |
 | K-2 | + stays one tap and books *Bought* without details; *Origin* in the toast | Yes |
-| K-3 | Received gifts as type `received` with the giver as free text | Yes |
+| K-3 | Received gifts as type `gift` (*Geschenkt*) with the giver as free text | Yes; the labels *Gekauft*, *Geschenkt*, *Anderweitig* were chosen by the client on 2026-12-08 |
 | K-4 | Origin can be recorded afterwards for bottles already in stock, without changing the stock | Yes |
 | K-5 | Price paid sets the reference value only when it is empty; otherwise *Use as reference value* | Yes |
 | K-6 | No pending deliveries for now | Yes |

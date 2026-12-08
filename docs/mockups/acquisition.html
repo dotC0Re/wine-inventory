@@ -10,7 +10,7 @@
     --primary: #03a9f4; --primary-ink: #01579b; --primary-soft: #dcf0fb;
     --divider: rgba(0,0,0,.12); --radius: 12px;
     --red: #a8323e; --blue: #3f6fd1; --ochre: #a8841a; --green: #2e7d32;
-    --bought: #2f7d6d; --received: #b0447a; --other: #a8841a;
+    --bought: #2f7d6d; --gift: #b0447a; --other: #a8841a;
     font-family: Roboto, "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
@@ -151,7 +151,7 @@
 
 <!-- 2 Origin dialog -->
 <figure>
-  <figcaption><b>2 · Herkunft-Dialog</b>Die Art wählt man per Chip. Das Feld darunter ändert seine Beschriftung, der Preis erscheint nur bei <i>Gekauft</i>. Vorschläge kommen aus früheren Einträgen.</figcaption>
+  <figcaption><b>2 · Herkunft-Dialog</b>Die Art wählt man per Chip: <i>Gekauft</i>, <i>Geschenkt</i> oder <i>Anderweitig</i>. Das Feld darunter ändert seine Beschriftung, der Preis erscheint nur bei <i>Gekauft</i>. Vorschläge kommen aus früheren Einträgen.</figcaption>
   <div class="phone dim" id="origin">
     <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span></div>
     <div class="sheet">
@@ -161,7 +161,7 @@
         <div class="label">Woher kommt die Flasche?</div>
         <div class="chips" id="kind">
           <button class="chip" data-k="bought"><span class="dot" style="background:var(--bought)"></span>Gekauft</button>
-          <button class="chip on" data-k="received"><span class="dot" style="background:var(--received)"></span>Geschenkt bekommen</button>
+          <button class="chip on" data-k="gift"><span class="dot" style="background:var(--gift)"></span>Geschenkt</button>
           <button class="chip" data-k="other"><span class="dot" style="background:var(--other)"></span>Anderweitig</button>
         </div>
         <div class="label" id="srcLabel">Von wem</div>
@@ -204,7 +204,7 @@
           <summary style="padding:12px 0 8px">Herkunft, wenn Flaschen hinzukommen <span class="new-badge">NEU</span></summary>
           <div class="chips">
             <span class="chip on"><span class="dot" style="background:var(--bought)"></span>Gekauft</span>
-            <span class="chip"><span class="dot" style="background:var(--received)"></span>Geschenkt bekommen</span>
+            <span class="chip"><span class="dot" style="background:var(--gift)"></span>Geschenkt</span>
             <span class="chip"><span class="dot" style="background:var(--other)"></span>Anderweitig</span>
           </div>
           <div class="label">Händler oder Weingut</div>
@@ -245,7 +245,7 @@
           <div class="entry"><span class="d">14.11.</span><span>1 × Getrunken <span class="stars">★★★★★</span></span></div></details>
         <details open class="newbox"><summary>Herkunft <span class="muted">· 2 gekauft · 1 geschenkt</span><span class="new-badge">NEU</span></summary>
           <div>
-            <div class="entry"><span class="d">08.12.26</span><span><span class="tag"><span class="dot" style="background:var(--received)"></span>1 × von <b>Anna</b></span><br><span class="sub">Zum Geburtstag</span></span></div>
+            <div class="entry"><span class="d">08.12.26</span><span><span class="tag"><span class="dot" style="background:var(--gift)"></span>1 × von <b>Anna</b></span><br><span class="sub">Zum Geburtstag</span></span></div>
             <div class="entry"><span class="d">12.03.25</span><span><span class="tag"><span class="dot" style="background:var(--bought)"></span>2 × gekauft · Weinhandlung am Markt · 38,50 €</span></span></div>
             <div class="entry"><span class="d">–</span><span class="sub">1 Flasche im Bestand ohne Herkunft</span></div>
           </div>
@@ -272,11 +272,11 @@
         <div class="chips" style="flex-wrap:nowrap;overflow:hidden;margin-bottom:6px">
           <span class="chip on">Alle <span class="n">12</span></span>
           <span class="chip"><span class="dot" style="background:var(--bought)"></span>Gekauft <span class="n">9</span></span>
-          <span class="chip"><span class="dot" style="background:var(--received)"></span>Geschenkt <span class="n">3</span></span>
+          <span class="chip"><span class="dot" style="background:var(--gift)"></span>Geschenkt <span class="n">3</span></span>
         </div>
         <div class="month">Dezember 2026 · 7 Flaschen</div>
         <div class="card">
-          <div class="tl"><span class="d">08.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Barolo Riserva 2016</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--received)"></span>1 × von Anna</span></div><div class="sub">Zum Geburtstag</div></div></div>
+          <div class="tl"><span class="d">08.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Barolo Riserva 2016</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--gift)"></span>1 × von Anna</span></div><div class="sub">Zum Geburtstag</div></div></div>
           <div class="tl"><span class="d">08.12.</span><span class="bottle white">🍷</span><div><div class="name" style="font-size:14px">Riesling Kabinett 2024</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--bought)"></span>6 × gekauft · Weingut Beispiel · 11,90 €</span></div></div></div>
         </div>
         <div class="month">Juni 2026 · 3 Flaschen</div>
@@ -285,7 +285,7 @@
         </div>
         <div class="month">Dezember 2025 · 2 Flaschen</div>
         <div class="card">
-          <div class="tl"><span class="d">24.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Spätburgunder 2022</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--received)"></span>2 × von Familie Becker</span> · <span style="font-size:11.5px;border:1px solid var(--divider);border-radius:999px;padding:0 6px">nachgetragen</span></div></div></div>
+          <div class="tl"><span class="d">24.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Spätburgunder 2022</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--gift)"></span>2 × von Familie Becker</span> · <span style="font-size:11.5px;border:1px solid var(--divider);border-radius:999px;padding:0 6px">nachgetragen</span></div></div></div>
         </div>
       </div>
       <div id="histOut" style="display:none">
@@ -318,7 +318,7 @@
         <div class="section" style="margin:8px 4px">Zugänge <span class="new-badge">NEU</span></div>
         <div class="tiles">
           <div class="card tile"><div class="k"><span class="sq" style="background:var(--bought)"></span>Gekauft</div><div class="v">9</div></div>
-          <div class="card tile"><div class="k"><span class="sq" style="background:var(--received)"></span>Geschenkt</div><div class="v">3</div></div>
+          <div class="card tile"><div class="k"><span class="sq" style="background:var(--gift)"></span>Geschenkt</div><div class="v">3</div></div>
           <div class="card tile"><div class="k"><span class="sq" style="background:var(--other)"></span>Anderweitig</div><div class="v">0</div></div>
         </div>
         <div class="card tile" style="margin-bottom:8px"><div class="k">Ausgegeben</div><div class="v">ca. 100 €</div>
@@ -331,10 +331,10 @@
           </div>
         </div>
         <div class="card tile">
-          <div class="section" style="margin:2px 0 10px">Geschenkt bekommen von</div>
+          <div class="section" style="margin:2px 0 10px">Geschenkt von</div>
           <div class="bars">
-            <div class="hbar"><span>Familie Becker</span><span>2</span><div class="track"><i style="width:100%;background:var(--received)"></i></div></div>
-            <div class="hbar"><span>Anna</span><span>1</span><div class="track"><i style="width:50%;background:var(--received)"></i></div></div>
+            <div class="hbar"><span>Familie Becker</span><span>2</span><div class="track"><i style="width:100%;background:var(--gift)"></i></div></div>
+            <div class="hbar"><span>Anna</span><span>1</span><div class="track"><i style="width:50%;background:var(--gift)"></i></div></div>
           </div>
         </div>
       </div>
@@ -351,7 +351,7 @@
       <div class="body">
         <div class="newbox" style="padding:2px 4px 10px">
           <div class="section" style="margin-top:8px">Herkunft für alle <span class="new-badge">NEU</span></div>
-          <div class="chips"><span class="chip on"><span class="dot" style="background:var(--bought)"></span>Gekauft</span><span class="chip">Geschenkt bekommen</span><span class="chip">Anderweitig</span></div>
+          <div class="chips"><span class="chip on"><span class="dot" style="background:var(--bought)"></span>Gekauft</span><span class="chip">Geschenkt</span><span class="chip">Anderweitig</span></div>
           <div class="two">
             <div><div class="label">Händler oder Weingut</div><div class="field">Weingut Beispiel</div></div>
             <div><div class="label">Bestelldatum</div><div class="field">02.12.2026</div></div>
@@ -380,7 +380,7 @@
 <script>
   const kinds = {
     bought: { label: "Händler oder Weingut", value: "Weinhandlung am Markt", note: "", sugg: ["Weinhandlung am Markt", "Weingut Beispiel", "Online-Shop Vinum"], price: true },
-    received: { label: "Von wem", value: "Anna", note: "Zum Geburtstag", sugg: ["Anna", "Familie Becker"], price: false },
+    gift: { label: "Von wem", value: "Anna", note: "Zum Geburtstag", sugg: ["Anna", "Familie Becker"], price: false },
     other: { label: "Wie", value: "Geerbt", note: "", sugg: ["Geerbt", "Reise ins Piemont", "Gewonnen"], price: false },
   };
   const origin = document.getElementById("origin");
@@ -397,7 +397,7 @@
       e.onclick = () => { origin.querySelector("#srcInput").value = t; }; s.appendChild(e); });
   }
   origin.querySelectorAll("#kind .chip").forEach((b) => b.addEventListener("click", () => setKind(b.dataset.k)));
-  setKind("received");
+  setKind("gift");
   document.querySelectorAll("#dir button").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll("#dir button").forEach((x) => x.classList.toggle("on", x === b));
     document.getElementById("histIn").style.display = b.dataset.d === "in" ? "" : "none";
