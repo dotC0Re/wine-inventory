@@ -187,12 +187,14 @@ Both use the same AI Task entity and fallback as AI capture.
   ticked, fields that already have a value are not. Nothing is saved before
   *Save*; a window taken over is marked as *AI estimate*. The suggestions come
   from the model's own knowledge, not from a web search, and can be wrong.
-  Only name, producer, vintage, type, size, region and grape are sent; never
-  note, storage place, value or quantity.
+  Besides the wine's known name, producer, vintage, type, size, region and
+  grape, the knowledge described below is sent as context; never note, storage
+  place, value or quantity. See [Privacy](#privacy).
 - **What goes with …?:** describe a dish, and the AI picks up to three wines
-  from your stock, preferring wines that should be drunk soon. It sends name,
-  producer, vintage, type, region, grape and status of the wines in stock that
-  have at least one bottle that is not reserved. Suggestions only; nothing is
+  from your stock, preferring wines that should be drunk soon. It sends the
+  dish and, for up to 300 wines in stock that have at least one bottle that is
+  not reserved, name, producer, vintage, type, region, grape and status
+  (see [Privacy](#privacy)). Suggestions only; nothing is
   booked.
 
 ### Wine knowledge for Complete with AI
@@ -328,18 +330,6 @@ relative booking and needs none.
 
 `list` also returns `tags` and `open_bottles` per wine, and `create` and `save`
 take `tags`.
-
-Without AI capture, nothing leaves Home Assistant. With AI capture, the
-pasted text or the photos go to the chosen AI Task entity, and only after you
-press *Analyze*. With a cloud entity they leave your network; remove address
-and customer number from the text first. The integration stores and logs
-neither texts nor photos. Photos are held in memory during the request and
-never written to disk. Two things are outside the integration:
-
-- With debug logging for `homeassistant.components.websocket_api` switched on,
-  Home Assistant itself logs every incoming message, pasted texts included.
-- The `ai_task` integration keeps the request in its in-memory chat log for a
-  short time.
 
 ## Action `wine_inventory.adjust`
 
@@ -485,7 +475,9 @@ the calendar blueprint says "on the day it happens". They do not conflict.
 
 Once a month, sends a notification to a phone with the Companion app listing
 the wines to drink soon or past their window; nothing is sent when there are
-none. The Marketplace installs only the integration, so import the blueprint
+none. Reserved bottles do not count: a wine whose bottles are all reserved is
+left out, and the count and the list show only the unreserved bottles, as the
+sensors and the calendar do. The Marketplace installs only the integration, so import the blueprint
 separately:
 
 [![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FdotC0Re%2Fwine-inventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwine_inventory%2Fdrinking_reminder.yaml)
@@ -585,8 +577,14 @@ blueprint*, with
 
 Inputs: the problem entity (default as above), the phone, *Notify when back in
 range* (default on), *Repeat every N hours while the problem lasts* (default
-0, no repeat; the repetition stops as soon as the problem ends), and the
-language of the notification (English or German).
+0, no repeat), and the language of the notification (English or German).
+
+The repeat does not depend on a running script, so it survives a restart or a
+reload of Home Assistant. Every ten minutes the automation checks whether the
+problem entity is still on and whether the last notification is at least the
+chosen number of hours ago; it stops as soon as the problem ends. Because of
+the ten-minute check, a repeat can come up to ten minutes late. Turning the
+warning switch off sends no recovery notification.
 
 ## Development
 
@@ -599,6 +597,46 @@ language of the notification (English or German).
 - Separate Home Assistant instance: `docker compose up -d`, then
   <http://localhost:8123>. The integration is mounted from
   `custom_components/wine_inventory`; restart the container after changes.
+
+## Privacy
+
+Without an AI Task entity, nothing leaves Home Assistant. Each AI function
+sends data to the chosen AI Task entity (and to the fallback entity if you
+accept it after a failed request) only after you press its button. With a
+cloud entity the data leaves your network. The integration stores and logs
+neither the texts, photos and answers nor the prompts; logs carry exception
+types only.
+
+- **AI capture** (*From text*, *Photo*): the text you pasted, or the photos,
+  exactly as you provide them; remove address and customer number from a text
+  first. Nothing from your stock is added. Photos are scaled down in the
+  browser, held in memory during the request and never written to disk.
+- **Complete with AI:** the known values of the wine in the editor (name,
+  producer, vintage or "non-vintage", type, size, region, grape) plus the
+  knowledge blocks (the WebSocket command can leave single blocks out): up to 10 *other own
+  entries* with the same name or producer (name, producer, vintage, type,
+  region, grape, drinking window and its source); the *stock countries*, up to
+  three with the number of entries and their share, once at least 5 entries
+  have a known country; the style rules of thumb and a known producer name
+  from the bundled lists; and up to 5 wine records and appellations from the
+  optional local database file (source, producer, name, vintage, country,
+  region, appellation, grape, type, drinking window and pairing of a wine
+  record; name, country, grapes and types of an appellation). Never note, storage place, value,
+  quantity, ID or tags.
+- **What goes with …?:** your dish text (up to 500 characters) and, for up to
+  300 wines that have at least one bottle that is not reserved, a reference,
+  name, producer, vintage, type, region, grape and status. Never quantity,
+  note, place or value.
+- **Diagnostics:** only when you download the file; see
+  [Reporting a problem](#reporting-a-problem) for what it holds.
+
+Two things are outside the integration:
+
+- With debug logging for `homeassistant.components.websocket_api` switched on,
+  Home Assistant itself logs every incoming message, pasted texts and dishes
+  included.
+- The `ai_task` integration keeps the request in its in-memory chat log for a
+  short time.
 
 ## Reporting a problem
 

@@ -3,7 +3,8 @@ blueprint:
   description: >-
     Sends a notification to a phone when the cellar climate leaves its range
     (too warm, too cold, too humid, too dry, or no data from the sensors), and
-    optionally when it is back in range. Can repeat while the problem lasts.
+    optionally when it is back in range. Can repeat while the problem lasts,
+    also across a restart of Home Assistant.
     Needs Wine Inventory 0.12.0 or newer.
   domain: automation
   source_url: https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/climate_alert.yaml
@@ -59,8 +60,13 @@ variables:
   language: !input language
 
 # Only the transitions off -> on and on -> off count, so unavailable and
-# unknown never notify. mode "restart" makes the repeat loop robust: when the
-# problem ends, the recovery run replaces the running loop and stops it at once.
+# unknown never notify. The repeat does not rely on a running script: a time
+# pattern fires every ten minutes and the conditions below let a run through
+# only when the problem entity is still on and the last notification (the
+# automation's last_triggered, which Home Assistant keeps across restarts and
+# reloads) is at least "repeat_hours" ago. The conditions are checked before
+# Home Assistant sets last_triggered, so only a sent notification restarts the
+# repeat interval.
 triggers:
   - trigger: state
     entity_id: !input problem_entity
@@ -72,51 +78,17 @@ triggers:
     from: "on"
     to: "off"
     id: recovery
+  - trigger: time_pattern
+    minutes: "/10"
+    id: repeat
 
-actions:
-  - choose:
-      - conditions:
-          - condition: trigger
-            id: problem
-        sequence:
-          - repeat:
-              sequence:
-                - domain: mobile_app
-                  type: notify
-                  device_id: !input notify_device
-                  title: >-
-                    {{ 'Kellerklima' if language == 'de' else 'Cellar climate' }}
-                  message: >-
-                    {% set de = language == 'de' %}
-                    {%- set reason = state_attr(problem_entity, 'reason') -%}
-                    {%- set t = state_attr(problem_entity, 'temperature') -%}
-                    {%- set h = state_attr(problem_entity, 'humidity') -%}
-                    {%- set since = state_attr(problem_entity, 'since') -%}
-                    {%- set ts = as_timestamp(since, none) if since else none -%}
-                    {%- set texts = {
-                      'temperature_high': 'Zu warm' if de else 'Too warm',
-                      'temperature_low': 'Zu kalt' if de else 'Too cold',
-                      'humidity_high': 'Zu feucht' if de else 'Too humid',
-                      'humidity_low': 'Zu trocken' if de else 'Too dry',
-                      'no_data': 'Keine Daten' if de else 'No data'} -%}
-                    {{ texts.get(reason, 'Klima außerhalb des Bereichs' if de else 'Climate out of range') }}
-                    {%- if reason != 'no_data' and t is not none %} ({{ t }} °C
-                    {%- if h is not none %}, {{ h }} %{% endif %}){% endif %}
-                    {%- if ts is not none %} {{ 'seit' if de else 'since' }} {{ ts | timestamp_custom('%H:%M') }}{% endif %}
-                - if:
-                    - condition: template
-                      value_template: "{{ repeat_hours | int(0) <= 0 }}"
-                  then:
-                    - stop: No repeat wanted
-                - delay:
-                    hours: "{{ repeat_hours | int(0) }}"
-              until:
-                - condition: not
-                  conditions:
-                    - condition: state
-                      entity_id: !input problem_entity
-                      state: "on"
-      - conditions:
+conditions:
+  - condition: or
+    conditions:
+      - condition: trigger
+        id: problem
+      - condition: and
+        conditions:
           - condition: trigger
             id: recovery
           - condition: template
@@ -125,6 +97,55 @@ actions:
           # entity off; that is not a recovery and sends nothing.
           - condition: template
             value_template: "{{ trigger.to_state.attributes.get('warning', true) }}"
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: repeat
+          - condition: state
+            entity_id: !input problem_entity
+            state: "on"
+          - condition: template
+            value_template: "{{ repeat_hours | int(0) > 0 }}"
+          # One minute of slack, so a run a few seconds late does not push the
+          # next notification a whole pattern step further.
+          - condition: template
+            value_template: >-
+              {{ now().timestamp() - as_timestamp(this.attributes.last_triggered, 0)
+              >= repeat_hours | int(0) * 3600 - 60 }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id:
+              - problem
+              - repeat
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: >-
+              {{ 'Kellerklima' if language == 'de' else 'Cellar climate' }}
+            message: >-
+              {% set de = language == 'de' %}
+              {%- set reason = state_attr(problem_entity, 'reason') -%}
+              {%- set t = state_attr(problem_entity, 'temperature') -%}
+              {%- set h = state_attr(problem_entity, 'humidity') -%}
+              {%- set since = state_attr(problem_entity, 'since') -%}
+              {%- set ts = as_timestamp(since, none) if since else none -%}
+              {%- set texts = {
+                'temperature_high': 'Zu warm' if de else 'Too warm',
+                'temperature_low': 'Zu kalt' if de else 'Too cold',
+                'humidity_high': 'Zu feucht' if de else 'Too humid',
+                'humidity_low': 'Zu trocken' if de else 'Too dry',
+                'no_data': 'Keine Daten' if de else 'No data'} -%}
+              {{ texts.get(reason, 'Klima außerhalb des Bereichs' if de else 'Climate out of range') }}
+              {%- if reason != 'no_data' and t is not none %} ({{ t }} °C
+              {%- if h is not none %}, {{ h }} %{% endif %}){% endif %}
+              {%- if ts is not none %} {{ 'seit' if de else 'since' }} {{ ts | timestamp_custom('%H:%M') }}{% endif %}
+      - conditions:
+          - condition: trigger
+            id: recovery
         sequence:
           - domain: mobile_app
             type: notify
@@ -134,4 +155,6 @@ actions:
             message: >-
               {{ 'Klima wieder im Bereich' if language == 'de' else 'Climate back in range' }}
 
-mode: restart
+# Queued, so a recovery right after a problem is not dropped.
+mode: queued
+max: 5
