@@ -36,7 +36,7 @@ Value and effort as in `feature-ideas.md` (S = a day or less, M = a few days, L 
 |:--|:--|:--|:--|:--|
 | V-12 | **Shopping list** as a Home Assistant to-do list: *Buy again* in the editor and the timeline, offered when the last bottle of a well-rated wine is taken; ticked off in the Companion app, filled by voice. | high | M | Lifts the non-goal "wish and shopping lists" (decision needed). The acquisition log (0.9.0) can give it a shop. |
 | V-16 | **Assist sentences** (was V-09): "How many bottles of Barolo do I have?", "I drank a bottle of Barolo", "What should I drink soon?", English and German. | high | M | Intent handlers on top of the actions `list` and `adjust`. Whether HA's MCP server then offers them to AI assistants is to be verified. |
-| V-21 | **Dishes for a wine:** in the editor, the AI Task suggests three dishes. | low–medium | S | The opposite of *What goes with …?*; the right moment for B-15 (section 4). |
+| V-21 | **Dishes for a wine:** in the editor, the AI Task suggests three dishes. | low–medium | S | The opposite of *What goes with …?*; a prompt in `advice_rules.py` next to the pairing. |
 | V-25 | **CSV import** (was V-05) of a list or another app's export through the import preview. | low for this household | M | Mainly for other users of the integration. |
 
 Suggested order, if the client wants more: V-16, then V-12. V-21 and V-25 only on request.
@@ -59,19 +59,19 @@ client decided to release without them. Details in `specification.md` B.10.
 
 ## 4 Technical work
 
-From the structure review of 2026-12-08 (steps B-1 to B-14 and F-2 are done in 0.12.2). Each is
-behaviour-neutral and is done when the code around it is touched anyway.
+None open. The structure review of 2026-12-08 is done: steps B-1 to B-14 and F-2 in 0.12.2,
+the rest after 0.12.3, before the next extensions. All steps are behaviour-neutral.
 
-| No. | Step | Effort | When |
-|:--|:--|:--|:--|
-| F-4 | Toast state and texts in their own module | S | Next change of the toast |
-| F-5 | One connection and retry module for the panel store and the card | M | Next change of reconnect handling |
-| F-6 | List, app bar and toast components out of the panel file | M | Next larger panel change |
-| F-7 | AI enrichment and opened bottles as editor sections | M | Next larger editor change |
-| F-1, F-3 | Date helpers and the form model in their own modules | S | With F-6 or F-7 |
-| B-15 | AI prompt and answer code apart from the AI Task calls | M | Only with V-21 |
-| F-8 | Shared contract cases for the server and the panel's stand-in server | L | Optional |
-| – | Concept documents still name module paths from before 0.12.2 | S | On the next edit of each concept |
+| No. | Step | Result |
+|:--|:--|:--|
+| F-1, F-3 | Date helpers, identity, the form model and tags in their own modules | `dates.js`, `identity.js`, `wine-form.js`, `tags.js` |
+| F-4 | Toast state and texts in their own module | `messages.js` |
+| F-5 | One connection and retry module for the panel store and the card | `connection.js` |
+| F-6 | List, app bar and toast components out of the panel file | `wine-list.js`, `app-bar.js`, `message-bar.js`, `menu.js` |
+| F-7 | AI enrichment, opened bottles and logs as editor sections | `editor-enrich.js`, `editor-opened.js`, `editor-logs.js` |
+| B-15 | AI prompt and answer code apart from the AI Task calls | `capture.py`, `advice_rules.py` (pure); `ai.py`, `advice.py` keep the calls |
+| F-8 | Shared contract cases for the server and the panel's stand-in server | `tests/fixtures/contract/`, run by `pytest` and `npm test` |
+| – | Concept documents name the module paths since 0.12.2 | – |
 
 Known limitation, kept on purpose: a climate problem that ends during a restart of Home
 Assistant sends no "back in range" (0.12.3; the blueprint says so).
