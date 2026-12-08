@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Herkunft und Kaufprotokoll</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #212121; --text-2: #5f6368;
+    --primary: #03a9f4; --primary-ink: #01579b; --primary-soft: #dcf0fb;
+    --divider: rgba(0,0,0,.12); --radius: 12px;
+    --red: #a8323e; --blue: #3f6fd1; --ochre: #a8841a; --green: #2e7d32;
+    --bought: #2f7d6d; --received: #b0447a; --other: #a8841a;
+    font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ebef; color: var(--text); }
+  header.page { max-width: 1240px; margin: 0 auto; padding: 28px 20px 8px; }
+  header.page h1 { font-size: 22px; margin: 0 0 6px; font-weight: 500; }
+  header.page p { margin: 4px 0; color: var(--text-2); font-size: 14px; line-height: 1.5; max-width: 860px; }
+  .grid { max-width: 1240px; margin: 0 auto; padding: 16px 20px 48px; display: flex; flex-wrap: wrap; gap: 28px 24px; }
+  figure { margin: 0; width: 375px; }
+  figcaption { font-size: 13px; color: var(--text-2); line-height: 1.45; margin-bottom: 10px; min-height: 56px; }
+  figcaption b { color: var(--text); font-weight: 500; display: block; font-size: 14px; margin-bottom: 2px; }
+  .phone { width: 375px; height: 760px; background: var(--bg); border-radius: 28px; border: 1px solid #c9ccd2;
+    box-shadow: 0 8px 28px rgba(0,0,0,.10); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .bar { height: 56px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--card);
+    border-bottom: 1px solid var(--divider); font-size: 20px; }
+  .bar .sp { flex: 1; }
+  .icon { width: 24px; height: 24px; display: inline-grid; place-items: center; font-size: 20px; color: var(--text); }
+  .scroll { flex: 1; overflow: auto; padding: 12px; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--divider); border-radius: 999px; padding: 4px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 9px 0; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+  .seg button.on { background: var(--primary-soft); color: var(--primary-ink); }
+  .seg.small button { font-size: 13px; padding: 7px 0; }
+  .card { background: var(--card); border: 1px solid var(--divider); border-radius: var(--radius); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--divider); }
+  .row:first-child { border-top: 0; }
+  .bottle { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #f6e3e5; color: var(--red); font-size: 16px; }
+  .bottle.rose { background: #fbe9ee; color: #c25a78; }
+  .bottle.white { background: #f7f1dc; color: #a08a2c; }
+  .name { font-weight: 500; font-size: 15px; }
+  .sub { font-size: 12.5px; color: var(--text-2); line-height: 1.4; }
+  .pill { display: inline-block; font-size: 11.5px; border-radius: 999px; padding: 1px 8px; margin-top: 3px; }
+  .pill.ready { background: #e3f1e4; color: var(--green); }
+  .pill.unk { background: #eceff1; color: #546e7a; }
+  .pill.res { border: 1px solid #9ec9e6; color: var(--primary-ink); }
+  .stepper { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .round { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--divider); background: var(--card); display: grid; place-items: center; font-size: 20px; cursor: pointer; }
+  .round.hit { box-shadow: 0 0 0 3px var(--primary-soft); border-color: var(--primary); }
+  .qty { min-width: 18px; text-align: center; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 16px; background: #323232; color: #fff; border-radius: 10px;
+    padding: 12px 14px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .toast .acts { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+  .toast button { background: none; border: 0; color: #81d4fa; font: inherit; font-weight: 500; font-size: 14px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .toast button.new { outline: 2px dashed #ffd54f; outline-offset: 1px; }
+  .dim::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.38); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 56px; z-index: 2; background: var(--card); border-radius: 20px 20px 0 0;
+    display: flex; flex-direction: column; }
+  .sheet.full { top: 0; border-radius: 0; }
+  .sheet h2 { font-size: 18px; font-weight: 500; margin: 0; flex: 1; }
+  .sheet .head { display: flex; align-items: center; padding: 16px 16px 8px; gap: 8px; }
+  .sheet .body { flex: 1; overflow: auto; padding: 4px 16px 16px; }
+  .sheet .foot { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 16px 16px; border-top: 1px solid var(--divider); }
+  .btn { white-space: nowrap; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid var(--divider); background: var(--card); color: var(--primary-ink); }
+  .btn.fill { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.text { border-color: transparent; }
+  .btn.danger { border-color: transparent; color: #c62828; }
+  .label { font-size: 12px; color: var(--text-2); margin: 14px 0 6px; }
+  .section { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 18px 0 8px; font-weight: 500; }
+  .field { border: 1px solid #c4c7cc; border-radius: 8px; padding: 11px 12px; font-size: 15px; background: var(--card); min-height: 44px; }
+  .field.ph { color: #9aa0a6; }
+  input.field { width: 100%; font: inherit; font-size: 15px; outline: none; }
+  input.field:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--divider); border-radius: 999px; padding: 7px 12px; font-size: 14px; background: var(--card); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; color: var(--text); }
+  .chip.on { background: var(--primary-soft); border-color: #9ec9e6; color: var(--primary-ink); }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .chip .n { background: #eceff1; border-radius: 999px; padding: 0 7px; font-size: 12px; color: var(--text-2); }
+  .sugg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .sugg span { font-size: 12.5px; border-radius: 999px; background: #f1f3f4; padding: 4px 10px; color: var(--text-2); cursor: pointer; }
+  .hint { font-size: 12px; color: var(--text-2); margin-top: 6px; line-height: 1.4; }
+  .stars { color: #f2a900; letter-spacing: 1px; font-size: 12px; }
+  details { border-top: 1px solid var(--divider); }
+  details > summary { list-style: none; cursor: pointer; padding: 14px 0; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; color: var(--text-2); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details > summary .muted { color: var(--text-2); }
+  .entry { display: grid; grid-template-columns: 54px 1fr; gap: 2px 8px; padding: 10px 0; border-top: 1px solid var(--divider); font-size: 13.5px; cursor: pointer; }
+  .entry:first-child { border-top: 0; }
+  .entry .d { color: var(--text-2); }
+  .tag { display: inline-flex; align-items: center; gap: 5px; }
+  .tag .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .tl { padding: 10px 12px; display: grid; grid-template-columns: 48px 34px 1fr; gap: 10px; align-items: start; border-top: 1px solid var(--divider); }
+  .tl:first-child { border-top: 0; }
+  .tl .d { font-size: 13px; color: var(--text-2); padding-top: 2px; }
+  .month { font-size: 13px; color: var(--text-2); margin: 14px 2px 6px; font-weight: 500; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .tile { padding: 10px; }
+  .tile .k { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+  .tile .v { font-size: 22px; margin-top: 4px; }
+  .sq { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .bars { display: flex; flex-direction: column; gap: 8px; }
+  .hbar { display: grid; grid-template-columns: 1fr auto; font-size: 13.5px; gap: 2px 8px; }
+  .hbar .track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #eceff1; overflow: hidden; }
+  .hbar .track i { display: block; height: 100%; border-radius: 3px; }
+  .new-badge { font-size: 10.5px; font-weight: 600; background: #ffe082; color: #5d4300; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+  .newbox { outline: 2px dashed #f2b600; outline-offset: 3px; border-radius: 10px; }
+  .import-item { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .legend { display: flex; gap: 12px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; margin: 6px 0 2px; }
+  select.field { width: 100%; font: inherit; font-size: 15px; appearance: auto; }
+  .note-box { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  .note-box div { background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #5d4300; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Mockup: Herkunft und Kaufprotokoll</h1>
+  <p>Wie das Konzept in <code>docs/acquisition-concept.md</code> im Panel aussehen würde, auf einem Handy (375 px). Alle Daten sind erfunden. <span class="new-badge">NEU</span> und gestrichelte Rahmen markieren, was gegenüber 0.8.0 dazukommt.</p>
+  <p>Klickbar: die Arten im Herkunft-Dialog, die Umschalter in Historie und Rückblick und die aufklappbaren Abschnitte.</p>
+</header>
+<div class="note-box"><div><b>Grundsatz:</b> + bleibt ein Tipp. Ohne weitere Angabe wird die Flasche als <i>Gekauft</i> ohne Händler und Preis gebucht. Herkunft, Preis und Schenkende sind immer freiwillig und lassen sich später nachtragen, auch für Flaschen, die schon im Keller liegen.</div></div>
+
+<div class="grid">
+
+<!-- 1 List with toast -->
+<figure>
+  <figcaption><b>1 · Nach dem Tipp auf +</b>Die Meldung bietet neben <i>Rückgängig</i> neu <i>Herkunft</i> an, wie <i>Grund</i> nach −.</figcaption>
+  <div class="phone">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span><span class="icon">＋</span><span class="icon">✦</span><span class="icon">⋮</span></div>
+    <div class="scroll">
+      <div class="seg"><button class="on">Bestand</button><button>Historie</button><button>Statistik</button><button>Rückblick</button></div>
+      <div class="field ph" style="border-radius:999px;margin-bottom:10px">🔍  Name, Erzeuger oder Jahrgang</div>
+      <div class="card">
+        <div class="row"><div class="bottle">🍷</div><div><div class="name">Barolo Riserva</div><div class="sub">2016 · Cantina Esempio · Keller</div><span class="pill ready">Trinkreif</span> <span class="pill res">1 reserviert</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">3</span><span class="round hit">+</span></div></div>
+        <div class="row"><div class="bottle white">🍷</div><div><div class="name">Riesling Kabinett</div><div class="sub">2024 · Weingut Beispiel · Kühlschrank</div><span class="pill unk">Unbekannt</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">6</span><span class="round">+</span></div></div>
+        <div class="row"><div class="bottle">🍷</div><div><div class="name">Spätburgunder</div><div class="sub">2022 · Keller</div><span class="pill ready">Trinkreif</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">5</span><span class="round">+</span></div></div>
+        <div class="row"><div class="bottle rose">🍷</div><div><div class="name">Rosé de Provence</div><div class="sub">2024 · Kühlschrank</div><span class="pill unk">Unbekannt</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">2</span><span class="round">+</span></div></div>
+      </div>
+    </div>
+    <div class="toast">1 Flasche hinzugefügt: Barolo Riserva 2016. Bestand 3.
+      <div class="acts"><button class="new">Herkunft</button><button>Rückgängig</button></div></div>
+  </div>
+</figure>
+
+<!-- 2 Origin dialog -->
+<figure>
+  <figcaption><b>2 · Herkunft-Dialog</b>Die Art wählt man per Chip. Das Feld darunter ändert seine Beschriftung, der Preis erscheint nur bei <i>Gekauft</i>. Vorschläge kommen aus früheren Einträgen.</figcaption>
+  <div class="phone dim" id="origin">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span></div>
+    <div class="sheet">
+      <div class="head"><h2>Herkunft <span class="new-badge">NEU</span></h2><span class="icon">✕</span></div>
+      <div class="body">
+        <div class="sub">Barolo Riserva 2016 · 1 Flasche hinzugefügt am 08.12.2026</div>
+        <div class="label">Woher kommt die Flasche?</div>
+        <div class="chips" id="kind">
+          <button class="chip" data-k="bought"><span class="dot" style="background:var(--bought)"></span>Gekauft</button>
+          <button class="chip on" data-k="received"><span class="dot" style="background:var(--received)"></span>Geschenkt bekommen</button>
+          <button class="chip" data-k="other"><span class="dot" style="background:var(--other)"></span>Anderweitig</button>
+        </div>
+        <div class="label" id="srcLabel">Von wem</div>
+        <input class="field" id="srcInput" value="Anna">
+        <div class="sugg" id="sugg"></div>
+        <div id="priceWrap" style="display:none">
+          <div class="label">Preis je Flasche (€)</div>
+          <input class="field" value="38,50">
+          <div class="hint">Der Richtwert des Weins bleibt 45,00 €. Im Editor lässt sich der Preis als Richtwert übernehmen.</div>
+        </div>
+        <div class="two">
+          <div><div class="label">Datum</div><div class="field">08.12.2026</div></div>
+          <div><div class="label">Anzahl</div><div class="field">1</div></div>
+        </div>
+        <div class="label">Notiz (optional)</div>
+        <input class="field" id="noteInput" value="Zum Geburtstag">
+        <div class="hint">Zum Beispiel „Zum Geburtstag“ oder eine Bestellnummer. Bis zu 500 Zeichen.</div>
+      </div>
+      <div class="foot"><button class="btn danger" style="margin-right:auto">Eintrag löschen</button><button class="btn">Abbrechen</button><button class="btn fill">Speichern</button></div>
+    </div>
+  </div>
+</figure>
+
+<!-- 3 Quantity dialog add -->
+<figure>
+  <figcaption><b>3 · Bestand ändern: Zugang mehrerer Flaschen</b>Im bestehenden Dialog kommt unter den Grund für die Entnahme ein eingeklappter Abschnitt für die Herkunft dazu. Wer nichts ausfüllt, bucht wie bisher.</figcaption>
+  <div class="phone dim">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span></div>
+    <div class="sheet" style="top:96px">
+      <div class="head"><h2>Bestand ändern</h2><span class="icon">✕</span></div>
+      <div class="body">
+        <div style="display:flex;gap:10px;align-items:center"><span class="bottle white">🍷</span><div><div class="name">Riesling Kabinett 2024</div><div class="sub">Bestand: 6 Flaschen</div></div></div>
+        <div class="section">Zugang oder Entnahme</div>
+        <div class="label" style="margin-top:0">Anzahl Flaschen</div>
+        <div class="field">6</div>
+        <details>
+          <summary style="padding:12px 0 8px">Grund, wenn Flaschen entnommen werden</summary>
+        </details>
+        <details open class="newbox">
+          <summary style="padding:12px 0 8px">Herkunft, wenn Flaschen hinzukommen <span class="new-badge">NEU</span></summary>
+          <div class="chips">
+            <span class="chip on"><span class="dot" style="background:var(--bought)"></span>Gekauft</span>
+            <span class="chip"><span class="dot" style="background:var(--received)"></span>Geschenkt bekommen</span>
+            <span class="chip"><span class="dot" style="background:var(--other)"></span>Anderweitig</span>
+          </div>
+          <div class="label">Händler oder Weingut</div>
+          <div class="field">Weingut Beispiel</div>
+          <div class="two">
+            <div><div class="label">Preis je Flasche (€)</div><div class="field">11,90</div></div>
+            <div><div class="label">Datum</div><div class="field">08.12.2026</div></div>
+          </div>
+          <div class="label">Notiz (optional)</div>
+          <div class="field ph">Zum Beispiel Bestellnummer</div>
+          <div style="height:10px"></div>
+        </details>
+        <div class="two" style="margin-top:14px">
+          <button class="btn">− Entnahme</button><button class="btn fill">＋ Zugang</button>
+        </div>
+        <div class="section">Ist-Korrektur</div>
+        <div class="sub">Neuer Bestand … (unverändert, ohne Protokoll)</div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- 4 Editor -->
+<figure>
+  <figcaption><b>4 · Editor: Abschnitt „Herkunft“</b>Alle Zugänge dieses Weins, unter <i>Verbraucht</i>. Mit <i>Herkunft nachtragen</i> erfasst man Flaschen, die schon im Keller liegen; der Bestand bleibt dabei gleich.</figcaption>
+  <div class="phone">
+    <div class="sheet full">
+      <div class="head"><h2>Wein bearbeiten</h2><span class="icon">✕</span></div>
+      <div class="body">
+        <div class="section">Trinkfenster und Wert</div>
+        <div class="two">
+          <div><div class="label">Richtwert je Flasche in €</div><div class="field">45</div></div>
+          <div style="align-self:end"><div class="hint newbox" style="padding:6px 8px;margin:0">Zuletzt bezahlt: 38,50 €<br><a href="#" style="color:var(--primary-ink)">Als Richtwert übernehmen</a></div></div>
+        </div>
+        <div class="section">Reserviert</div>
+        <div class="sub">1 von 3 · für Weihnachten</div>
+        <details style="margin-top:12px"><summary>Verbraucht <span class="muted">· 1 getrunken</span></summary>
+          <div class="entry"><span class="d">14.11.</span><span>1 × Getrunken <span class="stars">★★★★★</span></span></div></details>
+        <details open class="newbox"><summary>Herkunft <span class="muted">· 2 gekauft · 1 geschenkt</span><span class="new-badge">NEU</span></summary>
+          <div>
+            <div class="entry"><span class="d">08.12.26</span><span><span class="tag"><span class="dot" style="background:var(--received)"></span>1 × von <b>Anna</b></span><br><span class="sub">Zum Geburtstag</span></span></div>
+            <div class="entry"><span class="d">12.03.25</span><span><span class="tag"><span class="dot" style="background:var(--bought)"></span>2 × gekauft · Weinhandlung am Markt · 38,50 €</span></span></div>
+            <div class="entry"><span class="d">–</span><span class="sub">1 Flasche im Bestand ohne Herkunft</span></div>
+          </div>
+          <button class="btn" style="margin:6px 0 12px">＋ Herkunft nachtragen</button>
+        </details>
+        <div style="height:6px;border-top:1px solid var(--divider)"></div>
+        <div style="display:flex;justify-content:space-between;padding:12px 0"><span style="color:var(--primary-ink);font-size:14px">＋ Als neuen Jahrgang anlegen</span><span style="color:#c62828;opacity:.5;font-size:14px">Wein löschen</span></div>
+      </div>
+      <div class="foot"><button class="btn">Abbrechen</button><button class="btn fill">Speichern</button></div>
+    </div>
+  </div>
+</figure>
+
+<!-- 5 History added -->
+<figure>
+  <figcaption><b>5 · Historie: Entnahmen | Zugänge</b>Der neue Umschalter zeigt die Zugänge mit demselben Zeitraum, derselben Suche und demselben CSV-Export. Die Suche nach „Anna“ findet alles, was Anna geschenkt hat.</figcaption>
+  <div class="phone" id="hist">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span><span class="icon">＋</span><span class="icon">✦</span><span class="icon">⋮</span></div>
+    <div class="scroll">
+      <div class="seg"><button>Bestand</button><button class="on">Historie</button><button>Statistik</button><button>Rückblick</button></div>
+      <div class="seg small newbox" id="dir"><button data-d="out">Entnahmen</button><button class="on" data-d="in">Zugänge</button></div>
+      <div class="field" style="border-radius:999px;margin-bottom:10px;padding:8px 14px">Gesamter Zeitraum ▾</div>
+      <div id="histIn">
+        <div class="chips" style="flex-wrap:nowrap;overflow:hidden;margin-bottom:6px">
+          <span class="chip on">Alle <span class="n">12</span></span>
+          <span class="chip"><span class="dot" style="background:var(--bought)"></span>Gekauft <span class="n">9</span></span>
+          <span class="chip"><span class="dot" style="background:var(--received)"></span>Geschenkt <span class="n">3</span></span>
+        </div>
+        <div class="month">Dezember 2026 · 7 Flaschen</div>
+        <div class="card">
+          <div class="tl"><span class="d">08.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Barolo Riserva 2016</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--received)"></span>1 × von Anna</span></div><div class="sub">Zum Geburtstag</div></div></div>
+          <div class="tl"><span class="d">08.12.</span><span class="bottle white">🍷</span><div><div class="name" style="font-size:14px">Riesling Kabinett 2024</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--bought)"></span>6 × gekauft · Weingut Beispiel · 11,90 €</span></div></div></div>
+        </div>
+        <div class="month">Juni 2026 · 3 Flaschen</div>
+        <div class="card">
+          <div class="tl"><span class="d">21.06.</span><span class="bottle rose">🍷</span><div><div class="name" style="font-size:14px">Rosé de Provence 2024</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--bought)"></span>3 × gekauft · Online-Shop Vinum · 9,50 €</span></div></div></div>
+        </div>
+        <div class="month">Dezember 2025 · 2 Flaschen</div>
+        <div class="card">
+          <div class="tl"><span class="d">24.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Spätburgunder 2022</div><div class="sub"><span class="tag"><span class="dot" style="background:var(--received)"></span>2 × von Familie Becker</span> · <span style="font-size:11.5px;border:1px solid var(--divider);border-radius:999px;padding:0 6px">nachgetragen</span></div></div></div>
+        </div>
+      </div>
+      <div id="histOut" style="display:none">
+        <div class="chips" style="flex-wrap:nowrap;overflow:hidden;margin-bottom:6px">
+          <span class="chip on">Alle <span class="n">5</span></span>
+          <span class="chip"><span class="dot" style="background:var(--red)"></span>Getrunken <span class="n">3</span></span>
+          <span class="chip"><span class="dot" style="background:var(--blue)"></span>Verschenkt <span class="n">2</span></span>
+        </div>
+        <div class="month">Dezember 2026 · 4 Flaschen</div>
+        <div class="card">
+          <div class="tl"><span class="d">07.12.</span><span class="bottle">🍷</span><div><div class="name" style="font-size:14px">Tawny Port 10 Years</div><div class="sub">1 × Getrunken</div></div></div>
+          <div class="tl"><span class="d">07.12.</span><span class="bottle rose">🍷</span><div><div class="name" style="font-size:14px">Rosé de Provence 2024</div><div class="sub">2 × Verschenkt</div><div class="sub">Für die Nachbarn</div></div></div>
+        </div>
+        <div class="hint" style="margin-top:12px">So sieht die Historie heute aus (0.8.0).</div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- 6 Review -->
+<figure>
+  <figcaption><b>6 · Rückblick: Block „Zugänge“</b>Unter dem bisherigen Verbrauch: was dazukam, was es gekostet hat, wo gekauft wurde und wer etwas geschenkt hat.</figcaption>
+  <div class="phone">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span><span class="icon">＋</span><span class="icon">✦</span><span class="icon">⋮</span></div>
+    <div class="scroll">
+      <div class="seg"><button>Bestand</button><button>Historie</button><button>Statistik</button><button class="on">Rückblick</button></div>
+      <div class="field" style="border-radius:999px;margin-bottom:10px;padding:8px 14px;width:200px">Letzte 12 Monate ▾</div>
+      <div class="sub" style="margin:4px 2px 8px">… Verbrauch wie bisher (Getrunken, Verschenkt, Monate, Weinarten) …</div>
+      <div class="newbox" style="padding:2px">
+        <div class="section" style="margin:8px 4px">Zugänge <span class="new-badge">NEU</span></div>
+        <div class="tiles">
+          <div class="card tile"><div class="k"><span class="sq" style="background:var(--bought)"></span>Gekauft</div><div class="v">9</div></div>
+          <div class="card tile"><div class="k"><span class="sq" style="background:var(--received)"></span>Geschenkt</div><div class="v">3</div></div>
+          <div class="card tile"><div class="k"><span class="sq" style="background:var(--other)"></span>Anderweitig</div><div class="v">0</div></div>
+        </div>
+        <div class="card tile" style="margin-bottom:8px"><div class="k">Ausgegeben</div><div class="v">ca. 100 €</div>
+          <div class="sub">Im Schnitt 11,10 € je gekaufter Flasche</div></div>
+        <div class="card tile" style="margin-bottom:8px">
+          <div class="section" style="margin:2px 0 10px">Top-Händler</div>
+          <div class="bars">
+            <div class="hbar"><span>Weingut Beispiel</span><span>6</span><div class="track"><i style="width:100%;background:var(--bought)"></i></div></div>
+            <div class="hbar"><span>Online-Shop Vinum</span><span>3</span><div class="track"><i style="width:50%;background:var(--bought)"></i></div></div>
+          </div>
+        </div>
+        <div class="card tile">
+          <div class="section" style="margin:2px 0 10px">Geschenkt bekommen von</div>
+          <div class="bars">
+            <div class="hbar"><span>Familie Becker</span><span>2</span><div class="track"><i style="width:100%;background:var(--received)"></i></div></div>
+            <div class="hbar"><span>Anna</span><span>1</span><div class="track"><i style="width:50%;background:var(--received)"></i></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- 7 AI import -->
+<figure>
+  <figcaption><b>7 · KI-Erfassung aus einem Bestelltext</b>Händler und Bestelldatum werden einmal für den ganzen Import gelesen, der Preis je Flasche wie bisher. Daraus entstehen die Zugänge im Protokoll.</figcaption>
+  <div class="phone">
+    <div class="sheet full">
+      <div class="head"><h2>Vorschau: 2 Weine</h2><span class="icon">✕</span></div>
+      <div class="body">
+        <div class="newbox" style="padding:2px 4px 10px">
+          <div class="section" style="margin-top:8px">Herkunft für alle <span class="new-badge">NEU</span></div>
+          <div class="chips"><span class="chip on"><span class="dot" style="background:var(--bought)"></span>Gekauft</span><span class="chip">Geschenkt bekommen</span><span class="chip">Anderweitig</span></div>
+          <div class="two">
+            <div><div class="label">Händler oder Weingut</div><div class="field">Weingut Beispiel</div></div>
+            <div><div class="label">Bestelldatum</div><div class="field">02.12.2026</div></div>
+          </div>
+          <div class="hint">Aus dem Text gelesen. Gilt für jeden Wein, solange er keinen eigenen Wert hat.</div>
+        </div>
+        <div class="import-item">
+          <div class="name">Riesling Kabinett 2024</div>
+          <div class="sub">Weingut Beispiel · 0,75 l · 6 Flaschen · Weißwein</div>
+          <div class="sub" style="margin-top:4px">Preis je Flasche <b>11,90 €</b> → Zugang und Richtwert (bisher leer)</div>
+        </div>
+        <div class="import-item">
+          <div class="name">Spätburgunder 2022</div>
+          <div class="sub">Weingut Beispiel · 0,75 l · 3 Flaschen · Rotwein</div>
+          <div class="sub" style="margin-top:4px">Preis je Flasche <b>16,50 €</b> → Zugang · Richtwert bleibt 18,00 €</div>
+        </div>
+        <div class="hint" style="margin-top:12px">Ein Etikettenfoto liefert keine Herkunft; dann sind die Felder leer und können ausgefüllt werden.</div>
+      </div>
+      <div class="foot"><button class="btn">Zurück</button><button class="btn fill">Importieren</button></div>
+    </div>
+  </div>
+</figure>
+
+</div>
+
+<script>
+  const kinds = {
+    bought: { label: "Händler oder Weingut", value: "Weinhandlung am Markt", note: "", sugg: ["Weinhandlung am Markt", "Weingut Beispiel", "Online-Shop Vinum"], price: true },
+    received: { label: "Von wem", value: "Anna", note: "Zum Geburtstag", sugg: ["Anna", "Familie Becker"], price: false },
+    other: { label: "Wie", value: "Geerbt", note: "", sugg: ["Geerbt", "Reise ins Piemont", "Gewonnen"], price: false },
+  };
+  const origin = document.getElementById("origin");
+  function setKind(k) {
+    const c = kinds[k];
+    origin.querySelectorAll("#kind .chip").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+    origin.querySelector("#srcLabel").textContent = c.label;
+    origin.querySelector("#srcInput").value = c.value;
+    origin.querySelector("#noteInput").value = c.note;
+    origin.querySelector("#priceWrap").style.display = c.price ? "" : "none";
+    const s = origin.querySelector("#sugg");
+    s.innerHTML = "";
+    c.sugg.forEach((t) => { const e = document.createElement("span"); e.textContent = t;
+      e.onclick = () => { origin.querySelector("#srcInput").value = t; }; s.appendChild(e); });
+  }
+  origin.querySelectorAll("#kind .chip").forEach((b) => b.addEventListener("click", () => setKind(b.dataset.k)));
+  setKind("received");
+  document.querySelectorAll("#dir button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("#dir button").forEach((x) => x.classList.toggle("on", x === b));
+    document.getElementById("histIn").style.display = b.dataset.d === "in" ? "" : "none";
+    document.getElementById("histOut").style.display = b.dataset.d === "out" ? "" : "none";
+  }));
+</script>
+</body>
+</html>
