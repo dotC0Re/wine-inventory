@@ -13,6 +13,7 @@ DOMAIN_MODULES = (
     "inventory.py",
     "climate.py",
     "knowledge.py",
+    "undo.py",
 )
 
 
