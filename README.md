@@ -582,6 +582,34 @@ language of the notification (English or German).
   <http://localhost:8123>. The integration is mounted from
   `custom_components/wine_inventory`; restart the container after changes.
 
+## Reporting a problem
+
+Open an issue with the *Bug report* template at
+<https://github.com/dotC0Re/wine-inventory/issues/new/choose> and attach the
+diagnostics file:
+
+1. Settings → Devices & services → Wine Inventory.
+2. Click ⋮ → *Download diagnostics*.
+3. Drag the file into the issue.
+
+The file holds only what a bug report needs: the versions of the integration
+and Home Assistant, the data format and the stored size, counts (wines,
+bottles, log entries, and how many wines have a place, a value or a drinking
+window), the limits, which options are set (yes or no), the platform, state and
+photo support of the AI Task entities, the cellar climate settings as numbers
+and states, the active repair issue IDs, the integration's entities, the last 10
+error codes since the start and the load and save times.
+
+It never holds names, producers, regions, grapes, notes, places, sources,
+values, prices, ratings, user IDs, entry IDs or times, AI texts or photos.
+Entity IDs are redacted. A new field stays out of the file until it is added to
+an allowlist in `diagnostics.py`; a test with sentinel values checks this.
+
+Do not post wine data, tokens or addresses, and no debug logs of
+`homeassistant.components.websocket_api`: they contain purchase texts. If the
+integration does not load, Home Assistant offers no download; then name the
+repair text in the issue instead.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
