@@ -2627,10 +2627,15 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     background: var(--wi-bg);
   }
 
+  /* Home Assistant pads the custom panel by the safe area at the top
+     (ha-panel-custom). The bar reaches up into that padding, so that the
+     inset is counted once both at rest and when the bar sticks while the
+     page scrolls. */
   .appbar {
     position: sticky;
     top: 0;
     z-index: 2;
+    margin-top: calc(-1 * var(--safe-area-inset-top, 0px));
     padding-top: var(--safe-area-inset-top, 0px);
     border-bottom: 1px solid var(--wi-divider);
     background: var(--app-header-background-color, var(--wi-primary));
