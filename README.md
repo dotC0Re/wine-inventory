@@ -570,8 +570,7 @@ uses Home Assistant's history), or handle a climate per place.
 Needs Wine Inventory 0.12.0 or newer. Sends a notification to a phone with the
 Companion app when the cellar climate goes out of range, for example "Too warm
 (18.2 °C, 61 %) since 14:20", and optionally when it is back in range. It
-reacts to `binary_sensor.wine_inventory_climate_problem` and never to
-unavailable or unknown states. Import it separately:
+reacts to `binary_sensor.wine_inventory_climate_problem`. Import it separately:
 
 [![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FdotC0Re%2Fwine-inventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwine_inventory%2Fclimate_alert.yaml)
 
@@ -582,6 +581,11 @@ blueprint*, with
 Inputs: the problem entity (default as above), the phone, *Notify when back in
 range* (default on), *Repeat every N hours while the problem lasts* (default
 0, no repeat), and the language of the notification (English or German).
+
+The time in the notification is the start of the current reason. A problem
+that is already present when Home Assistant starts is reported if it began
+after the last notification. A problem that ends during a restart sends no
+"back in range".
 
 The repeat does not depend on a running script, so it survives a restart or a
 reload of Home Assistant. Every ten minutes the automation checks whether the

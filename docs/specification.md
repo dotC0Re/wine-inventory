@@ -566,7 +566,8 @@ Each item in `items` is a suggestion, never stored:
   turns it into an addition first.
 - Any invalid item rejects the whole import; the error placeholders name the item number
   (`item`, counted from 1).
-- `wine_ids` lists the affected wines in the order of `items`.
+- `wine_ids` lists the affected wines in the order of `items`; since 0.12.3
+  `acquisition_ids` lists the acquisition entries the import wrote, in the same order.
 - **Undo** (B.5.5): the import is the user's last quantity booking. `undo` restores the
   touched wines to their state before the import and removes the wines it created, as long
   as the revision is unchanged. The result of `undo` is then `{revision, wine_id: null,
@@ -1705,6 +1706,7 @@ place, drinking windows derived from the climate.
 | `climate_temperature_min`, `_max` | 10 / 15 °C | stored in °C, entered and shown in Home Assistant's unit; min < max; 0–30 °C |
 | `climate_humidity_min`, `_max` | 50 / 80 % | 0–100, min < max |
 | `climate_delay_minutes` | 30 | 0–240 |
+| `climate_enabled_at` | set by the flow | not in the form: when the climate was last switched on (UTC); a stored problem state from before it is not restored (0.12.3) |
 
 One sensor per kind; several probes go through a `min_max` helper. Switching the climate
 from not configured to configured or back reloads the entry, which discards the undo
@@ -1798,6 +1800,30 @@ automation's last run, so a repetition survives a restart.
 an unexpected exception still answers `unknown_error`, and the diagnostics record its type.
 When the switch of the climate warning cannot be turned, the command
 `wine_inventory/climate_warning` answers `climate_warning_failed` instead of `unknown_error`.
+
+**Changed in 0.12.3 after the review of 2026-12-08 (function and reliability):**
+
+- A renamed source sensor is followed: the entity registry's rename writes the new entity ID
+  into the options, the problem entity resubscribes live and keeps a running problem; no
+  repair issue appears.
+- Switching the climate off and on again starts without the old problem: the options flow
+  stores `climate_enabled_at`, and the problem entity does not restore a state from before
+  it. A restart still restores.
+- The start callback of the problem entity is released with the entity.
+- Banner, card and the climate alert show the start of the current reason (its item in
+  `active`), not of the whole problem.
+- The climate alert also reports a problem that is present at startup and began after its
+  last notification. A problem that ends during a restart sends no "back in range"; the
+  blueprint's description says so.
+- The panel and the card load the list again when the local year changes while the page
+  stays open.
+- The editor rebases on an opened-bottle change only after a successful open or finish, and
+  a reservation change counts as stock-driven only when it equals the server's clamp; any
+  other reservation change is a conflict.
+- *Reason* and *Origin* from the booking toast save against the booking's revision, so a
+  change in between gives `conflict`.
+- The Undo of an import follows an edit only of the import's own entries (`acquisition_ids`)
+  and ends for any other entry.
 
 ### B.9 Package, development and quality
 
