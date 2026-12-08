@@ -642,7 +642,7 @@ async def test_loading_and_restoring_check_the_data_off_the_event_loop(
     hass: HomeAssistant, data_file: Path
 ) -> None:
     """F-132: the full check of a load and of a restore runs in an executor."""
-    from custom_components.wine_inventory import inventory
+    from custom_components.wine_inventory import backup, inventory
 
     threads: list[int] = []
     original = inventory.validate_log
@@ -654,7 +654,10 @@ async def test_loading_and_restoring_check_the_data_off_the_event_loop(
     first = await set_up(hass, {CONF_CREATE_EMPTY: True})
     text = first.runtime_data.export()["json"]
     await hass.config_entries.async_unload(first.entry_id)
-    with patch.object(inventory, "validate_log", recording):
+    with (
+        patch.object(inventory, "validate_log", recording),
+        patch.object(backup, "validate_log", recording),
+    ):
         entry = await set_up(hass, {})
         assert entry.state is ConfigEntryState.LOADED
         loaded = list(threads)

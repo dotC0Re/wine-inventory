@@ -14,6 +14,7 @@ DOMAIN_MODULES = (
     "climate.py",
     "knowledge.py",
     "undo.py",
+    "backup.py",
 )
 
 

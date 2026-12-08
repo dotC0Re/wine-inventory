@@ -15,7 +15,7 @@ import pytest
 from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
 from homeassistant.core import HomeAssistant
 
-from custom_components.wine_inventory import inventory as inventory_module
+from custom_components.wine_inventory import backup as backup_module
 from custom_components.wine_inventory.inventory import (
     KEEP,
     MAX_RESTORE_BYTES,
@@ -443,9 +443,9 @@ def test_unpack_export_inflates_in_bounded_chunks(monkeypatch) -> None:
         def __getattr__(self, name: str) -> Any:
             return getattr(self._inner, name)
 
-    monkeypatch.setattr(inventory_module, "MAX_RESTORE_BYTES", 1000)
-    monkeypatch.setattr(inventory_module, "RESTORE_CHUNK", 100)
-    monkeypatch.setattr(inventory_module.zlib, "decompressobj", Watching)
+    monkeypatch.setattr(backup_module, "MAX_RESTORE_BYTES", 1000)
+    monkeypatch.setattr(backup_module, "RESTORE_CHUNK", 100)
+    monkeypatch.setattr(backup_module.zlib, "decompressobj", Watching)
 
     error = rejected("invalid_input", unpack_export, gzip_base64(b"0" * 1_000_000))
 
