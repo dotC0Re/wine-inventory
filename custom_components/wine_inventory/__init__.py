@@ -9,7 +9,9 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import time
 import uuid
+from collections import deque
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from pathlib import Path
@@ -130,6 +132,11 @@ class WineInventory:
         self._lock = asyncio.Lock()
         self._undo = UndoBook()
         self._closed = False
+        # For the diagnostics download (B.8.13): error codes, never messages.
+        self.error_codes: deque[str] = deque(maxlen=10)
+        self.error_total = 0
+        self.save_ms: deque[float] = deque(maxlen=20)
+        self.setup_ms: dict[str, float] = {}
         self.sync_log_issue()
 
     @property
@@ -191,18 +198,41 @@ class WineInventory:
                         "Wine Inventory is not loaded.",
                         key="not_loaded",
                     )
-                return await change()
+                try:
+                    return await change()
+                except Exception as err:
+                    self.record_error(err)
+                    raise
 
         return await asyncio.shield(self._hass.async_create_task(locked()))
+
+    def record_error(self, err: Exception) -> None:
+        """Remember the code of a failed command, never its message."""
+        self.error_total += 1
+        code = err.code if isinstance(err, InventoryError) else type(err).__name__
+        self.error_codes.append(code)
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Return counts, error codes and timings, nothing else (B.8.13)."""
+        return {
+            "counts": self._stock.diagnostic_counts(),
+            "revision": self._stock.revision,
+            "error_codes": list(self.error_codes),
+            "error_total": self.error_total,
+            "save_ms": list(self.save_ms),
+            "setup_ms": dict(self.setup_ms),
+        }
 
     async def _async_commit(self, draft: Inventory) -> int:
         """Save a changed copy and make it the current stock."""
         draft.revision += 1
+        started = time.perf_counter()
         try:
             await self._storage.async_save(draft)
         except InventoryError:
             await self._async_reload()
             raise
+        self.save_ms.append((time.perf_counter() - started) * 1000)
         self._stock = draft
         self.sync_log_issue()
         self._notify()
@@ -1250,7 +1280,9 @@ async def async_setup_entry(
 ) -> bool:
     """Set up Wine Inventory from a config entry."""
     storage = InventoryStorage(hass)
+    started = time.perf_counter()
     stock = await _async_load_or_create(hass, entry, storage)
+    loaded = time.perf_counter()
     ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)
     knowledge = await hass.async_add_executor_job(
         load_knowledge,
@@ -1258,6 +1290,10 @@ async def async_setup_entry(
         Path(hass.config.path(*LOCAL_DB_RELATIVE)),
     )
     entry.runtime_data = WineInventory(hass, storage, stock, knowledge)
+    entry.runtime_data.setup_ms = {
+        "storage_load": (loaded - started) * 1000,
+        "knowledge_load": (time.perf_counter() - loaded) * 1000,
+    }
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_panel(hass)
     await _async_register_card(hass, entry)

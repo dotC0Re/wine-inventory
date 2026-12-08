@@ -2799,6 +2799,34 @@ class Inventory:
         """Return the totals for a year."""
         return summarize(self.wines_with_status(year))
 
+    def diagnostic_counts(self) -> dict[str, int]:
+        """Return numbers only, for the diagnostics download (B.8.13).
+
+        Nothing here carries a name, text, place, value, ID or time.
+        """
+        wines = list(self.wines.values())
+        return {
+            "wines": len(wines),
+            "wines_with_stock": sum(1 for wine in wines if wine["quantity"] > 0),
+            "bottles": sum(wine["quantity"] for wine in wines),
+            "archived_wines": len(self.archive),
+            "consumption_entries": len(self.consumption),
+            "acquisition_entries": len(self.acquisitions),
+            "opened_bottles": len(self.opened),
+            "reserved_wines": sum(1 for wine in wines if wine["reserved"] > 0),
+            "wines_with_location": sum(1 for wine in wines if wine["location"]),
+            "distinct_locations": len(
+                {wine["location"] for wine in wines if wine["location"]}
+            ),
+            "wines_with_value": sum(
+                1 for wine in wines if wine["value_cents"] is not None
+            ),
+            "wines_with_drinking_window": sum(
+                1 for wine in wines if wine["drink_from"] or wine["drink_until"]
+            ),
+            "wines_with_tags": sum(1 for wine in wines if wine["tags"]),
+        }
+
 
 # --- Totals and statistics (B.8.8, B.8.9) --------------------------------------
 
