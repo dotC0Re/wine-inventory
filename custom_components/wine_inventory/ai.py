@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import re
+import secrets
 from collections.abc import Mapping
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -97,6 +98,7 @@ _DIGITS: Final = re.compile(r"(\d{1,9})")
 _BOTTLE_SIZE: Final = re.compile(r"(\d{1,9})\s*(?:ml)?", re.IGNORECASE)
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 _PRICE: Final = re.compile(r"(\d{1,9})(?:[.,](\d{1,2}))?")
+_PLAIN_WHITESPACE: Final = re.compile(r"[ \t\n\r]+")
 _CURRENCY: Final = re.compile(r"€|\beur\b", re.IGNORECASE)
 
 _RULES: Final = """\
@@ -139,11 +141,13 @@ invoice; not the producer, unless the producer sold the wine itself.
 "2026-11-30". Never use a delivery date or the date of a drinking window.
 """
 
+# The marker lines carry a code that is new for every request, so that the
+# text cannot close the block early by quoting a marker line (F-145).
 _TEXT_INPUT: Final = """
-The input is the text between the two marker lines.
------ BEGIN INPUT -----
+The input is the text between the two marker lines that carry the code {code}.
+----- BEGIN INPUT {code} -----
 {text}
------ END INPUT -----
+----- END INPUT {code} -----
 """
 
 _IMAGE_INPUT: Final = """
@@ -256,6 +260,7 @@ def _image(value: Any, number: int) -> Image:
     if not (
         isinstance(value, Mapping)
         and set(value) == {"mime_type", "data"}
+        and isinstance(value["mime_type"], str)
         and value["mime_type"] in _MAGIC
         and isinstance(value["data"], str)
     ):
@@ -343,7 +348,10 @@ def instructions(text: str | None) -> str:
     """Return the fixed instruction, with the text as marked data."""
     if text is None:
         return _RULES + _IMAGE_INPUT
-    return _RULES + _TEXT_INPUT.format(text=text)
+    code = secrets.token_hex(8)
+    while code in text:  # pragma: no cover - 64 random bits
+        code = secrets.token_hex(8)
+    return _RULES + _TEXT_INPUT.format(code=code, text=text)
 
 
 # --- Answer --------------------------------------------------------------------
@@ -416,8 +424,24 @@ def _empty(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def sanitize_item(raw: Any, today: date | None = None) -> dict[str, Any] | None:
+def _plain_line(value: Any) -> Any:
+    """Collapse plain whitespace and line breaks only (F-148).
+
+    Other separators and control characters stay, so that the check of B.3
+    refuses the text instead of turning a separator into a space.
+    """
+    if not isinstance(value, str):
+        return value
+    return _PLAIN_WHITESPACE.sub(" ", value).strip()
+
+
+def sanitize_item(
+    raw: Any, today: date | None = None, *, photo: bool = False
+) -> dict[str, Any] | None:
     """Turn one answered item into a suggestion, or None without a name.
+
+    From a photo (``photo``) ``shop`` and ``order_date`` are always empty: a
+    label names neither, whatever the model answers (F-144).
 
     ``shop`` becomes a valid source or is dropped; ``order_date`` is kept only
     as a valid day that is not after ``today`` (default: today in Home
@@ -511,9 +535,11 @@ def sanitize_item(raw: Any, today: date | None = None) -> dict[str, Any] | None:
         dropped.append("quantity")
 
     shop = None
+    if photo:
+        given["shop"] = given["order_date"] = None
     if given["shop"] is not None:
         try:
-            shop = validate_source(single_line(given["shop"]))
+            shop = validate_source(_plain_line(given["shop"]))
         except InventoryError:
             dropped.append("shop")
     order_date = None
@@ -635,16 +661,19 @@ async def async_analyze(
         context=Context(user_id=user_id),
         images=photos,
     )
+    # The answer "no label" needs no items (F-141).
+    if photos is not None and data.get("is_wine_label") is False:
+        raise invalid("not_a_label", "The photo does not show a wine label.")
     if not isinstance(data.get("items"), list):
         raise answer_unusable()
-    if images is not None and data.get("is_wine_label") is False:
-        raise invalid("not_a_label", "The photo does not show a wine label.")
 
     answered = data["items"]
+    # A photo is one bottle: only the first entry counts, the rest is skipped (F-146).
+    limit = 1 if photos is not None else MAX_IMPORT_ITEMS
     items: list[dict[str, Any]] = []
-    skipped = max(0, len(answered) - MAX_IMPORT_ITEMS)
-    for raw in answered[:MAX_IMPORT_ITEMS]:
-        if (item := sanitize_item(raw)) is None:
+    skipped = max(0, len(answered) - limit)
+    for raw in answered[:limit]:
+        if (item := sanitize_item(raw, photo=photos is not None)) is None:
             skipped += 1
             continue
         items.append(
