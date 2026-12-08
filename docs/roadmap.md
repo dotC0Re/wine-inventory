@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-08 · current release **0.12.3**
+As of 2026-12-08 · current release **0.12.4**
 
 The one place for what is released, what is proposed and what is not planned. It replaces
 the scattered status notes in `specification.md` (header, B.2, B.12) and the order in
@@ -26,6 +26,7 @@ proposal is built only after the client's decision and a contract there (B.2).
 | 0.12.1 | 2026-12-08 | Fixes from the first full review | – |
 | 0.12.2 | 2026-12-08 | Server split into domain modules, tolerant match of scanned wines | – |
 | 0.12.3 | 2026-12-08 | Fixes from the reliability review, leaner and faster tests | – |
+| 0.12.4 | 2026-12-08 | Code cleanup: panel, editor and AI code in smaller modules, shared contract tests for the server and the stand-in server | – |
 
 ## 2 Open proposals
 
@@ -60,7 +61,7 @@ client decided to release without them. Details in `specification.md` B.10.
 ## 4 Technical work
 
 None open. The structure review of 2026-12-08 is done: steps B-1 to B-14 and F-2 in 0.12.2,
-the rest after 0.12.3, before the next extensions. All steps are behaviour-neutral.
+the rest in 0.12.4, before the next extensions. All steps are behaviour-neutral.
 
 | No. | Step | Result |
 |:--|:--|:--|
