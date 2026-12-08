@@ -8,8 +8,20 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Any, Final
 
+from .errors import _LABELS, InventoryError, _invalid
 from .inventory import (
-    _LABELS,
+    _acquisition_type,
+    _choice,
+    _consumption_reason,
+    _int_in_range,
+    _parsed_at,
+    _period,
+    _text,
+    _user_id,
+    fold_search,
+    normalize_text,
+)
+from .model import (
     ACQUISITION_TYPES,
     CONSUMPTION_REASONS,
     DEFAULT_HISTORY_LIMIT,
@@ -21,18 +33,6 @@ from .inventory import (
     STATS_TOP,
     AcquisitionEntry,
     ConsumptionEntry,
-    InventoryError,
-    _acquisition_type,
-    _choice,
-    _consumption_reason,
-    _int_in_range,
-    _invalid,
-    _parsed_at,
-    _period,
-    _text,
-    _user_id,
-    fold_search,
-    normalize_text,
 )
 
 if TYPE_CHECKING:

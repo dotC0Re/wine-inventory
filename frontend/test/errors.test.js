@@ -222,12 +222,12 @@ test("every field and object name in the server's source has a text in both lang
   // `_LABELS` names every field `_field_invalid` can report, `_SUBJECTS` every
   // object of `unknown_fields` and `object_required` (F-163).
   const source = readFileSync(
-    new URL("../../custom_components/wine_inventory/inventory.py", import.meta.url),
+    new URL("../../custom_components/wine_inventory/errors.py", import.meta.url),
     "utf-8",
   );
   const keys = (name) => {
     const start = source.indexOf(`\n${name}: Final = {`);
-    assert.ok(start >= 0, `${name} not found in inventory.py`);
+    assert.ok(start >= 0, `${name} not found in errors.py`);
     const block = source.slice(start, source.indexOf("\n}", start));
     return [...block.matchAll(/^\s+"(\w+)":/gm)].map((match) => match[1]);
   };

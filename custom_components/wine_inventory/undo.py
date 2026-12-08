@@ -6,7 +6,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from .inventory import InventoryError, Wine, validate_revision
+from .errors import InventoryError
+from .inventory import validate_revision
+from .model import Wine
 
 if TYPE_CHECKING:
     from .inventory import Inventory

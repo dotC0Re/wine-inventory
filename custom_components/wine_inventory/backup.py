@@ -7,7 +7,9 @@ import json
 import zlib
 from typing import TYPE_CHECKING, Any
 
-from .inventory import (
+from .errors import _invalid
+from .inventory import _is_int, _validate_wine_list, fill_entry_values, validate_log
+from .model import (
     EXPORT_FORMAT_VERSION,
     MAX_RESTORE_BYTES,
     RESTORE_CHUNK,
@@ -15,11 +17,6 @@ from .inventory import (
     ConsumptionEntry,
     OpenedRecord,
     Wine,
-    _invalid,
-    _is_int,
-    _validate_wine_list,
-    fill_entry_values,
-    validate_log,
 )
 
 if TYPE_CHECKING:

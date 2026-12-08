@@ -3,7 +3,7 @@
 from typing import Final
 
 # The table of keeping days is domain data; kept importable from here.
-from .inventory import OPEN_KEEPING_DAYS as OPEN_KEEPING_DAYS
+from .model import OPEN_KEEPING_DAYS as OPEN_KEEPING_DAYS
 
 DOMAIN: Final = "wine_inventory"
 NAME: Final = "Wine Inventory"
