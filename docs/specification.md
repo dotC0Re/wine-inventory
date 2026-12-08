@@ -1655,7 +1655,8 @@ record of the wine, `no_open_bottle` without one).
 
 **Sensors and blueprint** (built last, dropped first if time is short):
 `sensor.wine_inventory_open_bottles` (records; attribute `bottles`, at most 10 entries
-`{wine, days, state}`, not recorded) and `sensor.wine_inventory_open_overdue` (records in
+`{wine, days, state}`, not recorded; since 0.12.1 the most urgent ones: state `past`, then
+`last_day`, then `fresh`, each longest open first) and `sensor.wine_inventory_open_overdue` (records in
 state `past`); blueprint `open_bottle_reminder.yaml` with a daily time, phone, language
 and "notify on the last day too".
 
@@ -1691,7 +1692,7 @@ place, drinking windows derived from the climate.
 | Option | Default | Rule |
 |:--|:--|:--|
 | `climate_temperature_entity` | none | sensor with device class temperature; the climate is off while empty |
-| `climate_humidity_entity` | none | optional, sensor with device class humidity; only with a temperature sensor |
+| `climate_humidity_entity` | none | optional, sensor with device class humidity; only with a temperature sensor (clearing the temperature sensor drops it too) |
 | `climate_temperature_min`, `_max` | 10 / 15 °C | stored in °C, entered and shown in Home Assistant's unit; min < max; 0–30 °C |
 | `climate_humidity_min`, `_max` | 50 / 80 % | 0–100, min < max |
 | `climate_delay_minutes` | 30 | 0–240 |
@@ -1772,6 +1773,17 @@ permission). Turning the warning off writes the problem entity's `off` state tog
 `warning: false`, so the blueprint sends no "back in range" for it. Diagnostics find the two
 climate entities by unique ID, so renamed entity IDs are followed; the error ring buffer
 holds codes and a total only.
+
+**Changed in 0.12.1 after the review of 2026-12-08:** changing one sensor in the options keeps
+the state of the other (a continuing problem keeps its start and does not turn off). The
+problem entity carries `active`, every active reason with its own `since` (not recorded), so a
+restart restores all of them. A reading without data drops a value that is still waiting for
+the delay; the delay starts again when data returns, while an active problem stays. A range
+must be at least 1 K or 4 points wide (`climate_range_too_narrow`), and the rule caps the
+hysteresis at half the range for narrower ranges stored by 0.12.0. The diagnostics also
+record error codes of commands outside the change lock (for example AI errors and
+`forbidden`), each error once. The climate alert repeats from a time pattern and the
+automation's last run, so a repetition survives a restart.
 
 ### B.9 Package, development and quality
 
