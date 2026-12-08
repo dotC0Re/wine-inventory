@@ -153,6 +153,32 @@ class WineInventory:
 
         return await asyncio.shield(self._hass.async_create_task(locked()))
 
+    async def _async_change(
+        self,
+        revision: Any,
+        apply: Callable[[Inventory], dict[str, Any] | None],
+        *,
+        after: Callable[[int, int], None] | None = None,
+    ) -> dict[str, Any]:
+        """Run one revision-checked change: check, copy, apply, save, keep.
+
+        ``apply`` changes the copy and returns the fields to add to the answer.
+        ``after`` runs under the lock once the change is kept, with the revision
+        before and after it.
+        """
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            current = self._stock.revision
+            draft = self._stock.copy()
+            extra = apply(draft) or {}
+            new_revision = await self._async_commit(draft)
+            if after is not None:
+                after(current, new_revision)
+            return {"revision": new_revision, **extra}
+
+        return await self._async_run_locked(change)
+
     def record_error(self, err: Exception) -> None:
         """Remember the code of a failed command, never its message.
 
@@ -285,13 +311,10 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Change master data."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.save(wine_id, fields, now=_now(), confirm_duplicate=confirm_duplicate)
-            return {"revision": await self._async_commit(draft)}
 
-        return await self._async_run_locked(change)
+        return await self._async_change(revision, apply)
 
     async def async_adjust(
         self,
@@ -381,24 +404,18 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Rename a tag on every wine of the catalog and the archive (B.8.12)."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
-            changed = draft.rename_tag(old, new, now=_now())
-            return {"revision": await self._async_commit(draft), "changed": changed}
+        def apply(draft: Inventory) -> dict[str, Any]:
+            return {"changed": draft.rename_tag(old, new, now=_now())}
 
-        return await self._async_run_locked(change)
+        return await self._async_change(revision, apply)
 
     async def async_tag_delete(self, revision: Any, tag: Any) -> dict[str, Any]:
         """Remove a tag from every wine of the catalog and the archive (B.8.12)."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
-            changed = draft.delete_tag(tag, now=_now())
-            return {"revision": await self._async_commit(draft), "changed": changed}
+        def apply(draft: Inventory) -> dict[str, Any]:
+            return {"changed": draft.delete_tag(tag, now=_now())}
 
-        return await self._async_run_locked(change)
+        return await self._async_change(revision, apply)
 
     async def async_open(
         self,
@@ -472,34 +489,29 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Change an opened bottle; the user's undo stays possible (B.8.12)."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            current = self._stock.revision
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.update_opened(
                 entry_id, preservation, note, opened_at=opened_at, now=_now()
             )
-            new_revision = await self._async_commit(draft)
-            self._undo.carry_forward(user_id, entry_id, current, new_revision)
-            return {"revision": new_revision}
 
-        return await self._async_run_locked(change)
+        def after(current: int, new_revision: int) -> None:
+            self._undo.carry_forward(user_id, entry_id, current, new_revision)
+
+        return await self._async_change(revision, apply, after=after)
 
     async def async_opened_finish(
         self, revision: Any, entry_id: Any, *, user_id: str | None
     ) -> dict[str, Any]:
         """End an opened bottle; the stock stays and the undo of it ends."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.finish_opened(entry_id)
-            new_revision = await self._async_commit(draft)
+
+        def after(current: int, new_revision: int) -> None:
             if user_id is not None:
                 self._undo.end_for_entry(user_id, entry_id)
-            return {"revision": new_revision}
 
-        return await self._async_run_locked(change)
+        return await self._async_change(revision, apply, after=after)
 
     async def async_finish_oldest(
         self,
@@ -575,13 +587,10 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Delete a wine without bottles; archive it if it has a history (B.8.8)."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
-            archived = draft.delete(wine_id, with_history=with_history)
-            return {"revision": await self._async_commit(draft), "archived": archived}
+        def apply(draft: Inventory) -> dict[str, Any]:
+            return {"archived": draft.delete(wine_id, with_history=with_history)}
 
-        return await self._async_run_locked(change)
+        return await self._async_change(revision, apply)
 
     def consumption(self, wine_id: Any = None) -> dict[str, Any]:
         """Return the consumption log, newest first (B.8.7)."""
@@ -644,33 +653,28 @@ class WineInventory:
         The user's undo stays possible.
         """
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            current = self._stock.revision
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.update_consumption(
                 entry_id, reason, note, at=at, rating=rating, now=_now()
             )
-            new_revision = await self._async_commit(draft)
-            self._undo.carry_forward(user_id, entry_id, current, new_revision)
-            return {"revision": new_revision}
 
-        return await self._async_run_locked(change)
+        def after(current: int, new_revision: int) -> None:
+            self._undo.carry_forward(user_id, entry_id, current, new_revision)
+
+        return await self._async_change(revision, apply, after=after)
 
     async def async_consumption_delete(
         self, revision: Any, entry_id: Any, *, user_id: str
     ) -> dict[str, Any]:
         """Delete an entry without changing the stock; this ends its undo."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.delete_consumption(entry_id)
-            new_revision = await self._async_commit(draft)
-            self._undo.end_for_entry(user_id, entry_id)
-            return {"revision": new_revision}
 
-        return await self._async_run_locked(change)
+        def after(current: int, new_revision: int) -> None:
+            self._undo.end_for_entry(user_id, entry_id)
+
+        return await self._async_change(revision, apply, after=after)
 
     async def async_acquisition_add(
         self,
@@ -687,9 +691,7 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Record the origin of bottles already in stock (B.8.10)."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> dict[str, Any]:
             entry_id = draft.add_acquisition(
                 wine_id,
                 count,
@@ -702,12 +704,9 @@ class WineInventory:
                 entry_id=str(uuid.uuid4()),
                 booked_by=user_id,
             )
-            return {
-                "revision": await self._async_commit(draft),
-                "acquisition_id": entry_id,
-            }
+            return {"acquisition_id": entry_id}
 
-        return await self._async_run_locked(change)
+        return await self._async_change(revision, apply)
 
     async def async_acquisition_update(
         self,
@@ -723,33 +722,28 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Change an acquisition entry; the user's undo stays possible."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            current = self._stock.revision
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.update_acquisition(
                 entry_id, source_type, source, price_cents, note, at=at, now=_now()
             )
-            new_revision = await self._async_commit(draft)
-            self._undo.carry_forward(user_id, entry_id, current, new_revision)
-            return {"revision": new_revision}
 
-        return await self._async_run_locked(change)
+        def after(current: int, new_revision: int) -> None:
+            self._undo.carry_forward(user_id, entry_id, current, new_revision)
+
+        return await self._async_change(revision, apply, after=after)
 
     async def async_acquisition_delete(
         self, revision: Any, entry_id: Any, *, user_id: str
     ) -> dict[str, Any]:
         """Delete an acquisition entry without changing the stock."""
 
-        async def change() -> dict[str, Any]:
-            self._stock.check_revision(revision)
-            draft = self._stock.copy()
+        def apply(draft: Inventory) -> None:
             draft.delete_acquisition(entry_id)
-            new_revision = await self._async_commit(draft)
-            self._undo.end_for_entry(user_id, entry_id)
-            return {"revision": new_revision}
 
-        return await self._async_run_locked(change)
+        def after(current: int, new_revision: int) -> None:
+            self._undo.end_for_entry(user_id, entry_id)
+
+        return await self._async_change(revision, apply, after=after)
 
     async def async_import(self, items: Any, *, user_id: str) -> dict[str, Any]:
         """Add to existing wines and create new ones in one change (B.8.3)."""
