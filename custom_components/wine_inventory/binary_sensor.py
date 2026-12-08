@@ -35,6 +35,7 @@ from .climate import (
 from .const import (
     CLIMATE_PROBLEM_UNIQUE_ID,
     CLIMATE_WARNING_DATA,
+    CONF_CLIMATE_ENABLED_AT,
     CONF_CLIMATE_HUMIDITY_ENTITY,
     CONF_CLIMATE_TEMPERATURE_ENTITY,
     DOMAIN,
@@ -128,7 +129,12 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         self._rule = ClimateRule(config, now, warning)
         if (last := await self.async_get_last_state()) is not None:
             since = dt_util.parse_datetime(last.attributes.get("since") or "")
-            if last.state == "on":
+            enabled = dt_util.parse_datetime(
+                str(self._entry.options.get(CONF_CLIMATE_ENABLED_AT) or "")
+            )
+            # A problem from before the climate was last switched on is over.
+            fresh = enabled is None or last.last_updated >= enabled
+            if last.state == "on" and fresh:
                 self._rule.restore(
                     last.attributes.get("reason"),
                     since,

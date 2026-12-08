@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
@@ -580,7 +581,10 @@ async def test_options_flow_validation_and_merge(hass: HomeAssistant, entry) -> 
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options == {
+    options = dict(entry.options)
+    enabled_at = options.pop("climate_enabled_at")
+    assert dt_util.parse_datetime(enabled_at) is not None
+    assert options == {
         "ai_entity": "ai_task.x",
         "climate_temperature_entity": "sensor.cellar_t",
         "climate_temperature_min": 11.0,
@@ -598,6 +602,7 @@ async def test_options_flow_validation_and_merge(hass: HomeAssistant, entry) -> 
     result = await hass.config_entries.options.async_configure(flow["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["climate_temperature_entity"] == "sensor.cellar_t"
+    assert entry.options["climate_enabled_at"] == enabled_at
     assert "ai_entity" not in entry.options
 
 
@@ -919,8 +924,23 @@ async def test_switching_the_climate_on_again_starts_fresh(
     assert hass.states.get(PROBLEM) is None
 
     set_sensors(hass, temperature="14.7")  # inside the hysteresis band
-    await configure(hass, entry, climate_delay_minutes=0)
+    form = await open_climate(hass, entry)
+    await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {"climate_temperature_entity": "sensor.cellar_t", "climate_delay_minutes": 0},
+    )
+    await hass.async_block_till_done()
     assert hass.states.get(PROBLEM).state == "off"
+    enabled_at = entry.options["climate_enabled_at"]
+
+    # Changing the climate while it is on keeps the moment it was switched on.
+    form = await open_climate(hass, entry)
+    await hass.config_entries.options.async_configure(
+        form["flow_id"],
+        {"climate_temperature_entity": "sensor.cellar_t", "climate_delay_minutes": 5},
+    )
+    await hass.async_block_till_done()
+    assert entry.options["climate_enabled_at"] == enabled_at
 
 
 async def test_started_callback_is_released_with_the_entity(

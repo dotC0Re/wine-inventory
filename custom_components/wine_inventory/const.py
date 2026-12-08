@@ -47,6 +47,9 @@ CONF_CLIMATE_TEMPERATURE_MAX: Final = "climate_temperature_max"
 CONF_CLIMATE_HUMIDITY_MIN: Final = "climate_humidity_min"
 CONF_CLIMATE_HUMIDITY_MAX: Final = "climate_humidity_max"
 CONF_CLIMATE_DELAY_MINUTES: Final = "climate_delay_minutes"
+# When the climate was last switched on (UTC, ISO 8601). A stored problem state
+# from before that moment is not restored (review 0122, M-4).
+CONF_CLIMATE_ENABLED_AT: Final = "climate_enabled_at"
 
 DEFAULT_CLIMATE_TEMPERATURE_MIN: Final = 10.0
 DEFAULT_CLIMATE_TEMPERATURE_MAX: Final = 15.0

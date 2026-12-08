@@ -22,7 +22,6 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers import restore_state
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
@@ -188,10 +187,6 @@ def _remove_climate_entities(hass: HomeAssistant) -> None:
     ):
         if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
             registry.async_remove(entity_id)
-            if platform == "binary_sensor":
-                # The removed entity left its last state in the restore cache;
-                # a later switch-on must start fresh, not resume that problem.
-                restore_state.async_get(hass).last_states.pop(entity_id, None)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_CLIMATE_ENTITY_MISSING)
 
 

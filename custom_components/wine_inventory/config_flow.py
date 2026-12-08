@@ -13,8 +13,9 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 
-from .climate import ClimateConfig, from_celsius, to_celsius
+from .climate import ClimateConfig, climate_configured, from_celsius, to_celsius
 from .const import (
     CLIMATE_DELAY_LIMITS,
     CLIMATE_HUMIDITY_LIMITS,
@@ -22,6 +23,7 @@ from .const import (
     CONF_AI_ENTITY,
     CONF_AI_FALLBACK_ENTITY,
     CONF_CLIMATE_DELAY_MINUTES,
+    CONF_CLIMATE_ENABLED_AT,
     CONF_CLIMATE_HUMIDITY_ENTITY,
     CONF_CLIMATE_HUMIDITY_MAX,
     CONF_CLIMATE_HUMIDITY_MIN,
@@ -56,6 +58,7 @@ _CLIMATE_KEYS = (
     CONF_CLIMATE_HUMIDITY_MIN,
     CONF_CLIMATE_HUMIDITY_MAX,
     CONF_CLIMATE_DELAY_MINUTES,
+    CONF_CLIMATE_ENABLED_AT,
 )
 
 
@@ -310,4 +313,13 @@ class WineInventoryOptionsFlow(OptionsFlow):
             options[CONF_CLIMATE_DELAY_MINUTES] = int(
                 user_input[CONF_CLIMATE_DELAY_MINUTES]
             )
+        # Remember when the climate was switched on, so that a problem stored
+        # before a switch-off is not restored (M-4).
+        before = self.config_entry.options
+        if climate_configured(options):
+            options[CONF_CLIMATE_ENABLED_AT] = (
+                before.get(CONF_CLIMATE_ENABLED_AT)
+                if climate_configured(before)
+                else None
+            ) or dt_util.utcnow().isoformat()
         return options
