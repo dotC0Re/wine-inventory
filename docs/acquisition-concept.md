@@ -1,6 +1,6 @@
 # Purchase log and provenance – concept (draft, 2026-12-08)
 
-Status: proposal for the client, nothing decided. Mockup: `docs/mockups/acquisition.html`. It extends V-17 of
+Status: decided by the client on 2026-12-08 with K-1 to K-7 (E-16); the binding contract is B.8.10 of the specification, which also records the deviations (F-97). Mockup: `docs/mockups/acquisition.html`. It extends V-17 of
 `docs/feature-ideas.md`: not only purchases are recorded, but every way a bottle came into
 the cellar, including who gave it. A decision (E-16) and a contract in the specification
 follow once the client agrees.

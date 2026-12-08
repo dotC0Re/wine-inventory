@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-08 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6); E-14 (consumption history, B.8.8) decided on 2026-12-07, built as H1 to H3 and released as 0.7.0 on 2026-12-07 with the client's yes (B.10.7) and installed on the production system the same day; E-15 (statistics, reservations, who took a bottle, B.8.9) decided on 2026-12-07, revised to four views with periods the same day and released as 0.8.0 on 2026-12-08 with the client's yes (B.10.8)
+As of: 2026-12-08 · Replaces: project specification v0.02, revision 2 · Status: decisions E-01 to E-08 made (2026-11-30); E-11 made (2026-12-01); stage 1 implemented as 0.1.0 (2026-12-01), installed on the production system on 2026-12-01; updated to 0.1.2 through the Marketplace on 2026-12-02 (T-28 done); acceptance T-24 is open (B.10.1); spike S-1 passed on 2026-12-05; stage 2 released as 0.2.0 on 2026-12-05 by decision of the client with T-24 and T-40 still open (B.10.2); stage 3 started on 2026-12-05 with "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4), released as 0.3.0 on 2026-12-05 by decision of the client without a pre-release (B.10.3); visual design (B.6) released as 0.4.0 on 2026-12-05, installed on the production system and checked by the client on 2026-12-06 (B.10.3); E-09 and E-10 decided on 2026-12-06, storage place (B.8.5) released as 0.5.0 on 2026-12-06; the ⋮ button as a real menu (B.6) released as 0.5.1 on 2026-12-06; wine knowledge (B.8.6, E-12) built on 2026-12-06; E-13 decided on 2026-12-06; wine knowledge and consumption log (B.8.7) released together as 0.6.0 on 2026-12-06 with the client's yes and installed on the production system the same day (B.10.5, B.10.6); E-14 (consumption history, B.8.8) decided on 2026-12-07, built as H1 to H3 and released as 0.7.0 on 2026-12-07 with the client's yes (B.10.7) and installed on the production system the same day; E-15 (statistics, reservations, who took a bottle, B.8.9) decided on 2026-12-07, revised to four views with periods the same day and released as 0.8.0 on 2026-12-08 with the client's yes (B.10.8); E-16 (acquisition log and origin, B.8.10) decided on 2026-12-08
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -1278,6 +1278,160 @@ history view (B.8.8, H2/H3 panel); everything else of B.8.8 and B.8.9 stays.
 | F-95 | The runway of the *Statistics* view is loaded with `history_stats` without a period; if that fails the runway card is left out and the rest, computed from `list`, stays. An empty stock shows "There are no bottles in stock." and the runway card. | The runway is a side figure; the stock figures need no server round trip. |
 | F-96 | *Statistics* and *Review* load only while shown and stay in the page once opened (hidden while another view is shown), so switching back shows the last figures at once; a change signal or another period loads again when the view is next shown. | Quick switching without needless requests. |
 
+#### B.8.10 Contract for the acquisition log and the origin of bottles (E-16, fixed 2026-12-08)
+
+Decided by the client on 2026-12-08 (E-16, with the recommendations K-1 to K-7 of
+`docs/acquisition-concept.md` and its mockup `docs/mockups/acquisition.html`): every
+addition of bottles records where they came from: bought (shop or winery, price per
+bottle), received as a gift (from whom) or another way. Origin can be recorded afterwards
+for bottles already in stock. Planned as 0.9.0, all stages (A1 to A3) together.
+
+**Data (`Store` minor version 6, export format 6):**
+
+- New top-level key `acquisitions`, a list of entries ordered by `at`, oldest first (like
+  the consumption log, F-41):
+  `{"id", "wine_id", "at", "count", "source_type", "source", "price_cents", "note",
+  "stock_neutral", "user_id"}`.
+  - `id`: UUID v4 from the server. `wine_id`: a wine or an archived wine.
+  - `at`: UTC timestamp (ISO 8601) of the acquisition; same rules as the entry time of a
+    withdrawal (F-42: not later than now, not before 1900).
+  - `count`: integer 1–1,000.
+  - `source_type`: `bought`, `gift` or `other` (*Bought*, *Gift*, *Other*; *Gekauft*,
+    *Geschenkt*, *Anderweitig*). Not to be confused with the withdrawal reason `gifted`.
+  - `source`: `null` or text of 1–100 characters after trimming, one line, no control
+    characters: the shop or winery (`bought`), the giver (`gift`), a word such as
+    "inherited" (`other`). Empty becomes `null`.
+  - `price_cents`: price paid per bottle, integer 0–10,000,000 or `null`; only with
+    `bought` (else `price_needs_purchase`).
+  - `note`: `null` or text of 1–500 characters, one line, like an entry note.
+  - `stock_neutral`: `true` for an entry recorded afterwards for bottles already in stock
+    (it did not change the stock), else `false`.
+  - `user_id`: the user who booked it, as for withdrawals (B.8.9).
+- At most 10,000 entries; an addition beyond that drops the oldest entry (and an archived
+  wine left without entries in both logs). Repair issue `acquisition_log_nearly_full`
+  (warning, placeholders `count` and `maximum`) from 9,000 entries, handled like
+  `consumption_log_nearly_full`.
+- Archive (B.8.8): a wine with entries in either log is archived on delete; every archived
+  wine has at least one entry in one of the logs; *Delete with history* removes the entries
+  of both logs.
+- Migration 1.5 → 1.6: adds `acquisitions: []`, nothing else; checked like F-25; 1.7 and
+  newer refused. Export format 6 = format 5 plus `acquisitions`; restore accepts 1 to 6
+  (older formats get an empty list). New error keys like F-37: `acquisition_fields_missing`,
+  `acquisition_list_required`, `too_many_acquisitions` (`maximum`),
+  `duplicate_acquisition_id` and `acquisition_wine_unknown` (both with `position`).
+- **Reference value rule:** when an entry `bought` with a price is created or gets a price
+  and its wine (in the catalog) has no `value_cents`, the wine's `value_cents` takes that
+  price in the same change. An existing reference value is never changed by an entry.
+
+**Which bookings write an entry:**
+
+| Booking | Entry |
+|:--|:--|
+| `adjust` with a positive `delta` | `count` = `delta`; origin from the optional fields below, default `bought` without source, price or note; `at` now unless given |
+| `create` with `quantity` > 0 | `count` = `quantity`; optional `origin` object, default as above |
+| `import`, item `{wine}` with `quantity` > 0 or `{wine_id, add}` | `count` = quantity or `add`; optional `origin` per item, default as above |
+| `acquisition_add` | `stock_neutral: true`; the stock does not change |
+| `set_quantity`, `restore`, withdrawals | none |
+
+- `undo` of an addition or of an import removes the entries it wrote; if
+  `acquisition_update` changed such an entry, the undo stays possible (its revision moves
+  along, like a withdrawal); `acquisition_delete` of that entry ends the undo. `create` is
+  not undoable (B.5.5), so its entry stays until deleted.
+- Origin fields (in `adjust`, the `origin` object and the commands below): `source_type`,
+  `source`, `price_cents`, `note`, `at`. In `adjust` they are allowed only with a positive
+  `delta` (else `origin_needs_addition`); `reason` and `note` keep their meaning for
+  withdrawals, so the origin note in `adjust` is `origin_note`.
+
+**Server:**
+
+| Command | Payload | Result |
+|:--|:--|:--|
+| `adjust` | as before, plus optional `source_type`, `source`, `price_cents`, `origin_note`, `at` with a positive `delta` | as before; an addition adds `acquisition_id` |
+| `create` | as before, plus optional `origin` | as before, plus `acquisition_id` or `null` |
+| `import` | items as before, each with optional `origin` | as before |
+| `acquisitions` | optional `wine_id` | `{revision, entries}`, newest first |
+| `acquisition_add` | `revision`, `wine_id`, `count`, `source_type`, optional `source`, `price_cents`, `note`, `at` | `{revision, acquisition_id}`; `count` at most the wine's stock (`acquisition_above_stock`, placeholder `quantity`); only for wines in the catalog |
+| `acquisition_update` | `revision`, `entry_id`, `source_type`, `source`, `price_cents`, `note` (each `null` or missing clears), optional `at` (missing keeps) | `{revision}`; `count` and `stock_neutral` cannot change |
+| `acquisition_delete` | `revision`, `entry_id` | `{revision}`; the stock is not changed |
+| `acquisition_sources` | – | `{bought, gift, other}`: per type the distinct sources of all entries, most recent first, at most 20 each |
+| `history`, `history_csv` | as before, plus optional `direction`: `out` (default, withdrawals) or `in` (acquisitions) | see below |
+| `history_stats` | as before | as before, plus `additions` |
+
+- `history` with `direction: "in"`: the filter `reason` is replaced by `source_type` (with
+  `reason` → `invalid_input`); `query` also matches `source`; `wine_id`, `user_id`, the
+  period, `before` (an acquisition ID, unknown → `acquisition_not_found`) and `limit` work
+  as before. Entries are the acquisition fields plus `wine` as in B.8.8. `totals`:
+  `{bottles, price_cents, unpriced, by_type: {bought, gift, other}}` with bottles per type;
+  `price_cents` sums count × price of the priced entries, `unpriced` counts the bought
+  bottles without a price; `by_type` ignores the `source_type` filter. `months`:
+  `{month, bottles, by_type}`. `years` and `users` from the acquisitions.
+- `history_csv` with `direction: "in"`: filename `wine-additions-YYYY-MM-DD.csv`; columns
+  date, wine, producer, vintage, wine type, bottle size ml, count, type, source, price per
+  bottle, note, person, recorded afterwards, archived; formats as F-60.
+- `history_stats.additions` for the period (`runway` is unchanged): `{totals, top_shops,
+  givers, average_price_cents}`: `totals` as in `history` `in`; `top_shops`: up to 5
+  `{name, bottles}` over `bought` entries with a source; `givers`: the same over `gift`;
+  sorted by bottles, then name; `average_price_cents` over the priced bought bottles, or
+  `null`.
+- Reading needs a signed-in user; the write commands follow the booking permission (B.8).
+- Action `wine_inventory.adjust`: optional `source_type`, `source`, `price` (euros, 0 to
+  100,000, two decimals) and `origin_note` for a positive `delta`, same rules.
+- **AI capture:** the extraction structure gets two text fields per item, `shop` (the shop
+  or winery that sold the wine, not the producer unless it sold it) and `order_date` (the
+  date of the order or invoice as `YYYY-MM-DD`). The server trims `shop` to a valid
+  `source` or drops it, and keeps `order_date` only as a valid day not in the future and
+  not before 1900; dropped values are listed in `dropped` as today. `analyze` items carry
+  both (`null` when missing). The price stays `value_cents` of the suggestion.
+- Errors: `acquisition_not_found` (code `not_found`), `origin_needs_addition`,
+  `price_needs_purchase` and `acquisition_above_stock` (`invalid_input`); an unknown type is
+  `unknown_value` with the field `source_type`; texts use the text keys with the field
+  `source` or `note`; price `invalid_integer` with the field `price_cents`.
+
+**Panel:**
+
+- **Toast after an addition** (+ and the quantity dialog): "Added 1 bottle: {wine}. Stock
+  {stock}." with *Origin* (*Herkunft*) and *Undo*.
+- **Origin dialog** (from the toast, the editor and the timeline): type as three chips
+  *Bought / Gift / Other* (*Gekauft / Geschenkt / Anderweitig*); one text field whose label
+  follows the type: *Shop or winery* / *From whom* / *How* (*Händler oder Weingut* / *Von
+  wem* / *Wie*), with suggestions from `acquisition_sources` for that type; *Price per
+  bottle (€)* only for *Bought*; date (as F-49, sent as 12:00 local time); note; *Delete
+  entry* from the editor and the timeline, not from the toast; *Go to wine* as F-52.
+  Switching the type keeps the text, a price is dropped when the type is not *Bought*.
+- **Quantity dialog** (*Change stock*): below *Reason when removing bottles* a collapsed
+  section *Origin when adding bottles* (*Herkunft, wenn Flaschen hinzukommen*) with type,
+  source, price, date and note; *Addition* sends them, *Removal* ignores them.
+- **Add a wine:** with a quantity above 0, a collapsed section *Origin* with the same
+  fields, default *Bought*.
+- **AI import preview:** a block *Origin for all* (*Herkunft für alle*) with type (default
+  *Bought*), source and date, prefilled from the first item with `shop` / `order_date`;
+  each item uses it and its own price (`value_cents` of the suggestion) as `price_cents`.
+  A photo gives none; the fields stay empty.
+- **Editor:** a section *Origin* (*Herkunft*) below *Consumed*, collapsed, with a summary
+  such as "2 bought · 1 gift" (or "No origin recorded"); opened, the entries newest first:
+  date, count, type, source, price, note, *recorded afterwards* for `stock_neutral`; tap
+  opens the origin dialog. *Add origin* (*Herkunft nachtragen*) opens the origin dialog
+  with a count (1 to the stock) and sends `acquisition_add`; not offered at stock 0. Next to
+  the reference value: "Last paid: {price}" with *Use as reference value* when the newest
+  priced bought entry differs from the field; it fills the field, *Save* stores it.
+- **History view:** a second switch *Withdrawals | Additions* (*Entnahmen | Zugänge*) below
+  the period, kept in the URL as `dir=in` (absent for withdrawals). *Additions* shows the
+  same period, search (also by source), chips *All / Bought / Gift / Other* with counts,
+  person choice, *Export CSV* and the timeline: "6 × bought · {shop} · €11.90", "1 × from
+  {giver}", the note, *recorded afterwards*. Empty: "Nothing added yet." / "No entries for
+  this selection."
+- **Review:** below the consumption a block *Additions* (*Zugänge*): tiles bought, gift,
+  other (bottles); *Spent* "approx. €" with "n without price" and the average price per
+  bought bottle; *Top shops*; *Gift from* (*Geschenkt von*). With nothing added in the
+  period: "Nothing added in this period."
+- The list rows, the statistics view, the sensors and the card are unchanged.
+
+**Rulings while building the acquisition log (2026-12-08):**
+
+| No. | Ruling | Reason |
+|:--|:--|:--|
+| F-97 | The stock list search does not look at sources; "who gave me what" is found with the search of the history view *Additions*. The editor shows no "bottles without origin": without single bottles the number cannot be known once bottles were drunk. | Deviation from the concept (4.4) and the mockup (4): the list would need the sources of every wine, and a wrong count would mislead. |
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1487,6 +1641,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-13 | Record how a wine left the stock? | **Yes**, decided by the client on 2026-12-06: every withdrawal is logged with date, count and reason (*drunk*, *gifted*, *other*) and an optional note; minus stays one tap with *drunk* as the default, changeable afterwards from the toast or the editor. An actual-count correction is not logged. Contract in B.8.7. |
 | E-14 | Keep the consumption log as a history that can be searched apart from the stock, with a timeline? | **Yes**, decided by the client on 2026-12-07 with the recommendations of `docs/history-concept.md`: a wine with history is archived instead of deleted (deleting with history stays possible), an entry keeps its value and its date can be changed, the history is its own view behind a switch *Stock | History*, at most 20,000 entries with a warning from 18,000; rating and tasting notes later. The current storage is kept (measurement in the concept). Contract in B.8.8. |
 | E-15 | Build package 0.8.0 of the feature ideas: statistics and year in review (V-13), reserved with a note (V-14), who took a bottle (V-15)? | **Yes**, decided by the client on 2026-12-07. Contract in B.8.9. Revised the same day: four views *Stock, History, Statistics, Review* and a period choice with *Last 12 months* as the default of the review (B.8.9, revision). |
+| E-16 | Record where bottles come from: a purchase log with shop and price, gifts with the giver, other ways (V-17 widened)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-7 of `docs/acquisition-concept.md`; labels *Gekauft*, *Geschenkt*, *Anderweitig* chosen by the client. Contract in B.8.10, planned as 0.9.0. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
