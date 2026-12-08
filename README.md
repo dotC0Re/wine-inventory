@@ -277,6 +277,74 @@ The response has `as_of_year`, `bottles` (sum over the listed wines) and
 `wines`, each with all stored fields (including `reserved` and
 `reserved_note`) plus `status`.
 
+## Drinking sensors
+
+Three sensors count the unreserved bottles per drinking status. They refresh on
+every change and daily at 00:00:01.
+
+| Entity | State | Attributes |
+|:--|:--|:--|
+| `sensor.wine_inventory_ready` | Bottles ready to drink | `wines` |
+| `sensor.wine_inventory_due_soon` | Bottles to drink soon | `wines`, `most_urgent` |
+| `sensor.wine_inventory_past_window` | Bottles past their window | `wines`, `most_urgent` |
+
+- `wines` is the number of wines counted.
+- `most_urgent` lists up to five wines in priority order, each with `name`,
+  `producer`, `vintage`, `bottles`, `drink_until` and `wine_id`. It holds no
+  prices, notes or places and is not recorded in the history.
+- `due_soon` + `past_window` always equals `sensor.wine_inventory_priority`.
+  Reserved bottles do not count in any of them.
+
+Example Markdown card with the most urgent wines:
+
+```yaml
+type: markdown
+title: Drink soon
+content: >-
+  {% for wine in state_attr('sensor.wine_inventory_due_soon', 'most_urgent') or [] %}
+  - {{ wine.name }}{{ ' ' ~ wine.vintage if wine.vintage }} ({{ wine.bottles }}×), until {{ wine.drink_until }}
+  {% endfor %}
+```
+
+## Calendar: drinking windows
+
+`calendar.wine_inventory_drinking_windows` shows when the drinking status of
+your wines changes. It is read-only and computed from the stock.
+
+- All-day events on 1 January of the year of the change: *ready* in the first
+  year of the window, *drink soon* in the year before it ends, *past window* in
+  the year after it.
+- One event per kind and year. The summary has counts only, for example
+  "Drink soon: 3 wines (7 bottles)"; the description lists the wines with
+  vintage, producer and bottles (at most 20 lines).
+- Only unreserved bottles count. The text never contains prices, notes or
+  places.
+- Home Assistant's calendar trigger reads calendars up to 15 minutes late.
+
+Show it with the native calendar card:
+
+```yaml
+type: calendar
+entities:
+  - calendar.wine_inventory_drinking_windows
+```
+
+## Blueprint: drinking window reminder (calendar)
+
+Sends a notification to a phone on the day a drinking window changes (needs
+Wine Inventory 0.10.0 or newer). Title and message are the summary and the
+description of the calendar event. Inputs: phone, calendar, which kinds to
+notify (default *drink soon* and *past window*) and an offset (default
+`+18:00:00`, 18:00 on the day; `-168:00:00` fires a week before).
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FdotC0Re%2Fwine-inventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwine_inventory%2Fdrinking_window_calendar.yaml)
+
+Or import
+`https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/drinking_window_calendar.yaml`.
+
+Which one? The monthly reminder below says "everything pending, once a month";
+the calendar blueprint says "on the day it happens". They do not conflict.
+
 ## Blueprint: drinking reminder
 
 Once a month, sends a notification to a phone with the Companion app listing
