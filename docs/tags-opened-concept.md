@@ -2,7 +2,7 @@
 
 Status: decided by the client on 2026-12-08 with all recommendations K-1 to K-13 (E-18), the
 name *Tags* in both languages and the keeping table of 4.4; the binding contract is B.8.12 of
-the specification. Planned as 0.11.0; a mockup comes before the panel is built.
+the specification. Planned as 0.11.0. Mockup: `docs/mockups/tags-opened.html`.
 
 ## 1 Goal
 

@@ -1574,7 +1574,8 @@ which.
 Decided by the client on 2026-12-08 (E-18, with the recommendations K-1 to K-13 of
 `docs/tags-opened-concept.md`, the name *Tags* in both languages and the keeping table
 below): V-20 *Tags* and V-22 *Opened bottle* with the time it has been open, together as
-0.11.0, stages D1, T1/T2, O1/O2, O3. A mockup comes before the panel is built. Where this
+0.11.0, stages D1, T1/T2, O1/O2, O3. Mockup: `docs/mockups/tags-opened.html` (awaiting the
+client's approval before the panel is built). Where this
 contract is silent, sections 4.1 to 4.9 of the concept apply.
 
 **Data (`Store` minor version 7, export format 7):**
