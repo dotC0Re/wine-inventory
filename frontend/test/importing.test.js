@@ -184,3 +184,14 @@ test("more than 100 items are refused as a whole", () => {
   const { problems } = buildImport(many, wines);
   assert.deepEqual(problems.get(null).entry, { key: "import_too_large", params: { maximum: 100 } });
 });
+
+test("an invalid price of a bought addition is reported, also without overwrite", () => {
+  const add = entry({ name: "Riesling trocken", producer: "Weingut A", vintage: 2023, vintage_kind: "known" }, { match_wine_id: riesling.id });
+  add.form = { ...add.form, value: "1.250,00" };
+  const { problems, items } = buildImport([add], wines, { source_type: "bought" });
+  assert.equal(items.length, 0);
+  assert.ok(problems.get(add.key).fields.value);
+  // Not bought: the price is not used, so it is no error.
+  assert.equal(buildImport([add], wines, { source_type: "gift" }).problems.size, 0);
+  assert.equal(buildImport([add], wines).problems.size, 0);
+});
