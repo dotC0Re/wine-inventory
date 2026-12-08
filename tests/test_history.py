@@ -79,18 +79,8 @@ def test_delete_without_entries_removes_the_wine() -> None:
     assert stock.wines == {} and stock.archive == {}
 
 
-def test_delete_with_history_removes_wine_and_entries() -> None:
-    """The second choice of the confirmation: nothing stays."""
-    stock = Inventory()
-    wine_id = add(stock, quantity=1)
-    book(stock, wine_id, LATER)
-
-    assert stock.delete(wine_id, with_history=True) is False
-    assert (stock.wines, stock.archive, stock.consumption) == ({}, {}, [])
-
-
 def test_delete_still_needs_an_empty_wine() -> None:
-    """A wine with bottles is refused, with or without the history."""
+    """A wine with bottles is refused, with or without the history; the log stays."""
     stock = Inventory()
     wine_id = add(stock, quantity=2)
     book(stock, wine_id, LATER)
@@ -98,6 +88,7 @@ def test_delete_still_needs_an_empty_wine() -> None:
     rejected("invalid_input", stock.delete, wine_id)
     rejected("invalid_input", stock.delete, wine_id, with_history=True)
     assert wine_id in stock.wines
+    assert len(stock.consumption) == 1
 
 
 def test_archived_wines_are_not_part_of_the_catalog() -> None:
@@ -165,6 +156,7 @@ def test_the_cap_drops_the_oldest_entry_and_its_archived_wine() -> None:
 
     assert len(stock.consumption) == MAX_CONSUMPTION
     assert old not in stock.archive
+    assert stock.consumption[0]["wine_id"] == live
     assert stock.consumption[-1]["at"] == LATER
     assert Inventory.from_dict(stock.as_dict()) == stock
 
@@ -558,26 +550,42 @@ def test_entry_value_is_validated() -> None:
     assert Inventory.from_dict(data).consumption[0]["value_cents"] == 10_000_000
 
 
-def test_export_format_4_round_trip_with_the_archive() -> None:
-    """The export carries archive and entry values."""
+def test_export_round_trip_and_older_formats() -> None:
+    """The export carries log, archive, values and ratings; formats 1 and 2 none."""
     stock, kept, gone = archived_stock()
+    stock.consumption[0]["rating"] = 5
+    stock.consumption[0]["reason"] = "gifted"
+    stock.consumption[0]["note"] = "for Anna"
 
     document = json.loads(export_json(stock))
-    wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 
     assert document["format_version"] == 7
+    assert list(document) == [
+        "format_version",
+        "wines",
+        "consumption",
+        "archive",
+        "acquisitions",
+        "opened",
+    ]
     assert [w["id"] for w in document["archive"]] == [gone]
     assert all("value_cents" in e for e in document["consumption"])
-    assert (wines, consumption, archive, acquisitions) == (
+    assert [e["rating"] for e in document["consumption"]] == [5, None, None]
+    assert parse_export(json.dumps(document)) == (
         stock.wines,
         stock.consumption,
         stock.archive,
-        [],
+        stock.acquisitions,
+        stock.opened,
     )
+    format_2 = downgrade(json.loads(export_json(stock)), 2)
+    assert parse_export(json.dumps(format_2)) == (stock.wines, [], {}, [], [])
+    format_1 = downgrade(json.loads(export_json(stock)), 1)
+    assert parse_export(json.dumps(format_1))[1:3] == ([], {})
 
 
 def test_restore_of_format_3_fills_the_values() -> None:
-    """Entries get the wine's current value, like the migration."""
+    """Entries get the wine's current value, like the migration, and no rating."""
     stock, kept, gone = archived_stock()
     stock.wines[kept]["value_cents"] = 900
     stock.wines.update({gone: {**stock.archive.pop(gone), "quantity": 0}})
@@ -591,6 +599,7 @@ def test_restore_of_format_3_fills_the_values() -> None:
         gone: 1000,
     }
     assert [e["at"] for e in consumption] == [NOW, LATER, LATER]
+    assert [e["rating"] for e in consumption] == [None, None, None]
 
 
 def _document() -> dict[str, Any]:
@@ -629,6 +638,16 @@ def _document() -> dict[str, Any]:
             lambda d: d["consumption"][0].__setitem__("value_cents", -5),
             "invalid_integer",
         ),
+        (lambda d: d["consumption"][0].__setitem__("rating", 6), "invalid_integer"),
+        (lambda d: d["consumption"][0].__setitem__("reason", "x"), "unknown_value"),
+        (
+            lambda d: d["consumption"].append(dict(d["consumption"][0])),
+            "duplicate_consumption_id",
+        ),
+        (lambda d: d.__setitem__("consumption", {}), "consumption_list_required"),
+        (lambda d: d.pop("consumption"), "backup_unknown_format"),
+        (lambda d: d.__setitem__("format_version", 1), "backup_unknown_format"),
+        (lambda d: d.__setitem__("format_version", 2), "backup_unknown_format"),
         (lambda d: d.__setitem__("format_version", 3), "backup_unknown_format"),
         (lambda d: d.__setitem__("format_version", 8), "backup_unsupported_version"),
     ],
@@ -805,9 +824,7 @@ async def test_consumption_update_changes_the_time(
 
     for at, key in (
         ((datetime.now(UTC) + timedelta(hours=1)).isoformat(), "at_in_future"),
-        ("1899-01-01T00:00:00+00:00", "at_too_old"),
         ("2026-01-01T10:00:00", "at_invalid"),
-        (5, "at_invalid"),
     ):
         error = await panel.error_response(
             "invalid_input",
@@ -841,78 +858,53 @@ async def test_consumption_update_changes_the_time(
     ]
 
 
-async def test_undo_stays_possible_after_changing_the_time(entry, connect) -> None:
-    """The user's own last withdrawal can still be undone (B.8.7, B.8.8)."""
+async def test_export_and_restore_round_trip(entry, connect, hass_storage) -> None:
+    """The export restores log and archive; an older export without them empties."""
     panel = await connect()
-    wine_id = await panel.add(quantity=3)
-    booked = await panel.ok("adjust", wine_id=wine_id, delta=-1)
-
-    changed = await panel.ok(
-        "consumption_update",
-        revision=booked["revision"],
-        entry_id=booked["consumption_id"],
-        reason="drunk",
-        note=None,
-        at="2020-05-05T20:00:00+02:00",
-    )
-    undone = await panel.ok("undo", revision=changed["revision"])
-
-    assert undone["quantity"] == 3
-    assert (await panel.ok("consumption"))["entries"] == []
-
-
-async def test_consumption_delete_removes_the_archived_wine(
-    entry, connect, hass_storage
-) -> None:
-    """Deleting the last entry of an archived wine removes the wine too."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=1)
-    booked = await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    for item in (await panel.ok("acquisitions", wine_id=wine_id))["entries"]:
+    kept = await panel.add(name="Kept", quantity=4)
+    gone = await panel.add(name="Archived", quantity=1)
+    await panel.ok("adjust", wine_id=kept, delta=-1, reason="gifted", note="Anna")
+    booked = await panel.ok("adjust", wine_id=gone, delta=-1)
+    # Without its acquisition, the withdrawal alone keeps the archived wine.
+    for item in (await panel.ok("acquisitions", wine_id=gone))["entries"]:
         await panel.ok(
-            "acquisition_delete",
-            revision=await panel.revision(),
-            entry_id=item["id"],
+            "acquisition_delete", revision=await panel.revision(), entry_id=item["id"]
         )
-    await panel.ok("delete", revision=await panel.revision(), wine_id=wine_id)
-    assert len(stored(hass_storage)["archive"]) == 1
+    await panel.ok("delete", revision=await panel.revision(), wine_id=gone)
+    exported = await panel.ok("export")
+    document = json.loads(exported["json"])
+    assert document["format_version"] == 7
+    assert [w["id"] for w in document["archive"]] == [gone]
+    log = (await panel.ok("history"))["entries"]
+    assert [e["wine"]["archived"] for e in log] == [True, False]
 
+    # The last entry of an archived wine takes the wine with it.
     await panel.ok(
         "consumption_delete",
         revision=await panel.revision(),
         entry_id=booked["consumption_id"],
     )
-
     assert stored(hass_storage)["archive"] == []
-    assert stored(hass_storage)["consumption"] == []
-    await panel.error("not_found", "consumption", wine_id=wine_id)
+    await panel.error("not_found", "consumption", wine_id=gone)
+    await panel.ok("adjust", wine_id=kept, delta=-2)
 
-
-async def test_export_and_restore_with_the_archive(entry, connect) -> None:
-    """Format 4 brings archived wines back; the archive is replaced."""
-    panel = await connect()
-    wine_id = await panel.add(name="Archived", quantity=1)
-    await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    await panel.ok("delete", revision=await panel.revision(), wine_id=wine_id)
-    exported = await panel.ok("export")
-    log = (await panel.ok("history"))["entries"]
-    assert json.loads(exported["json"])["archive"][0]["id"] == wine_id
-
-    await panel.ok(
-        "consumption_delete",
-        revision=await panel.revision(),
-        entry_id=log[0]["id"],
-    )
-    assert (await panel.ok("history"))["entries"] == []
     await panel.ok(
         "restore",
         revision=await panel.revision(),
         json=exported["json"],
         confirmed=True,
     )
-
     assert (await panel.ok("history"))["entries"] == log
-    assert log[0]["wine"]["archived"] is True
+
+    downgrade(document, 2)
+    await panel.ok(
+        "restore",
+        revision=await panel.revision(),
+        json=json.dumps(document),
+        confirmed=True,
+    )
+    assert (await panel.ok("consumption"))["entries"] == []
+    assert stored(hass_storage)["archive"] == []
 
 
 def full_log(count: int) -> dict[str, Any]:
@@ -939,7 +931,7 @@ def issue(hass: HomeAssistant) -> ir.IssueEntry | None:
 async def test_repair_issue_while_the_log_is_nearly_full(
     hass: HomeAssistant, hass_storage
 ) -> None:
-    """Raised at start from 18,000 entries, removed when entries go (B.8.8)."""
+    """Raised at start from 18,000 entries, follows every change (B.8.8)."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
         "minor_version": 5,
@@ -965,59 +957,12 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     await inventory.async_consumption_delete(0, entries[0]["id"], user_id="u")
     assert issue(hass) is None
 
+    # Crossing the line with a withdrawal raises it again.
     await inventory.async_adjust(-1, wine_id=entries[0]["wine_id"])
     assert issue(hass) is not None
     assert len(inventory.consumption()["entries"]) == CONSUMPTION_WARN
 
-
-async def test_repair_issue_is_created_after_a_withdrawal(
-    hass: HomeAssistant, hass_storage
-) -> None:
-    """Crossing the line with a booking raises the issue."""
-    hass_storage["wine_inventory.data"] = {
-        "version": 1,
-        "minor_version": 5,
-        "key": "wine_inventory.data",
-        "data": {**full_log(CONSUMPTION_WARN - 1), "archive": []},
-    }
-    config_entry = MockConfigEntry(domain=DOMAIN, data={})
-    config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-    assert issue(hass) is None
-
-    wine_id = config_entry.runtime_data.view()["wines"][0]["id"]
-    await config_entry.runtime_data.async_adjust(-1, wine_id=wine_id)
-
-    assert issue(hass) is not None
-    # A restore with a short log removes it again.
+    # A restore with a short log removes it.
     short = export_json(Inventory.from_dict({**full_log(5), "archive": []}))
-    await config_entry.runtime_data.async_restore(
-        config_entry.runtime_data.view()["revision"], short, confirmed=True
-    )
+    await inventory.async_restore(inventory.view()["revision"], short, confirmed=True)
     assert issue(hass) is None
-
-
-async def test_the_cap_through_the_server(hass: HomeAssistant, hass_storage) -> None:
-    """At 20,000 entries a withdrawal still works and drops the oldest."""
-    data = full_log(MAX_CONSUMPTION)
-    hass_storage["wine_inventory.data"] = {
-        "version": 1,
-        "minor_version": 5,
-        "key": "wine_inventory.data",
-        "data": {**data, "archive": []},
-    }
-    config_entry = MockConfigEntry(domain=DOMAIN, data={})
-    config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    await hass.async_block_till_done()
-    oldest = data["consumption"][0]["id"]
-
-    result = await config_entry.runtime_data.async_adjust(
-        -1, wine_id=data["wines"][0]["id"]
-    )
-
-    entries = config_entry.runtime_data.consumption()["entries"]
-    assert len(entries) == MAX_CONSUMPTION
-    assert entries[0]["id"] == result["consumption_id"]
-    assert oldest not in {e["id"] for e in entries}

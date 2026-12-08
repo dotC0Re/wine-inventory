@@ -98,6 +98,7 @@ def test_most_urgent_cap_order_and_fields() -> None:
         (2027, 2028, {"due_soon-2027": 1, "past_window-2029": 1}),
         (2027, 2029, {"ready-2027": 1, "due_soon-2028": 1, "past_window-2030": 1}),
         (2020, 2029, {"ready-2020": 1, "due_soon-2028": 1, "past_window-2030": 1}),
+        (2020, 2030, {"ready-2020": 1, "due_soon-2029": 1, "past_window-2031": 1}),
     ],
 )
 def test_window_lengths(start: int, end: int, expected: dict[str, int]) -> None:
@@ -106,15 +107,6 @@ def test_window_lengths(start: int, end: int, expected: dict[str, int]) -> None:
     for item in got.values():
         assert item["year"] == int(item["uid"].split("-")[1])
         assert item["kind"] == item["uid"].split("-")[0]
-
-
-def test_ten_year_window() -> None:
-    got = drinking_events([wine(drink_from=2020, drink_until=2030)])
-    assert [(e["kind"], e["year"]) for e in got] == [
-        ("ready", 2020),
-        ("due_soon", 2029),
-        ("past_window", 2031),
-    ]
 
 
 def test_same_day_collapse_and_order() -> None:

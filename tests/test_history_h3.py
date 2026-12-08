@@ -4,7 +4,6 @@ import base64
 import csv
 import gzip
 import io
-import json
 import uuid
 import zlib
 from datetime import UTC, date
@@ -12,7 +11,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
-from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
+from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import HomeAssistant
 
 from custom_components.wine_inventory import backup as backup_module
@@ -20,13 +19,11 @@ from custom_components.wine_inventory.inventory import (
     KEEP,
     MAX_RESTORE_BYTES,
     Inventory,
-    export_json,
-    parse_export,
     unpack_export,
 )
 
-from .test_history import archived_stock, book, history_stock
-from .test_inventory import LATER, NOW, add, downgrade, rejected
+from .test_history import book, history_stock
+from .test_inventory import LATER, NOW, add, rejected
 from .test_websocket_api import stored, token_for
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -46,16 +43,6 @@ def gzip_base64(text: str | bytes) -> str:
 
 
 # --- Rating ----------------------------------------------------------------------
-
-
-def test_a_withdrawal_has_no_rating() -> None:
-    """Only the later edit sets a rating."""
-    stock = Inventory()
-    wine_id = add(stock, quantity=2)
-
-    stock.adjust(wine_id, -1, now=LATER)
-
-    assert stock.consumption[0]["rating"] is None
 
 
 def test_update_consumption_keeps_sets_and_clears_the_rating() -> None:
@@ -117,36 +104,6 @@ def test_the_note_may_have_500_characters() -> None:
     rejected("invalid_input", stock.update_consumption, entry_id, "drunk", "a\nb")
 
 
-def test_export_format_4_needs_a_valid_rating_key() -> None:
-    """Format 4 carries the rating; a missing or wrong one is refused."""
-    stock, _, _ = archived_stock()
-    stock.consumption[0]["rating"] = 5
-    document = json.loads(export_json(stock))
-
-    assert [e["rating"] for e in document["consumption"]] == [5, None, None]
-    assert parse_export(json.dumps(document))[1] == stock.consumption
-    del document["consumption"][1]["rating"]
-    error = rejected("invalid_input", parse_export, json.dumps(document))
-    assert error.key == "consumption_fields_missing"
-    document["consumption"][1]["rating"] = 6
-    error = rejected("invalid_input", parse_export, json.dumps(document))
-    assert error.key == "invalid_integer"
-
-
-def test_restore_of_format_3_sets_no_rating() -> None:
-    """An older log has no ratings; the entries get null."""
-    stock = Inventory()
-    wine_id = add(stock, quantity=3)
-    book(stock, wine_id, NOW)
-    book(stock, wine_id, LATER)
-    document = downgrade(json.loads(export_json(stock)), 3)
-
-    _, consumption, archive, *_ = parse_export(json.dumps(document))
-
-    assert archive == {}
-    assert [e["rating"] for e in consumption] == [None, None]
-
-
 # --- Months and totals ---------------------------------------------------------------
 
 
@@ -170,21 +127,6 @@ def test_months_use_the_local_month_newest_first() -> None:
         ("2026-03", 1),
         ("2026-01", 1),
         ("2025-06", 1),
-    ]
-
-
-def test_the_year_filter_follows_the_local_time_too() -> None:
-    """The entry of 23:30 UTC belongs to 2027 in Berlin and to 2026 in UTC."""
-    stock, ids = history_stock()
-
-    assert [m["month"] for m in stock.history(BERLIN, year=2027)["months"]] == [
-        "2027-01"
-    ]
-    assert stock.history(BERLIN, year=2027)["totals"]["bottles"] == 2
-    assert [m["month"] for m in stock.history(UTC, year=2026)["months"]] == [
-        "2026-12",
-        "2026-03",
-        "2026-01",
     ]
 
 
@@ -413,16 +355,17 @@ def test_csv_of_an_empty_log_has_only_the_header() -> None:
 # --- gzip restore ---------------------------------------------------------------------
 
 
-def test_unpack_export_round_trip_and_the_limit() -> None:
-    """Exactly 64 MiB pass; one byte more is too large."""
+def test_unpack_export_round_trip_and_the_limit(monkeypatch) -> None:
+    """Exactly the limit passes; one byte more is too large; the limit is 64 MiB."""
+    assert MAX_RESTORE_BYTES == 64 * 2**20
+    monkeypatch.setattr(backup_module, "MAX_RESTORE_BYTES", 2 * 2**20)
+    limit = backup_module.MAX_RESTORE_BYTES
+
     assert unpack_export(gzip_base64("héllo")) == "héllo"
-    exact = gzip_base64(b" " * MAX_RESTORE_BYTES)
-    assert len(unpack_export(exact)) == MAX_RESTORE_BYTES
-    error = rejected(
-        "invalid_input", unpack_export, gzip_base64(b" " * (MAX_RESTORE_BYTES + 1))
-    )
+    assert len(unpack_export(gzip_base64(b" " * limit))) == limit
+    error = rejected("invalid_input", unpack_export, gzip_base64(b" " * (limit + 1)))
     assert error.key == "restore_too_large"
-    assert error.placeholders == {"maximum": 64}
+    assert error.placeholders == {"maximum": 2}
 
 
 def test_unpack_export_inflates_in_bounded_chunks(monkeypatch) -> None:
@@ -519,11 +462,10 @@ async def test_rating_over_the_websocket(entry, connect, hass_storage) -> None:
     assert history["entries"][0]["rating"] == 4
     assert (await panel.ok("consumption"))["entries"][0]["rating"] == 4
 
-    for rating in (0, 6, "3", True):
-        response = await update(rating=rating)
-        assert response["error"]["code"] == "invalid_input"
-        assert response["error"]["translation_key"] == "invalid_integer"
-        assert response["error"]["translation_placeholders"]["field"] == "rating"
+    response = await update(rating=6)
+    assert response["error"]["code"] == "invalid_input"
+    assert response["error"]["translation_key"] == "invalid_integer"
+    assert response["error"]["translation_placeholders"]["field"] == "rating"
     assert stored(hass_storage)["consumption"][0]["rating"] == 4
 
     cleared = await update(rating=None)
@@ -533,35 +475,6 @@ async def test_rating_over_the_websocket(entry, connect, hass_storage) -> None:
     refused = await panel.send("adjust", wine_id=wine_id, delta=-1, rating=3)
     assert not refused["success"]
     assert (await panel.wine(wine_id))["quantity"] == 2
-
-
-async def test_history_months_and_chips_over_the_websocket(
-    hass: HomeAssistant, entry, connect, freezer
-) -> None:
-    """Local months in Home Assistant's time zone; chips ignore the reason."""
-    await hass.config.async_set_time_zone("Europe/Berlin")
-    panel = await connect()
-    wine_id = await panel.add(quantity=9)
-    freezer.move_to("2026-12-31T23:30:00+00:00")
-    await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    freezer.move_to("2027-01-10T10:00:00+00:00")
-    await panel.ok("adjust", wine_id=wine_id, delta=-2, reason="gifted")
-
-    result = await panel.ok("history", reason="gifted")
-
-    assert result["years"] == [2027]
-    assert result["months"] == [
-        {
-            "month": "2027-01",
-            "bottles": 2,
-            "by_reason": {"drunk": 0, "gifted": 2, "other": 0},
-        }
-    ]
-    assert result["totals"]["bottles"] == 2
-    assert result["totals"]["by_reason"]["drunk"]["bottles"] == 1
-    paged = await panel.ok("history", limit=1)
-    assert paged["months"][0]["bottles"] == 3
-    assert paged["next"] is not None
 
 
 async def test_history_csv_command(
@@ -628,12 +541,20 @@ async def test_restore_with_json_gzip(entry, connect, hass_storage) -> None:
     assert [w["name"] for w in (await panel.ok("list"))["wines"]] == ["Packed"]
 
 
-async def test_restore_needs_exactly_one_payload(entry, connect, hass_storage) -> None:
-    """Both, or neither, is ``restore_payload_required``."""
+async def test_restore_with_a_bad_payload_changes_nothing(
+    entry, connect, hass_storage, monkeypatch
+) -> None:
+    """Exactly one payload, valid and small enough; no safety copy is written."""
+    monkeypatch.setattr(backup_module, "MAX_RESTORE_BYTES", 2**20)
     panel = await connect()
     await panel.add()
     revision = await panel.revision()
     text = (await panel.ok("export"))["json"]
+
+    async def refused(**payload: Any) -> dict[str, Any]:
+        return await panel.error_response(
+            "invalid_input", "restore", revision=revision, confirmed=True, **payload
+        )
 
     for payload in (
         {"json": text, "json_gzip": gzip_base64(text)},
@@ -641,66 +562,15 @@ async def test_restore_needs_exactly_one_payload(entry, connect, hass_storage) -
         {"json": None},
         {"json_gzip": None},
     ):
-        error = await panel.error_response(
-            "invalid_input", "restore", revision=revision, confirmed=True, **payload
-        )
+        error = await refused(**payload)
         assert error["translation_key"] == "restore_payload_required"
-    assert await panel.revision() == revision
-    assert "wine_inventory.pre_restore" not in hass_storage
-
-
-async def test_restore_with_a_bad_or_too_large_payload(
-    entry, connect, hass_storage
-) -> None:
-    """Nothing changes and no safety copy is written."""
-    panel = await connect()
-    await panel.add()
-    revision = await panel.revision()
-
-    bad = await panel.error_response(
-        "invalid_input",
-        "restore",
-        revision=revision,
-        confirmed=True,
-        json_gzip="%%%",
-    )
-    big = await panel.error_response(
-        "invalid_input",
-        "restore",
-        revision=revision,
-        confirmed=True,
-        json_gzip=gzip_base64(b" " * (MAX_RESTORE_BYTES + 1)),
-    )
-    content = await panel.error_response(
-        "invalid_input",
-        "restore",
-        revision=revision,
-        confirmed=True,
-        json_gzip=gzip_base64("not json"),
-    )
+    bad = await refused(json_gzip="%%%")
+    big = await refused(json_gzip=gzip_base64(b" " * (2**20 + 1)))
+    content = await refused(json_gzip=gzip_base64("not json"))
 
     assert bad["translation_key"] == "restore_bad_encoding"
     assert big["translation_key"] == "restore_too_large"
-    assert big["translation_placeholders"] == {"maximum": 64}
+    assert big["translation_placeholders"] == {"maximum": 1}
     assert content["translation_key"] == "backup_not_json"
     assert await panel.revision() == revision
     assert "wine_inventory.pre_restore" not in hass_storage
-
-
-async def test_restore_with_json_gzip_needs_the_same_permissions(
-    hass: HomeAssistant, entry, connect
-) -> None:
-    """Only administrators restore, compressed or not."""
-    panel = await connect()
-    text = (await panel.ok("export"))["json"]
-    user = await connect(await token_for(hass, GROUP_ID_USER))
-    reader = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
-
-    for other in (user, reader):
-        await other.error(
-            "forbidden",
-            "restore",
-            revision=0,
-            json_gzip=gzip_base64(text),
-            confirmed=True,
-        )

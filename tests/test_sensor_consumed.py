@@ -49,39 +49,19 @@ async def test_value_and_attributes(hass: HomeAssistant, freezer) -> None:
     await hass.async_block_till_done()
     assert read(hass) == ("7", {"drunk": 6, "gifted": 0, "other": 1})
 
-
-async def test_year_boundary_in_local_time(hass: HomeAssistant, freezer) -> None:
-    """23:30 UTC on 31 December is already the next year in Berlin."""
-    await hass.config.async_set_time_zone("Europe/Berlin")
-    freezer.move_to("2026-12-31T22:30:00+00:00")  # 23:30 local, 2026
-    entry = await set_up_first_entry(hass)
-    inventory = entry.runtime_data
-    wine_id = await add(entry, quantity=10)
-    await inventory.async_adjust(-1, wine_id=wine_id)
-    freezer.move_to("2026-12-31T23:30:00+00:00")  # 00:30 local, 2027
-    await inventory.async_adjust(-2, wine_id=wine_id)
-    await hass.async_block_till_done()
-    assert read(hass)[0] == "2"
-
-
-async def test_archived_wines_count(hass: HomeAssistant, freezer) -> None:
-    """Entries of wines that left the catalog still count."""
-    freezer.move_to("2026-06-01T10:00:00+00:00")
-    entry = await set_up_first_entry(hass)
-    inventory = entry.runtime_data
-    wine_id = await add(entry, quantity=5)
-    await inventory.async_adjust(-5, wine_id=wine_id)
+    # Entries of a wine that left the catalog still count.
+    await inventory.async_adjust(-10, wine_id=wine_id)
     result = await inventory.async_delete(
         inventory.view()["revision"], wine_id, with_history=False
     )
     assert result["archived"] is True
     await hass.async_block_till_done()
     assert inventory.view()["wines"] == []
-    assert read(hass)[0] == "5"
+    assert read(hass) == ("17", {"drunk": 16, "gifted": 0, "other": 1})
 
 
 async def test_new_year_resets_by_daily_update(hass: HomeAssistant, freezer) -> None:
-    """After midnight the old year drops out without any change to the stock."""
+    """After local midnight the old year drops out without any change to the stock."""
     await hass.config.async_set_time_zone("Europe/Berlin")
     freezer.move_to("2026-12-31T22:00:00+00:00")  # 23:00 local
     entry = await set_up_first_entry(hass)
@@ -94,3 +74,9 @@ async def test_new_year_resets_by_daily_update(hass: HomeAssistant, freezer) -> 
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert read(hass) == ("0", {"drunk": 0, "gifted": 0, "other": 0})
+
+    # 23:30 UTC on 31 December is already the new year in Berlin.
+    freezer.move_to("2026-12-31T23:30:00+00:00")
+    await entry.runtime_data.async_adjust(-2, wine_id=wine_id)
+    await hass.async_block_till_done()
+    assert read(hass)[0] == "2"
