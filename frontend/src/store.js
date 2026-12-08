@@ -3,16 +3,32 @@
 //
 // There is no offline queue: while the connection is down, nothing is sent.
 
+import {
+  RETRY_DELAYS_MS,
+  Retry,
+  Session,
+  release,
+  sendCommand,
+  subscribeChanges,
+} from "./connection.js";
 import { adjustFields, entryFields, originObject, plainSources } from "./acquisition.js";
 import { plainClimate } from "./climate.js";
-import { DEFAULT_REASON, sortEntries } from "./consumption.js";
+import { sortEntries } from "./consumption.js";
 import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
 import { today } from "./history.js";
+import {
+  MESSAGE_MS,
+  additionExtra,
+  bookingMessage,
+  followAcquisition,
+  followConsumption,
+  followOpened,
+  isImportMessage,
+  openingExtra,
+  removalExtra,
+} from "./messages.js";
 import { nextDayDelay } from "./opened.js";
 
-const PREFIX = "wine_inventory/";
-const RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
-const MESSAGE_MS = 10000;
 
 /** `users` of `history` and `history_stats` (B.8.9): ID to name or null; the rest is dropped. */
 function plainUsers(value) {
@@ -44,15 +60,14 @@ export class InventoryStore {
     this._hass = null;
     this._connection = null;
     this._active = false;
-    this._session = 0;
+    this._session = new Session();
     /** Counts lost connections; each one takes its subscriptions with it. */
     this._disconnects = 0;
     this._unsubscribe = null;
     this._subscribing = null;
     this._loading = null;
     this._loadAgain = false;
-    this._retryTimer = null;
-    this._retries = 0;
+    this._retry = new Retry(RETRY_DELAYS_MS);
     this._messageTimer = null;
     this._messageId = 0;
     this._messageHeld = false;
@@ -166,7 +181,7 @@ export class InventoryStore {
     this.connected = connected;
     this.stale = true;
     if (connected) {
-      this._retries = 0;
+      this._retry.reset();
       this._start();
     } else {
       // The server forgot the subscription along with the connection.
@@ -177,30 +192,23 @@ export class InventoryStore {
   }
 
   _endSession({ unsubscribe }) {
-    this._session += 1;
-    if (unsubscribe && this._unsubscribe) this._release(this._unsubscribe);
+    this._session.next();
+    if (unsubscribe && this._unsubscribe) release(this._unsubscribe);
     this._unsubscribe = null;
     this._subscribing = null;
     this._loading = null;
     this._loadAgain = false;
-    clearTimeout(this._retryTimer);
-    this._retryTimer = null;
-  }
-
-  _release(unsubscribe) {
-    Promise.resolve()
-      .then(unsubscribe)
-      .catch(() => {});
+    this._retry.cancel();
   }
 
   /** Subscribes first, so no change between the two calls is missed. */
   async _start() {
-    const session = this._session;
+    const session = this._session.id;
     await this._subscribe();
-    if (session !== this._session) return;
+    if (!this._session.isCurrent(session)) return;
     await this.refresh();
     // Side by side: neither waits for the other.
-    if (session === this._session) await Promise.all([this.loadSettings(), this.loadClimate()]);
+    if (this._session.isCurrent(session)) await Promise.all([this.loadSettings(), this.loadClimate()]);
   }
 
   /**
@@ -209,14 +217,14 @@ export class InventoryStore {
    * that does not know the command, means no climate block.
    */
   async loadClimate() {
-    const session = this._session;
+    const session = this._session.id;
     let climate;
     try {
       climate = plainClimate(await this._send("climate"));
     } catch {
       climate = { configured: false };
     }
-    if (session !== this._session) return;
+    if (!this._session.isCurrent(session)) return;
     if (JSON.stringify(climate) === JSON.stringify(this.climate)) return;
     this.climate = climate;
     this._onChange();
@@ -256,14 +264,14 @@ export class InventoryStore {
    * command, the panel offers no AI capture; manual capture is unaffected.
    */
   async loadSettings() {
-    const session = this._session;
+    const session = this._session.id;
     let settings = null;
     try {
       settings = await this._send("settings");
     } catch {
       settings = null;
     }
-    if (session !== this._session) return;
+    if (!this._session.isCurrent(session)) return;
     if (JSON.stringify(settings) === JSON.stringify(this.settings)) return;
     this.settings = settings;
     this._onChange();
@@ -319,29 +327,25 @@ export class InventoryStore {
   _subscribe() {
     if (this._unsubscribe) return Promise.resolve();
     if (this._subscribing) return this._subscribing;
-    const session = this._session;
+    const session = this._session.id;
     const disconnects = this._disconnects;
     const run = async () => {
       try {
         // Resubscribing is done here: after a restart of Home Assistant the
         // integration may not be ready yet, and that needs a retry.
-        const unsubscribe = await this._connection.subscribeMessage(
-          (event) => {
-            if (session === this._session) this._onEvent(event);
-          },
-          { type: `${PREFIX}subscribe` },
-          { resubscribe: false },
-        );
-        if (session === this._session) this._unsubscribe = unsubscribe;
+        const unsubscribe = await subscribeChanges(this._connection, (event) => {
+          if (this._session.isCurrent(session)) this._onEvent(event);
+        });
+        if (this._session.isCurrent(session)) this._unsubscribe = unsubscribe;
         // The panel went away meanwhile, on a connection that still exists.
-        else if (disconnects === this._disconnects) this._release(unsubscribe);
+        else if (disconnects === this._disconnects) release(unsubscribe);
       } catch (error) {
-        if (session !== this._session) return;
+        if (!this._session.isCurrent(session)) return;
         this.loadError = toLoadError(error);
         this._scheduleRetry();
         this._onChange();
       } finally {
-        if (session === this._session) this._subscribing = null;
+        if (this._session.isCurrent(session)) this._subscribing = null;
       }
     };
     this._subscribing = run();
@@ -353,19 +357,13 @@ export class InventoryStore {
   }
 
   _scheduleRetry() {
-    if (this._retryTimer || !this.connected) return;
-    const delay = RETRY_DELAYS_MS[Math.min(this._retries, RETRY_DELAYS_MS.length - 1)];
-    this._retries += 1;
-    this._retryTimer = setTimeout(() => {
-      this._retryTimer = null;
-      this._start();
-    }, delay);
+    if (!this.connected) return;
+    this._retry.schedule(() => this._start());
   }
 
   retry() {
-    clearTimeout(this._retryTimer);
-    this._retryTimer = null;
-    this._retries = 0;
+    this._retry.cancel();
+    this._retry.reset();
     this._start();
   }
 
@@ -379,19 +377,19 @@ export class InventoryStore {
       this._loadAgain = true;
       return this._loading;
     }
-    const session = this._session;
+    const session = this._session.id;
     const run = async () => {
       do {
         this._loadAgain = false;
         try {
           const data = await this._send("list");
-          if (session !== this._session) return;
+          if (!this._session.isCurrent(session)) return;
           this.data = data;
           this.loadError = null;
           this.stale = false;
-          if (this._unsubscribe) this._retries = 0;
+          if (this._unsubscribe) this._retry.reset();
         } catch (error) {
-          if (session !== this._session) return;
+          if (!this._session.isCurrent(session)) return;
           this.loadError = toLoadError(error);
           this._scheduleRetry();
         }
@@ -410,7 +408,7 @@ export class InventoryStore {
   async _send(command, payload = {}) {
     if (!this.connected) throw new InventoryError("offline");
     try {
-      return await this._connection.sendMessagePromise({ type: PREFIX + command, ...payload });
+      return await sendCommand(this._connection, command, payload);
     } catch (error) {
       throw toInventoryError(error);
     }
@@ -455,31 +453,11 @@ export class InventoryStore {
       if (removal && note !== undefined) payload.note = note;
       if (delta > 0 && origin) Object.assign(payload, adjustFields(origin));
       const result = await this._change("adjust", payload);
-      const extra = {};
-      if (removal && result?.consumption_id) {
-        extra.wineId = wineId;
-        extra.consumption = {
-          id: result.consumption_id,
-          // The server's time differs by the latency at most; the day is what counts.
-          at: new Date().toISOString(),
-          count: removal,
-          reason: reason ?? DEFAULT_REASON,
-          note: note ?? null,
-          rating: null,
-        };
-      } else if (delta > 0 && result?.acquisition_id) {
-        extra.wineId = wineId;
-        extra.acquisition = {
-          id: result.acquisition_id,
-          at: origin?.at ?? new Date().toISOString(),
-          count: delta,
-          source_type: origin?.source_type ?? "bought",
-          source: origin?.source ?? null,
-          price_cents: origin?.price_cents ?? null,
-          note: origin?.note ?? null,
-          stock_neutral: false,
-        };
-      }
+      const now = new Date().toISOString();
+      const extra = {
+        ...removalExtra(wineId, removal, result, { reason, note }, now),
+        ...additionExtra(wineId, delta, result, origin, now),
+      };
       this._showBooking(
         { key: delta > 0 ? "toast_added" : "toast_removed", count: Math.abs(delta) },
         result,
@@ -604,20 +582,14 @@ export class InventoryStore {
     if (at !== undefined) payload.at = at;
     if (rating !== undefined) payload.rating = rating;
     const result = await this._change("consumption_update", payload);
-    const message = this.message;
-    if (message?.consumption?.id === entryId && message.undoRevision !== undefined) {
-      this.message = {
-        ...message,
-        undoRevision: result.revision,
-        consumption: {
-          ...message.consumption,
-          reason,
-          note,
-          ...(at !== undefined ? { at } : {}),
-          ...(rating !== undefined ? { rating } : {}),
-        },
-        params: { ...message.params, reason },
-      };
+    const followed = followConsumption(this.message, entryId, result.revision, {
+      reason,
+      note,
+      at,
+      rating,
+    });
+    if (followed) {
+      this.message = followed;
       this._onChange();
     }
     return result;
@@ -643,27 +615,18 @@ export class InventoryStore {
       entry_id: entryId,
       ...entryFields(origin),
     });
-    const message = this.message;
-    if (message?.acquisition?.id === entryId && message.undoRevision !== undefined) {
-      this.message = {
-        ...message,
-        undoRevision: result.revision,
-        acquisition: { ...message.acquisition, ...entryFields(origin) },
-      };
-      this._onChange();
-    } else if (
-      isImportMessage(message) &&
-      message.undoRevision === before &&
-      message.acquisitionIds?.includes(entryId)
-    ) {
-      // The server moves the undo of an import along for an entry of the
-      // import itself (F-108).
-      this.message = { ...message, undoRevision: result.revision };
-      this._onChange();
-    } else if (isImportMessage(message)) {
-      // Any other entry leaves the Undo out of date at once (F-162, review
-      // 0122 M-8); an older server sends no IDs, so the Undo ends as well.
+    const followed = followAcquisition(
+      this.message,
+      entryId,
+      before,
+      result.revision,
+      entryFields(origin),
+    );
+    if (followed?.clear) {
       this.clearMessage();
+    } else if (followed) {
+      this.message = followed.message;
+      this._onChange();
     }
     return result;
   }
@@ -702,17 +665,7 @@ export class InventoryStore {
    */
   async open(wineId, label, { withdraw = true, ...fields } = {}) {
     const result = await this._change("open", { wine_id: wineId, withdraw, ...fields });
-    const extra = { wineId, opened: { id: result?.opened_id ?? null } };
-    if (withdraw && result?.consumption_id) {
-      extra.consumption = {
-        id: result.consumption_id,
-        at: new Date().toISOString(),
-        count: 1,
-        reason: DEFAULT_REASON,
-        note: null,
-        rating: null,
-      };
-    }
+    const extra = openingExtra(wineId, withdraw, result, new Date().toISOString());
     this._showBooking({ key: withdraw ? "toast_opened" : "toast_marked_open" }, result, label, extra);
     return result;
   }
@@ -729,9 +682,9 @@ export class InventoryStore {
       entry_id: entryId,
       ...fields,
     });
-    const message = this.message;
-    if (message?.opened?.id === entryId && message.undoRevision !== undefined) {
-      this.message = { ...message, undoRevision: result.revision };
+    const followed = followOpened(this.message, entryId, result.revision);
+    if (followed) {
+      this.message = followed;
       this._onChange();
     }
     return result;
@@ -878,21 +831,8 @@ export class InventoryStore {
   // Message after a change
 
   _showBooking({ key, count }, result, label, extra = {}) {
-    // Results of quick taps must not replace the newest booking with an older one.
-    if (this.message?.undoRevision > result.revision) return;
-    this.showMessage({
-      key,
-      count,
-      params: {
-        wine: label,
-        stock: result.quantity,
-        ...(key === "toast_removed"
-          ? { reason: extra.consumption?.reason ?? DEFAULT_REASON }
-          : {}),
-      },
-      undoRevision: result.revision,
-      ...extra,
-    });
+    const message = bookingMessage(this.message, { key, count }, result, label, extra);
+    if (message) this.showMessage(message);
   }
 
   showError(error, wine) {
@@ -926,20 +866,6 @@ export class InventoryStore {
       this._messageTimer = setTimeout(() => this.clearMessage(), MESSAGE_MS);
     }
   }
-}
-
-/** Whether the message is the toast of an import that still offers Undo. */
-function isImportMessage(message) {
-  return message?.key === "toast_imported" && message.undoRevision !== undefined;
-}
-
-/**
- * What the Reason and Origin dialogs open with from a toast: the entry built at
- * booking time and the revision of that booking, so that any change since gives
- * `conflict` and the dialog reloads the entry (B.4).
- */
-export function toastEntryPayload(message, field) {
-  return { entry: message[field], revision: message.undoRevision };
 }
 
 /** Short name of a wine for messages and button labels. */
