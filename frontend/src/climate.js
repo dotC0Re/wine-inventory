@@ -116,6 +116,17 @@ function momentMs(value) {
 }
 
 /**
+ * The start of the current reason: its item in `active`, else the start of
+ * the whole problem (`since`), as an older state carries no `active`.
+ */
+export function reasonSince(attributes) {
+  const item = Array.isArray(attributes?.active)
+    ? attributes.active.find((entry) => entry?.reason === attributes.reason)
+    : undefined;
+  return item?.since ?? attributes?.since;
+}
+
+/**
  * The live picture: the two tiles, the problem entity and the warning switch.
  * Values the problem entity carries are in °C and % and come back in the
  * range's unit.
@@ -137,7 +148,7 @@ export function liveClimate(hass, config) {
     problem = {
       on: entity.state === "on",
       reason: Object.hasOwn(STATUS_OF_REASON, attributes.reason) ? attributes.reason : null,
-      sinceMs: momentMs(attributes.since),
+      sinceMs: momentMs(reasonSince(attributes)),
       temperature:
         celsius === null ? null : convertTemperature(celsius, "°C", config.temperature_unit),
       humidity: number(attributes.humidity),

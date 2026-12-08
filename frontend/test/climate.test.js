@@ -128,6 +128,16 @@ test("live values: status, unit conversion and the problem entity", () => {
   assert.equal(warm.problem.sinceMs, Date.parse("2026-12-08T14:20:00Z"));
   assert.equal(warm.problem.temperature, 16.9);
 
+  // The time belongs to the current reason: its `active` item, else `since`.
+  const active = [
+    { reason: "temperature_high", since: "2026-12-08T14:20:00+00:00" },
+    { reason: "humidity_low", since: "2026-12-08T16:00:00+00:00" },
+  ];
+  const dry = liveClimate(hass(problem("humidity_low", { active })), CONFIG);
+  assert.equal(dry.problem.sinceMs, Date.parse("2026-12-08T16:00:00Z"));
+  const older = liveClimate(hass(problem("humidity_low", { active: [] })), CONFIG);
+  assert.equal(older.problem.sinceMs, Date.parse("2026-12-08T14:20:00Z"));
+
   // A sensor in °F against a range in °C, and the other way round.
   const fahrenheit = liveClimate(
     hass({ "sensor.t": { state: "55.4", attributes: { unit_of_measurement: "°F" } } }),

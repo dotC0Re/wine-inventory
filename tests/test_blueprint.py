@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
 from homeassistant.components.blueprint.models import Blueprint
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.template import Template
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml
@@ -302,7 +302,9 @@ def test_climate_blueprint_defaults_and_triggers() -> None:
         "/10",
         "repeat",
     )
-    assert (problem["from"], problem["to"], problem["id"]) == ("off", "on", "problem")
+    # No "from": a start from unavailable, unknown or no state counts too (M-6).
+    assert "from" not in problem
+    assert (problem["to"], problem["id"]) == ("on", "problem")
     assert (recovery["from"], recovery["to"], recovery["id"]) == (
         "on",
         "off",
@@ -316,7 +318,7 @@ def test_climate_blueprint_logic_structure() -> None:
     # notification is sent); no script runs for a long time (M-11).
     data = load_yaml(CLIMATE_PATH)
     problem, recovery, repeat = data["conditions"][0]["conditions"]
-    assert problem == {"condition": "trigger", "id": "problem"}
+    assert problem["conditions"][0] == {"condition": "trigger", "id": "problem"}
     assert recovery["conditions"][0]["id"] == "recovery"
     assert recovery["conditions"][1]["value_template"] == "{{ notify_recovery }}"
     # Switching the warning off is no recovery.
@@ -351,6 +353,38 @@ async def test_climate_blueprint_repeat_interval(hass: HomeAssistant) -> None:
         repeats(timedelta(minutes=1)),
         repeats(None),
     ] == [True, True, False, False, True]
+
+
+async def test_climate_blueprint_problem_after_start(hass: HomeAssistant) -> None:
+    """A problem is announced from off, or from a start if not yet announced."""
+    problem = load_yaml(CLIMATE_PATH)["conditions"][0]["conditions"][0]
+    condition = Template(problem["conditions"][1]["value_template"], hass)
+    now = dt_util.utcnow()
+    since = (now - timedelta(hours=3)).isoformat()
+
+    def announces(before: str | None, last: timedelta | None) -> bool:
+        hass.states.async_set(
+            "automation.climate",
+            "on",
+            {"last_triggered": now - last if last else None},
+        )
+        to_state = State(PROBLEM, "on", {"since": since})
+        from_state = State(PROBLEM, before) if before else None
+        return condition.async_render(
+            {
+                "this": hass.states.get("automation.climate"),
+                "trigger": {"from_state": from_state, "to_state": to_state},
+            }
+        )
+
+    assert [
+        announces("off", timedelta(hours=1)),  # an ordinary start of a problem
+        announces("unavailable", None),  # first state at startup, never notified
+        announces("unavailable", timedelta(hours=5)),  # began after the last one
+        announces(None, timedelta(hours=5)),
+        announces("unavailable", timedelta(hours=1)),  # restored, already notified
+        announces("unknown", timedelta(hours=1)),
+    ] == [True, True, True, True, False, False]
 
 
 async def test_climate_blueprint_message(hass: HomeAssistant) -> None:
@@ -394,3 +428,36 @@ async def test_climate_blueprint_message(hass: HomeAssistant) -> None:
     assert rendered("en", {"reason": "temperature_high", "temperature": 17.0}) == (
         "Too warm (17.0 °C)"
     )
+
+
+async def test_climate_blueprint_message_uses_the_start_of_the_reason(
+    hass: HomeAssistant,
+) -> None:
+    """The time belongs to the current reason, not to the first problem (M-5)."""
+    await hass.config.async_set_time_zone("UTC")
+    message = Template(climate_notify()["message"], hass)
+    base = {
+        "reason": "humidity_low",
+        "since": "2026-12-08T10:00:00+00:00",
+        "temperature": 18.2,
+        "humidity": 40,
+    }
+    active = [
+        {"reason": "temperature_high", "since": "2026-12-08T10:00:00+00:00"},
+        {"reason": "humidity_low", "since": "2026-12-08T14:00:00+00:00"},
+    ]
+
+    def rendered(attributes: dict[str, Any]) -> str:
+        hass.states.async_set(PROBLEM, "on", {**base, **attributes})
+        return flat(message.async_render({"problem_entity": PROBLEM, "language": "en"}))
+
+    texts = [
+        rendered({"active": active}),
+        rendered({}),  # an older state without "active"
+        rendered({"active": active[:1]}),  # no item for the reason
+    ]
+    assert texts == [
+        "Too dry (18.2 °C, 40 %) since 14:00",
+        "Too dry (18.2 °C, 40 %) since 10:00",
+        "Too dry (18.2 °C, 40 %) since 10:00",
+    ]
