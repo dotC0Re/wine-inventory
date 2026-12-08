@@ -5,12 +5,12 @@ import { css, html, LitElement, nothing } from "lit";
 import { define } from "../define.js";
 import { localeFor } from "../format.js";
 import { bottle, ICONS, icon, lookStyles, statusLabel } from "../look.js";
+import { CardFeed } from "./card-feed.js";
 import {
   cardLanguage,
   cardSize,
   cardTranslator,
   dueWines,
-  loadErrorKey,
   MAX_ITEMS_LIMIT,
   normalizeConfig,
   PANEL_PATH,
@@ -55,14 +55,19 @@ class WineInventoryCard extends LitElement {
     this._data = null;
     this._error = null;
     this._hass = null;
-    this._connection = null;
-    this._session = 0;
-    this._loads = 0;
-    this._unsubscribe = null;
-    this._onReady = null;
+    this._feed = new CardFeed({
+      onData: (data) => {
+        this._data = data;
+        this._error = null;
+      },
+      onError: (key) => {
+        this._error = key;
+        if (key === "not_loaded") this._data = null;
+      },
+    });
     this._onVisibility = () => {
       // A new year changes the status without a new revision.
-      if (document.visibilityState === "visible") this._load(this._session);
+      if (document.visibilityState === "visible") this._feed.reload();
     };
   }
 
@@ -79,7 +84,9 @@ class WineInventoryCard extends LitElement {
     // Home Assistant sets hass on every state change; only the language and
     // the connection matter here.
     this._lang = cardLanguage(hass?.locale?.language ?? hass?.language);
-    if (this.isConnected && hass?.connection !== this._connection) this._start();
+    if (this.isConnected && (hass?.connection ?? null) !== this._feed.connection) {
+      this._start();
+    }
   }
 
   get hass() {
@@ -100,61 +107,14 @@ class WineInventoryCard extends LitElement {
   // Data
 
   _start() {
-    this._stop();
-    const connection = this._hass?.connection;
-    if (!connection) return;
-    this._connection = connection;
-    const session = ++this._session;
-    this._load(session);
-    connection
-      .subscribeMessage(() => this._load(session), { type: "wine_inventory/subscribe" })
-      .then((unsubscribe) => {
-        if (session === this._session) this._unsubscribe = unsubscribe;
-        else this._release(unsubscribe);
-      })
-      .catch(() => {
-        // The list request reports the reason.
-      });
-    // After a lost connection the library subscribes again, but changes made
-    // meanwhile send no event.
-    this._onReady = () => this._load(session);
-    connection.addEventListener("ready", this._onReady);
-    document.addEventListener("visibilitychange", this._onVisibility);
+    this._feed.start(this._hass?.connection);
+    document.removeEventListener("visibilitychange", this._onVisibility);
+    if (this._feed.connection) document.addEventListener("visibilitychange", this._onVisibility);
   }
 
   _stop() {
-    this._session += 1;
-    if (this._unsubscribe) this._release(this._unsubscribe);
-    this._unsubscribe = null;
-    if (this._connection && this._onReady) {
-      this._connection.removeEventListener("ready", this._onReady);
-    }
-    this._onReady = null;
-    this._connection = null;
+    this._feed.stop();
     document.removeEventListener("visibilitychange", this._onVisibility);
-  }
-
-  _release(unsubscribe) {
-    Promise.resolve()
-      .then(unsubscribe)
-      .catch(() => {
-        // The connection is gone, and the subscription with it.
-      });
-  }
-
-  async _load(session) {
-    if (session !== this._session || !this._connection) return;
-    const load = ++this._loads;
-    try {
-      const data = await this._connection.sendMessagePromise({ type: "wine_inventory/list" });
-      if (session !== this._session || load !== this._loads) return;
-      this._data = data;
-      this._error = null;
-    } catch (error) {
-      if (session !== this._session || load !== this._loads) return;
-      this._error = loadErrorKey(error);
-      if (this._error === "not_loaded") this._data = null;
-    }
   }
 
   // -------------------------------------------------------------------------

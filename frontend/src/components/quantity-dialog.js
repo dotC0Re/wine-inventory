@@ -9,7 +9,13 @@ import { today } from "../history.js";
 import { ICONS, icon } from "../look.js";
 import { wineLabel } from "../store.js";
 import { DialogContent } from "./base.js";
-import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
+import {
+  firstOriginError,
+  loadOriginSources,
+  originStyles,
+  referencePriceHint,
+  renderOriginFields,
+} from "./origin-fields.js";
 import { reasonStyles, renderReasonFields } from "./reason-fields.js";
 
 class WineInventoryQuantityDialog extends DialogContent {
@@ -221,6 +227,9 @@ class WineInventoryQuantityDialog extends DialogContent {
                   form: this._origin,
                   errors: this._originErrors,
                   disabled: this._busy,
+                  priceHint: this._wine
+                    ? referencePriceHint(t, this._origin.type, this._wine.value_cents)
+                    : "",
                   timeZone: this.store?.timeZone,
                   onChange: (field, value) => {
                     this._origin = updateOrigin(this._origin, field, value);

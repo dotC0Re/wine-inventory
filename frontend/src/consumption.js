@@ -57,11 +57,15 @@ export function summaryText(t, entries) {
     .join(" · ");
 }
 
-/** Local date of a UTC timestamp, e.g. "06/12/2026" or "06.12.2026". */
-export function formatEntryDate(at, locale) {
+/**
+ * Date of a UTC timestamp, e.g. "06/12/2026" or "06.12.2026", in `timeZone`
+ * (Home Assistant's, F-47; undefined: the browser's).
+ */
+export function formatEntryDate(at, locale, timeZone) {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(locale, {
+    timeZone,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

@@ -183,7 +183,12 @@ class WineInventoryImportDialog extends DialogContent {
 
   willUpdate() {
     if (this._origin === null && this.result) {
-      const { form, read } = importOriginDefaults(this.result.items, this.store?.timeZone);
+      const { form, read } = importOriginDefaults(
+        this.result.items,
+        this.store?.timeZone,
+        new Date(),
+        this.result.kind,
+      );
       this._origin = form;
       this._originRead = read;
     }
@@ -540,6 +545,12 @@ class WineInventoryImportDialog extends DialogContent {
     `;
   }
 
+  /** Which hint fits: read from the text, a photo, or a text without shop and date (F-154). */
+  _originHint() {
+    if (this._originRead) return "origin_all_hint_read";
+    return this.result?.kind === "photo" ? "origin_all_hint_empty" : "origin_all_hint_none";
+  }
+
   /** Type, source and date for every wine; the price is each wine's own (B.8.10). */
   _renderOriginAll() {
     const t = this.t;
@@ -561,7 +572,7 @@ class WineInventoryImportDialog extends DialogContent {
         },
       })}
       <span class="hint"
-        >${t(this._originRead ? "origin_all_hint_read" : "origin_all_hint_empty")}</span
+        >${t(this._originHint())}</span
       >
     </section>`;
   }

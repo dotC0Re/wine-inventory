@@ -148,6 +148,8 @@ export const STRINGS = {
     stock_line: "Stock: {bottles}",
     conflict_notice:
       "The inventory changed in the meantime. It has been reloaded and your input is kept. Please check and confirm again.",
+    entry_conflict_notice:
+      "This entry was changed in the meantime. It has been reloaded and your input was dropped. Please check it and make your change again.",
     wine_gone: "This wine no longer exists.",
     new_vintage: "Add as new vintage",
     delete: "Delete wine",
@@ -320,6 +322,9 @@ export const STRINGS = {
     server_detail: "Server message: {message}",
 
     exc_in_wine: "Wine {position}: {text}",
+    exc_in_consumption: "Consumption entry {position}: {text}",
+    exc_in_acquisition: "Acquisition entry {position}: {text}",
+    exc_in_archived: "Archived wine {position}: {text}",
     exc_in_item: "Wine {item}: {text}",
     exc_ai_unavailable:
       "The AI is not available: switched off, not reachable, failed or no answer within 60 seconds.",
@@ -405,6 +410,9 @@ export const STRINGS = {
     subject_wine: "Wine",
     subject_change: "Change",
     subject_stored_state: "Stored state",
+    subject_consumption: "Consumption entry",
+    subject_acquisition: "Acquisition entry",
+    subject_origin: "Origin",
 
     // Main view (visual design)
     ai_menu: "AI actions",
@@ -630,6 +638,8 @@ export const STRINGS = {
       "Read from the text. It applies to every wine; each wine's price is its own.",
     origin_all_hint_empty:
       "A photo gives no origin. You can fill in the fields; they apply to every wine.",
+    origin_all_hint_none:
+      "The text names no shop or date. You can fill in the fields; they apply to every wine.",
     dir_label: "Show",
     dir_out: "Withdrawals",
     dir_in: "Additions",
@@ -661,6 +671,7 @@ export const STRINGS = {
     fieldname_count: "Number of bottles",
     fieldname_direction: "Direction",
     fieldname_origin_note: "Origin note",
+    fieldname_stock_neutral: "Recorded afterwards",
   },
   de: {
     title: "Weinkeller",
@@ -809,6 +820,8 @@ export const STRINGS = {
     stock_line: "Bestand: {bottles}",
     conflict_notice:
       "Der Bestand wurde inzwischen geändert. Die Anzeige ist neu geladen, die Eingaben sind erhalten. Bitte prüfen und erneut bestätigen.",
+    entry_conflict_notice:
+      "Dieser Eintrag wurde inzwischen geändert. Er ist neu geladen, die Eingaben sind verworfen. Bitte prüfen und die Änderung erneut vornehmen.",
     wine_gone: "Dieser Wein ist nicht mehr vorhanden.",
     new_vintage: "Als neuen Jahrgang anlegen",
     delete: "Wein löschen",
@@ -988,6 +1001,9 @@ export const STRINGS = {
     server_detail: "Meldung des Servers: {message}",
 
     exc_in_wine: "Wein {position}: {text}",
+    exc_in_consumption: "Entnahmeeintrag {position}: {text}",
+    exc_in_acquisition: "Zugangseintrag {position}: {text}",
+    exc_in_archived: "Archivierter Wein {position}: {text}",
     exc_in_item: "Wein {item}: {text}",
     exc_ai_unavailable:
       "Die KI ist nicht erreichbar: ausgeschaltet, nicht verbunden, mit Fehler oder ohne Antwort binnen 60 Sekunden.",
@@ -1075,6 +1091,9 @@ export const STRINGS = {
     subject_wine: "Wein",
     subject_change: "Änderung",
     subject_stored_state: "Speicherstand",
+    subject_consumption: "Entnahmeeintrag",
+    subject_acquisition: "Zugangseintrag",
+    subject_origin: "Herkunft",
 
     // Main view (visual design)
     ai_menu: "KI-Aktionen",
@@ -1304,6 +1323,8 @@ export const STRINGS = {
       "Aus dem Text gelesen. Gilt für jeden Wein; den Preis hat jeder Wein selbst.",
     origin_all_hint_empty:
       "Ein Foto liefert keine Herkunft. Die Felder lassen sich ausfüllen und gelten für jeden Wein.",
+    origin_all_hint_none:
+      "Der Text nennt weder Händler noch Datum. Die Felder lassen sich ausfüllen und gelten für jeden Wein.",
     dir_label: "Anzeige",
     dir_out: "Entnahmen",
     dir_in: "Zugänge",
@@ -1336,6 +1357,7 @@ export const STRINGS = {
     fieldname_count: "Anzahl Flaschen",
     fieldname_direction: "Richtung",
     fieldname_origin_note: "Notiz zur Herkunft",
+    fieldname_stock_neutral: "Nachgetragen",
   },
 };
 

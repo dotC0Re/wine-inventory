@@ -72,6 +72,9 @@ test("note: trimmed, empty is null, one line, at most 500 characters", () => {
 test("dates are shown in the local format of the language", () => {
   assert.match(formatEntryDate("2026-12-06T12:00:00Z", "de-DE"), /^0[5-7]\.12\.2026$/);
   assert.equal(formatEntryDate("nonsense", "en-GB"), "");
+  // The day counts in Home Assistant's zone, not the browser's (F-47, F-155).
+  assert.equal(formatEntryDate("2026-12-06T23:30:00Z", "de-DE", "Europe/Berlin"), "07.12.2026");
+  assert.equal(formatEntryDate("2026-12-06T23:30:00Z", "de-DE", "America/New_York"), "06.12.2026");
 });
 
 test("every new text exists in both languages, and the new server errors are translated", () => {

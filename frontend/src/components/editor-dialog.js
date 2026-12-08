@@ -14,7 +14,7 @@ import {
   withWindowSource,
 } from "../assist.js";
 import { entityName, fallbackOffer } from "../capture.js";
-import { entryLine, lastPaid, originSummary } from "../acquisition.js";
+import { entryLine, lastPaid, originSummary, takesBookedValue } from "../acquisition.js";
 import { formatEntryDate, summaryText } from "../consumption.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
@@ -648,7 +648,7 @@ class WineInventoryEditorDialog extends WineFormContent {
         <ul>
           ${entries.map((entry) => {
             const text = t("consumption_entry", {
-              date: formatEntryDate(entry.at, locale),
+              date: formatEntryDate(entry.at, locale, this.store.timeZone),
               count: entry.count,
               reason: t(`reason_${entry.reason}`),
             });
@@ -682,8 +682,9 @@ class WineInventoryEditorDialog extends WineFormContent {
   /**
    * A change of the log moves the revision but not the wine. If the wine is
    * unchanged, the form stays based on it, so Save does not report a conflict.
+   * `bookedCents` is the price of the entry just saved, if any.
    */
-  _followLogChange() {
+  _followLogChange(bookedCents = null) {
     const data = this.store.data;
     const wine = data?.wines.find((entry) => entry.id === this.wineId);
     if (!wine) return;
@@ -692,10 +693,9 @@ class WineInventoryEditorDialog extends WineFormContent {
       return;
     }
     // A bought entry with a price gives a wine without a reference value that
-    // value (B.8.10): take that over quietly, keeping what was typed.
-    const { value_cents: _value, updated_at: _time, ...now } = wine;
-    const { value_cents: _was, updated_at: _then, ...before } = this._base.wine;
-    if (JSON.stringify(now) !== JSON.stringify(before)) return;
+    // value (B.8.10): take that over quietly, keeping what was typed. Any
+    // other change of the wine is reported as a conflict at the next Save.
+    if (!takesBookedValue(this._base.wine, wine, bookedCents)) return;
     const baseForm = formFromWine(wine, this.t.lang);
     this._form = rebaseForm(this._baseForm, this._form, baseForm);
     this._baseForm = baseForm;
@@ -741,7 +741,7 @@ class WineInventoryEditorDialog extends WineFormContent {
         ${entries.length
           ? html`<ul>
               ${entries.map((entry) => {
-                const text = `${formatEntryDate(entry.at, locale)}: ${entryLine(t, entry, price)}`;
+                const text = `${formatEntryDate(entry.at, locale, this.store.timeZone)}: ${entryLine(t, entry, price)}`;
                 const label = [text, entry.stock_neutral ? t("origin_afterwards") : "", entry.note]
                   .filter(Boolean)
                   .join(", ");
@@ -801,7 +801,7 @@ class WineInventoryEditorDialog extends WineFormContent {
         event.stopPropagation();
         this._originEntry = null;
         this._originAdd = false;
-        this._followLogChange();
+        this._followLogChange(event.detail?.priceCents);
       }}
     ></wine-inventory-origin-dialog>`;
   }

@@ -72,8 +72,10 @@ class WineInventoryReviewView extends LitElement {
     return `${this.data?.revision}|${this.period}|${today(this._zone)}`;
   }
 
-  updated() {
+  updated(changed) {
     if (!this.active || !this.connected || !this.store || !this.data || this._loading) return;
+    // After a lost connection the banner goes and the view loads again by itself (F-160).
+    if (this._error && changed.has("connected")) this._loadedFor = null;
     if (this._error && this._loadedFor === this._key()) return;
     if (this._loadedFor !== this._key()) this._load();
   }

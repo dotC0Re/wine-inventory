@@ -57,6 +57,7 @@ export class InventoryStore {
     this.sources = null;
     this._sourcesFor = null;
     this._sourcesLoading = null;
+    this._sourcesLoadingFor = null;
 
     this._onReady = () => {
       this._syncConnected(true);
@@ -214,9 +215,12 @@ export class InventoryStore {
   loadSources() {
     const revision = this.data?.revision ?? null;
     if (this.sources && this._sourcesFor === revision) return Promise.resolve(this.sources);
-    if (this._sourcesLoading) return this._sourcesLoading;
+    if (this._sourcesLoading && this._sourcesLoadingFor === revision) return this._sourcesLoading;
+    this._sourcesLoadingFor = revision;
     const request = this._send("acquisition_sources")
       .then((result) => {
+        // A request for a newer revision has started since: its answer counts.
+        if (this._sourcesLoading !== request) return this.sources;
         this.sources = plainSources(result);
         this._sourcesFor = revision;
         return this.sources;
@@ -481,15 +485,24 @@ export class InventoryStore {
   }
 
   /**
-   * The local years with entries (B.8.8 `years`), newest first, for the
-   * period choice of the Review. One small `history` request per revision.
+   * The local years with entries of either log (B.8.8 `years`, B.8.10),
+   * newest first, for the period choice of the Review: the years of the
+   * withdrawals and those of the additions (F-159). Two small `history`
+   * requests per revision; without the additions (an older server) the years
+   * of the withdrawals alone.
    */
   async historyYears() {
     const revision = this.data?.revision;
     if (this._years && this._years.revision === revision) return this._years.years;
-    const result = await this.history({}, { limit: 1 });
-    this._years = { revision, years: result.years };
-    return result.years;
+    const [out, added] = await Promise.all([
+      this.history({}, { limit: 1 }),
+      this.history({ direction: "in" }, { limit: 1 }).catch(() => ({ years: [] })),
+    ]);
+    const years = [...new Set([...out.years, ...added.years])]
+      .filter(Number.isInteger)
+      .sort((a, b) => b - a);
+    this._years = { revision, years };
+    return years;
   }
 
   /** The filtered history as CSV (H3): {filename, csv}. Changes nothing. */
@@ -541,6 +554,7 @@ export class InventoryStore {
    * keeps its Undo, which the server moves to the new revision.
    */
   async updateAcquisition(revision, entryId, origin) {
+    const before = this.data?.revision;
     const result = await this._change("acquisition_update", {
       revision,
       entry_id: entryId,
@@ -554,6 +568,11 @@ export class InventoryStore {
         acquisition: { ...message.acquisition, ...entryFields(origin) },
       };
       this._onChange();
+    } else if (isImportMessage(message) && message.undoRevision === before) {
+      // The server moves the undo of an import along when the entry is one of
+      // its own (F-108); for any other entry it was out of date at once (F-162).
+      this.message = { ...message, undoRevision: result.revision };
+      this._onChange();
     }
     return result;
   }
@@ -561,7 +580,10 @@ export class InventoryStore {
   /** Removes an entry of the acquisition log; the stock stays. Ends the undo of its addition. */
   async deleteAcquisition(revision, entryId) {
     const result = await this._change("acquisition_delete", { revision, entry_id: entryId });
-    if (this.message?.acquisition?.id === entryId) this.clearMessage();
+    // The undo of an import ends with any of its entries (F-108, F-162).
+    if (this.message?.acquisition?.id === entryId || isImportMessage(this.message)) {
+      this.clearMessage();
+    }
     return result;
   }
 
@@ -744,6 +766,11 @@ export class InventoryStore {
       this._messageTimer = setTimeout(() => this.clearMessage(), MESSAGE_MS);
     }
   }
+}
+
+/** Whether the message is the toast of an import that still offers Undo. */
+function isImportMessage(message) {
+  return message?.key === "toast_imported" && message.undoRevision !== undefined;
 }
 
 /** Short name of a wine for messages and button labels. */

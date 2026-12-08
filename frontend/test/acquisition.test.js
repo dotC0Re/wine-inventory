@@ -345,6 +345,10 @@ test("the import origin comes from the text; every item adds its own price", () 
   const empty = importOriginDefaults([item("A", 1190)], ZONE, NOW);
   assert.equal(empty.read, false);
   assert.deepEqual(empty.form, emptyOrigin("2026-12-08"));
+  // A photo gives none, even if a server sent them (F-153).
+  const photo = importOriginDefaults(items, ZONE, NOW, "photo");
+  assert.equal(photo.read, false);
+  assert.deepEqual(photo.form, emptyOrigin("2026-12-08"));
   // An invalid day is ignored.
   assert.equal(
     importOriginDefaults([item("A", 1, { order_date: "2026-13-40" })], ZONE, NOW).form.day,

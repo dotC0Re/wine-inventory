@@ -83,6 +83,22 @@ test("the position of a wine in a backup is put in front", () => {
   assert.equal(errorText(translator("en"), twice), "Wine 2: the ID occurs more than once.");
 });
 
+test("the position of a log entry in a backup names the entry, not a wine", () => {
+  const error = (detail) =>
+    toInventoryError(
+      wsError("invalid_input", "invalid_integer", { field: "count", min: 1, max: 1000, position: 4 }, detail),
+    );
+  assert.equal(
+    errorText(translator("en"), error("Consumption entry 4: Count: whole number.")),
+    "Consumption entry 4: Number of bottles: whole number from 1 to 1000 required.",
+  );
+  assert.match(errorText(translator("de"), error("Acquisition entry 4: Count: whole number.")), /^Zugangseintrag 4: /);
+  assert.match(errorText(translator("en"), error("Archived wine 4: Count: whole number.")), /^Archived wine 4: /);
+  // A wine, and a message the panel does not know, keep "Wine".
+  assert.match(errorText(translator("en"), error("Wine 4: Count: whole number.")), /^Wine 4: /);
+  assert.match(errorText(translator("en"), error("English text.")), /^Wine 4: /);
+});
+
 test("an import error names the item", () => {
   const error = toInventoryError(
     wsError("invalid_input", "invalid_integer", { field: "quantity", min: 1, max: 1000, item: 2 }),
@@ -186,6 +202,30 @@ test("every field and object name of the server is known in both languages", () 
   for (const lang of ["en", "de"]) {
     for (const field of fields) assert.ok(STRINGS[lang][`fieldname_${field}`], `${lang} ${field}`);
     for (const subject of ["wine", "change", "stored_state"]) {
+      assert.ok(STRINGS[lang][`subject_${subject}`], `${lang} ${subject}`);
+    }
+  }
+});
+
+test("every field and object name in the server's source has a text in both languages", () => {
+  // `_LABELS` names every field `_field_invalid` can report, `_SUBJECTS` every
+  // object of `unknown_fields` and `object_required` (F-163).
+  const source = readFileSync(
+    new URL("../../custom_components/wine_inventory/inventory.py", import.meta.url),
+    "utf-8",
+  );
+  const keys = (name) => {
+    const start = source.indexOf(`\n${name}: Final = {`);
+    assert.ok(start >= 0, `${name} not found in inventory.py`);
+    const block = source.slice(start, source.indexOf("\n}", start));
+    return [...block.matchAll(/^\s+"(\w+)":/gm)].map((match) => match[1]);
+  };
+  const fields = keys("_LABELS");
+  const subjects = keys("_SUBJECTS");
+  assert.ok(fields.length > 30 && subjects.length >= 6);
+  for (const lang of ["en", "de"]) {
+    for (const field of fields) assert.ok(STRINGS[lang][`fieldname_${field}`], `${lang} ${field}`);
+    for (const subject of subjects) {
       assert.ok(STRINGS[lang][`subject_${subject}`], `${lang} ${subject}`);
     }
   }

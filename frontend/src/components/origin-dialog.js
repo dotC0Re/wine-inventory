@@ -11,14 +11,20 @@ import {
   updateOrigin,
 } from "../acquisition.js";
 import { formatEntryDate } from "../consumption.js";
+import { toInventoryError } from "../errors.js";
 import { define } from "../define.js";
 import { localeFor, parseInteger } from "../format.js";
 import { today } from "../history.js";
-import { formatEuros } from "../stats.js";
 import { wineLabel } from "../store.js";
 import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";
-import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
+import {
+  firstOriginError,
+  loadOriginSources,
+  originStyles,
+  referencePriceHint,
+  renderOriginFields,
+} from "./origin-fields.js";
 
 class WineInventoryOriginDialog extends DialogContent {
   static properties = {
@@ -38,6 +44,8 @@ class WineInventoryOriginDialog extends DialogContent {
     _count: { state: true },
     _countError: { state: true },
     _confirmDelete: { state: true },
+    _gone: { state: true },
+    _fresh: { state: true },
   };
 
   static styles = [
@@ -61,7 +69,14 @@ class WineInventoryOriginDialog extends DialogContent {
     this._count = "1";
     this._countError = "";
     this._confirmDelete = false;
+    this._gone = false;
     this._revision = null;
+    /** The entry as last loaded from the server; replaces `entry` after a conflict. */
+    this._fresh = null;
+  }
+
+  get _entry() {
+    return this._fresh ?? this.entry;
   }
 
   connectedCallback() {
@@ -77,7 +92,7 @@ class WineInventoryOriginDialog extends DialogContent {
     if (this._form || !this.data) return;
     if (this.adding) {
       this._form = emptyOrigin(today(this._zone));
-    } else if (this.entry) {
+    } else if (this._entry) {
       this._form = originFromEntry(this.entry, this.t.lang, this._zone);
       this._original = { ...this._form };
     }
@@ -98,11 +113,37 @@ class WineInventoryOriginDialog extends DialogContent {
     }
   }
 
-  /** After a conflict: take over the current revision and keep the input. */
-  _onError(error) {
+  /**
+   * After a conflict: an entry that is being changed is loaded again from the
+   * server and shown, and the input is dropped, so that a second save cannot
+   * bring back values another device has changed (F-156). Recording an origin
+   * (`adding`) has no entry to overwrite: the input stays.
+   */
+  async _onError(error) {
     if (error.code !== "conflict") return false;
     this._revision = this.store.data.revision;
-    this._notice = this.t("conflict_notice");
+    if (this.adding) {
+      this._notice = this.t("conflict_notice");
+      return true;
+    }
+    try {
+      const log = await this.store.loadAcquisitions(this._entry.wine_id ?? this.wineId);
+      const fresh = log.entries.find((item) => item.id === this._entry.id);
+      this._confirmDelete = false;
+      this._revision = log.revision;
+      if (!fresh) {
+        this._gone = true;
+        return true;
+      }
+      this._fresh = { ...this._entry, ...fresh };
+      this._form = originFromEntry(this._fresh, this.t.lang, this._zone);
+      this._original = { ...this._form };
+      this._errors = {};
+      this._notice = this.t("entry_conflict_notice");
+    } catch (failure) {
+      // Still on the old revision: a second save is refused again, nothing is overwritten.
+      this._error = toInventoryError(failure);
+    }
     return true;
   }
 
@@ -137,16 +178,27 @@ class WineInventoryOriginDialog extends DialogContent {
       () =>
         this.adding
           ? this.store.addAcquisition(this._revision, this.wineId, count, origin, wineLabel(wine))
-          : this.store.updateAcquisition(this._revision, this.entry.id, origin),
+          : this.store.updateAcquisition(this._revision, this._entry.id, origin),
       (failure) => this._onError(failure),
     );
-    if (done) this.close();
+    if (done) this._closeSaved(origin);
+  }
+
+  /** Closes after a save; says which price was saved, for the editor's reference value (F-157). */
+  _closeSaved(origin) {
+    this.dispatchEvent(
+      new CustomEvent("wi-close", {
+        bubbles: true,
+        composed: true,
+        detail: { priceCents: origin.price_cents ?? null },
+      }),
+    );
   }
 
   async _delete() {
-    if (!this.canWrite || !this.entry) return;
+    if (!this.canWrite || !this._entry) return;
     const done = await this.send(
-      () => this.store.deleteAcquisition(this._revision, this.entry.id),
+      () => this.store.deleteAcquisition(this._revision, this._entry.id),
       (failure) => this._onError(failure),
     );
     if (done) this.close();
@@ -167,7 +219,7 @@ class WineInventoryOriginDialog extends DialogContent {
   _renderWine() {
     const wine = this._wine;
     if (wine) return this.renderWineLine(wine);
-    const known = this.entry?.wine;
+    const known = this._entry?.wine;
     if (!known) return nothing;
     return this.renderWineLine(
       { ...known, status: null },
@@ -215,11 +267,8 @@ class WineInventoryOriginDialog extends DialogContent {
   /** What the price does to the reference value of the wine (B.8.10). */
   _priceHint() {
     const wine = this._wine;
-    if (!wine || this._form.type !== "bought") return "";
-    const t = this.t;
-    return wine.value_cents === null
-      ? t("origin_price_sets")
-      : t("origin_price_keeps", { value: formatEuros(wine.value_cents, t.lang) });
+    if (!wine) return "";
+    return referencePriceHint(this.t, this._form.type, wine.value_cents);
   }
 
   _renderCount(wine) {
@@ -251,7 +300,7 @@ class WineInventoryOriginDialog extends DialogContent {
   render() {
     const t = this.t;
     const title = this.adding ? t("origin_add_title") : t("origin_title");
-    if (!this.adding && !this.entry) {
+    if (this._gone || (!this.adding && !this._entry)) {
       return this.renderFrame(
         title,
         html`<p class="notice error" role="alert">${t("exc_acquisition_not_found")}</p>`,
@@ -266,9 +315,9 @@ class WineInventoryOriginDialog extends DialogContent {
     const line = this.adding
       ? ""
       : t.count(
-          this.entry.stock_neutral ? "origin_entry_line_afterwards" : "origin_entry_line",
-          this.entry.count,
-          { date: formatEntryDate(this.entry.at, localeFor(t.lang)) },
+          this._entry.stock_neutral ? "origin_entry_line_afterwards" : "origin_entry_line",
+          this._entry.count,
+          { date: formatEntryDate(this._entry.at, localeFor(t.lang), this._zone) },
         );
     const linkable = this.linkable && Boolean(wine);
     return this.renderFrame(

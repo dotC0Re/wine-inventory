@@ -7,6 +7,7 @@ import { css, html, nothing } from "lit";
 import { ORIGIN_TYPES, sourceLabelKey, suggestionsFor } from "../acquisition.js";
 import { MAX_NOTE_LENGTH } from "../consumption.js";
 import { MIN_DAY, today } from "../history.js";
+import { formatEuros } from "../stats.js";
 
 export const originStyles = css`
   .origin-fields {
@@ -59,6 +60,18 @@ export const originStyles = css`
     border-bottom: 0;
   }
 `;
+
+/**
+ * What the price of a bought entry does to the reference value of the wine
+ * (B.8.10, F-116, F-158); empty for the other types. `valueCents` is the
+ * value the wine has or will have, null for none.
+ */
+export function referencePriceHint(t, type, valueCents) {
+  if (type !== "bought") return "";
+  return Number.isInteger(valueCents)
+    ? t("origin_price_keeps", { value: formatEuros(valueCents, t.lang) })
+    : t("origin_price_sets");
+}
 
 /**
  * @param {import("lit").LitElement & {t: Function, store: object}} host
