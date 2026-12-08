@@ -45,6 +45,15 @@ Assistant's AI Task.
 - *Review*: what was consumed in a period: bottles by reason and month, value
   and average price per bottle, wine types, top regions, grapes and producers,
   the best rated wines and who took how many.
+- Every addition records where the bottles came from: *Bought* (shop or
+  winery and the price per bottle), *Gift* (from whom) or *Other* (for example
+  "inherited"), with a date and a note. + stays one tap and books *Bought*;
+  the message afterwards offers *Origin* to fill in the details. The origin of
+  bottles already in stock can be recorded later in the editor (*Add origin*)
+  without changing the stock. A purchase price fills an empty reference value.
+  The history switches between *Withdrawals* and *Additions*, and the review
+  shows what was bought, what it cost, the top shops and who gave what. The AI
+  capture also reads the shop and the order date from an order text.
 - Every removal remembers the Home Assistant user who booked it (an automation
   without a user stays *unknown*); the history can be filtered by person.
 - Bottles of a wine can be reserved, with a note such as "for Christmas".
@@ -210,7 +219,12 @@ out). Without them they cover everything.
 - `wine_inventory/history_csv`: the same selection as a CSV file for
   spreadsheets (English or German separators and headers, UTF-8 with BOM).
 - `wine_inventory/history_stats`: the statistics of a period with the bottles
-  per month, and how long the stock lasts.
+  per month, how long the stock lasts, and the additions (bought, gifts,
+  spending, top shops, givers).
+
+`history` and `history_csv` list the additions instead of the removals with
+`direction: in`; they then filter by `source_type` (`bought`, `gift`, `other`)
+instead of `reason`, and the search also looks at the shop or giver.
 
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you
@@ -238,8 +252,11 @@ data:
 place") narrow the name down. Use `wine_id` instead when the name is still not
 unique. A removal is logged as *drunk* unless you give `reason` (`drunk`,
 `gifted` or `other`) and optionally a `note`; both are only allowed with a
-negative `delta`. The removal is recorded for the user who runs the action, if
-there is one.
+negative `delta`. An addition (positive `delta`) is logged as bought unless
+you give `source_type` (`bought`, `gift` or `other`); `source` (shop, winery or
+giver), `price` (euros per bottle, only for bought) and `origin_note` are
+optional. The booking is recorded for the user who runs the action, if there
+is one.
 
 ## Action `wine_inventory.list`
 
