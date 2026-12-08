@@ -226,6 +226,7 @@ _LABELS: Final = {
     "tags": "Tags",
     "opened_at": "Opened at",
     "preservation": "Preservation",
+    "withdraw": "Take out of stock",
     "reserved": "Reserved",
     "reserved_note": "Reservation note",
     "user_id": "User ID",

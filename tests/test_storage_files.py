@@ -689,3 +689,63 @@ async def test_a_change_while_stopping_is_written_before_it_is_reported(
     assert caught.value.code == "storage_error"
     assert data_file.read_bytes() == before
     hass.set_state(CoreState.running)
+
+
+async def test_minor_version_6_is_migrated_to_7(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """Every wine and archived wine gets no tags, and there are no open bottles."""
+    wine = {**FORMAT_4_WINE, **UNRESERVED}
+    archived = {**ARCHIVED_WINE, **UNRESERVED}
+    document = {
+        "revision": 12,
+        "wines": [wine],
+        "consumption": [
+            {**ENTRY, "user_id": "abc123"},
+            {**ARCHIVED_ENTRY, "user_id": None},
+        ],
+        "archive": [archived],
+        "acquisitions": [],
+    }
+    write_file(data_file, 1, 6, document)
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.LOADED
+    content = json.loads(data_file.read_text(encoding="utf-8"))
+    assert (content["version"], content["minor_version"]) == (1, 7)
+    assert content["data"] == {
+        **document,
+        "wines": [{**wine, **UNTAGGED}],
+        "archive": [{**archived, **UNTAGGED}],
+        "opened": [],
+    }
+    view = entry.runtime_data.view()
+    assert view["revision"] == 12
+    assert view["wines"][0]["tags"] == []
+    assert view["wines"][0]["open_bottles"] == []
+    assert (view["summary"]["open_bottles"], view["summary"]["open_overdue"]) == (0, 0)
+
+
+async def test_broken_minor_version_6_file_is_left_alone(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """An invalid wine stops the migration and the file stays as it is."""
+    broken = {**FORMAT_4_WINE, **UNRESERVED, "quantity": -1}
+    text = write_file(
+        data_file,
+        1,
+        6,
+        {
+            "revision": 1,
+            "wines": [broken],
+            "consumption": [],
+            "archive": [],
+            "acquisitions": [],
+        },
+    )
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert data_file.read_text(encoding="utf-8") == text
