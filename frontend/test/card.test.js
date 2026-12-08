@@ -5,6 +5,8 @@ import {
   cardLanguage,
   cardSize,
   cardTranslator,
+  climateEntityIds,
+  climateLine,
   dueWines,
   loadErrorKey,
   normalizeConfig,
@@ -25,11 +27,12 @@ function wine(fields) {
 }
 
 test("options get their defaults", () => {
-  assert.deepEqual(normalizeConfig({}), { title: null, max_items: 3 });
+  assert.deepEqual(normalizeConfig({}), { title: null, max_items: 3, show_climate: true });
   assert.deepEqual(normalizeConfig({ type: "custom:wine-inventory-card", title: " Keller " }), {
     type: "custom:wine-inventory-card",
     title: "Keller",
     max_items: 3,
+    show_climate: true,
   });
   assert.equal(normalizeConfig({ title: "  " }).title, null);
   assert.equal(normalizeConfig({ title: null, max_items: null }).max_items, 3);
@@ -42,6 +45,9 @@ test("invalid options are refused", () => {
     assert.throws(() => normalizeConfig(config), /Invalid configuration/, String(config));
   }
   assert.throws(() => normalizeConfig({ title: 5 }), /title/);
+  for (const value of ["true", 1, 0, []]) {
+    assert.throws(() => normalizeConfig({ show_climate: value }), /show_climate/, String(value));
+  }
   for (const maxItems of [-1, 11, 2.5, "3", true, Number.NaN]) {
     assert.throws(() => normalizeConfig({ max_items: maxItems }), /max_items/, String(maxItems));
   }
@@ -135,4 +141,101 @@ test("a missing integration is told apart from other errors", () => {
   assert.equal(loadErrorKey({ code: "not_found", translation_key: "wine_not_found" }), "load_failed");
   assert.equal(loadErrorKey(3), "load_failed");
   assert.equal(loadErrorKey(undefined), "load_failed");
+});
+
+const CLIMATE = {
+  configured: true,
+  temperature_entity: "sensor.cellar_t",
+  humidity_entity: "sensor.cellar_h",
+  temperature_unit: "°C",
+  problem_entity: "binary_sensor.wine_inventory_climate_problem",
+};
+
+function climateStates(overrides = {}) {
+  return {
+    "sensor.cellar_t": { state: "12.8", attributes: { unit_of_measurement: "°C" } },
+    "sensor.cellar_h": { state: "64", attributes: { unit_of_measurement: "%" } },
+    "binary_sensor.wine_inventory_climate_problem": { state: "off", attributes: {} },
+    ...overrides,
+  };
+}
+
+test("show_climate defaults to true and can be turned off", () => {
+  assert.equal(normalizeConfig({}).show_climate, true);
+  assert.equal(normalizeConfig({ show_climate: null }).show_climate, true);
+  assert.equal(normalizeConfig({ show_climate: false }).show_climate, false);
+  assert.ok(CARD_STRINGS.en.option_show_climate);
+});
+
+test("the climate line in English and German", () => {
+  assert.deepEqual(climateLine(CLIMATE, climateStates(), cardTranslator("en")), {
+    text: "Cellar 12.8 °C · 64 %",
+    problem: false,
+  });
+  assert.equal(
+    climateLine(CLIMATE, climateStates(), cardTranslator("de")).text,
+    "Keller 12,8 °C · 64 %",
+  );
+});
+
+test("the climate line leaves out humidity when it is not configured", () => {
+  const line = climateLine({ ...CLIMATE, humidity_entity: null }, climateStates(), cardTranslator("en"));
+  assert.equal(line.text, "Cellar 12.8 °C");
+});
+
+test("the climate line says what is wrong and since when", () => {
+  const since = new Date(2026, 11, 8, 14, 20).toISOString();
+  const problem = (reason, extra = {}) =>
+    climateStates({
+      "sensor.cellar_t": { state: "16.9", attributes: { unit_of_measurement: "°C" } },
+      "sensor.cellar_h": { state: "58", attributes: { unit_of_measurement: "%" } },
+      "binary_sensor.wine_inventory_climate_problem": {
+        state: "on",
+        attributes: { reason, since, ...extra },
+      },
+    });
+  const en = cardTranslator("en");
+  const de = cardTranslator("de");
+  assert.deepEqual(climateLine(CLIMATE, problem("temperature_high"), en), {
+    text: "⚠ Cellar 16.9 °C · 58 % – too warm since 14:20",
+    problem: true,
+  });
+  assert.equal(
+    climateLine(CLIMATE, problem("temperature_high"), de).text,
+    "⚠ Keller 16,9 °C · 58 % – zu warm seit 14:20",
+  );
+  const words = {
+    temperature_low: ["too cold", "zu kalt"],
+    humidity_high: ["too humid", "zu feucht"],
+    humidity_low: ["too dry", "zu trocken"],
+    no_data: ["no data", "keine Daten"],
+  };
+  for (const [reason, [english, german]] of Object.entries(words)) {
+    assert.match(climateLine(CLIMATE, problem(reason), en).text, new RegExp(` – ${english} since `));
+    assert.match(climateLine(CLIMATE, problem(reason), de).text, new RegExp(` – ${german} seit `));
+  }
+  assert.equal(climateLine(CLIMATE, problem("temperature_high", { since: "x" }), en).text.endsWith("too warm"), true);
+  assert.equal(climateLine(CLIMATE, problem("odd"), en).text, "⚠ Cellar 16.9 °C · 58 %");
+});
+
+test("unavailable climate values show a dash", () => {
+  const en = cardTranslator("en");
+  const states = climateStates({
+    "sensor.cellar_t": { state: "unavailable", attributes: {} },
+    "sensor.cellar_h": { state: "unknown", attributes: {} },
+  });
+  assert.equal(climateLine(CLIMATE, states, en).text, "Cellar – · –");
+  assert.equal(climateLine(CLIMATE, {}, en).text, "Cellar – · –");
+});
+
+test("no climate line when the climate is not configured", () => {
+  const en = cardTranslator("en");
+  assert.equal(climateLine(null, climateStates(), en), null);
+  assert.equal(climateLine({ configured: false }, climateStates(), en), null);
+  assert.deepEqual(climateEntityIds({ configured: false }), []);
+  assert.deepEqual(climateEntityIds(CLIMATE), [
+    "sensor.cellar_t",
+    "sensor.cellar_h",
+    "binary_sensor.wine_inventory_climate_problem",
+  ]);
 });
