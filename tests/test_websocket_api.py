@@ -808,3 +808,18 @@ async def test_failures_outside_the_lock_reach_the_diagnostics(
     await admin.error("not_found", "adjust", wine_id=str(uuid.uuid4()), delta=1)
     assert list(inventory.error_codes)[-1] == "not_found"
     assert inventory.error_total == 3
+
+
+async def test_an_unexpected_error_reaches_the_diagnostics(
+    hass: HomeAssistant, entry, connect
+) -> None:
+    """N-1: a failure that is no InventoryError is counted by its type."""
+    inventory = entry.runtime_data
+    admin = await connect()
+
+    with patch.object(type(inventory), "view", side_effect=RuntimeError("secret")):
+        message = await admin.error("unknown_error", "list")
+
+    assert "secret" not in message
+    assert list(inventory.error_codes) == ["RuntimeError"]
+    assert inventory.error_total == 1

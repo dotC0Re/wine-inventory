@@ -194,6 +194,9 @@
     "climate_not_configured": {
       "message": "The cellar climate is not set up."
     },
+    "climate_warning_failed": {
+      "message": "The cellar climate warning could not be switched."
+    },
     "conflict": {
       "message": "The inventory has changed in the meantime. Please check and confirm again."
     },
