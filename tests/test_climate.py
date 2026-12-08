@@ -888,10 +888,14 @@ async def test_renamed_sensor_is_followed(hass: HomeAssistant, entry, freezer) -
         "sensor", "test", "cellar_t", suggested_object_id="cellar_t"
     )
     set_sensors(hass, temperature="17.0")
-    await configure(hass, entry, climate_delay_minutes=0)
+    await configure(hass, entry, climate_delay_minutes=5)
+    freezer.tick(timedelta(minutes=6))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
     before = hass.states.get(PROBLEM)
     assert before.state == "on"
 
+    # With a delay, a channel that started anew would turn the problem off.
     registry.async_update_entity("sensor.cellar_t", new_entity_id="sensor.keller_t")
     hass.states.async_remove("sensor.cellar_t")
     hass.states.async_set("sensor.keller_t", "17.0", {"unit_of_measurement": "°C"})

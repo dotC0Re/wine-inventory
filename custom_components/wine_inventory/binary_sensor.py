@@ -97,6 +97,8 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         self._active: tuple[tuple[str, datetime], ...] = ()
         self._unsubscribe: Callable[[], None] | None = None
         self._cancel_timer: Callable[[], None] | None = None
+        # Renamed source sensors (old ID -> new ID) until the options apply them.
+        self._renames: dict[str, str] = {}
 
     @property
     def is_on(self) -> bool:
@@ -258,7 +260,16 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         config = ClimateConfig.from_options(self._entry.options)
         now = dt_util.utcnow()
         old = rule.config
-        rule.set_config(config, now)
+        renamed = frozenset(
+            kind
+            for kind, before, after in (
+                (TEMPERATURE, old.temperature_entity, config.temperature_entity),
+                (HUMIDITY, old.humidity_entity, config.humidity_entity),
+            )
+            if before is not None and self._renames.get(before) == after
+        )
+        self._renames.clear()
+        rule.set_config(config, now, renamed)
         if (old.temperature_entity, old.humidity_entity) != (
             config.temperature_entity,
             config.humidity_entity,
@@ -296,6 +307,8 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
             if options.get(key) == old:
                 options[key] = new
                 changed = True
+        if changed:
+            self._renames[old] = new
         if changed:
             self.hass.config_entries.async_update_entry(self._entry, options=options)
         return changed

@@ -284,18 +284,27 @@ class ClimateRule:
         low, high = self._range(kind)
         channel.feed(value, now, low, high, self._warning)
 
-    def set_config(self, config: ClimateConfig, now: datetime) -> None:
+    def set_config(
+        self,
+        config: ClimateConfig,
+        now: datetime,
+        renamed: frozenset[str] = frozenset(),
+    ) -> None:
         """Apply new ranges, delay and sensors.
 
         The readings are kept and judged again. A channel whose entity changed
         starts empty; every other channel keeps its state, so a problem that
-        continues keeps its start.
+        continues keeps its start. A channel in ``renamed`` has the same sensor
+        under a new entity ID and keeps its state as well.
         """
         old, self._config = self._config, config
-        if config.temperature_entity != old.temperature_entity:
+        if (
+            config.temperature_entity != old.temperature_entity
+            and TEMPERATURE not in renamed
+        ):
             self._channels[TEMPERATURE] = _Channel(TEMPERATURE_HYSTERESIS)
             self._channels[TEMPERATURE].bad_since = now
-        if config.humidity_entity != old.humidity_entity:
+        if config.humidity_entity != old.humidity_entity and HUMIDITY not in renamed:
             if config.humidity_entity:
                 self._channels[HUMIDITY] = _Channel(HUMIDITY_HYSTERESIS)
                 self._channels[HUMIDITY].bad_since = now
