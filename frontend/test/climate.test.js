@@ -483,7 +483,8 @@ test("a 24 hour line with the band and labels at multiples of six hours", () => 
   const chart = buildChart(analysis, { min: 10, max: 15 }, ctx());
   assert.equal(chart.area, null);
   assert.match(chart.line, /^M[\d.,L-]+$/);
-  assert.equal(chart.line.split("L").length, analysis.points.length);
+  // Steps: every reading after the first adds a horizontal and a vertical leg.
+  assert.equal(chart.line.split("L").length, 2 * analysis.points.length - 1);
   assert.deepEqual(
     chart.xLabels.map((label) => label.text),
     ["18:00", "00:00", "06:00", "12:00"],

@@ -223,7 +223,13 @@ class WineInventoryCard extends LitElement {
 
   _renderClimate(t) {
     if (!this._config.show_climate) return nothing;
-    const line = climateLine(this._climate, this._climateStates, t);
+    const zone = this._hass?.config?.time_zone;
+    const line = climateLine(
+      this._climate,
+      this._climateStates,
+      t,
+      typeof zone === "string" && zone ? zone : undefined,
+    );
     if (!line) return nothing;
     return html`<p class="climate ${line.problem ? "problem" : ""}">${line.text}</p>`;
   }

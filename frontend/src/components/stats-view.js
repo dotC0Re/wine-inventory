@@ -284,7 +284,9 @@ class WineInventoryStatsView extends LitElement {
     const on = this._warningPending ?? live.warningOn ?? true;
     const sub =
       config.delay_minutes > 0
-        ? t("climate_warning_sub", { minutes: config.delay_minutes })
+        ? config.delay_minutes === 1
+          ? t("climate_warning_sub_one")
+          : t("climate_warning_sub", { minutes: config.delay_minutes })
         : t("climate_warning_sub_now");
     return html`<button
       type="button"

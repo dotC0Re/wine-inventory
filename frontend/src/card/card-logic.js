@@ -193,9 +193,10 @@ function climateValue(state, fallbackUnit, digits, locale) {
  * The optional climate line (spec B.8.13): {text, problem} or null when the
  * climate is not configured. `states` maps entity IDs to Home Assistant state
  * objects. While the problem entity is on the text reads like
- * "⚠ Cellar 16.9 °C · 58 % – too warm since 14:20".
+ * "⚠ Cellar 16.9 °C · 58 % – too warm since 14:20". `timeZone` is Home
+ * Assistant's (undefined for the browser's own).
  */
-export function climateLine(climate, states, t) {
+export function climateLine(climate, states, t, timeZone = undefined) {
   if (!climate?.configured || !climate.temperature_entity) return null;
   const locale = localeFor(t.lang);
   const parts = [
@@ -219,6 +220,8 @@ export function climateLine(climate, states, t) {
           hour: "2-digit",
           minute: "2-digit",
           hourCycle: "h23",
+          // Home Assistant's time zone, like the panel (F-47).
+          timeZone,
         });
         text += ` ${t("climate_since", { time })}`;
       }

@@ -563,6 +563,7 @@ export const STRINGS = {
     climate_end_no_data: "The warning ends when the sensor reports a value in range again.",
     climate_warning: "Climate warning",
     climate_warning_sub: "Reports values that stay outside the range for more than {minutes} minutes.",
+    climate_warning_sub_one: "Reports values that stay outside the range for more than 1 minute.",
     climate_warning_sub_now: "Reports values outside the range at once.",
     climate_warning_off:
       "Warning off: the problem entity stays off, so there is no banner and no notification. Values and chart stay visible.",
@@ -1422,6 +1423,7 @@ export const STRINGS = {
     climate_end_no_data: "Die Warnung endet, wenn der Sensor wieder einen Wert im Bereich meldet.",
     climate_warning: "Klimawarnung",
     climate_warning_sub: "Meldet Werte, die länger als {minutes} Minuten außerhalb liegen.",
+    climate_warning_sub_one: "Meldet Werte, die länger als 1 Minute außerhalb liegen.",
     climate_warning_sub_now: "Meldet Werte außerhalb des Bereichs sofort.",
     climate_warning_off:
       "Warnung aus: Die Problem-Entität bleibt aus, es gibt kein Banner und keine Benachrichtigung. Werte und Diagramm bleiben sichtbar.",

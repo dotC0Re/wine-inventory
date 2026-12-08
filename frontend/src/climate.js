@@ -600,7 +600,14 @@ export function buildChart(analysis, band, { timeZone, lang }) {
       .map((piece) =>
         piece.length === 1
           ? `M${point(piece[0].t, piece[0].v)}h0.1`
-          : `M${piece.map((entry) => point(entry.t, entry.v)).join("L")}`,
+          : // A reading holds until the next one: draw steps, not slopes.
+            `M${piece
+              .map((entry, index) =>
+                index === 0
+                  ? point(entry.t, entry.v)
+                  : `${point(entry.t, piece[index - 1].v)}L${point(entry.t, entry.v)}`,
+              )
+              .join("L")}`,
       )
       .join("");
   }

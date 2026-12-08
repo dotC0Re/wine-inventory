@@ -204,6 +204,15 @@ test("the climate line says what is wrong and since when", () => {
     climateLine(CLIMATE, problem("temperature_high"), de).text,
     "⚠ Keller 16,9 °C · 58 % – zu warm seit 14:20",
   );
+  // The time is shown in Home Assistant's time zone, like in the panel.
+  const utc = climateStates({
+    "binary_sensor.wine_inventory_climate_problem": {
+      state: "on",
+      attributes: { reason: "temperature_high", since: "2026-12-08T13:20:00+00:00" },
+    },
+  });
+  assert.match(climateLine(CLIMATE, utc, en, "Europe/Berlin").text, / since 14:20$/);
+  assert.match(climateLine(CLIMATE, utc, en, "UTC").text, / since 13:20$/);
   const words = {
     temperature_low: ["too cold", "zu kalt"],
     humidity_high: ["too humid", "zu feucht"],
