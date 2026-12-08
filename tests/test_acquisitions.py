@@ -954,15 +954,15 @@ def sample(*, archived: bool = True) -> Inventory:
     return stock
 
 
-def test_export_format_6_round_trip() -> None:
-    """Format 6 carries the acquisition log and restores identically."""
+def test_export_format_7_round_trip() -> None:
+    """Format 7 carries the acquisition log and restores identically."""
     stock = sample()
 
     document = json.loads(export_json(stock))
-    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 
-    assert document["format_version"] == 6
-    assert list(document)[-1] == "acquisitions"
+    assert document["format_version"] == 7
+    assert list(document)[-2:] == ["acquisitions", "opened"]
     assert len(document["acquisitions"]) == 4
     assert [tuple(e) for e in document["acquisitions"]] == [ACQUISITION_FIELDS] * 4
     assert (wines, consumption, archive, acquisitions) == (
@@ -973,15 +973,15 @@ def test_export_format_6_round_trip() -> None:
     )
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7])
 def test_restore_of_every_format(version: int) -> None:
-    """Formats 1 to 5 give an empty acquisition log; 6 keeps it."""
+    """Formats 1 to 5 give an empty acquisition log; 6 and 7 keep it."""
     stock = sample(archived=version >= 4)
     document = downgrade(json.loads(export_json(stock)), version)
 
-    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 
-    assert acquisitions == (stock.acquisitions if version == 6 else [])
+    assert acquisitions == (stock.acquisitions if version >= 6 else [])
     assert len(wines) == len(stock.wines)
     assert len(consumption) == (0 if version < 3 else len(stock.consumption))
     assert len(archive) == (1 if version >= 4 else 0)
@@ -999,7 +999,7 @@ def test_older_formats_know_no_acquisitions() -> None:
     del document["acquisitions"]
     error = rejected("invalid_input", parse_export, json.dumps(document))
     assert error.key == "backup_unknown_format"
-    document["format_version"] = 7
+    document["format_version"] = 8
     document["acquisitions"] = []
     error = rejected("invalid_input", parse_export, json.dumps(document))
     assert error.key == "backup_unsupported_version"
@@ -1473,7 +1473,7 @@ async def test_restore_through_the_server(entry, connect) -> None:
     await panel.ok("adjust", wine_id=wine_id, delta=1, source="Shop", price_cents=500)
     exported = await panel.ok("export")
     log = (await panel.ok("acquisitions"))["entries"]
-    assert json.loads(exported["json"])["format_version"] == 6
+    assert json.loads(exported["json"])["format_version"] == 7
 
     await panel.ok("adjust", wine_id=wine_id, delta=1)
     await panel.ok(

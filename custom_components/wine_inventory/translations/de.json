@@ -53,6 +53,12 @@
       },
       "past_window": {
         "name": "Fenster überschritten"
+      },
+      "open_bottles": {
+        "name": "Geöffnete Flaschen"
+      },
+      "open_overdue": {
+        "name": "Geöffnet, überfällig"
       }
     },
     "calendar": {
@@ -158,6 +164,9 @@
     "duplicate_consumption_id": {
       "message": "Verbrauchseintrag {position}: Die ID kommt mehrfach vor."
     },
+    "duplicate_opened_id": {
+      "message": "Geöffnete Flasche {position}: Die ID kommt mehrfach vor."
+    },
     "duplicate_wine_id": {
       "message": "Wein {position}: Die ID kommt mehrfach vor."
     },
@@ -218,6 +227,9 @@
     "name_not_found": {
       "message": "Kein Wein mit dem Namen {name}, diesem Jahrgang und diesem Lagerort gefunden."
     },
+    "no_open_bottle": {
+      "message": "Dieser Wein hat keine geöffnete Flasche."
+    },
     "no_stock": {
       "message": "Es sind keine Weine im Bestand, aus denen gewählt werden kann."
     },
@@ -232,6 +244,18 @@
     },
     "object_required": {
       "message": "{subject}: Objekt erforderlich."
+    },
+    "opened_fields_missing": {
+      "message": "Geöffnete Flasche: Felder fehlen."
+    },
+    "opened_list_required": {
+      "message": "Geöffnete Flaschen: Liste erforderlich."
+    },
+    "opened_not_found": {
+      "message": "Die geöffnete Flasche wurde nicht gefunden."
+    },
+    "opened_wine_unknown": {
+      "message": "Geöffnete Flasche {position}: Der Wein existiert nicht."
     },
     "origin_needs_addition": {
       "message": "Eine Herkunft ist nur beim Zubuchen von Flaschen möglich."
@@ -278,6 +302,15 @@
     "stored_state_incomplete": {
       "message": "Speicherstand: Es fehlen Angaben."
     },
+    "tag_comma": {
+      "message": "{field}: Kommas sind nicht erlaubt."
+    },
+    "tag_not_found": {
+      "message": "Kein Wein hat dieses Tag."
+    },
+    "tags_list_required": {
+      "message": "{field}: Liste erforderlich."
+    },
     "text_required": {
       "message": "{field}: Text erforderlich."
     },
@@ -289,6 +322,12 @@
     },
     "too_many_consumption": {
       "message": "Höchstens {maximum} Verbrauchseinträge sind möglich."
+    },
+    "too_many_opened": {
+      "message": "Höchstens {maximum} geöffnete Flaschen sind möglich."
+    },
+    "too_many_tags": {
+      "message": "{field}: Höchstens {maximum} Tags sind möglich."
     },
     "too_many_wines": {
       "message": "Höchstens {maximum} Weinvarianten sind möglich."
@@ -402,6 +441,70 @@
         "location": {
           "name": "Lagerort",
           "description": "Nur Weine an diesem Lagerort; leerer Text für Weine ohne Lagerort. Weglassen für alle."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Nur Weine, die alle diese Tags haben; leer für alle."
+        },
+        "open": {
+          "name": "Mit geöffneter Flasche",
+          "description": "Nur Weine mit mindestens einer geöffneten Flasche."
+        }
+      }
+    },
+    "open": {
+      "name": "Flasche öffnen",
+      "description": "Merkt eine geöffnete Flasche eines Weins und nimmt standardmäßig eine Flasche als getrunken aus dem Bestand. Anzugeben ist entweder die Wein-ID oder ein Name, der genau zu einem Wein passt.",
+      "fields": {
+        "wine_id": {
+          "name": "Wein-ID",
+          "description": "ID des Weins, wie sie im Export steht."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des Weins, anstelle der Wein-ID."
+        },
+        "vintage": {
+          "name": "Jahrgang",
+          "description": "Grenzt den Namen auf einen Jahrgang ein."
+        },
+        "location": {
+          "name": "Lagerort",
+          "description": "Grenzt den Namen auf einen Lagerort ein; leer für Weine ohne Lagerort."
+        },
+        "withdraw": {
+          "name": "Eine Flasche aus dem Bestand nehmen",
+          "description": "Bucht eine Flasche als getrunken ab. Aus: Es wird nur die geöffnete Flasche gemerkt. Standard: an."
+        },
+        "preservation": {
+          "name": "Aufbewahrung",
+          "description": "Wie die Flasche aufbewahrt wird: verschlossen und gekühlt, oder mit Gas (Coravin). Standard: verschlossen."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Kurze Notiz zur geöffneten Flasche, zum Beispiel der Anlass."
+        }
+      }
+    },
+    "finish": {
+      "name": "Offene Flasche beenden",
+      "description": "Beendet die älteste geöffnete Flasche eines Weins. Der Bestand ändert sich nicht. Anzugeben ist entweder die Wein-ID oder ein Name, der genau zu einem Wein passt.",
+      "fields": {
+        "wine_id": {
+          "name": "Wein-ID",
+          "description": "ID des Weins, wie sie im Export steht."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des Weins, anstelle der Wein-ID."
+        },
+        "vintage": {
+          "name": "Jahrgang",
+          "description": "Grenzt den Namen auf einen Jahrgang ein."
+        },
+        "location": {
+          "name": "Lagerort",
+          "description": "Grenzt den Namen auf einen Lagerort ein; leer für Weine ohne Lagerort."
         }
       }
     }
@@ -441,6 +544,12 @@
         "bought": "Gekauft",
         "gift": "Geschenkt",
         "other": "Anderweitig"
+      }
+    },
+    "preservation": {
+      "options": {
+        "standard": "Verschlossen",
+        "gas": "Mit Gas (Coravin)"
       }
     }
   }

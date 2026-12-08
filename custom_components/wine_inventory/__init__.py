@@ -55,7 +55,9 @@ from .const import (
     PANEL_TITLE_EN,
     PANEL_URL_PATH,
     SERVICE_ADJUST,
+    SERVICE_FINISH,
     SERVICE_LIST,
+    SERVICE_OPEN,
     SIGNAL_CHANGED,
     STATIC_URL,
 )
@@ -70,6 +72,7 @@ from .inventory import (
     MAX_ACQUISITIONS,
     MAX_CONSUMPTION,
     MAX_VALUE_CENTS,
+    PRESERVATIONS,
     STATUSES,
     WINE_TYPES,
     ImportUndoEntry,
@@ -142,7 +145,9 @@ class WineInventory:
 
     def view(self) -> dict[str, Any]:
         """Return the result of the ``list`` command."""
-        return self._stock.view(_local_year())
+        return self._stock.view(
+            _local_year(), dt_util.now().date(), dt_util.get_default_time_zone()
+        )
 
     def summary(self) -> dict[str, int]:
         """Return the totals for the current local year."""
@@ -156,8 +161,14 @@ class WineInventory:
         """Return the status changes of the drinking windows (B.8.11)."""
         return drinking_events(self._stock.wines.values(), self._hass.config.language)
 
+    def open_overview(self) -> dict[str, Any]:
+        """Return the opened bottles and those past their time for the sensors."""
+        return self._stock.open_overview(
+            dt_util.now().date(), dt_util.get_default_time_zone()
+        )
+
     def export(self) -> dict[str, str]:
-        """Return the stock in export format 6 and a file name for it."""
+        """Return the stock in export format 7 and a file name for it."""
         return {
             "json": export_json(self._stock),
             "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
@@ -380,6 +391,158 @@ class WineInventory:
 
         return await self._async_run_locked(change)
 
+    async def async_tag_rename(
+        self, revision: Any, old: Any, new: Any
+    ) -> dict[str, Any]:
+        """Rename a tag on every wine of the catalog and the archive (B.8.12)."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            changed = draft.rename_tag(old, new, now=_now())
+            return {"revision": await self._async_commit(draft), "changed": changed}
+
+        return await self._async_run_locked(change)
+
+    async def async_tag_delete(self, revision: Any, tag: Any) -> dict[str, Any]:
+        """Remove a tag from every wine of the catalog and the archive (B.8.12)."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            changed = draft.delete_tag(tag, now=_now())
+            return {"revision": await self._async_commit(draft), "changed": changed}
+
+        return await self._async_run_locked(change)
+
+    async def async_open(
+        self,
+        *,
+        wine_id: Any = None,
+        name: str | None = None,
+        vintage: Any = ANY_VINTAGE,
+        location: Any = ANY_LOCATION,
+        withdraw: Any = True,
+        preservation: Any = None,
+        note: Any = None,
+        opened_at: Any = None,
+        user_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Open a bottle: record it and, by default, take it out of the stock.
+
+        Relative, no revision check (B.8.12). The withdrawal is the one of
+        ``adjust`` with -1 (reservation, consumption entry, user, undo).
+        """
+
+        async def change() -> dict[str, Any]:
+            target = (
+                wine_id
+                if name is None
+                else self._stock.find_by_name(name, vintage=vintage, location=location)
+            )
+            draft = self._stock.copy()
+            opened_id = str(uuid.uuid4())
+            entry_id = str(uuid.uuid4())
+            previous, quantity = draft.open_bottle(
+                target,
+                now=_now(),
+                withdraw=withdraw,
+                preservation=preservation,
+                note=note,
+                opened_at=opened_at,
+                opened_id=opened_id,
+                entry_id=entry_id,
+                booked_by=user_id,
+            )
+            withdrawn = quantity < previous
+            result = await self._async_commit_booking(
+                draft,
+                target,
+                previous,
+                quantity,
+                user_id,
+                consumption_id=entry_id if withdrawn else None,
+                opened_id=opened_id,
+            )
+            return {
+                "revision": result["revision"],
+                "opened_id": opened_id,
+                "consumption_id": entry_id if withdrawn else None,
+                "previous": previous,
+                "quantity": quantity,
+                "undo": user_id is not None,
+            }
+
+        return await self._async_run_locked(change)
+
+    async def async_opened_update(
+        self,
+        revision: Any,
+        entry_id: Any,
+        preservation: Any,
+        note: Any,
+        *,
+        user_id: str,
+        opened_at: Any = None,
+    ) -> dict[str, Any]:
+        """Change an opened bottle; the user's undo stays possible (B.8.12)."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            current = self._stock.revision
+            draft = self._stock.copy()
+            draft.update_opened(
+                entry_id, preservation, note, opened_at=opened_at, now=_now()
+            )
+            new_revision = await self._async_commit(draft)
+            self._undo.carry_forward(user_id, entry_id, current, new_revision)
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
+    async def async_opened_finish(
+        self, revision: Any, entry_id: Any, *, user_id: str | None
+    ) -> dict[str, Any]:
+        """End an opened bottle; the stock stays and the undo of it ends."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            draft.finish_opened(entry_id)
+            new_revision = await self._async_commit(draft)
+            if user_id is not None:
+                self._undo.end_for_entry(user_id, entry_id)
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
+    async def async_finish_oldest(
+        self,
+        *,
+        wine_id: Any = None,
+        name: str | None = None,
+        vintage: Any = ANY_VINTAGE,
+        location: Any = ANY_LOCATION,
+        user_id: str | None = None,
+    ) -> dict[str, Any]:
+        """End the oldest opened bottle of a wine (the action ``finish``)."""
+
+        async def change() -> dict[str, Any]:
+            target = (
+                wine_id
+                if name is None
+                else self._stock.find_by_name(name, vintage=vintage, location=location)
+            )
+            entry_id = self._stock.oldest_opened(target)
+            draft = self._stock.copy()
+            draft.finish_opened(entry_id)
+            new_revision = await self._async_commit(draft)
+            if user_id is not None:
+                self._undo.end_for_entry(user_id, entry_id)
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
     async def _async_commit_booking(
         self,
         draft: Inventory,
@@ -390,6 +553,7 @@ class WineInventory:
         *,
         consumption_id: str | None = None,
         acquisition_id: str | None = None,
+        opened_id: str | None = None,
     ) -> dict[str, Any]:
         # Taken before the commit: ``self._stock`` is still the old state.
         reservation = self._stock.reservation(wine_id)
@@ -406,6 +570,7 @@ class WineInventory:
                     reservation,
                     acquisition_id,
                     value_cents,
+                    opened_id,
                 ),
             )
         result = {
@@ -646,6 +811,8 @@ class WineInventory:
             )
             if entry.consumption_id is not None:
                 draft.remove_consumption(entry.consumption_id)
+            if entry.opened_id is not None:
+                draft.remove_opened(entry.opened_id)
             if entry.acquisition_id is not None:
                 draft.remove_acquisition(entry.acquisition_id)
                 draft.restore_value(entry.wine_id, entry.value_cents)
@@ -698,11 +865,17 @@ class WineInventory:
                 consumption,
                 archive,
                 acquisitions,
+                opened,
             ) = await self.hass.async_add_executor_job(parse_export, text)
             await self._storage.async_save_pre_restore(self._stock)
             new_revision = await self._async_commit(
                 Inventory(
-                    self._stock.revision, wines, consumption, archive, acquisitions
+                    self._stock.revision,
+                    wines,
+                    consumption,
+                    archive,
+                    acquisitions,
+                    opened,
                 )
             )
             self._undo.clear()
@@ -796,6 +969,38 @@ ADJUST_SCHEMA: Final = vol.All(
 )
 
 
+OPEN_SCHEMA: Final = vol.All(
+    vol.Schema(
+        {
+            vol.Optional("wine_id"): cv.string,
+            vol.Optional("name"): cv.string,
+            vol.Optional("vintage"): vol.Any(None, _whole_number),
+            vol.Optional("location"): cv.string,
+            vol.Optional("withdraw", default=True): cv.boolean,
+            vol.Optional("preservation"): vol.In(PRESERVATIONS),
+            vol.Optional("note"): cv.string,
+        }
+    ),
+    cv.has_at_least_one_key("wine_id", "name"),
+    cv.has_at_most_one_key("wine_id", "name"),
+    _narrowing_needs_name,
+)
+
+FINISH_SCHEMA: Final = vol.All(
+    vol.Schema(
+        {
+            vol.Optional("wine_id"): cv.string,
+            vol.Optional("name"): cv.string,
+            vol.Optional("vintage"): vol.Any(None, _whole_number),
+            vol.Optional("location"): cv.string,
+        }
+    ),
+    cv.has_at_least_one_key("wine_id", "name"),
+    cv.has_at_most_one_key("wine_id", "name"),
+    _narrowing_needs_name,
+)
+
+
 async def _async_check_caller(hass: HomeAssistant, context: Context) -> None:
     """Refuse read-only users; automations have no user and may book."""
     if context.user_id is None:
@@ -827,16 +1032,58 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
             origin_note=call.data.get("origin_note"),
         )
     except InventoryError as err:
-        error = (
-            HomeAssistantError
-            if err.code == "storage_error"
-            else ServiceValidationError
+        raise _service_error(err) from err
+
+
+def _service_error(err: InventoryError) -> HomeAssistantError:
+    """Turn a rejected request into the error of an action."""
+    error = (
+        HomeAssistantError if err.code == "storage_error" else ServiceValidationError
+    )
+    return error(
+        translation_domain=DOMAIN,
+        translation_key=err.key,
+        translation_placeholders=err.placeholders,
+    )
+
+
+async def _async_handle_open(call: ServiceCall) -> None:
+    await _async_check_caller(call.hass, call.context)
+    if (inventory := async_get_inventory(call.hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
         )
-        raise error(
-            translation_domain=DOMAIN,
-            translation_key=err.key,
-            translation_placeholders=err.placeholders,
-        ) from err
+    try:
+        await inventory.async_open(
+            wine_id=call.data.get("wine_id"),
+            name=call.data.get("name"),
+            vintage=call.data.get("vintage", ANY_VINTAGE),
+            location=call.data.get("location", ANY_LOCATION),
+            withdraw=call.data["withdraw"],
+            preservation=call.data.get("preservation"),
+            note=call.data.get("note"),
+            user_id=call.context.user_id,
+        )
+    except InventoryError as err:
+        raise _service_error(err) from err
+
+
+async def _async_handle_finish(call: ServiceCall) -> None:
+    await _async_check_caller(call.hass, call.context)
+    if (inventory := async_get_inventory(call.hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    try:
+        await inventory.async_finish_oldest(
+            wine_id=call.data.get("wine_id"),
+            name=call.data.get("name"),
+            vintage=call.data.get("vintage", ANY_VINTAGE),
+            location=call.data.get("location", ANY_LOCATION),
+            user_id=call.context.user_id,
+        )
+    except InventoryError as err:
+        raise _service_error(err) from err
 
 
 # --- Action wine_inventory.list (B.12, V-03) ------------------------------------
@@ -848,6 +1095,10 @@ LIST_SCHEMA: Final = vol.Schema(
         vol.Optional("in_stock", default=True): cv.boolean,
         # Compared like a name (B.5.2); empty lists the wines without a place.
         vol.Optional("location"): cv.string,
+        # All of them must match, compared like names (B.8.12).
+        vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
+        # Only wines with an opened bottle.
+        vol.Optional("open"): cv.boolean,
     }
 )
 
@@ -862,6 +1113,8 @@ async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
     statuses = set(call.data.get("status") or STATUSES)
     types = set(call.data.get("wine_type") or WINE_TYPES)
     place = normalize_text(call.data["location"]) if "location" in call.data else None
+    wanted_tags = {normalize_text(tag) for tag in call.data.get("tags", [])}
+    only_open = call.data.get("open", False)
     wines = [
         wine
         for wine in view["wines"]
@@ -869,6 +1122,8 @@ async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
         and wine["wine_type"] in types
         and (wine["quantity"] > 0 or not call.data["in_stock"])
         and (place is None or normalize_text(wine["location"]) == place)
+        and wanted_tags <= {normalize_text(tag) for tag in wine["tags"]}
+        and (not only_open or wine["open_bottles"])
     ]
     return {
         "as_of_year": view["as_of_year"],
@@ -885,6 +1140,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_commands(hass)
     hass.services.async_register(
         DOMAIN, SERVICE_ADJUST, _async_handle_adjust, schema=ADJUST_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_OPEN, _async_handle_open, schema=OPEN_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN, SERVICE_FINISH, _async_handle_finish, schema=FINISH_SCHEMA
     )
     hass.services.async_register(
         DOMAIN,

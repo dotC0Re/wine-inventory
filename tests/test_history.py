@@ -563,9 +563,9 @@ def test_export_format_4_round_trip_with_the_archive() -> None:
     stock, kept, gone = archived_stock()
 
     document = json.loads(export_json(stock))
-    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 
-    assert document["format_version"] == 6
+    assert document["format_version"] == 7
     assert [w["id"] for w in document["archive"]] == [gone]
     assert all("value_cents" in e for e in document["consumption"])
     assert (wines, consumption, archive, acquisitions) == (
@@ -583,7 +583,7 @@ def test_restore_of_format_3_fills_the_values() -> None:
     stock.wines.update({gone: {**stock.archive.pop(gone), "quantity": 0}})
     document = downgrade(json.loads(export_json(stock)), 3)
 
-    wines, consumption, archive, _ = parse_export(json.dumps(document))
+    wines, consumption, archive, *_ = parse_export(json.dumps(document))
 
     assert archive == {}
     assert {e["wine_id"]: e["value_cents"] for e in consumption} == {
@@ -630,7 +630,7 @@ def _document() -> dict[str, Any]:
             "invalid_integer",
         ),
         (lambda d: d.__setitem__("format_version", 3), "backup_unknown_format"),
-        (lambda d: d.__setitem__("format_version", 7), "backup_unsupported_version"),
+        (lambda d: d.__setitem__("format_version", 8), "backup_unsupported_version"),
     ],
 )
 def test_restore_rejects_a_bad_archive(mutate: Any, key: str) -> None:
@@ -647,7 +647,7 @@ def test_restore_of_older_formats_has_no_archive() -> None:
     """Formats 1 and 2 give an empty log and archive."""
     document = {"format_version": 2, "wines": []}
 
-    assert parse_export(json.dumps(document)) == ({}, [], {}, [])
+    assert parse_export(json.dumps(document)) == ({}, [], {}, [], [])
     document["archive"] = []
     rejected("invalid_input", parse_export, json.dumps(document))
 

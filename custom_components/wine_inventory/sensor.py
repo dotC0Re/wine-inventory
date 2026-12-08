@@ -38,6 +38,13 @@ async def async_setup_entry(
             ("past_window", "mdi:alert-circle-outline"),
         )
     )
+    async_add_entities(
+        WineInventoryOpenSensor(entry.runtime_data, key, icon)
+        for key, icon in (
+            ("open_bottles", "mdi:bottle-wine-outline"),
+            ("open_overdue", "mdi:bottle-wine"),
+        )
+    )
 
 
 class WineInventorySensor(SensorEntity):
@@ -135,3 +142,32 @@ class WineInventoryDrinkingSensor(WineInventorySensor):
         if "most_urgent" in counted:
             attributes["most_urgent"] = counted["most_urgent"]
         return attributes
+
+
+class WineInventoryOpenSensor(WineInventorySensor):
+    """Opened bottles, or those past their usual keeping time (B.8.12).
+
+    ``open_bottles`` counts the records, ``open_overdue`` those in the state
+    ``past``. Without records both are 0. The new day matters here as well: a
+    bottle changes its state at midnight.
+    """
+
+    # The list of the opened bottles stays out of the recorder.
+    _unrecorded_attributes = frozenset({"bottles"})
+
+    def __init__(self, inventory: WineInventory, key: str, icon: str) -> None:
+        """Describe the sensor."""
+        super().__init__(inventory, key, "", icon)
+        self._count_key = "count" if key == "open_bottles" else "overdue"
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of records, or of those past their time."""
+        return self._inventory.open_overview()[self._count_key]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return up to ten opened bottles with their days and state."""
+        if self._count_key != "count":
+            return None
+        return {"bottles": self._inventory.open_overview()["bottles"]}

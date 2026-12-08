@@ -141,7 +141,7 @@ def test_restore_of_format_3_sets_no_rating() -> None:
     book(stock, wine_id, LATER)
     document = downgrade(json.loads(export_json(stock)), 3)
 
-    _, consumption, archive, _ = parse_export(json.dumps(document))
+    _, consumption, archive, *_ = parse_export(json.dumps(document))
 
     assert archive == {}
     assert [e["rating"] for e in consumption] == [None, None]

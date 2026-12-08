@@ -829,3 +829,43 @@ async def test_pair_never_sends_or_returns_the_place(
     ]
     assert "Vault Nine" not in fake.last["instructions"]
     assert "location" not in fake.last["instructions"]
+
+
+async def test_tags_and_opened_bottles_never_reach_the_ai(
+    fake: FakeAITask, connect, freezer
+) -> None:
+    """B.8.12: neither enrich nor pair sends, reads or sets tags or open records."""
+    panel = await connect()
+    freezer.move_to("2026-06-01 12:00:00+00:00")
+    wine_id = await panel.add(
+        name="Tagged Red",
+        tags=["Secret Tag", "for guests"],
+        drink_from=2022,
+        drink_until=2032,
+        quantity=3,
+    )
+    await panel.ok("open", wine_id=wine_id, note="Hidden Occasion")
+    fake.answer = completion(wine_type="red", reason="Fits.")
+
+    result = await panel.ok(
+        "enrich",
+        wine={"name": "Tagged Red"},
+        wine_id=wine_id,
+        ai_entity="primary",
+    )
+    fake.answer = {"suggestions": [{"ref": "w1", "reason": "Fits."}]}
+    await panel.ok("pair", dish="Stew", ai_entity="primary")
+
+    assert "tags" not in result
+    assert len(fake.calls) == 2
+    for call in fake.calls:
+        text = json.dumps(call, default=str).lower()
+        for secret in ("secret tag", "for guests", "hidden occasion", "tags"):
+            assert secret not in text, secret
+        assert "open_bottles" not in text
+    await panel.error(
+        "invalid_input",
+        "enrich",
+        wine={"name": "Tagged Red", "tags": ["x"]},
+        ai_entity="primary",
+    )

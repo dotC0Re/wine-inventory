@@ -69,7 +69,7 @@ async def test_sensors(hass: HomeAssistant, language: str) -> None:
         attributes = hass.states.get(entity_id).attributes
         assert set(attributes) == {"friendly_name", "icon", "state_class"}
     registry = er.async_get(hass)
-    assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 7
+    assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 9
 
 
 async def test_new_year_updates_status_and_sensor(hass: HomeAssistant, freezer) -> None:
@@ -251,7 +251,7 @@ def test_translations_cover_the_same_keys(language: str) -> None:
     # Every key the action, the setup or the panel can be sent.
     assert set(load(language)["exceptions"]) == used_exception_keys(root)
     services = (root / "services.yaml").read_text(encoding="utf-8")
-    assert set(load(language)["services"]) == {"adjust", "list"}
-    for service in ("adjust", "list"):
+    assert set(load(language)["services"]) == {"adjust", "list", "open", "finish"}
+    for service in ("adjust", "list", "open", "finish"):
         for field in load(language)["services"][service]["fields"]:
             assert f"    {field}:" in services

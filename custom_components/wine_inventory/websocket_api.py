@@ -119,8 +119,8 @@ def _command(
     return decorate
 
 
-def _flag(msg: dict[str, Any], key: str) -> bool:
-    value = msg.get(key, False)
+def _flag(msg: dict[str, Any], key: str, default: bool = False) -> bool:
+    value = msg.get(key, default)
     if not isinstance(value, bool):
         raise InventoryError(
             "invalid_input",
@@ -194,6 +194,80 @@ async def ws_adjust(
         price_cents=msg.get("price_cents"),
         origin_note=msg.get("origin_note"),
         at=msg.get("at"),
+    )
+
+
+@_command("tag_rename", "revision", "from", "to", write=True)
+async def ws_tag_rename(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Rename a tag on every wine; an existing target tag merges (B.8.12)."""
+    return await inventory.async_tag_rename(
+        msg.get("revision"), msg.get("from"), msg.get("to")
+    )
+
+
+@_command("tag_delete", "revision", "tag", write=True)
+async def ws_tag_delete(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Remove a tag from every wine (B.8.12)."""
+    return await inventory.async_tag_delete(msg.get("revision"), msg.get("tag"))
+
+
+@_command(
+    "open",
+    "wine_id",
+    "withdraw",
+    "preservation",
+    "note",
+    "opened_at",
+    write=True,
+)
+async def ws_open(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Open a bottle: a record and, by default, a withdrawal (B.8.12)."""
+    return await inventory.async_open(
+        wine_id=msg.get("wine_id"),
+        withdraw=_flag(msg, "withdraw", True),
+        preservation=msg.get("preservation"),
+        note=msg.get("note"),
+        opened_at=msg.get("opened_at"),
+        user_id=user.id,
+    )
+
+
+@_command(
+    "opened_update",
+    "revision",
+    "entry_id",
+    "preservation",
+    "note",
+    "opened_at",
+    write=True,
+)
+async def ws_opened_update(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Change way of keeping, note and optionally the time of an opened bottle."""
+    return await inventory.async_opened_update(
+        msg.get("revision"),
+        msg.get("entry_id"),
+        msg.get("preservation"),
+        msg.get("note"),
+        user_id=user.id,
+        opened_at=msg.get("opened_at"),
+    )
+
+
+@_command("opened_finish", "revision", "entry_id", write=True)
+async def ws_opened_finish(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """End an opened bottle; the stock stays as it is."""
+    return await inventory.async_opened_finish(
+        msg.get("revision"), msg.get("entry_id"), user_id=user.id
     )
 
 
@@ -553,6 +627,11 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_acquisition_add,
         ws_acquisition_update,
         ws_acquisition_delete,
+        ws_tag_rename,
+        ws_tag_delete,
+        ws_open,
+        ws_opened_update,
+        ws_opened_finish,
         ws_history,
         ws_history_csv,
         ws_history_stats,

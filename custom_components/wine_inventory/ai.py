@@ -549,7 +549,7 @@ def sanitize_item(
             dropped.append("order_date")
 
     try:
-        validate_fields({**wine, "note": None, "location": None})
+        validate_fields({**wine, "note": None, "location": None, "tags": []})
     except InventoryError:  # pragma: no cover - every field was checked above
         return None
     return {
