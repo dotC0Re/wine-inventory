@@ -22,11 +22,18 @@ CELLAR = {
     "as_of_year": 2026,
     "bottles": 3,
     "wines": [
-        {"name": "Alt", "vintage": 2012, "quantity": 2, "status": "past_window"},
+        {
+            "name": "Alt",
+            "vintage": 2012,
+            "quantity": 2,
+            "reserved": 0,
+            "status": "past_window",
+        },
         {
             "name": "Bald",
             "vintage": None,
             "quantity": 1,
+            "reserved": 0,
             "status": "due_soon",
             "drink_until": 2027,
         },
@@ -77,14 +84,68 @@ def test_asks_only_for_priority_wines() -> None:
 async def test_notification_text(
     hass: HomeAssistant, language: str, title: str, message: str
 ) -> None:
-    notify = load()["actions"][2]
-    variables = {"language": language, "cellar": CELLAR}
+    variables = reminder_variables(hass, language, CELLAR)
+    notify = load()["actions"][3]
 
     def render(text: str) -> str:
         return " ".join(Template(text, hass).async_render(variables).split())
 
     assert render(notify["title"]) == title
     assert render(notify["message"]) == message
+
+
+def reminder_variables(
+    hass: HomeAssistant, language: str, cellar: dict[str, Any]
+) -> dict[str, Any]:
+    """Run the blueprint's variables step the way a script would."""
+    step = load()["actions"][1]["variables"]
+    variables: dict[str, Any] = {"language": language, "cellar": cellar}
+    for key, text in step.items():
+        variables[key] = Template(text, hass).async_render(variables)
+    return variables
+
+
+async def test_reserved_bottles_do_not_count(hass: HomeAssistant) -> None:
+    """Reserved bottles are no priority: wine, title count and list agree."""
+    cellar = {
+        "wines": [
+            {"name": "Alt", "vintage": 2012, "quantity": 5, "reserved": 5},
+            {
+                "name": "Halb",
+                "vintage": 2015,
+                "quantity": 4,
+                "reserved": 1,
+                "status": "past_window",
+            },
+            {
+                "name": "Frei",
+                "vintage": None,
+                "quantity": 2,
+                "reserved": 0,
+                "status": "due_soon",
+                "drink_until": 2027,
+            },
+        ]
+    }
+    variables = reminder_variables(hass, "en", cellar)
+    assert [wine["name"] for wine in variables["wines"]] == ["Halb", "Frei"]
+    assert int(variables["bottles"]) == 5
+    actions = load()["actions"]
+    notify = actions[3]
+    title = Template(notify["title"], hass).async_render(variables)
+    assert " ".join(title.split()) == "Wine cellar: 5 bottles to drink now"
+    message = Template(notify["message"], hass).async_render(variables)
+    assert " ".join(message.split()) == (
+        "Halb 2015 (3×): past the window; Frei (2×): until 2027"
+    )
+    assert Template(actions[2]["value_template"], hass).async_render(variables) is True
+
+
+async def test_only_reserved_wines_send_nothing(hass: HomeAssistant) -> None:
+    cellar = {"wines": [{"name": "Alt", "quantity": 6, "reserved": 6}]}
+    variables = reminder_variables(hass, "en", cellar)
+    condition = load()["actions"][2]["value_template"]
+    assert Template(condition, hass).async_render(variables) is False
 
 
 CALENDAR_PATH = PATH.with_name("drinking_window_calendar.yaml")
