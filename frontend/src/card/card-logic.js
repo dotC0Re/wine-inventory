@@ -189,6 +189,14 @@ function climateValue(state, fallbackUnit, digits, locale) {
   return unit ? `${number} ${unit}` : number;
 }
 
+/** The start of the current reason (its `active` item), else of the problem. */
+function reasonStart(attributes) {
+  const item = Array.isArray(attributes?.active)
+    ? attributes.active.find((entry) => entry?.reason === attributes.reason)
+    : undefined;
+  return item?.since ?? attributes?.since;
+}
+
 /**
  * The optional climate line (spec B.8.13): {text, problem} or null when the
  * climate is not configured. `states` maps entity IDs to Home Assistant state
@@ -214,7 +222,7 @@ export function climateLine(climate, states, t, timeZone = undefined) {
     text = `⚠ ${text}`;
     if (CLIMATE_REASONS.has(reason)) {
       text += ` – ${t(key)}`;
-      const since = new Date(problem.attributes?.since);
+      const since = new Date(reasonStart(problem.attributes));
       if (!Number.isNaN(since.getTime())) {
         const time = since.toLocaleTimeString(locale, {
           hour: "2-digit",

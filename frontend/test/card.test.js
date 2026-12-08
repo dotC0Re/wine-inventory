@@ -224,6 +224,13 @@ test("the climate line says what is wrong and since when", () => {
     assert.match(climateLine(CLIMATE, problem(reason), de).text, new RegExp(` – ${german} seit `));
   }
   assert.equal(climateLine(CLIMATE, problem("temperature_high", { since: "x" }), en).text.endsWith("too warm"), true);
+  // The time is the start of the current reason, not of the whole problem.
+  const active = [
+    { reason: "temperature_high", since },
+    { reason: "humidity_low", since: new Date(2026, 11, 8, 16, 5).toISOString() },
+  ];
+  assert.match(climateLine(CLIMATE, problem("humidity_low", { active }), en).text, / too dry since 16:05$/);
+  assert.match(climateLine(CLIMATE, problem("humidity_low", { active: [] }), en).text, / too dry since 14:20$/);
   assert.equal(climateLine(CLIMATE, problem("odd"), en).text, "⚠ Cellar 16.9 °C · 58 %");
 });
 
