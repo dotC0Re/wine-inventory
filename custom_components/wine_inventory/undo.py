@@ -7,8 +7,8 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from .errors import InventoryError
-from .inventory import validate_revision
 from .model import Wine
+from .validation import validate_revision
 
 if TYPE_CHECKING:
     from .inventory import Inventory

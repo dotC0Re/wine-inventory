@@ -8,7 +8,6 @@ import zlib
 from typing import TYPE_CHECKING, Any
 
 from .errors import _invalid
-from .inventory import _is_int, _validate_wine_list, fill_entry_values, validate_log
 from .model import (
     EXPORT_FORMAT_VERSION,
     MAX_RESTORE_BYTES,
@@ -18,6 +17,7 @@ from .model import (
     OpenedRecord,
     Wine,
 )
+from .validation import _is_int, _validate_wine_list, fill_entry_values, validate_log
 
 if TYPE_CHECKING:
     from .inventory import Inventory

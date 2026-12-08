@@ -18,6 +18,7 @@ DOMAIN_MODULES = (
     "history.py",
     "model.py",
     "errors.py",
+    "validation.py",
 )
 
 
