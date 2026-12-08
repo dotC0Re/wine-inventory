@@ -1,12 +1,15 @@
 // Several bottles at once (relative) or setting the stock (absolute, spec B.5.1).
 
 import { css, html, nothing } from "lit";
+import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
 import { DEFAULT_REASON, parseNote } from "../consumption.js";
 import { define } from "../define.js";
 import { parseInteger } from "../format.js";
+import { today } from "../history.js";
 import { ICONS, icon } from "../look.js";
 import { wineLabel } from "../store.js";
 import { DialogContent } from "./base.js";
+import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
 import { reasonStyles, renderReasonFields } from "./reason-fields.js";
 
 class WineInventoryQuantityDialog extends DialogContent {
@@ -19,11 +22,16 @@ class WineInventoryQuantityDialog extends DialogContent {
     _reason: { state: true },
     _note: { state: true },
     _noteError: { state: true },
+    /** The origin of added bottles (B.8.10), collapsed until opened. */
+    _origin: { state: true },
+    _originErrors: { state: true },
+    _originOpen: { state: true },
   };
 
   static styles = [
     ...DialogContent.styles,
     reasonStyles,
+    originStyles,
     css`
       form.multi,
       form.set {
@@ -43,12 +51,21 @@ class WineInventoryQuantityDialog extends DialogContent {
     this._reason = DEFAULT_REASON;
     this._note = "";
     this._noteError = "";
+    this._origin = null;
+    this._originErrors = {};
+    this._originOpen = false;
     /** Revision the user has seen; sent with the correction. */
     this._revision = null;
   }
 
+  connectedCallback() {
+    super.connectedCallback();
+    loadOriginSources(this);
+  }
+
   willUpdate() {
     if (this._revision === null && this.data) this._revision = this.data.revision;
+    this._origin ??= emptyOrigin(today(this.store?.timeZone));
   }
 
   get _wine() {
@@ -68,7 +85,18 @@ class WineInventoryQuantityDialog extends DialogContent {
       this.focusLater("#count");
       return;
     }
-    let reasons;
+    let options;
+    if (sign > 0) {
+      const { origin, errors } = parseOrigin(this._origin, { timeZone: this.store?.timeZone });
+      this._originErrors = errors;
+      const selector = firstOriginError("count-origin", errors);
+      if (selector) {
+        this._originOpen = true;
+        this.focusLater(selector);
+        return;
+      }
+      options = { origin };
+    }
     if (sign < 0) {
       const { note, error: noteError } = parseNote(this._note);
       this._noteError = noteError ?? "";
@@ -76,10 +104,10 @@ class WineInventoryQuantityDialog extends DialogContent {
         this.focusLater("#count-reason-note");
         return;
       }
-      reasons = { reason: this._reason, note };
+      options = { reason: this._reason, note };
     }
     const done = await this.send(() =>
-      this.store.adjust(wine.id, sign * count, wineLabel(wine), reasons),
+      this.store.adjust(wine.id, sign * count, wineLabel(wine), options),
     );
     if (done) this.close();
   }
@@ -181,6 +209,27 @@ class WineInventoryQuantityDialog extends DialogContent {
                 this._noteError = "";
               },
             })}
+            <details
+              class="origin-details"
+              ?open=${this._originOpen}
+              @toggle=${(event) => (this._originOpen = event.target.open)}
+            >
+              <summary>${t("origin_section_quantity")}</summary>
+              <div class="stack">
+                ${renderOriginFields(this, {
+                  id: "count-origin",
+                  form: this._origin,
+                  errors: this._originErrors,
+                  disabled: this._busy,
+                  timeZone: this.store?.timeZone,
+                  onChange: (field, value) => {
+                    this._origin = updateOrigin(this._origin, field, value);
+                    const { [field]: _removed, ...rest } = this._originErrors;
+                    this._originErrors = rest;
+                  },
+                })}
+              </div>
+            </details>
             <div class="columns">
               <!-- First in order, so that Enter adds; shown on the right. -->
               <button

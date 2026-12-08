@@ -7,8 +7,9 @@
 
 import { LitElement, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { DIRECTIONS, entryLine } from "../acquisition.js";
 import { downloadText } from "../backup.js";
-import { REASONS } from "../consumption.js";
+import { ORIGIN_TYPES, REASONS } from "../consumption.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
 import { localeFor } from "../format.js";
@@ -31,6 +32,7 @@ import { ALL_TIME, parsePeriod, periodRange } from "../period.js";
 import {
   ALL_PEOPLE,
   UNKNOWN_PERSON,
+  formatEuros,
   mergePeople,
   personChoices,
   rowPerson,
@@ -52,7 +54,11 @@ class WineInventoryHistoryView extends LitElement {
     dark: { type: Boolean, reflect: true },
     /** The wine chosen in the editor, {id, label}, or null. */
     wine: { attribute: false },
+    /** "out" (withdrawals) or "in" (additions, B.8.10); set by the panel. */
+    direction: { attribute: false },
     _reason: { state: true },
+    /** The origin type chosen with the chips of the additions, or "". */
+    _type: { state: true },
     _query: { state: true },
     _result: { state: true },
     _loading: { state: true },
@@ -96,6 +102,45 @@ class WineInventoryHistoryView extends LitElement {
       .chip.wine-chip .wi-icon {
         width: 18px;
         height: 18px;
+      }
+
+      .dir-switch {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid var(--wi-divider);
+        border-radius: 22px;
+        background: var(--wi-card);
+      }
+
+      .dir-switch .segment {
+        min-width: 0;
+        min-height: 44px;
+        padding: 0 4px;
+        overflow: hidden;
+        border: 0;
+        border-radius: 21px;
+        background: none;
+        color: var(--wi-text-2);
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .dir-switch .segment:focus-visible {
+        outline-offset: -2px;
+      }
+
+      .dir-switch .segment[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--wi-primary) 16%, var(--wi-card));
+        color: color-mix(in srgb, var(--wi-primary) 75%, var(--wi-text));
+      }
+
+      @media (min-width: 871px) {
+        .dir-switch {
+          align-self: flex-start;
+          width: 20rem;
+          max-width: 100%;
+        }
       }
 
       .tools {
@@ -219,9 +264,12 @@ class WineInventoryHistoryView extends LitElement {
     this.dark = false;
     this.wine = null;
     this.period = ALL_TIME;
-    /** The period the shown result belongs to. */
+    this.direction = "out";
+    /** The period and the direction the shown result belongs to. */
     this._periodFor = undefined;
+    this._directionFor = undefined;
     this._reason = "";
+    this._type = "";
     this._query = "";
     /** The search that was sent; follows `_query` after a short pause. */
     this._sentQuery = "";
@@ -260,13 +308,28 @@ class WineInventoryHistoryView extends LitElement {
 
   willUpdate() {
     const wineId = this.wine?.id ?? null;
-    if (wineId === this._wineFor && this.period === this._periodFor) return;
+    if (
+      wineId === this._wineFor &&
+      this.period === this._periodFor &&
+      this.direction === this._directionFor
+    ) {
+      return;
+    }
     const newWine = wineId !== this._wineFor;
+    const newDirection = this._directionFor !== undefined && this.direction !== this._directionFor;
     this._wineFor = wineId;
     this._periodFor = this.period;
+    this._directionFor = this.direction;
+    if (newDirection) {
+      // The other log: its chips and its entries do not fit the old result.
+      this._reason = "";
+      this._type = "";
+      this._result = null;
+    }
     if (newWine && wineId) {
       // "Show in history" from the editor: this wine, all time (the panel sets the period).
       this._reason = "";
+      this._type = "";
       this._query = "";
       this._sentQuery = "";
       this._person = ALL_PEOPLE;
@@ -296,10 +359,16 @@ class WineInventoryHistoryView extends LitElement {
     return historyFilters({
       range: periodRange(this.period, this._zone),
       reason: this._reason,
+      sourceType: this._type,
+      direction: this.direction,
       wineId: this.wine?.id ?? "",
       query: this._sentQuery,
       person: this._person,
     });
+  }
+
+  get _incoming() {
+    return this.direction === "in";
   }
 
   /**
@@ -407,6 +476,24 @@ class WineInventoryHistoryView extends LitElement {
     this._reload();
   }
 
+  /** Asks the panel for the other log; it comes back as `direction`. */
+  _setDirection(direction) {
+    if (direction === this.direction) return;
+    this.dispatchEvent(
+      new CustomEvent("wi-direction", {
+        detail: { direction },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  _setType(type) {
+    if (type === this._type) return;
+    this._type = type;
+    this._reload();
+  }
+
   _setReason(reason) {
     if (reason === this._reason) return;
     this._reason = reason;
@@ -434,7 +521,7 @@ class WineInventoryHistoryView extends LitElement {
     this.dispatchEvent(
       new CustomEvent("wi-open", {
         detail: {
-          type: "reason",
+          type: this._incoming ? "origin" : "reason",
           wineId: entry.wine_id,
           payload: { entry, revision: this._result?.revision, deletable: true },
         },
@@ -505,6 +592,23 @@ class WineInventoryHistoryView extends LitElement {
     </div>`;
   }
 
+  /** The switch Withdrawals | Additions (B.8.10). */
+  _renderDirection() {
+    const t = this.t;
+    return html`<div class="dir-switch" role="group" aria-label=${t("dir_label")}>
+      ${DIRECTIONS.map(
+        (direction) => html`<button
+          type="button"
+          class="segment dir-${direction}"
+          aria-pressed=${this.direction === direction ? "true" : "false"}
+          @click=${() => this._setDirection(direction)}
+        >
+          ${t(`dir_${direction}`)}
+        </button>`,
+      )}
+    </div>`;
+  }
+
   _renderSearch() {
     const t = this.t;
     return html`<div class="search-row">
@@ -514,7 +618,7 @@ class WineInventoryHistoryView extends LitElement {
           type="search"
           class="search"
           aria-label=${t("search")}
-          placeholder=${t("history_search_placeholder")}
+          placeholder=${t(this._incoming ? "history_in_search_placeholder" : "history_search_placeholder")}
           autocomplete="off"
           enterkeyhint="search"
           .value=${this._query}
@@ -525,6 +629,7 @@ class WineInventoryHistoryView extends LitElement {
   }
 
   _renderChips(totals) {
+    if (this._incoming) return this._renderTypeChips(totals);
     const t = this.t;
     const byReason = totals?.by_reason ?? {};
     const count = (reason) => byReason[reason]?.bottles ?? 0;
@@ -559,6 +664,40 @@ class WineInventoryHistoryView extends LitElement {
     </div>`;
   }
 
+  /** The chips of the additions: All and the three origin types with their bottles. */
+  _renderTypeChips(totals) {
+    const t = this.t;
+    const byType = totals?.by_type ?? {};
+    const count = (type) => byType[type] ?? 0;
+    const all = ORIGIN_TYPES.reduce((sum, type) => sum + count(type), 0);
+    const chip = (type, label, number) =>
+      html`<button
+        type="button"
+        class="chip"
+        data-type=${type || nothing}
+        aria-pressed=${this._type === type ? "true" : "false"}
+        @click=${() => this._setType(type)}
+      >
+        <span>${label}</span><span class="chip-count">${number}</span>
+      </button>`;
+    return html`<div class="chips" role="group" aria-label=${t("history_in_types")}>
+      ${this.wine
+        ? html`<button
+            type="button"
+            class="chip wine-chip"
+            aria-pressed="true"
+            aria-label=${t("history_wine_remove", { wine: this.wine.label })}
+            title=${t("history_wine_remove", { wine: this.wine.label })}
+            @click=${this._clearWine}
+          >
+            <span class="label">${this.wine.label}</span>${icon(ICONS.close)}
+          </button>`
+        : nothing}
+      ${chip("", t("filter_all"), all)}
+      ${ORIGIN_TYPES.map((type) => chip(type, t(`origin_type_${type}`), count(type)))}
+    </div>`;
+  }
+
   _renderTools() {
     const t = this.t;
     return html`<div class="tools">
@@ -573,7 +712,56 @@ class WineInventoryHistoryView extends LitElement {
     </div>`;
   }
 
+  /** A row of the additions: "6 × bought · Shop · €11.90", "1 × from Anna" (B.8.10). */
+  _renderAddition(entry) {
+    const t = this.t;
+    const locale = localeFor(t.lang);
+    const wine = entry.wine ?? {};
+    const name = wineName(wine) || "–";
+    const day = dayLabel(entry.at, locale, this._zone);
+    const text = entryLine(t, entry, (cents) => formatEuros(cents, t.lang));
+    const person = showsPeople(this._people)
+      ? rowPerson(t, entry.user_id, this._people.users)
+      : "";
+    const afterwards = entry.stock_neutral ? t("origin_afterwards") : "";
+    const label = [
+      day,
+      name,
+      text,
+      afterwards,
+      person ? t("history_by_person", { person }) : "",
+      entry.note ?? "",
+      wine.archived ? t("history_archived") : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    return html`<li>
+      <button
+        type="button"
+        class="entry"
+        data-id=${entry.id}
+        aria-label=${t("history_in_entry_open", { entry: label })}
+        ?disabled=${!this.writable}
+        @click=${() => this._open(entry)}
+      >
+        <span class="day">${day}</span>
+        ${bottle(wine.wine_type, "small")}
+        <span class="text">
+          <span class="name">${name}</span>
+          <span class="line">
+            <span>${text}</span>
+            ${afterwards ? html`<span class="archived">${afterwards}</span>` : nothing}
+            ${wine.archived ? html`<span class="archived">${t("history_archived")}</span>` : nothing}
+            ${person ? html`<span class="person">${person}</span>` : nothing}
+          </span>
+          ${entry.note ? html`<span class="note">${entry.note}</span>` : nothing}
+        </span>
+      </button>
+    </li>`;
+  }
+
   _renderEntry(entry) {
+    if (this._incoming) return this._renderAddition(entry);
     const t = this.t;
     const locale = localeFor(t.lang);
     const wine = entry.wine ?? {};
@@ -682,20 +870,22 @@ class WineInventoryHistoryView extends LitElement {
     const t = this.t;
     if (!t) return nothing;
     const result = this._result;
+    const direction = this._renderDirection();
     if (!result) {
-      if (this._error) return this._renderError();
-      return html`<p class="empty secondary">${t("history_loading")}</p>`;
+      if (this._error) return html`${direction}${this._renderError()}`;
+      return html`${direction}<p class="empty secondary">${t("history_loading")}</p>`;
     }
     const filters = this._filters();
     if (result.years.length === 0 && !this.wine) {
-      return html`${this._renderError()}
+      return html`${direction}${this._renderError()}
         <div class="invite history-empty">
           ${bottle("red")}
-          <p class="invite-title">${t("history_empty")}</p>
+          <p class="invite-title">${t(this._incoming ? "history_in_empty" : "history_empty")}</p>
         </div>`;
     }
     return html`
-      ${this._renderError()} ${this._renderPeriodRow(result.years)} ${this._renderSearch()}
+      ${direction} ${this._renderError()} ${this._renderPeriodRow(result.years)}
+      ${this._renderSearch()}
       ${this._renderChips(result.totals)}
       ${isFiltered(filters) || result.entries.length > 0 ? this._renderTools() : nothing}
       <div aria-busy=${this._loading ? "true" : "false"}>${this._renderTimeline(result)}</div>

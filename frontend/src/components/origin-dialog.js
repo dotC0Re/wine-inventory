@@ -1,0 +1,326 @@
+// Changes where the bottles of one acquisition entry came from, or records an
+// origin for bottles already in stock (spec B.8.10). Opened from the toast
+// after an addition, from the history of additions and from the editor.
+
+import { css, html, nothing } from "lit";
+import {
+  emptyOrigin,
+  originChanged,
+  originFromEntry,
+  parseOrigin,
+  updateOrigin,
+} from "../acquisition.js";
+import { formatEntryDate } from "../consumption.js";
+import { define } from "../define.js";
+import { localeFor, parseInteger } from "../format.js";
+import { today } from "../history.js";
+import { formatEuros } from "../stats.js";
+import { wineLabel } from "../store.js";
+import { describeWine } from "../text.js";
+import { DialogContent } from "./base.js";
+import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
+
+class WineInventoryOriginDialog extends DialogContent {
+  static properties = {
+    wineId: { attribute: false },
+    /** {id, at, count, source_type, source, price_cents, note, stock_neutral, wine?}; `wine` as `history` sends it. */
+    entry: { attribute: false },
+    /** Revision the entry was loaded with; defaults to the current one. */
+    revision: { attribute: false },
+    /** Offers "Delete entry" (opened from the editor and the history, not from the toast). */
+    deletable: { type: Boolean },
+    /** Offers "Go to wine" while the wine is in the catalog (not inside the editor). */
+    linkable: { type: Boolean },
+    /** Records an origin for bottles in stock (`acquisition_add`) instead of changing an entry. */
+    adding: { type: Boolean },
+    _form: { state: true },
+    _errors: { state: true },
+    _count: { state: true },
+    _countError: { state: true },
+    _confirmDelete: { state: true },
+  };
+
+  static styles = [
+    ...DialogContent.styles,
+    originStyles,
+    css`
+      .archived {
+        font-size: 0.875rem;
+        color: var(--wi-text-2);
+        font-style: italic;
+      }
+    `,
+  ];
+
+  constructor() {
+    super();
+    this.adding = false;
+    this._form = null;
+    this._original = null;
+    this._errors = {};
+    this._count = "1";
+    this._countError = "";
+    this._confirmDelete = false;
+    this._revision = null;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    loadOriginSources(this);
+  }
+
+  get _zone() {
+    return this.store?.timeZone;
+  }
+
+  willUpdate() {
+    if (this._form || !this.data) return;
+    if (this.adding) {
+      this._form = emptyOrigin(today(this._zone));
+    } else if (this.entry) {
+      this._form = originFromEntry(this.entry, this.t.lang, this._zone);
+      this._original = { ...this._form };
+    }
+    this._revision = this.revision ?? this.data.revision;
+  }
+
+  /** The wine in the catalog, if it is still there. */
+  get _wine() {
+    return this.data?.wines.find((wine) => wine.id === this.wineId);
+  }
+
+  _change(field, value) {
+    // A price goes when the type is not "bought" (B.8.10); the text stays.
+    this._form = updateOrigin(this._form, field, value);
+    if (this._errors[field]) {
+      const { [field]: _removed, ...rest } = this._errors;
+      this._errors = rest;
+    }
+  }
+
+  /** After a conflict: take over the current revision and keep the input. */
+  _onError(error) {
+    if (error.code !== "conflict") return false;
+    this._revision = this.store.data.revision;
+    this._notice = this.t("conflict_notice");
+    return true;
+  }
+
+  async _save(event) {
+    event.preventDefault();
+    if (!this.canWrite || !this._form) return;
+    const wine = this._wine;
+    let count = null;
+    if (this.adding) {
+      count = wine ? parseInteger(this._count, 1, Math.min(wine.quantity, 1000)) : null;
+      this._countError = count === null ? "error_origin_count" : "";
+    }
+    const { origin, errors } = parseOrigin(this._form, {
+      timeZone: this._zone,
+      unchangedDay: this.adding ? null : this._original.day,
+    });
+    this._errors = errors;
+    if (this._countError) {
+      this.focusLater("#origin-count");
+      return;
+    }
+    const selector = firstOriginError("origin", errors);
+    if (selector) {
+      this.focusLater(selector);
+      return;
+    }
+    if (!this.adding && !originChanged(this._form, this._original)) {
+      this.close();
+      return;
+    }
+    const done = await this.send(
+      () =>
+        this.adding
+          ? this.store.addAcquisition(this._revision, this.wineId, count, origin, wineLabel(wine))
+          : this.store.updateAcquisition(this._revision, this.entry.id, origin),
+      (failure) => this._onError(failure),
+    );
+    if (done) this.close();
+  }
+
+  async _delete() {
+    if (!this.canWrite || !this.entry) return;
+    const done = await this.send(
+      () => this.store.deleteAcquisition(this._revision, this.entry.id),
+      (failure) => this._onError(failure),
+    );
+    if (done) this.close();
+  }
+
+  /** Leaves this dialog and opens the editor of the wine. */
+  _goToWine() {
+    this.dispatchEvent(
+      new CustomEvent("wi-open", {
+        detail: { type: "edit", wineId: this.wineId },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  /** The wine of the entry: from the catalog, or as the history sent it. */
+  _renderWine() {
+    const wine = this._wine;
+    if (wine) return this.renderWineLine(wine);
+    const known = this.entry?.wine;
+    if (!known) return nothing;
+    return this.renderWineLine(
+      { ...known, status: null },
+      {
+        meta: describeWine(this.t, known),
+        extra: known.archived
+          ? html`<span class="archived">${this.t("history_archived")}</span>`
+          : nothing,
+      },
+    );
+  }
+
+  _renderConfirm() {
+    const t = this.t;
+    return html`
+      <div class="stack">
+        <p>${t("origin_delete_text")}</p>
+        ${this.renderStatus()}
+        <div class="actions sticky">
+          <button
+            type="button"
+            class="btn"
+            data-autofocus
+            ?disabled=${this._busy}
+            @click=${() => {
+              this._confirmDelete = false;
+              this._error = null;
+            }}
+          >
+            ${t("cancel")}
+          </button>
+          <button
+            type="button"
+            class="btn danger filled confirm-delete-entry"
+            ?disabled=${!this.canWrite}
+            @click=${this._delete}
+          >
+            ${t("reason_delete_entry")}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  /** What the price does to the reference value of the wine (B.8.10). */
+  _priceHint() {
+    const wine = this._wine;
+    if (!wine || this._form.type !== "bought") return "";
+    const t = this.t;
+    return wine.value_cents === null
+      ? t("origin_price_sets")
+      : t("origin_price_keeps", { value: formatEuros(wine.value_cents, t.lang) });
+  }
+
+  _renderCount(wine) {
+    const t = this.t;
+    return html`<div class="field">
+      <label for="origin-count">${t("origin_count")}</label>
+      <input
+        id="origin-count"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        aria-invalid=${this._countError ? "true" : "false"}
+        aria-describedby=${this._countError ? "origin-count-error" : "origin-count-hint"}
+        ?disabled=${this._busy}
+        .value=${this._count}
+        @input=${(event) => {
+          this._count = event.target.value;
+          this._countError = "";
+        }}
+      />
+      ${this._countError
+        ? html`<span class="field-error" id="origin-count-error">${t(this._countError)}</span>`
+        : html`<span class="hint" id="origin-count-hint"
+            >${t("origin_count_hint", { quantity: wine?.quantity ?? 0 })}</span
+          >`}
+    </div>`;
+  }
+
+  render() {
+    const t = this.t;
+    const title = this.adding ? t("origin_add_title") : t("origin_title");
+    if (!this.adding && !this.entry) {
+      return this.renderFrame(
+        title,
+        html`<p class="notice error" role="alert">${t("exc_acquisition_not_found")}</p>`,
+      );
+    }
+    if (this.adding && !this._wine) {
+      return this.renderFrame(title, html`<p class="notice error" role="alert">${t("wine_gone")}</p>`);
+    }
+    if (!this._form) return this.renderFrame(title, nothing);
+    if (this._confirmDelete) return this.renderFrame(t("origin_delete_title"), this._renderConfirm());
+    const wine = this._wine;
+    const line = this.adding
+      ? ""
+      : t.count(
+          this.entry.stock_neutral ? "origin_entry_line_afterwards" : "origin_entry_line",
+          this.entry.count,
+          { date: formatEntryDate(this.entry.at, localeFor(t.lang)) },
+        );
+    const linkable = this.linkable && Boolean(wine);
+    return this.renderFrame(
+      title,
+      html`
+        <form class="stack" novalidate @submit=${this._save}>
+          ${this._renderWine()} ${line ? html`<p class="secondary">${line}</p>` : nothing}
+          ${this.renderStatus()}
+          ${renderOriginFields(this, {
+            id: "origin",
+            form: this._form,
+            errors: this._errors,
+            disabled: this._busy,
+            priceHint: this._priceHint(),
+            timeZone: this._zone,
+            onChange: (field, value) => this._change(field, value),
+          })}
+          ${this.adding ? this._renderCount(wine) : nothing}
+          ${linkable
+            ? html`<div>
+                <button type="button" class="btn text go-to-wine" @click=${this._goToWine}>
+                  ${t("reason_go_to_wine")}
+                </button>
+              </div>`
+            : nothing}
+          <div class="actions sticky">
+            ${this.deletable && !this.adding
+              ? html`<button
+                  type="button"
+                  class="btn text danger start delete-entry"
+                  ?disabled=${!this.canWrite}
+                  @click=${() => {
+                    this._error = null;
+                    this._notice = "";
+                    this._confirmDelete = true;
+                    this.focusLater("[data-autofocus]");
+                  }}
+                >
+                  ${t("reason_delete_entry")}
+                </button>`
+              : nothing}
+            <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
+              ${t("cancel")}
+            </button>
+            <button type="submit" class="btn primary" data-autofocus ?disabled=${!this.canWrite}>
+              ${t("save")}
+            </button>
+          </div>
+        </form>
+      `,
+    );
+  }
+}
+
+define("wine-inventory-origin-dialog", WineInventoryOriginDialog);

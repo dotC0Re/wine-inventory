@@ -1,6 +1,8 @@
 import { html, nothing } from "lit";
+import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
 import { define } from "../define.js";
 import { formatSize, parseInteger } from "../format.js";
+import { today } from "../history.js";
 import { ICONS, icon } from "../look.js";
 import {
   CUSTOM_SIZE,
@@ -12,6 +14,7 @@ import {
 } from "../logic.js";
 import { wineLabel } from "../store.js";
 import { describeVariant } from "../text.js";
+import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryAddDialog extends WineFormContent {
@@ -20,16 +23,33 @@ class WineInventoryAddDialog extends WineFormContent {
     templateWineId: { attribute: false },
     /** The wine the server rejected as a duplicate, or null. */
     _duplicate: { state: true },
+    /** The origin of the first bottles (B.8.10), collapsed until opened. */
+    _origin: { state: true },
+    _originErrors: { state: true },
+    _originOpen: { state: true },
   };
+
+  static styles = [...WineFormContent.styles, originStyles];
 
   constructor() {
     super();
     this._form = emptyForm();
     this._duplicate = null;
     this._prefilled = false;
+    this._origin = null;
+    this._originErrors = {};
+    this._originOpen = false;
+    /** The origin as parsed at the last submit; sent with the wine and with a take-over. */
+    this._parsedOrigin = null;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    loadOriginSources(this);
   }
 
   willUpdate() {
+    this._origin ??= emptyOrigin(today(this.store?.timeZone));
     if (this._prefilled) return;
     const wine = this.data?.wines.find((entry) => entry.id === this.templateWineId);
     if (!wine) return;
@@ -47,12 +67,21 @@ class WineInventoryAddDialog extends WineFormContent {
     if (!this.canWrite) return;
     const { fields, quantity, errors } = parseForm(this._form, { withQuantity: true });
     if (this.showFieldErrors(errors)) return;
+    const parsed = parseOrigin(this._origin, { timeZone: this.store?.timeZone });
+    this._originErrors = parsed.errors;
+    const selector = firstOriginError("add-origin", parsed.errors);
+    if (selector) {
+      this._originOpen = true;
+      this.focusLater(selector);
+      return;
+    }
+    this._parsedOrigin = parsed.origin;
     await this._create({ ...fields, quantity }, false);
   }
 
   async _create(wine, confirmDuplicate) {
     const done = await this.send(
-      () => this.store.create(wine, { confirmDuplicate }),
+      () => this.store.create(wine, { confirmDuplicate, origin: this._parsedOrigin }),
       (error) => {
         if (error.code !== "duplicate" || confirmDuplicate) return false;
         // The store has reloaded the list, so the matches can be shown.
@@ -72,7 +101,17 @@ class WineInventoryAddDialog extends WineFormContent {
       this.showFieldErrors({ quantity: "error_quantity_create" });
       return;
     }
-    const done = await this.send(() => this.store.adjust(wine.id, quantity, wineLabel(wine)));
+    const parsed = parseOrigin(this._origin, { timeZone: this.store?.timeZone });
+    this._originErrors = parsed.errors;
+    const selector = firstOriginError("add-origin", parsed.errors);
+    if (selector) {
+      this._originOpen = true;
+      this.focusLater(selector);
+      return;
+    }
+    const done = await this.send(() =>
+      this.store.adjust(wine.id, quantity, wineLabel(wine), { origin: parsed.origin }),
+    );
     if (done) this.close();
   }
 
@@ -143,6 +182,33 @@ class WineInventoryAddDialog extends WineFormContent {
     `;
   }
 
+  /** The origin of the first bottles; only while there are some (B.8.10). */
+  _renderOrigin() {
+    const t = this.t;
+    if (parseInteger(this._form.quantity, 1, 1000) === null) return nothing;
+    return html`<details
+      class="origin-details"
+      ?open=${this._originOpen}
+      @toggle=${(event) => (this._originOpen = event.target.open)}
+    >
+      <summary>${t("origin_section_create")}</summary>
+      <div class="stack">
+        ${renderOriginFields(this, {
+          id: "add-origin",
+          form: this._origin,
+          errors: this._originErrors,
+          disabled: this._busy,
+          timeZone: this.store?.timeZone,
+          onChange: (field, value) => {
+            this._origin = updateOrigin(this._origin, field, value);
+            const { [field]: _removed, ...rest } = this._originErrors;
+            this._originErrors = rest;
+          },
+        })}
+      </div>
+    </details>`;
+  }
+
   _renderForm() {
     const t = this.t;
     const similar = findSimilar(this.data?.wines ?? [], {
@@ -185,7 +251,7 @@ class WineInventoryAddDialog extends WineFormContent {
             </div>
           `,
         )}
-        ${this.renderDetails()} ${this.renderStatus()}
+        ${this._renderOrigin()} ${this.renderDetails()} ${this.renderStatus()}
         <div class="actions sticky">
           <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
             ${t("cancel")}

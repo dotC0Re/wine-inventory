@@ -14,11 +14,13 @@ import {
   withWindowSource,
 } from "../assist.js";
 import { entityName, fallbackOffer } from "../capture.js";
+import { entryLine, lastPaid, originSummary } from "../acquisition.js";
 import { formatEntryDate, summaryText } from "../consumption.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
-import { localeFor } from "../format.js";
+import { centsToInput, localeFor, parseEuro } from "../format.js";
 import { ICONS, bottle, icon, statusLabel } from "../look.js";
+import { formatEuros } from "../stats.js";
 import {
   changedFields,
   findDuplicates,
@@ -40,6 +42,7 @@ import {
 } from "../reservation.js";
 import { wineLabel } from "../store.js";
 import { describeVariant, describeWine } from "../text.js";
+import "./origin-dialog.js";
 import "./reason-dialog.js";
 import { WineFormContent } from "./wine-form.js";
 
@@ -59,6 +62,12 @@ class WineInventoryEditorDialog extends WineFormContent {
     _log: { state: true },
     /** The log entry whose reason is being changed, or null. */
     _entry: { state: true },
+    /** The acquisition log of this wine, {revision, entries}, or null (B.8.10). */
+    _acquisitions: { state: true },
+    /** The acquisition entry being changed, or null. */
+    _originEntry: { state: true },
+    /** Whether the origin dialog records an origin for bottles in stock. */
+    _originAdd: { state: true },
   };
 
   static styles = [
@@ -150,6 +159,16 @@ class WineInventoryEditorDialog extends WineFormContent {
         padding-bottom: 8px;
       }
 
+      .last-paid {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 8px;
+        margin-top: -6px;
+        font-size: 0.875rem;
+        color: var(--wi-text-2);
+      }
+
       .consumed .entry .note {
         color: var(--wi-text-2);
         overflow-wrap: anywhere;
@@ -210,6 +229,9 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._enrichFailure = null;
     this._log = null;
     this._entry = null;
+    this._acquisitions = null;
+    this._originEntry = null;
+    this._originAdd = false;
     /** Revision of the list the log was last requested for. */
     this._logFor = null;
     this._logRequest = 0;
@@ -264,8 +286,15 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._logRequest += 1;
     const request = this._logRequest;
     try {
-      const log = await this.store.loadConsumption(this.wineId);
-      if (request === this._logRequest && this.isConnected) this._log = log;
+      const [log, acquisitions] = await Promise.all([
+        this.store.loadConsumption(this.wineId),
+        // Without the command (an older server) the section is left out.
+        this.store.loadAcquisitions(this.wineId).catch(() => null),
+      ]);
+      if (request === this._logRequest && this.isConnected) {
+        this._log = log;
+        this._acquisitions = acquisitions;
+      }
     } catch {
       if (request === this._logRequest) this._logFor = -1;
     }
@@ -657,9 +686,124 @@ class WineInventoryEditorDialog extends WineFormContent {
   _followLogChange() {
     const data = this.store.data;
     const wine = data?.wines.find((entry) => entry.id === this.wineId);
-    if (wine && JSON.stringify(wine) === JSON.stringify(this._base.wine)) {
+    if (!wine) return;
+    if (JSON.stringify(wine) === JSON.stringify(this._base.wine)) {
       this._base = { revision: data.revision, wine: this._base.wine };
+      return;
     }
+    // A bought entry with a price gives a wine without a reference value that
+    // value (B.8.10): take that over quietly, keeping what was typed.
+    const { value_cents: _value, updated_at: _time, ...now } = wine;
+    const { value_cents: _was, updated_at: _then, ...before } = this._base.wine;
+    if (JSON.stringify(now) !== JSON.stringify(before)) return;
+    const baseForm = formFromWine(wine, this.t.lang);
+    this._form = rebaseForm(this._baseForm, this._form, baseForm);
+    this._baseForm = baseForm;
+    this._base = { revision: data.revision, wine };
+  }
+
+  /** "Last paid: …" with a button, when the newest priced purchase differs from the field. */
+  _renderLastPaid() {
+    const t = this.t;
+    const paid = lastPaid(this._acquisitions?.entries);
+    if (paid === null) return nothing;
+    const current = parseEuro(this._form.value);
+    if (!current.error && current.cents === paid) return nothing;
+    return html`<div class="last-paid">
+      <span>${t("origin_last_paid", { price: formatEuros(paid, t.lang) })}</span>
+      <button
+        type="button"
+        class="btn text use-paid"
+        ?disabled=${!this.canWrite}
+        @click=${() => this._set("value", centsToInput(paid, t.lang))}
+      >
+        ${t("origin_use_value")}
+      </button>
+    </div>`;
+  }
+
+  /**
+   * The collapsed origin of this wine's bottles (B.8.10): a summary, the
+   * entries newest first and "Add origin" while there is stock.
+   */
+  _renderOrigin(quantity) {
+    const t = this.t;
+    const entries = this._acquisitions?.entries;
+    if (!entries || (entries.length === 0 && quantity <= 0)) return nothing;
+    const locale = localeFor(t.lang);
+    const price = (cents) => formatEuros(cents, t.lang);
+    return html`
+      <details class="consumed origin">
+        <summary>
+          ${t("origin_title")}
+          <span class="summary-text">${originSummary(t, entries)}</span>
+        </summary>
+        ${entries.length
+          ? html`<ul>
+              ${entries.map((entry) => {
+                const text = `${formatEntryDate(entry.at, locale)}: ${entryLine(t, entry, price)}`;
+                const label = [text, entry.stock_neutral ? t("origin_afterwards") : "", entry.note]
+                  .filter(Boolean)
+                  .join(", ");
+                return html`<li>
+                  <button
+                    type="button"
+                    class="entry"
+                    aria-label=${t("origin_entry_open", { entry: label })}
+                    ?disabled=${!this.canWrite}
+                    @click=${() => {
+                      this._originEntry = entry;
+                    }}
+                  >
+                    <span>${text}</span>
+                    ${entry.stock_neutral
+                      ? html`<span class="note">${t("origin_afterwards")}</span>`
+                      : nothing}
+                    ${entry.note ? html`<span class="note">${entry.note}</span>` : nothing}
+                  </button>
+                </li>`;
+              })}
+            </ul>`
+          : nothing}
+        ${quantity > 0
+          ? html`<div class="history-link">
+              <button
+                type="button"
+                class="btn text add-origin"
+                ?disabled=${!this.canWrite}
+                @click=${() => {
+                  this._originAdd = true;
+                }}
+              >
+                ${icon(ICONS.plus)} ${t("origin_add")}
+              </button>
+            </div>`
+          : nothing}
+      </details>
+    `;
+  }
+
+  _renderOriginDialog() {
+    if (!this._originEntry && !this._originAdd) return nothing;
+    return html`<wine-inventory-origin-dialog
+      .store=${this.store}
+      .t=${this.t}
+      .data=${this.data}
+      .writable=${this.writable}
+      .connected=${this.connected}
+      .wineId=${this.wineId}
+      .entry=${this._originEntry}
+      .adding=${this._originAdd}
+      .revision=${this._originAdd ? undefined : this._acquisitions?.revision}
+      .deletable=${true}
+      @wi-close=${(event) => {
+        // Only the origin dialog closes, not the editor around it.
+        event.stopPropagation();
+        this._originEntry = null;
+        this._originAdd = false;
+        this._followLogChange();
+      }}
+    ></wine-inventory-origin-dialog>`;
   }
 
   _renderEntryDialog() {
@@ -826,8 +970,13 @@ class WineInventoryEditorDialog extends WineFormContent {
               : nothing}
           `,
         )}
-        ${this.renderDetails(windowHint, { collapsible: false, vintageKind: false })}
+        ${this.renderDetails(windowHint, {
+          collapsible: false,
+          vintageKind: false,
+          valueExtra: this._renderLastPaid(),
+        })}
         ${this._renderReserved(quantity)} ${this._renderConsumed()}
+        ${this._renderOrigin(quantity)}
         <div class="quiet">
           <button
             type="button"
@@ -1026,7 +1175,7 @@ class WineInventoryEditorDialog extends WineFormContent {
       enrich_fallback: () => [t("fallback_title"), this._renderEnrichFallback()],
       enrich: () => [t("enrich_title"), this._renderEnrich()],
     }[this._step]();
-    return html`${this.renderFrame(heading, content)}${this._renderEntryDialog()}`;
+    return html`${this.renderFrame(heading, content)}${this._renderEntryDialog()}${this._renderOriginDialog()}`;
   }
 }
 

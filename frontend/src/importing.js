@@ -2,6 +2,8 @@
 // Each suggestion becomes an entry: an editable form plus the choice between
 // adding to an existing wine and creating a new one. No DOM access.
 
+import { emptyOrigin, originObject } from "./acquisition.js";
+import { isDay, today } from "./history.js";
 import { emptyForm, findDuplicates, findSimilar, formFromWine, identityKey, parseForm } from "./logic.js";
 
 export const MAX_IMPORT_ITEMS = 100;
@@ -26,6 +28,34 @@ export function completeWine(wine) {
     location: null,
     ...wine,
   };
+}
+
+/**
+ * The origin block of the preview (B.8.10): {form, read}. The form is filled
+ * from the first item with a `shop` and the first with an `order_date`;
+ * `read` says that the text named at least one. A photo names none, and the
+ * fields stay empty (the day is today).
+ */
+export function importOriginDefaults(items, timeZone, now = new Date()) {
+  const list = Array.isArray(items) ? items : [];
+  const shop = list.find((item) => typeof item?.shop === "string" && item.shop.trim() !== "")?.shop;
+  const date = list.find(
+    (item) => typeof item?.order_date === "string" && isDay(item.order_date),
+  )?.order_date;
+  const form = emptyOrigin(date ?? today(timeZone, now));
+  if (shop) form.source = shop.trim();
+  return { form, read: Boolean(shop || date) };
+}
+
+/**
+ * The `origin` of one import item: the shared type, source and date with the
+ * item's own price (its `value_cents`), only for bought bottles. Null when it
+ * would be the default, so that nothing is sent (B.8.10).
+ */
+export function itemOrigin(shared, priceCents) {
+  if (!shared) return null;
+  const price = shared.source_type === "bought" && Number.isInteger(priceCents) ? priceCents : null;
+  return originObject({ ...shared, price_cents: price });
 }
 
 /** Field names of the AI structure (B.7) and the form field that shows each. */
@@ -154,8 +184,9 @@ export function resolveDuplicates(entries, wines) {
  * problems}: `keys` gives the entry of each item, so that the item number in a
  * server error (counted from 1) can be traced back; `problems` maps entry keys
  * to {fields, entry} with message keys. Nothing is sent while there are any.
+ * `origin` is the shared origin as parseOrigin gives it, or null (B.8.10).
  */
-export function buildImport(entries, wines) {
+export function buildImport(entries, wines, origin = null) {
   const items = [];
   const keys = [];
   const problems = new Map();
@@ -189,10 +220,12 @@ export function buildImport(entries, wines) {
         return;
       }
       const changes = entry.overwrite ? overwriteFields(target, fields) : {};
+      const addedOrigin = itemOrigin(origin, fields?.value_cents);
       items.push({
         wine_id: target.id,
         add: quantity,
         ...(Object.keys(changes).length ? { fields: changes } : {}),
+        ...(addedOrigin ? { origin: addedOrigin } : {}),
       });
       keys.push(entry.key);
       return;
@@ -212,7 +245,8 @@ export function buildImport(entries, wines) {
       return;
     }
     newKeys.set(identity, index + 1);
-    items.push({ wine: { ...fields, quantity } });
+    const created = itemOrigin(origin, fields.value_cents);
+    items.push({ wine: { ...fields, quantity }, ...(created ? { origin: created } : {}) });
     keys.push(entry.key);
   });
 

@@ -12,6 +12,7 @@ import "./components/editor-dialog.js";
 import "./components/filter-sheet.js";
 import "./components/history-view.js";
 import "./components/import-dialog.js";
+import "./components/origin-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
 import "./components/reason-dialog.js";
@@ -75,6 +76,8 @@ class WineInventoryPanel extends LitElement {
     _view: { state: true },
     /** The period of History and Review: {history, review} (B.8.9 revision). */
     _periods: { state: true },
+    /** "out" (withdrawals) or "in" (additions) in the history (B.8.10); `dir=in` in the address. */
+    _direction: { state: true },
     /** The wine the history is filtered to from the editor, {id, label}, or null. */
     _historyWine: { state: true },
   };
@@ -95,6 +98,7 @@ class WineInventoryPanel extends LitElement {
     this._menu = null;
     this._view = "stock";
     this._periods = { ...PERIOD_DEFAULTS };
+    this._direction = "out";
     this._historyWine = null;
     /** Views that stay once shown, so that their state survives a switch (F-58). */
     this._seen = new Set();
@@ -150,8 +154,12 @@ class WineInventoryPanel extends LitElement {
 
   /** View and period from the address (`?view=…&period=…`, B.8.9 revision). */
   _readAddress() {
-    const { view, period } = readAddress(location.search, currentYear(this._store.timeZone));
+    const { view, period, direction } = readAddress(
+      location.search,
+      currentYear(this._store.timeZone),
+    );
     this._view = view;
+    this._direction = direction;
     if (view in PERIOD_DEFAULTS) {
       this._periods = { ...this._periods, [view]: period ?? PERIOD_DEFAULTS[view] };
     }
@@ -160,7 +168,12 @@ class WineInventoryPanel extends LitElement {
   /** Puts the shown view and its period into the address (replaced, not pushed). */
   _writeAddress() {
     const url = new URL(location.href);
-    url.search = writeAddress(url.search, this._view, this._periods[this._view] ?? null);
+    url.search = writeAddress(
+      url.search,
+      this._view,
+      this._periods[this._view] ?? null,
+      this._direction,
+    );
     history.replaceState(history.state, "", url);
   }
 
@@ -235,6 +248,14 @@ class WineInventoryPanel extends LitElement {
     this._writeAddress();
   }
 
+  /** Withdrawals or additions in the history; kept in the address as `dir=in` (B.8.10). */
+  _setDirection(direction) {
+    if (direction !== "in" && direction !== "out") return;
+    if (direction === this._direction) return;
+    this._direction = direction;
+    if (this._view === "history") this._writeAddress();
+  }
+
   /** A period chosen in History or Review; kept per view and in the address. */
   _setPeriod(view, period) {
     if (!(view in PERIOD_DEFAULTS)) return;
@@ -247,8 +268,9 @@ class WineInventoryPanel extends LitElement {
     this._dialog = null;
     this._opener = null;
     this._historyWine = { id: wineId, label };
-    // The whole history of the wine (B.8.9 revision).
+    // The whole history of the wine (B.8.9 revision), of the withdrawals it came from.
     this._periods = { ...this._periods, history: ALL_TIME };
+    this._direction = "out";
     if (this._view === "history") this._writeAddress();
     else this._setView("history");
     window.scrollTo?.({ top: 0 });
@@ -787,6 +809,21 @@ class WineInventoryPanel extends LitElement {
                       </button>`
                 }
                 ${
+                  message.acquisition
+                    ? html`<button
+                        type="button"
+                        class="btn origin"
+                        ?disabled=${!store.writable}
+                        @click=${() =>
+                          this._openDialog("origin", message.wineId, {
+                            entry: message.acquisition,
+                          })}
+                      >
+                        ${t("toast_origin")}
+                      </button>`
+                    : nothing
+                }
+                ${
                   message.consumption
                     ? html`<button
                         type="button"
@@ -865,6 +902,19 @@ class WineInventoryPanel extends LitElement {
           .deletable=${Boolean(payload?.deletable)}
           .linkable=${true}
         ></wine-inventory-reason-dialog>`,
+      origin: () =>
+        html`<wine-inventory-origin-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineId=${wineId}
+          .entry=${payload?.entry}
+          .revision=${payload?.revision}
+          .deletable=${Boolean(payload?.deletable)}
+          .linkable=${true}
+        ></wine-inventory-origin-dialog>`,
       pair: () =>
         html`<wine-inventory-pair-dialog
           .store=${store}
@@ -968,6 +1018,8 @@ class WineInventoryPanel extends LitElement {
       .dark=${Boolean(this._hass?.themes?.darkMode)}
       .wine=${this._historyWine}
       .period=${this._periods.history}
+      .direction=${this._direction}
+      @wi-direction=${(event) => this._setDirection(event.detail.direction)}
       @wi-period=${(event) => this._setPeriod(event.detail.view, event.detail.period)}
       @wi-open=${(event) =>
         this._openDialog(event.detail.type, event.detail.wineId, event.detail.payload)}

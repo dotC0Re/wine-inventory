@@ -32,18 +32,18 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&&`adoptedStyleSheets`in Document.prototype&&`replace`in CSSStyleSheet.prototype,n=Symbol(),r=new WeakMap,i=class{constructor(e,t,r){if(this._$cssResult$=!0,r!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o,n=this.t;if(t&&e===void 0){let t=n!==void 0&&n.length===1;t&&(e=r.get(n)),e===void 0&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),t&&r.set(n,e))}return e}toString(){return this.cssText}},a=e=>new i(typeof e==`string`?e:e+``,void 0,n),o=(e,...t)=>new i(e.length===1?e[0]:t.reduce((t,n,r)=>t+(e=>{if(!0===e._$cssResult$)return e.cssText;if(typeof e==`number`)return e;throw Error(`Value passed to 'css' function must be a 'css' function result: `+e+`. Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.`)})(n)+e[r+1],e[0]),e,n),s=(n,r)=>{if(t)n.adoptedStyleSheets=r.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let t of r){let r=document.createElement(`style`),i=e.litNonce;i!==void 0&&r.setAttribute(`nonce`,i),r.textContent=t.cssText,n.appendChild(r)}},c=t?e=>e:e=>e instanceof CSSStyleSheet?(e=>{let t=``;for(let n of e.cssRules)t+=n.cssText;return a(t)})(e):e,{is:l,defineProperty:u,getOwnPropertyDescriptor:d,getOwnPropertyNames:f,getOwnPropertySymbols:p,getPrototypeOf:m}=Object,h=globalThis,ee=h.trustedTypes,te=ee?ee.emptyScript:``,ne=h.reactiveElementPolyfillSupport,g=(e,t)=>e,re={toAttribute(e,t){switch(t){case Boolean:e=e?te:null;break;case Object:case Array:e=e==null?e:JSON.stringify(e)}return e},fromAttribute(e,t){let n=e;switch(t){case Boolean:n=e!==null;break;case Number:n=e===null?null:Number(e);break;case Object:case Array:try{n=JSON.parse(e)}catch{n=null}}return n}},ie=(e,t)=>!l(e,t),ae={attribute:!0,type:String,converter:re,reflect:!1,useDefault:!1,hasChanged:ie};Symbol.metadata??=Symbol(`metadata`),h.litPropertyMetadata??=new WeakMap;var _=class extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??=[]).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=ae){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){let n=Symbol(),r=this.getPropertyDescriptor(e,n,t);r!==void 0&&u(this.prototype,e,r)}}static getPropertyDescriptor(e,t,n){let{get:r,set:i}=d(this.prototype,e)??{get(){return this[t]},set(e){this[t]=e}};return{get:r,set(t){let a=r?.call(this);i?.call(this,t),this.requestUpdate(e,a,n)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??ae}static _$Ei(){if(this.hasOwnProperty(g(`elementProperties`)))return;let e=m(this);e.finalize(),e.l!==void 0&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(g(`finalized`)))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(g(`properties`))){let e=this.properties,t=[...f(e),...p(e)];for(let n of t)this.createProperty(n,e[n])}let e=this[Symbol.metadata];if(e!==null){let t=litPropertyMetadata.get(e);if(t!==void 0)for(let[e,n]of t)this.elementProperties.set(e,n)}this._$Eh=new Map;for(let[e,t]of this.elementProperties){let n=this._$Eu(e,t);n!==void 0&&this._$Eh.set(n,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){let t=[];if(Array.isArray(e)){let n=new Set(e.flat(1/0).reverse());for(let e of n)t.unshift(c(e))}else e!==void 0&&t.push(c(e));return t}static _$Eu(e,t){let n=t.attribute;return!1===n?void 0:typeof n==`string`?n:typeof e==`string`?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??=new Set).add(e),this.renderRoot!==void 0&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){let e=new Map,t=this.constructor.elementProperties;for(let n of t.keys())this.hasOwnProperty(n)&&(e.set(n,this[n]),delete this[n]);e.size>0&&(this._$Ep=e)}createRenderRoot(){let e=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return s(e,this.constructor.elementStyles),e}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,n){this._$AK(e,n)}_$ET(e,t){let n=this.constructor.elementProperties.get(e),r=this.constructor._$Eu(e,n);if(r!==void 0&&!0===n.reflect){let i=(n.converter?.toAttribute===void 0?re:n.converter).toAttribute(t,n.type);this._$Em=e,i==null?this.removeAttribute(r):this.setAttribute(r,i),this._$Em=null}}_$AK(e,t){let n=this.constructor,r=n._$Eh.get(e);if(r!==void 0&&this._$Em!==r){let e=n.getPropertyOptions(r),i=typeof e.converter==`function`?{fromAttribute:e.converter}:e.converter?.fromAttribute===void 0?re:e.converter;this._$Em=r;let a=i.fromAttribute(t,e.type);this[r]=a??this._$Ej?.get(r)??a,this._$Em=null}}requestUpdate(e,t,n,r=!1,i){if(e!==void 0){let a=this.constructor;if(!1===r&&(i=this[e]),n??=a.getPropertyOptions(e),!((n.hasChanged??ie)(i,t)||n.useDefault&&n.reflect&&i===this._$Ej?.get(e)&&!this.hasAttribute(a._$Eu(e,n))))return;this.C(e,t,n)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(e,t,{useDefault:n,reflect:r,wrapped:i},a){n&&!(this._$Ej??=new Map).has(e)&&(this._$Ej.set(e,a??t??this[e]),!0!==i||a!==void 0)||(this._$AL.has(e)||(this.hasUpdated||n||(t=void 0),this._$AL.set(e,t)),!0===r&&this._$Em!==e&&(this._$Eq??=new Set).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let e=this.scheduleUpdate();return e!=null&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[e,t]of this._$Ep)this[e]=t;this._$Ep=void 0}let e=this.constructor.elementProperties;if(e.size>0)for(let[t,n]of e){let{wrapped:e}=n,r=this[t];!0!==e||this._$AL.has(t)||r===void 0||this.C(t,void 0,n,r)}}let e=!1,t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(e=>e.hostUpdate?.()),this.update(t)):this._$EM()}catch(t){throw e=!1,this._$EM(),t}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(e){}firstUpdated(e){}};_.elementStyles=[],_.shadowRootOptions={mode:`open`},_[g(`elementProperties`)]=new Map,_[g(`finalized`)]=new Map,ne?.({ReactiveElement:_}),(h.reactiveElementVersions??=[]).push(`2.1.2`);var oe=globalThis,se=e=>e,ce=oe.trustedTypes,le=ce?ce.createPolicy(`lit-html`,{createHTML:e=>e}):void 0,ue=`$lit$`,v=`lit$${Math.random().toFixed(9).slice(2)}$`,de=`?`+v,fe=`<${de}>`,y=document,pe=()=>y.createComment(``),me=e=>e===null||typeof e!=`object`&&typeof e!=`function`,he=Array.isArray,ge=e=>he(e)||typeof e?.[Symbol.iterator]==`function`,_e=`[ 	
-\f\r]`,ve=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,ye=/-->/g,be=/>/g,b=RegExp(`>|${_e}(?:([^\\s"'>=/]+)(${_e}*=${_e}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,`g`),xe=/'/g,Se=/"/g,Ce=/^(?:script|style|textarea|title)$/i,we=e=>(t,...n)=>({_$litType$:e,strings:t,values:n}),x=we(1),Te=we(2),S=Symbol.for(`lit-noChange`),C=Symbol.for(`lit-nothing`),Ee=new WeakMap,w=y.createTreeWalker(y,129);function De(e,t){if(!he(e)||!e.hasOwnProperty(`raw`))throw Error(`invalid template strings array`);return le===void 0?t:le.createHTML(t)}var Oe=(e,t)=>{let n=e.length-1,r=[],i,a=t===2?`<svg>`:t===3?`<math>`:``,o=ve;for(let t=0;t<n;t++){let n=e[t],s,c,l=-1,u=0;for(;u<n.length&&(o.lastIndex=u,c=o.exec(n),c!==null);)u=o.lastIndex,o===ve?c[1]===`!--`?o=ye:c[1]===void 0?c[2]===void 0?c[3]!==void 0&&(o=b):(Ce.test(c[2])&&(i=RegExp(`</`+c[2],`g`)),o=b):o=be:o===b?c[0]===`>`?(o=i??ve,l=-1):c[1]===void 0?l=-2:(l=o.lastIndex-c[2].length,s=c[1],o=c[3]===void 0?b:c[3]===`"`?Se:xe):o===Se||o===xe?o=b:o===ye||o===be?o=ve:(o=b,i=void 0);let d=o===b&&e[t+1].startsWith(`/>`)?` `:``;a+=o===ve?n+fe:l>=0?(r.push(s),n.slice(0,l)+ue+n.slice(l)+v+d):n+v+(l===-2?t:d)}return[De(e,a+(e[n]||`<?>`)+(t===2?`</svg>`:t===3?`</math>`:``)),r]},ke=class e{constructor({strings:t,_$litType$:n},r){let i;this.parts=[];let a=0,o=0,s=t.length-1,c=this.parts,[l,u]=Oe(t,n);if(this.el=e.createElement(l,r),w.currentNode=this.el.content,n===2||n===3){let e=this.el.content.firstChild;e.replaceWith(...e.childNodes)}for(;(i=w.nextNode())!==null&&c.length<s;){if(i.nodeType===1){if(i.hasAttributes())for(let e of i.getAttributeNames())if(e.endsWith(ue)){let t=u[o++],n=i.getAttribute(e).split(v),r=/([.?@])?(.*)/.exec(t);c.push({type:1,index:a,name:r[2],strings:n,ctor:r[1]===`.`?Ne:r[1]===`?`?Pe:r[1]===`@`?Fe:Me}),i.removeAttribute(e)}else e.startsWith(v)&&(c.push({type:6,index:a}),i.removeAttribute(e));if(Ce.test(i.tagName)){let e=i.textContent.split(v),t=e.length-1;if(t>0){i.textContent=ce?ce.emptyScript:``;for(let n=0;n<t;n++)i.append(e[n],pe()),w.nextNode(),c.push({type:2,index:++a});i.append(e[t],pe())}}}else if(i.nodeType===8){if(i.data===de)c.push({type:2,index:a});else{let e=-1;for(;(e=i.data.indexOf(v,e+1))!==-1;)c.push({type:7,index:a}),e+=v.length-1}}a++}}static createElement(e,t){let n=y.createElement(`template`);return n.innerHTML=e,n}};function T(e,t,n=e,r){if(t===S)return t;let i=r===void 0?n._$Cl:n._$Co?.[r],a=me(t)?void 0:t._$litDirective$;return i?.constructor!==a&&(i?._$AO?.(!1),a===void 0?i=void 0:(i=new a(e),i._$AT(e,n,r)),r===void 0?n._$Cl=i:(n._$Co??=[])[r]=i),i!==void 0&&(t=T(e,i._$AS(e,t.values),i,r)),t}var Ae=class{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){let{el:{content:t},parts:n}=this._$AD,r=(e?.creationScope??y).importNode(t,!0);w.currentNode=r;let i=w.nextNode(),a=0,o=0,s=n[0];for(;s!==void 0;){if(a===s.index){let t;s.type===2?t=new je(i,i.nextSibling,this,e):s.type===1?t=new s.ctor(i,s.name,s.strings,this,e):s.type===6&&(t=new Ie(i,this,e)),this._$AV.push(t),s=n[++o]}a!==s?.index&&(i=w.nextNode(),a++)}return w.currentNode=y,r}p(e){let t=0;for(let n of this._$AV)n!==void 0&&(n.strings===void 0?n._$AI(e[t]):(n._$AI(e,n,t),t+=n.strings.length-2)),t++}},je=class e{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,n,r){this.type=2,this._$AH=C,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=n,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode,t=this._$AM;return t!==void 0&&e?.nodeType===11&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=T(this,e,t),me(e)?e===C||e==null||e===``?(this._$AH!==C&&this._$AR(),this._$AH=C):e!==this._$AH&&e!==S&&this._(e):e._$litType$===void 0?e.nodeType===void 0?ge(e)?this.k(e):this._(e):this.T(e):this.$(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==C&&me(this._$AH)?this._$AA.nextSibling.data=e:this.T(y.createTextNode(e)),this._$AH=e}$(e){let{values:t,_$litType$:n}=e,r=typeof n==`number`?this._$AC(e):(n.el===void 0&&(n.el=ke.createElement(De(n.h,n.h[0]),this.options)),n);if(this._$AH?._$AD===r)this._$AH.p(t);else{let e=new Ae(r,this),n=e.u(this.options);e.p(t),this.T(n),this._$AH=e}}_$AC(e){let t=Ee.get(e.strings);return t===void 0&&Ee.set(e.strings,t=new ke(e)),t}k(t){he(this._$AH)||(this._$AH=[],this._$AR());let n=this._$AH,r,i=0;for(let a of t)i===n.length?n.push(r=new e(this.O(pe()),this.O(pe()),this,this.options)):r=n[i],r._$AI(a),i++;i<n.length&&(this._$AR(r&&r._$AB.nextSibling,i),n.length=i)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){let t=se(e).nextSibling;se(e).remove(),e=t}}setConnected(e){this._$AM===void 0&&(this._$Cv=e,this._$AP?.(e))}},Me=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,n,r,i){this.type=1,this._$AH=C,this._$AN=void 0,this.element=e,this.name=t,this._$AM=r,this.options=i,n.length>2||n[0]!==``||n[1]!==``?(this._$AH=Array(n.length-1).fill(new String),this.strings=n):this._$AH=C}_$AI(e,t=this,n,r){let i=this.strings,a=!1;if(i===void 0)e=T(this,e,t,0),a=!me(e)||e!==this._$AH&&e!==S,a&&(this._$AH=e);else{let r=e,o,s;for(e=i[0],o=0;o<i.length-1;o++)s=T(this,r[n+o],t,o),s===S&&(s=this._$AH[o]),a||=!me(s)||s!==this._$AH[o],s===C?e=C:e!==C&&(e+=(s??``)+i[o+1]),this._$AH[o]=s}a&&!r&&this.j(e)}j(e){e===C?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??``)}},Ne=class extends Me{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===C?void 0:e}},Pe=class extends Me{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==C)}},Fe=class extends Me{constructor(e,t,n,r,i){super(e,t,n,r,i),this.type=5}_$AI(e,t=this){if((e=T(this,e,t,0)??C)===S)return;let n=this._$AH,r=e===C&&n!==C||e.capture!==n.capture||e.once!==n.once||e.passive!==n.passive,i=e!==C&&(n===C||r);r&&this.element.removeEventListener(this.name,this,n),i&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){typeof this._$AH==`function`?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}},Ie=class{constructor(e,t,n){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=n}get _$AU(){return this._$AM._$AU}_$AI(e){T(this,e)}},Le={M:ue,P:v,A:de,C:1,L:Oe,R:Ae,D:ge,V:T,I:je,H:Me,N:Pe,U:Fe,B:Ne,F:Ie};(0,oe.litHtmlPolyfillSupport)?.(ke,je),(oe.litHtmlVersions??=[]).push(`3.3.3`);var Re=(e,t,n)=>{let r=n?.renderBefore??t,i=r._$litPart$;if(i===void 0){let e=n?.renderBefore??null;r._$litPart$=i=new je(t.insertBefore(pe(),e),e,void 0,n??{})}return i._$AI(e),i},ze=globalThis,E=class extends _{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let e=super.createRenderRoot();return this.renderOptions.renderBefore??=e.firstChild,e}update(e){let t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=Re(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return S}};E._$litElement$=!0,E.finalized=!0,ze.litElementHydrateSupport?.({LitElement:E}),(0,ze.litElementPolyfillSupport)?.({LitElement:E}),(ze.litElementVersions??=[]).push(`4.2.2`);var D={ATTRIBUTE:1,CHILD:2,PROPERTY:3,BOOLEAN_ATTRIBUTE:4,EVENT:5,ELEMENT:6},Be=e=>(...t)=>({_$litDirective$:e,values:t}),Ve=class{constructor(e){}get _$AU(){return this._$AM._$AU}_$AT(e,t,n){this._$Ct=e,this._$AM=t,this._$Ci=n}_$AS(e,t){return this.update(e,t)}update(e,t){return this.render(...t)}},{I:He}=Le,Ue=e=>e,We=e=>e.strings===void 0,Ge=()=>document.createComment(``),Ke=(e,t,n)=>{let r=e._$AA.parentNode,i=t===void 0?e._$AB:t._$AA;if(n===void 0)n=new He(r.insertBefore(Ge(),i),r.insertBefore(Ge(),i),e,e.options);else{let t=n._$AB.nextSibling,a=n._$AM,o=a!==e;if(o){let t;n._$AQ?.(e),n._$AM=e,n._$AP!==void 0&&(t=e._$AU)!==a._$AU&&n._$AP(t)}if(t!==i||o){let e=n._$AA;for(;e!==t;){let t=Ue(e).nextSibling;Ue(r).insertBefore(e,i),e=t}}}return n},O=(e,t,n=e)=>(e._$AI(t,n),e),qe={},Je=(e,t=qe)=>e._$AH=t,Ye=e=>e._$AH,Xe=e=>{e._$AR(),e._$AA.remove()},Ze=Be(class extends Ve{constructor(){super(...arguments),this.key=C}render(e,t){return this.key=e,t}update(e,[t,n]){return t!==this.key&&(Je(e),this.key=t),n}}),Qe=(e,t,n)=>{let r=new Map;for(let i=t;i<=n;i++)r.set(e[i],i);return r},$e=Be(class extends Ve{constructor(e){if(super(e),e.type!==D.CHILD)throw Error(`repeat() can only be used in text expressions`)}dt(e,t,n){let r;n===void 0?n=t:t!==void 0&&(r=t);let i=[],a=[],o=0;for(let t of e)i[o]=r?r(t,o):o,a[o]=n(t,o),o++;return{values:a,keys:i}}render(e,t,n){return this.dt(e,t,n).values}update(e,[t,n,r]){let i=Ye(e),{values:a,keys:o}=this.dt(t,n,r);if(!Array.isArray(i))return this.ut=o,a;let s=this.ut??=[],c=[],l,u,d=0,f=i.length-1,p=0,m=a.length-1;for(;d<=f&&p<=m;)if(i[d]===null)d++;else if(i[f]===null)f--;else if(s[d]===o[p])c[p]=O(i[d],a[p]),d++,p++;else if(s[f]===o[m])c[m]=O(i[f],a[m]),f--,m--;else if(s[d]===o[m])c[m]=O(i[d],a[m]),Ke(e,c[m+1],i[d]),d++,m--;else if(s[f]===o[p])c[p]=O(i[f],a[p]),Ke(e,i[d],i[f]),f--,p++;else if(l===void 0&&(l=Qe(o,p,m),u=Qe(s,d,f)),l.has(s[d])){if(l.has(s[f])){let t=u.get(o[p]),n=t===void 0?null:i[t];if(n===null){let t=Ke(e,i[d]);O(t,a[p]),c[p]=t}else c[p]=O(n,a[p]),Ke(e,i[d],n),i[t]=null;p++}else Xe(i[f]),f--}else Xe(i[d]),d++;for(;p<=m;){let t=Ke(e,c[m+1]);O(t,a[p]),c[p++]=t}for(;d<=f;){let e=i[d++];e!==null&&Xe(e)}return this.ut=o,Je(e,c),S}});function k(e,t){customElements.get(e)||customElements.define(e,t)}function A(e,t,n){let r=String(e??``).trim();if(!/^\d{1,6}$/.test(r))return null;let i=Number(r);return i>=t&&i<=n?i:null}function et(e){let t=String(e??``).replace(/€/g,``).trim();if(t===``)return{cents:null};let n=/^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(t);if(!n)return{error:!0};let r=Number(n[1])*100+Number((n[2]??``).padEnd(2,`0`));return r<=1e7?{cents:r}:{error:!0}}function tt(e,t){if(e==null)return``;let n=Math.floor(e/100),r=e%100;return r===0?String(n):`${n}${t===`de`?`,`:`.`}${String(r).padStart(2,`0`)}`}function j(e){return e===`de`?`de-DE`:`en-GB`}function nt(e,t){return new Intl.NumberFormat(j(t),{style:`currency`,currency:`EUR`,maximumFractionDigits:0}).format(e/100)}function rt(e,t){return`${new Intl.NumberFormat(j(t),{maximumFractionDigits:3}).format(e/1e3)} l`}var M={menu:`M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z`,more:`M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z`,plus:`M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z`,minus:`M5 11h14v2H5z`,search:`M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z`,filter:`M3 5h18v2H3zm3 6h12v2H6zm4 6h4v2h-4z`,close:`M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6 10.6 12 5 6.4z`,sparkles:`M10 2l1.8 4.9L16.7 9l-4.9 1.8L10 15.7 8.2 10.8 3.3 9l4.9-1.9zm8 10 .9 2.4 2.4.9-2.4.9L18 18.6l-.9-2.4-2.4-.9 2.4-.9zM6 15l.7 1.8 1.8.7-1.8.7L6 20l-.7-1.8-1.8-.7 1.8-.7z`,text:`M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 9v2h10v-2zm0 4v2h10v-2zm0-8v2h6V7z`,camera:`M4 6h3.2l1.8-2h6l1.8 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm8 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z`,download:`M11 4h2v8.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z`,upload:`M11 16h2V7.8l3.3 3.3 1.4-1.4L12 4 6.3 9.7l1.4 1.4L11 7.8zM5 18h14v2H5z`,settings:`M3 6h10v2H3zm14 0h4v2h-4zm-2-2h2v6h-2zM3 16h4v2H3zm8 0h10v2H11zm-2-2h2v6H9z`,glass:`M6 2h12v6a6 6 0 0 1-5 5.92V20h4v2H7v-2h4v-6.08A6 6 0 0 1 6 8zm2 2v3h8V4z`,bottle:`M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zM9 13v5h6v-5z`,bottleSparkling:`M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zm.5 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm3-1.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm-.5 3.8a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z`},N=(e,t)=>x`<svg
+var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&&`adoptedStyleSheets`in Document.prototype&&`replace`in CSSStyleSheet.prototype,n=Symbol(),r=new WeakMap,i=class{constructor(e,t,r){if(this._$cssResult$=!0,r!==n)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o,n=this.t;if(t&&e===void 0){let t=n!==void 0&&n.length===1;t&&(e=r.get(n)),e===void 0&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),t&&r.set(n,e))}return e}toString(){return this.cssText}},a=e=>new i(typeof e==`string`?e:e+``,void 0,n),o=(e,...t)=>new i(e.length===1?e[0]:t.reduce((t,n,r)=>t+(e=>{if(!0===e._$cssResult$)return e.cssText;if(typeof e==`number`)return e;throw Error(`Value passed to 'css' function must be a 'css' function result: `+e+`. Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.`)})(n)+e[r+1],e[0]),e,n),s=(n,r)=>{if(t)n.adoptedStyleSheets=r.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let t of r){let r=document.createElement(`style`),i=e.litNonce;i!==void 0&&r.setAttribute(`nonce`,i),r.textContent=t.cssText,n.appendChild(r)}},c=t?e=>e:e=>e instanceof CSSStyleSheet?(e=>{let t=``;for(let n of e.cssRules)t+=n.cssText;return a(t)})(e):e,{is:l,defineProperty:u,getOwnPropertyDescriptor:d,getOwnPropertyNames:f,getOwnPropertySymbols:p,getPrototypeOf:m}=Object,ee=globalThis,te=ee.trustedTypes,ne=te?te.emptyScript:``,re=ee.reactiveElementPolyfillSupport,h=(e,t)=>e,ie={toAttribute(e,t){switch(t){case Boolean:e=e?ne:null;break;case Object:case Array:e=e==null?e:JSON.stringify(e)}return e},fromAttribute(e,t){let n=e;switch(t){case Boolean:n=e!==null;break;case Number:n=e===null?null:Number(e);break;case Object:case Array:try{n=JSON.parse(e)}catch{n=null}}return n}},ae=(e,t)=>!l(e,t),oe={attribute:!0,type:String,converter:ie,reflect:!1,useDefault:!1,hasChanged:ae};Symbol.metadata??=Symbol(`metadata`),ee.litPropertyMetadata??=new WeakMap;var se=class extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??=[]).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=oe){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){let n=Symbol(),r=this.getPropertyDescriptor(e,n,t);r!==void 0&&u(this.prototype,e,r)}}static getPropertyDescriptor(e,t,n){let{get:r,set:i}=d(this.prototype,e)??{get(){return this[t]},set(e){this[t]=e}};return{get:r,set(t){let a=r?.call(this);i?.call(this,t),this.requestUpdate(e,a,n)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??oe}static _$Ei(){if(this.hasOwnProperty(h(`elementProperties`)))return;let e=m(this);e.finalize(),e.l!==void 0&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(h(`finalized`)))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(h(`properties`))){let e=this.properties,t=[...f(e),...p(e)];for(let n of t)this.createProperty(n,e[n])}let e=this[Symbol.metadata];if(e!==null){let t=litPropertyMetadata.get(e);if(t!==void 0)for(let[e,n]of t)this.elementProperties.set(e,n)}this._$Eh=new Map;for(let[e,t]of this.elementProperties){let n=this._$Eu(e,t);n!==void 0&&this._$Eh.set(n,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){let t=[];if(Array.isArray(e)){let n=new Set(e.flat(1/0).reverse());for(let e of n)t.unshift(c(e))}else e!==void 0&&t.push(c(e));return t}static _$Eu(e,t){let n=t.attribute;return!1===n?void 0:typeof n==`string`?n:typeof e==`string`?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??=new Set).add(e),this.renderRoot!==void 0&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){let e=new Map,t=this.constructor.elementProperties;for(let n of t.keys())this.hasOwnProperty(n)&&(e.set(n,this[n]),delete this[n]);e.size>0&&(this._$Ep=e)}createRenderRoot(){let e=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return s(e,this.constructor.elementStyles),e}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,n){this._$AK(e,n)}_$ET(e,t){let n=this.constructor.elementProperties.get(e),r=this.constructor._$Eu(e,n);if(r!==void 0&&!0===n.reflect){let i=(n.converter?.toAttribute===void 0?ie:n.converter).toAttribute(t,n.type);this._$Em=e,i==null?this.removeAttribute(r):this.setAttribute(r,i),this._$Em=null}}_$AK(e,t){let n=this.constructor,r=n._$Eh.get(e);if(r!==void 0&&this._$Em!==r){let e=n.getPropertyOptions(r),i=typeof e.converter==`function`?{fromAttribute:e.converter}:e.converter?.fromAttribute===void 0?ie:e.converter;this._$Em=r;let a=i.fromAttribute(t,e.type);this[r]=a??this._$Ej?.get(r)??a,this._$Em=null}}requestUpdate(e,t,n,r=!1,i){if(e!==void 0){let a=this.constructor;if(!1===r&&(i=this[e]),n??=a.getPropertyOptions(e),!((n.hasChanged??ae)(i,t)||n.useDefault&&n.reflect&&i===this._$Ej?.get(e)&&!this.hasAttribute(a._$Eu(e,n))))return;this.C(e,t,n)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(e,t,{useDefault:n,reflect:r,wrapped:i},a){n&&!(this._$Ej??=new Map).has(e)&&(this._$Ej.set(e,a??t??this[e]),!0!==i||a!==void 0)||(this._$AL.has(e)||(this.hasUpdated||n||(t=void 0),this._$AL.set(e,t)),!0===r&&this._$Em!==e&&(this._$Eq??=new Set).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let e=this.scheduleUpdate();return e!=null&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(let[e,t]of this._$Ep)this[e]=t;this._$Ep=void 0}let e=this.constructor.elementProperties;if(e.size>0)for(let[t,n]of e){let{wrapped:e}=n,r=this[t];!0!==e||this._$AL.has(t)||r===void 0||this.C(t,void 0,n,r)}}let e=!1,t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(e=>e.hostUpdate?.()),this.update(t)):this._$EM()}catch(t){throw e=!1,this._$EM(),t}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&=this._$Eq.forEach(e=>this._$ET(e,this[e])),this._$EM()}updated(e){}firstUpdated(e){}};se.elementStyles=[],se.shadowRootOptions={mode:`open`},se[h(`elementProperties`)]=new Map,se[h(`finalized`)]=new Map,re?.({ReactiveElement:se}),(ee.reactiveElementVersions??=[]).push(`2.1.2`);var ce=globalThis,le=e=>e,ue=ce.trustedTypes,de=ue?ue.createPolicy(`lit-html`,{createHTML:e=>e}):void 0,fe=`$lit$`,g=`lit$${Math.random().toFixed(9).slice(2)}$`,pe=`?`+g,me=`<${pe}>`,_=document,he=()=>_.createComment(``),ge=e=>e===null||typeof e!=`object`&&typeof e!=`function`,_e=Array.isArray,ve=e=>_e(e)||typeof e?.[Symbol.iterator]==`function`,ye=`[ 	
+\f\r]`,be=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,xe=/-->/g,Se=/>/g,v=RegExp(`>|${ye}(?:([^\\s"'>=/]+)(${ye}*=${ye}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,`g`),Ce=/'/g,we=/"/g,Te=/^(?:script|style|textarea|title)$/i,Ee=e=>(t,...n)=>({_$litType$:e,strings:t,values:n}),y=Ee(1),De=Ee(2),b=Symbol.for(`lit-noChange`),x=Symbol.for(`lit-nothing`),Oe=new WeakMap,S=_.createTreeWalker(_,129);function ke(e,t){if(!_e(e)||!e.hasOwnProperty(`raw`))throw Error(`invalid template strings array`);return de===void 0?t:de.createHTML(t)}var Ae=(e,t)=>{let n=e.length-1,r=[],i,a=t===2?`<svg>`:t===3?`<math>`:``,o=be;for(let t=0;t<n;t++){let n=e[t],s,c,l=-1,u=0;for(;u<n.length&&(o.lastIndex=u,c=o.exec(n),c!==null);)u=o.lastIndex,o===be?c[1]===`!--`?o=xe:c[1]===void 0?c[2]===void 0?c[3]!==void 0&&(o=v):(Te.test(c[2])&&(i=RegExp(`</`+c[2],`g`)),o=v):o=Se:o===v?c[0]===`>`?(o=i??be,l=-1):c[1]===void 0?l=-2:(l=o.lastIndex-c[2].length,s=c[1],o=c[3]===void 0?v:c[3]===`"`?we:Ce):o===we||o===Ce?o=v:o===xe||o===Se?o=be:(o=v,i=void 0);let d=o===v&&e[t+1].startsWith(`/>`)?` `:``;a+=o===be?n+me:l>=0?(r.push(s),n.slice(0,l)+fe+n.slice(l)+g+d):n+g+(l===-2?t:d)}return[ke(e,a+(e[n]||`<?>`)+(t===2?`</svg>`:t===3?`</math>`:``)),r]},je=class e{constructor({strings:t,_$litType$:n},r){let i;this.parts=[];let a=0,o=0,s=t.length-1,c=this.parts,[l,u]=Ae(t,n);if(this.el=e.createElement(l,r),S.currentNode=this.el.content,n===2||n===3){let e=this.el.content.firstChild;e.replaceWith(...e.childNodes)}for(;(i=S.nextNode())!==null&&c.length<s;){if(i.nodeType===1){if(i.hasAttributes())for(let e of i.getAttributeNames())if(e.endsWith(fe)){let t=u[o++],n=i.getAttribute(e).split(g),r=/([.?@])?(.*)/.exec(t);c.push({type:1,index:a,name:r[2],strings:n,ctor:r[1]===`.`?Fe:r[1]===`?`?Ie:r[1]===`@`?Le:Pe}),i.removeAttribute(e)}else e.startsWith(g)&&(c.push({type:6,index:a}),i.removeAttribute(e));if(Te.test(i.tagName)){let e=i.textContent.split(g),t=e.length-1;if(t>0){i.textContent=ue?ue.emptyScript:``;for(let n=0;n<t;n++)i.append(e[n],he()),S.nextNode(),c.push({type:2,index:++a});i.append(e[t],he())}}}else if(i.nodeType===8){if(i.data===pe)c.push({type:2,index:a});else{let e=-1;for(;(e=i.data.indexOf(g,e+1))!==-1;)c.push({type:7,index:a}),e+=g.length-1}}a++}}static createElement(e,t){let n=_.createElement(`template`);return n.innerHTML=e,n}};function C(e,t,n=e,r){if(t===b)return t;let i=r===void 0?n._$Cl:n._$Co?.[r],a=ge(t)?void 0:t._$litDirective$;return i?.constructor!==a&&(i?._$AO?.(!1),a===void 0?i=void 0:(i=new a(e),i._$AT(e,n,r)),r===void 0?n._$Cl=i:(n._$Co??=[])[r]=i),i!==void 0&&(t=C(e,i._$AS(e,t.values),i,r)),t}var Me=class{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){let{el:{content:t},parts:n}=this._$AD,r=(e?.creationScope??_).importNode(t,!0);S.currentNode=r;let i=S.nextNode(),a=0,o=0,s=n[0];for(;s!==void 0;){if(a===s.index){let t;s.type===2?t=new Ne(i,i.nextSibling,this,e):s.type===1?t=new s.ctor(i,s.name,s.strings,this,e):s.type===6&&(t=new Re(i,this,e)),this._$AV.push(t),s=n[++o]}a!==s?.index&&(i=S.nextNode(),a++)}return S.currentNode=_,r}p(e){let t=0;for(let n of this._$AV)n!==void 0&&(n.strings===void 0?n._$AI(e[t]):(n._$AI(e,n,t),t+=n.strings.length-2)),t++}},Ne=class e{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,n,r){this.type=2,this._$AH=x,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=n,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode,t=this._$AM;return t!==void 0&&e?.nodeType===11&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=C(this,e,t),ge(e)?e===x||e==null||e===``?(this._$AH!==x&&this._$AR(),this._$AH=x):e!==this._$AH&&e!==b&&this._(e):e._$litType$===void 0?e.nodeType===void 0?ve(e)?this.k(e):this._(e):this.T(e):this.$(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==x&&ge(this._$AH)?this._$AA.nextSibling.data=e:this.T(_.createTextNode(e)),this._$AH=e}$(e){let{values:t,_$litType$:n}=e,r=typeof n==`number`?this._$AC(e):(n.el===void 0&&(n.el=je.createElement(ke(n.h,n.h[0]),this.options)),n);if(this._$AH?._$AD===r)this._$AH.p(t);else{let e=new Me(r,this),n=e.u(this.options);e.p(t),this.T(n),this._$AH=e}}_$AC(e){let t=Oe.get(e.strings);return t===void 0&&Oe.set(e.strings,t=new je(e)),t}k(t){_e(this._$AH)||(this._$AH=[],this._$AR());let n=this._$AH,r,i=0;for(let a of t)i===n.length?n.push(r=new e(this.O(he()),this.O(he()),this,this.options)):r=n[i],r._$AI(a),i++;i<n.length&&(this._$AR(r&&r._$AB.nextSibling,i),n.length=i)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){let t=le(e).nextSibling;le(e).remove(),e=t}}setConnected(e){this._$AM===void 0&&(this._$Cv=e,this._$AP?.(e))}},Pe=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,n,r,i){this.type=1,this._$AH=x,this._$AN=void 0,this.element=e,this.name=t,this._$AM=r,this.options=i,n.length>2||n[0]!==``||n[1]!==``?(this._$AH=Array(n.length-1).fill(new String),this.strings=n):this._$AH=x}_$AI(e,t=this,n,r){let i=this.strings,a=!1;if(i===void 0)e=C(this,e,t,0),a=!ge(e)||e!==this._$AH&&e!==b,a&&(this._$AH=e);else{let r=e,o,s;for(e=i[0],o=0;o<i.length-1;o++)s=C(this,r[n+o],t,o),s===b&&(s=this._$AH[o]),a||=!ge(s)||s!==this._$AH[o],s===x?e=x:e!==x&&(e+=(s??``)+i[o+1]),this._$AH[o]=s}a&&!r&&this.j(e)}j(e){e===x?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??``)}},Fe=class extends Pe{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===x?void 0:e}},Ie=class extends Pe{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==x)}},Le=class extends Pe{constructor(e,t,n,r,i){super(e,t,n,r,i),this.type=5}_$AI(e,t=this){if((e=C(this,e,t,0)??x)===b)return;let n=this._$AH,r=e===x&&n!==x||e.capture!==n.capture||e.once!==n.once||e.passive!==n.passive,i=e!==x&&(n===x||r);r&&this.element.removeEventListener(this.name,this,n),i&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){typeof this._$AH==`function`?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}},Re=class{constructor(e,t,n){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=n}get _$AU(){return this._$AM._$AU}_$AI(e){C(this,e)}},ze={M:fe,P:g,A:pe,C:1,L:Ae,R:Me,D:ve,V:C,I:Ne,H:Pe,N:Ie,U:Le,B:Fe,F:Re};(0,ce.litHtmlPolyfillSupport)?.(je,Ne),(ce.litHtmlVersions??=[]).push(`3.3.3`);var Be=(e,t,n)=>{let r=n?.renderBefore??t,i=r._$litPart$;if(i===void 0){let e=n?.renderBefore??null;r._$litPart$=i=new Ne(t.insertBefore(he(),e),e,void 0,n??{})}return i._$AI(e),i},Ve=globalThis,w=class extends se{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){let e=super.createRenderRoot();return this.renderOptions.renderBefore??=e.firstChild,e}update(e){let t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=Be(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return b}};w._$litElement$=!0,w.finalized=!0,Ve.litElementHydrateSupport?.({LitElement:w}),(0,Ve.litElementPolyfillSupport)?.({LitElement:w}),(Ve.litElementVersions??=[]).push(`4.2.2`);var T={ATTRIBUTE:1,CHILD:2,PROPERTY:3,BOOLEAN_ATTRIBUTE:4,EVENT:5,ELEMENT:6},He=e=>(...t)=>({_$litDirective$:e,values:t}),Ue=class{constructor(e){}get _$AU(){return this._$AM._$AU}_$AT(e,t,n){this._$Ct=e,this._$AM=t,this._$Ci=n}_$AS(e,t){return this.update(e,t)}update(e,t){return this.render(...t)}},{I:We}=ze,Ge=e=>e,Ke=e=>e.strings===void 0,qe=()=>document.createComment(``),Je=(e,t,n)=>{let r=e._$AA.parentNode,i=t===void 0?e._$AB:t._$AA;if(n===void 0)n=new We(r.insertBefore(qe(),i),r.insertBefore(qe(),i),e,e.options);else{let t=n._$AB.nextSibling,a=n._$AM,o=a!==e;if(o){let t;n._$AQ?.(e),n._$AM=e,n._$AP!==void 0&&(t=e._$AU)!==a._$AU&&n._$AP(t)}if(t!==i||o){let e=n._$AA;for(;e!==t;){let t=Ge(e).nextSibling;Ge(r).insertBefore(e,i),e=t}}}return n},E=(e,t,n=e)=>(e._$AI(t,n),e),Ye={},Xe=(e,t=Ye)=>e._$AH=t,Ze=e=>e._$AH,Qe=e=>{e._$AR(),e._$AA.remove()},$e=He(class extends Ue{constructor(){super(...arguments),this.key=x}render(e,t){return this.key=e,t}update(e,[t,n]){return t!==this.key&&(Xe(e),this.key=t),n}}),et=(e,t,n)=>{let r=new Map;for(let i=t;i<=n;i++)r.set(e[i],i);return r},tt=He(class extends Ue{constructor(e){if(super(e),e.type!==T.CHILD)throw Error(`repeat() can only be used in text expressions`)}dt(e,t,n){let r;n===void 0?n=t:t!==void 0&&(r=t);let i=[],a=[],o=0;for(let t of e)i[o]=r?r(t,o):o,a[o]=n(t,o),o++;return{values:a,keys:i}}render(e,t,n){return this.dt(e,t,n).values}update(e,[t,n,r]){let i=Ze(e),{values:a,keys:o}=this.dt(t,n,r);if(!Array.isArray(i))return this.ut=o,a;let s=this.ut??=[],c=[],l,u,d=0,f=i.length-1,p=0,m=a.length-1;for(;d<=f&&p<=m;)if(i[d]===null)d++;else if(i[f]===null)f--;else if(s[d]===o[p])c[p]=E(i[d],a[p]),d++,p++;else if(s[f]===o[m])c[m]=E(i[f],a[m]),f--,m--;else if(s[d]===o[m])c[m]=E(i[d],a[m]),Je(e,c[m+1],i[d]),d++,m--;else if(s[f]===o[p])c[p]=E(i[f],a[p]),Je(e,i[d],i[f]),f--,p++;else if(l===void 0&&(l=et(o,p,m),u=et(s,d,f)),l.has(s[d])){if(l.has(s[f])){let t=u.get(o[p]),n=t===void 0?null:i[t];if(n===null){let t=Je(e,i[d]);E(t,a[p]),c[p]=t}else c[p]=E(n,a[p]),Je(e,i[d],n),i[t]=null;p++}else Qe(i[f]),f--}else Qe(i[d]),d++;for(;p<=m;){let t=Je(e,c[m+1]);E(t,a[p]),c[p++]=t}for(;d<=f;){let e=i[d++];e!==null&&Qe(e)}return this.ut=o,Xe(e,c),b}}),D=[`drunk`,`gifted`,`other`],nt=`drunk`,O=[`bought`,`gift`,`other`];function rt(e){return D.includes(e)}function it(e){let t=String(e??``).trim();return t===``?{note:null}:t.length>500||/[\u0000-\u001f\u007f-\u009f]/.test(t)?{error:`error_note`}:{note:t}}function at(e){return e.map((e,t)=>({entry:e,index:t})).sort((e,t)=>e.entry.at===t.entry.at?t.index-e.index:e.entry.at<t.entry.at?1:-1).map(({entry:e})=>e)}function ot(e){let t=new Map(D.map(e=>[e,0]));for(let n of e)t.has(n.reason)&&t.set(n.reason,t.get(n.reason)+n.count);return[...t].filter(([,e])=>e>0)}function st(e,t){return ot(t).map(([t,n])=>e(`consumption_summary_${t}`,{count:n})).join(` · `)}function ct(e,t){let n=new Date(e);return Number.isNaN(n.getTime())?``:new Intl.DateTimeFormat(t,{day:`2-digit`,month:`2-digit`,year:`numeric`}).format(n)}function k(e,t,n){let r=String(e??``).trim();if(!/^\d{1,6}$/.test(r))return null;let i=Number(r);return i>=t&&i<=n?i:null}function lt(e){let t=String(e??``).replace(/€/g,``).trim();if(t===``)return{cents:null};let n=/^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(t);if(!n)return{error:!0};let r=Number(n[1])*100+Number((n[2]??``).padEnd(2,`0`));return r<=1e7?{cents:r}:{error:!0}}function ut(e,t){if(e==null)return``;let n=Math.floor(e/100),r=e%100;return r===0?String(n):`${n}${t===`de`?`,`:`.`}${String(r).padStart(2,`0`)}`}function A(e){return e===`de`?`de-DE`:`en-GB`}function dt(e,t){return new Intl.NumberFormat(A(t),{style:`currency`,currency:`EUR`,maximumFractionDigits:0}).format(e/100)}function ft(e,t){return`${new Intl.NumberFormat(A(t),{maximumFractionDigits:3}).format(e/1e3)} l`}var pt=`1900-01-01`,mt=new Map;function ht(e){let t=e??``;return mt.has(t)||mt.set(t,new Intl.DateTimeFormat(`en-US`,{timeZone:e,hourCycle:`h23`,year:`numeric`,month:`2-digit`,day:`2-digit`,hour:`2-digit`,minute:`2-digit`,second:`2-digit`})),mt.get(t)}function gt(e,t){let n=e instanceof Date?e:new Date(e),r={};for(let{type:e,value:i}of ht(t).formatToParts(n))e!==`literal`&&(r[e]=Number(i));return r}var _t=(e,t=2)=>String(e).padStart(t,`0`);function vt(e,t){let n=new Date(e);if(Number.isNaN(n.getTime()))return``;let{year:r,month:i,day:a}=gt(n,t);return`${_t(r,4)}-${_t(i)}-${_t(a)}`}function yt(e,t){return vt(e,t).slice(0,7)}function j(e,t=new Date){return gt(t,e).year}function M(e,t=new Date){return vt(t,e)}function bt(e){let t=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(e??``));if(!t)return!1;let[n,r,i]=t.slice(1).map(Number),a=new Date(Date.UTC(n,r-1,i));return a.getUTCFullYear()===n&&a.getUTCMonth()===r-1&&a.getUTCDate()===i}function xt(e,t,n,r,i){let a=Date.UTC(e,t-1,n,r),o=a;for(let e=0;e<2;e+=1){let e=gt(o,i),t=Date.UTC(e.year,e.month-1,e.day,e.hour,e.minute);o+=a-t}return o}function St(e,t,n=new Date){if(!bt(e)||e<`1900-01-01`||e>M(t,n))return null;let[r,i,a]=e.split(`-`).map(Number),o=xt(r,i,a,12,t);return new Date(Math.min(o,n.getTime())).toISOString()}function Ct(e,t,n){let r=new Date(e);return Number.isNaN(r.getTime())?``:new Intl.DateTimeFormat(t,{timeZone:n,day:`2-digit`,month:`2-digit`}).format(r)}function wt(e,t){let[n,r]=e.split(`-`).map(Number);return new Intl.DateTimeFormat(t,{timeZone:`UTC`,month:`long`,year:`numeric`}).format(new Date(Date.UTC(n,r-1,15)))}function Tt(e,t){return new Intl.DateTimeFormat(t,{timeZone:`UTC`,month:`short`}).format(new Date(Date.UTC(2e3,e-1,15)))}function Et({year:e=null,range:t={},reason:n=``,wineId:r=``,query:i=``,person:a=null,direction:o=`out`,sourceType:s=``}={}){let c={};Number.isInteger(e)&&(c.year=e),t?.start&&(c.start=t.start),t?.end&&(c.end=t.end),o===`in`?(c.direction=`in`,O.includes(s)&&(c.source_type=s)):D.includes(n)&&(c.reason=n),r&&(c.wine_id=r),typeof a==`string`&&(c.user_id=a);let l=String(i??``).trim();return l&&(c.query=l),c}function Dt(e){return Object.keys(e).some(e=>e!==`direction`)}function Ot(e){return Number.isInteger(e)&&e>=1&&e<=5}function kt(e){return Ot(e)?`★`.repeat(e)+`☆`.repeat(5-e):``}function At(e,t,n){let r=new Map((t??[]).map(e=>[e.month,e.bottles])),i=[],a=null;for(let t of e){let e=yt(t.at,n);a&&a.month===e||(a={month:e,bottles:0,counted:0,entries:[]},i.push(a)),a.entries.push(t),a.counted+=t.count}for(let e of i)e.bottles=r.get(e.month)??e.counted,delete e.counted;return i}var jt=()=>Object.fromEntries(D.map(e=>[e,0]));function Mt(e,t){for(let n of D){let r=t?.[n];Number.isInteger(r)&&(e[n]+=r)}}function Nt({year:e=null,months:t=[],years:n=[]}={}){if(Number.isInteger(e)){let n=Array.from({length:12},(t,n)=>({key:`${e}-${_t(n+1)}`,label:n+1,total:0,by_reason:jt()}));for(let r of t??[]){let[t,i]=String(r.month).split(`-`).map(Number);t===e&&i>=1&&i<=12&&Mt(n[i-1].by_reason,r.by_reason)}for(let e of n)e.total=D.reduce((t,n)=>t+e.by_reason[n],0);return n}let r=new Map;for(let e of t??[]){let t=Number(String(e.month).slice(0,4));Number.isInteger(t)&&(r.has(t)||r.set(t,jt()),Mt(r.get(t),e.by_reason))}let i=[...new Set([...n??[],...r.keys()])].filter(Number.isInteger).sort((e,t)=>e-t);if(i.length===0)return[];let a=i[0],o=i.at(-1);return(o-a>20?i:Array.from({length:o-a+1},(e,t)=>a+t)).map(e=>{let t=r.get(e)??jt();return{key:String(e),label:e,total:D.reduce((e,n)=>e+t[n],0),by_reason:t}})}function Pt(e,t=[]){let n=new Map((t??[]).map(e=>[String(e.month),e.by_reason]));return e.map(e=>{let t=jt();return Mt(t,n.get(e)),{key:e,label:Number(e.slice(5,7)),total:D.reduce((e,n)=>e+t[n],0),by_reason:t}})}function Ft(e){let t=Math.max(100,e),n=[];for(;t>0;){let e=Math.min(t,500);n.push(e),t-=e}return n}var It=`bought`,Lt=[`out`,`in`];function Rt(e){return O.includes(e)}function zt(e){let t=String(e??``).trim();return t===``?{source:null}:t.length>100||/[\u0000-\u001f\u007f-\u009f]/.test(t)?{error:`error_source`}:{source:t}}function Bt(e=``){return{type:It,source:``,price:``,day:e,note:``}}function Vt(e,t,n){let r={...e,[t]:n};return t===`type`&&n!==`bought`&&(r.price=``),r}function Ht(e,t,n){return{type:Rt(e?.source_type)?e.source_type:It,source:e?.source??``,price:ut(e?.price_cents??null,t),day:e?.at?vt(e.at,n):``,note:e?.note??``}}function Ut(e,{timeZone:t,unchangedDay:n=null,now:r=new Date}={}){let i={},a=Rt(e.type)?e.type:It,{source:o,error:s}=zt(e.source);s&&(i.source=s);let c=null;if(a===`bought`){let t=lt(e.price);t.error?i.price=`error_value`:c=t.cents}let{note:l,error:u}=it(e.note);u&&(i.note=u);let d={source_type:a,source:o,price_cents:c,note:l},f=String(e.day??``).trim();if(f!==``&&f!==(n??M(t,r))){let e=St(f,t,r);e?d.at=e:i.day=`error_date`}else f===``&&n!==null&&(i.day=`error_date`);return{origin:d,errors:i}}function Wt(e){return e.source_type===`bought`&&e.source===null&&e.price_cents===null&&e.note===null&&e.at===void 0}function Gt(e){if(!e||Wt(e))return{};let t={source_type:e.source_type};return e.source!==null&&(t.source=e.source),e.price_cents!==null&&(t.price_cents=e.price_cents),e.note!==null&&(t.origin_note=e.note),e.at!==void 0&&(t.at=e.at),t}function Kt(e){if(!e||Wt(e))return null;let t={source_type:e.source_type};for(let n of[`source`,`price_cents`,`note`,`at`])e[n]!==null&&e[n]!==void 0&&(t[n]=e[n]);return t}function qt(e){let t={source_type:e.source_type,source:e.source,price_cents:e.price_cents,note:e.note};return e.at!==void 0&&(t.at=e.at),t}function Jt(e,t){return[`type`,`source`,`price`,`day`,`note`].some(n=>String(e[n]??``).trim()!==String(t[n]??``).trim())}function Yt(e){let t=Object.fromEntries(O.map(e=>[e,0]));for(let n of e??[])n?.source_type in t&&Number.isInteger(n.count)&&(t[n.source_type]+=n.count);return t}function Xt(e,t){let n=Yt(t),r=O.filter(e=>n[e]>0).map(t=>e(`origin_summary_${t}`,{count:n[t]}));return r.length?r.join(` · `):e(`origin_none`)}function Zt(e){let t=(e??[]).find(e=>e?.source_type===`bought`&&Number.isInteger(e.price_cents));return t?t.price_cents:null}function Qt(e,t){let n=e?.[t];return Array.isArray(n)?n.filter(e=>typeof e==`string`&&e!==``).slice(0,20):[]}function $t(e){let t={};for(let n of O)t[n]=Qt(e,n);return t}function en(e,t,n){let r=t.count,i=[];return t.source_type===`gift`&&t.source?i.push(e(`origin_line_gift_from`,{count:r,source:t.source})):(i.push(e(`origin_line_${Rt(t.source_type)?t.source_type:`other`}`,{count:r})),t.source&&i.push(t.source)),t.source_type===`bought`&&Number.isInteger(t.price_cents)&&i.push(n(t.price_cents)),i.join(` · `)}function tn(e){return`origin_source_${Rt(e)?e:It}`}function N(e,t){customElements.get(e)||customElements.define(e,t)}var P={menu:`M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z`,more:`M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z`,plus:`M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z`,minus:`M5 11h14v2H5z`,search:`M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z`,filter:`M3 5h18v2H3zm3 6h12v2H6zm4 6h4v2h-4z`,close:`M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6 10.6 12 5 6.4z`,sparkles:`M10 2l1.8 4.9L16.7 9l-4.9 1.8L10 15.7 8.2 10.8 3.3 9l4.9-1.9zm8 10 .9 2.4 2.4.9-2.4.9L18 18.6l-.9-2.4-2.4-.9 2.4-.9zM6 15l.7 1.8 1.8.7-1.8.7L6 20l-.7-1.8-1.8-.7 1.8-.7z`,text:`M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1 9v2h10v-2zm0 4v2h10v-2zm0-8v2h6V7z`,camera:`M4 6h3.2l1.8-2h6l1.8 2H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm8 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z`,download:`M11 4h2v8.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z`,upload:`M11 16h2V7.8l3.3 3.3 1.4-1.4L12 4 6.3 9.7l1.4 1.4L11 7.8zM5 18h14v2H5z`,settings:`M3 6h10v2H3zm14 0h4v2h-4zm-2-2h2v6h-2zM3 16h4v2H3zm8 0h10v2H11zm-2-2h2v6H9z`,glass:`M6 2h12v6a6 6 0 0 1-5 5.92V20h4v2H7v-2h4v-6.08A6 6 0 0 1 6 8zm2 2v3h8V4z`,bottle:`M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zM9 13v5h6v-5z`,bottleSparkling:`M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zm.5 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm3-1.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm-.5 3.8a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z`},F=(e,t)=>y`<svg
     class="wi-icon"
     viewBox="0 0 24 24"
     role=${t?`img`:`presentation`}
     aria-label=${t??``}
     aria-hidden=${t?`false`:`true`}
   >
-    ${Te`<path fill-rule="evenodd" d=${e}></path>`}
-  </svg>`,P=(e,t=`normal`)=>x`<span class="wi-bottle ${t}" data-type=${e??`unknown`} aria-hidden="true"
-    >${N(e===`sparkling`?M.bottleSparkling:M.bottle)}</span
-  >`,F=o`
+    ${De`<path fill-rule="evenodd" d=${e}></path>`}
+  </svg>`,I=(e,t=`normal`)=>y`<span class="wi-bottle ${t}" data-type=${e??`unknown`} aria-hidden="true"
+    >${F(e===`sparkling`?P.bottleSparkling:P.bottle)}</span
+  >`,L=o`
   :host {
     --wi-type-red: #b3263e;
     --wi-type-white: #d4a72c;
@@ -152,8 +152,138 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     color: var(--wi-text-2, #727272);
     font-weight: 400;
   }
-`,it=(e,t)=>x`<span class="wi-status" data-status=${e}>${t}</span>`,I=[`unknown`,`red`,`white`,`rose`,`sparkling`,`dessert`,`fortified`,`orange`,`other`],at=[187,200,375,500,620,750,1e3,1500,3e3,6e3],ot=`custom`,st=new Set([`due_soon`,`past_window`]),ct={past_window:0,due_soon:1,ready:2,too_early:3,unknown:4};function L(e){return String(e??``).normalize(`NFC`).toLowerCase().toUpperCase().toLowerCase().replace(/ς/g,`σ`).normalize(`NFC`).replace(/\s+/g,` `).trim()}function R(e){return L(String(e??``).normalize(`NFD`).replace(/\p{M}/gu,``))}function lt(e){return JSON.stringify([L(e.name),L(e.producer),e.vintage??null,e.bottle_size_ml])}function ut(e,t,n=null){let r=lt(t);return e.filter(e=>e.id!==n&&lt(e)===r)}function dt(e,t){let n=R(t).split(` `).filter(Boolean);if(n.length===0)return!0;let r=R(`${e.name} ${e.producer??``} ${e.vintage??``} ${e.location??``}`);return n.every(e=>r.includes(e))}function ft(e,{name:t,producer:n,vintage:r},i=5){let a=R(t);if(a.length<2)return[];let o=a.split(` `),s=R(n),c=e=>{let t=R(`${e.name} ${e.producer??``}`),n=R(e.name);if(!(o.every(e=>t.includes(e))||n.length>=4&&a.includes(n)))return 0;let i=1;return n===a&&(i+=4),s&&R(e.producer).includes(s)&&(i+=2),r!=null&&e.vintage===r&&(i+=1),i};return e.map(e=>({wine:e,points:c(e)})).filter(e=>e.points>0).sort((e,t)=>t.points-e.points||e.wine.name.localeCompare(t.wine.name)).slice(0,i).map(e=>e.wine)}var pt=`\0none`;function mt(e,t){return t===`\0none`?!e.location:e.location?L(e.location)===L(t):!1}function ht(e,t,n=`de-DE`){let r=new Map;for(let n of e){let e=String(n[t]??``).trim();if(!e)continue;let i=L(e),a=r.get(i)??{count:0,spellings:new Map};a.count+=1,a.spellings.set(e,(a.spellings.get(e)??0)+1),r.set(i,a)}let i=new Intl.Collator(n,{sensitivity:`base`,numeric:!0});return[...r.values()].map(({count:e,spellings:t})=>({count:e,text:[...t].sort((e,t)=>t[1]-e[1]||i.compare(e[0],t[0]))[0][0]})).sort((e,t)=>t.count-e.count||i.compare(e.text,t.text)).map(e=>e.text)}function gt(e,t=`de-DE`){return ht(e,`location`,t)}function _t(e,t){let n=new Set(e.map(L)),r=[...e];for(let e of Array.isArray(t)?t:[]){if(typeof e!=`string`||e.trim()===``)continue;let t=L(e);n.has(t)||(n.add(t),r.push(e.trim()))}return r}function vt(e,{query:t=``,scope:n=`all`,wineType:r=``,location:i=``}){let a=t.trim()!==``;return e.filter(e=>{if(r&&e.wine_type!==r||i&&!mt(e,i))return!1;if(n===`priority`){let t=Number.isInteger(e.reserved)?e.reserved:0;if(e.quantity-t<=0||!st.has(e.status))return!1}else if(n===`ready`){if(e.quantity===0||e.status!==`ready`)return!1}else if(n===`all`&&e.quantity===0&&!a)return!1;return dt(e,t)})}function yt(e,t,n=`de-DE`){let r=new Intl.Collator(n,{sensitivity:`base`,numeric:!0}),i=(e,t)=>e===t?0:e===null?1:t===null?-1:e-t,a=(e,t)=>r.compare(e.name,t.name)||i(e.vintage,t.vintage)||r.compare(e.producer??``,t.producer??``)||e.bottle_size_ml-t.bottle_size_ml,o={name:a,vintage:(e,t)=>i(e.vintage,t.vintage)||a(e,t),priority:(e,t)=>ct[e.status]-ct[t.status]||i(e.drink_until,t.drink_until)||a(e,t)}[t];return[...e].sort(o)}var bt=[[`name`],[`producer`],[`vintage`,`vintageKind`],[`size`,`customSize`],[`wineType`],[`value`],[`drinkFrom`,`drinkUntil`],[`region`],[`grape`],[`note`],[`location`]],xt=[[`name`],[`producer`],[`vintage`,`vintage_kind`],[`bottle_size_ml`],[`wine_type`],[`value_cents`],[`drink_from`,`drink_until`,`maturity_source`],[`region`],[`grape`],[`note`],[`location`]];function St(){return{name:``,producer:``,vintage:``,vintageKind:`unknown`,quantity:`1`,size:`750`,customSize:``,wineType:`unknown`,value:``,drinkFrom:``,drinkUntil:``,region:``,grape:``,note:``,location:``}}function Ct(e,t){let n=at.includes(e.bottle_size_ml);return{name:e.name,producer:e.producer??``,vintage:e.vintage===null?``:String(e.vintage),vintageKind:e.vintage_kind,size:n?String(e.bottle_size_ml):ot,customSize:n?``:String(e.bottle_size_ml),wineType:e.wine_type,value:tt(e.value_cents,t),drinkFrom:e.drink_from===null?``:String(e.drink_from),drinkUntil:e.drink_until===null?``:String(e.drink_until),region:e.region??``,grape:e.grape??``,note:e.note??``,location:e.location??``}}function wt(e,t){return{...St(),...Ct(e,t),vintage:``,vintageKind:`unknown`,quantity:`1`,value:``,drinkFrom:``,drinkUntil:``,note:``}}function Tt(e,t,n){let r={...e,[t]:n};return t===`vintage`?n.trim()===``?e.vintageKind===`known`&&(r.vintageKind=`unknown`):r.vintageKind=`known`:t===`vintageKind`&&n!==`known`&&(r.vintage=``),r}var Et=/[\u0000-\u001f\u007f-\u009f]/;function Dt(e,{withQuantity:t=!1,baseWine:n=null}={}){let r={},i=(t,n,{required:i=!1}={})=>{let a=e[t].trim();return i&&a===``?r[t]=`error_name_required`:[...a].length>n?r[t]=`error_too_long`:Et.test(a)&&(r[t]=`error_control_chars`),a===``?null:a},a=t=>{if(e[t].trim()===``)return null;let n=A(e[t],1900,2200);return n===null&&(r[t]=`error_year`),n},o=i(`name`,160,{required:!0})??``,s=i(`producer`,160),c=i(`region`,160),l=i(`grape`,160),u=i(`location`,60);r.location===`error_too_long`&&(r.location=`error_location_too_long`);let d=e.note.replace(/\r\n?/g,`
-`).trim();[...d].length>500?r.note=`error_note_too_long`:Et.test(d.replace(/[\n\t]/g,` `))&&(r.note=`error_control_chars`);let f=d===``?null:d,p=a(`vintage`),m=e.vintageKind;m===`known`&&e.vintage.trim()===``&&(r.vintage=`error_vintage_required`);let h=e.size===`custom`?A(e.customSize,50,3e4):A(e.size,50,3e4);h===null&&(r.customSize=`error_size`);let ee=et(e.value);ee.error&&(r.value=`error_value`);let te=a(`drinkFrom`),ne=a(`drinkUntil`),g=e.drinkFrom.trim()!==``;g===(e.drinkUntil.trim()!==``)?te!==null&&ne!==null&&te>ne&&(r.drinkUntil=`error_window_order`):r[g?`drinkUntil`:`drinkFrom`]=`error_window_incomplete`;let re=`unknown`;te!==null&&(re=n&&n.drink_from===te&&n.drink_until===ne?n.maturity_source:`manual`);let ie;return t&&(ie=A(e.quantity,1,1e3),ie===null&&(r.quantity=`error_quantity_create`)),{fields:{name:o,producer:s,vintage:m===`known`?p:null,vintage_kind:m,wine_type:e.wineType,bottle_size_ml:h,value_cents:ee.cents??null,drink_from:te,drink_until:ne,maturity_source:re,region:c,grape:l,note:f,location:u},quantity:ie,errors:r}}function Ot(e,t){let n={};for(let r of xt)if(r.some(n=>t[n]!==(e[n]??null)))for(let e of r)n[e]=t[e];return n}function kt(e,t,n){let r={...t};for(let i of bt)if(i.every(n=>t[n]===e[n]))for(let e of i)r[e]=n[e];return r}function At(e,t){return e.drink_from===null||t.drink_from!==e.drink_from||t.drink_until!==e.drink_until?!1:lt(t)!==lt(e)||t.wine_type!==e.wine_type}var z=[`drunk`,`gifted`,`other`],jt=`drunk`,Mt=[`bought`,`gift`,`other`];function Nt(e){return z.includes(e)}function Pt(e){let t=String(e??``).trim();return t===``?{note:null}:t.length>500||/[\u0000-\u001f\u007f-\u009f]/.test(t)?{error:`error_note`}:{note:t}}function Ft(e){return e.map((e,t)=>({entry:e,index:t})).sort((e,t)=>e.entry.at===t.entry.at?t.index-e.index:e.entry.at<t.entry.at?1:-1).map(({entry:e})=>e)}function It(e){let t=new Map(z.map(e=>[e,0]));for(let n of e)t.has(n.reason)&&t.set(n.reason,t.get(n.reason)+n.count);return[...t].filter(([,e])=>e>0)}function Lt(e,t){return It(t).map(([t,n])=>e(`consumption_summary_${t}`,{count:n})).join(` · `)}function Rt(e,t){let n=new Date(e);return Number.isNaN(n.getTime())?``:new Intl.DateTimeFormat(t,{day:`2-digit`,month:`2-digit`,year:`numeric`}).format(n)}var zt=`1900-01-01`,Bt=new Map;function Vt(e){let t=e??``;return Bt.has(t)||Bt.set(t,new Intl.DateTimeFormat(`en-US`,{timeZone:e,hourCycle:`h23`,year:`numeric`,month:`2-digit`,day:`2-digit`,hour:`2-digit`,minute:`2-digit`,second:`2-digit`})),Bt.get(t)}function Ht(e,t){let n=e instanceof Date?e:new Date(e),r={};for(let{type:e,value:i}of Vt(t).formatToParts(n))e!==`literal`&&(r[e]=Number(i));return r}var Ut=(e,t=2)=>String(e).padStart(t,`0`);function Wt(e,t){let n=new Date(e);if(Number.isNaN(n.getTime()))return``;let{year:r,month:i,day:a}=Ht(n,t);return`${Ut(r,4)}-${Ut(i)}-${Ut(a)}`}function Gt(e,t){return Wt(e,t).slice(0,7)}function B(e,t=new Date){return Ht(t,e).year}function V(e,t=new Date){return Wt(t,e)}function Kt(e){let t=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(e??``));if(!t)return!1;let[n,r,i]=t.slice(1).map(Number),a=new Date(Date.UTC(n,r-1,i));return a.getUTCFullYear()===n&&a.getUTCMonth()===r-1&&a.getUTCDate()===i}function qt(e,t,n,r,i){let a=Date.UTC(e,t-1,n,r),o=a;for(let e=0;e<2;e+=1){let e=Ht(o,i),t=Date.UTC(e.year,e.month-1,e.day,e.hour,e.minute);o+=a-t}return o}function Jt(e,t,n=new Date){if(!Kt(e)||e<`1900-01-01`||e>V(t,n))return null;let[r,i,a]=e.split(`-`).map(Number),o=qt(r,i,a,12,t);return new Date(Math.min(o,n.getTime())).toISOString()}function Yt(e,t,n){let r=new Date(e);return Number.isNaN(r.getTime())?``:new Intl.DateTimeFormat(t,{timeZone:n,day:`2-digit`,month:`2-digit`}).format(r)}function Xt(e,t){let[n,r]=e.split(`-`).map(Number);return new Intl.DateTimeFormat(t,{timeZone:`UTC`,month:`long`,year:`numeric`}).format(new Date(Date.UTC(n,r-1,15)))}function Zt(e,t){return new Intl.DateTimeFormat(t,{timeZone:`UTC`,month:`short`}).format(new Date(Date.UTC(2e3,e-1,15)))}function Qt({year:e=null,range:t={},reason:n=``,wineId:r=``,query:i=``,person:a=null,direction:o=`out`,sourceType:s=``}={}){let c={};Number.isInteger(e)&&(c.year=e),t?.start&&(c.start=t.start),t?.end&&(c.end=t.end),o===`in`?(c.direction=`in`,Mt.includes(s)&&(c.source_type=s)):z.includes(n)&&(c.reason=n),r&&(c.wine_id=r),typeof a==`string`&&(c.user_id=a);let l=String(i??``).trim();return l&&(c.query=l),c}function $t(e){return Object.keys(e).some(e=>e!==`direction`)}function en(e){return Number.isInteger(e)&&e>=1&&e<=5}function tn(e){return en(e)?`★`.repeat(e)+`☆`.repeat(5-e):``}function nn(e,t,n){let r=new Map((t??[]).map(e=>[e.month,e.bottles])),i=[],a=null;for(let t of e){let e=Gt(t.at,n);a&&a.month===e||(a={month:e,bottles:0,counted:0,entries:[]},i.push(a)),a.entries.push(t),a.counted+=t.count}for(let e of i)e.bottles=r.get(e.month)??e.counted,delete e.counted;return i}var rn=()=>Object.fromEntries(z.map(e=>[e,0]));function an(e,t){for(let n of z){let r=t?.[n];Number.isInteger(r)&&(e[n]+=r)}}function on({year:e=null,months:t=[],years:n=[]}={}){if(Number.isInteger(e)){let n=Array.from({length:12},(t,n)=>({key:`${e}-${Ut(n+1)}`,label:n+1,total:0,by_reason:rn()}));for(let r of t??[]){let[t,i]=String(r.month).split(`-`).map(Number);t===e&&i>=1&&i<=12&&an(n[i-1].by_reason,r.by_reason)}for(let e of n)e.total=z.reduce((t,n)=>t+e.by_reason[n],0);return n}let r=new Map;for(let e of t??[]){let t=Number(String(e.month).slice(0,4));Number.isInteger(t)&&(r.has(t)||r.set(t,rn()),an(r.get(t),e.by_reason))}let i=[...new Set([...n??[],...r.keys()])].filter(Number.isInteger).sort((e,t)=>e-t);if(i.length===0)return[];let a=i[0],o=i.at(-1);return(o-a>20?i:Array.from({length:o-a+1},(e,t)=>a+t)).map(e=>{let t=r.get(e)??rn();return{key:String(e),label:e,total:z.reduce((e,n)=>e+t[n],0),by_reason:t}})}function sn(e,t=[]){let n=new Map((t??[]).map(e=>[String(e.month),e.by_reason]));return e.map(e=>{let t=rn();return an(t,n.get(e)),{key:e,label:Number(e.slice(5,7)),total:z.reduce((e,n)=>e+t[n],0),by_reason:t}})}function cn(e){let t=Math.max(100,e),n=[];for(;t>0;){let e=Math.min(t,500);n.push(e),t-=e}return n}function ln(e){return e.source_type===`bought`&&e.source===null&&e.price_cents===null&&e.note===null&&e.at===void 0}function un(e){if(!e||ln(e))return{};let t={source_type:e.source_type};return e.source!==null&&(t.source=e.source),e.price_cents!==null&&(t.price_cents=e.price_cents),e.note!==null&&(t.origin_note=e.note),e.at!==void 0&&(t.at=e.at),t}function dn(e){if(!e||ln(e))return null;let t={source_type:e.source_type};for(let n of[`source`,`price_cents`,`note`,`at`])e[n]!==null&&e[n]!==void 0&&(t[n]=e[n]);return t}function fn(e){let t={source_type:e.source_type,source:e.source,price_cents:e.price_cents,note:e.note};return e.at!==void 0&&(t.at=e.at),t}function pn(e,t){let n=e?.[t];return Array.isArray(n)?n.filter(e=>typeof e==`string`&&e!==``).slice(0,20):[]}function mn(e){let t={};for(let n of Mt)t[n]=pn(e,n);return t}var hn=[`invalid_input`,`forbidden`,`not_found`,`conflict`,`duplicate`,`undo_unavailable`,`storage_error`,`ai_unavailable`],gn={invalid_format:`invalid_input`,unauthorized:`forbidden`,unknown_command:`not_loaded`},_n=3,H=class extends Error{constructor(e,t=``,{key:n=``,placeholders:r={}}={}){super(t||e),this.name=`InventoryError`,this.code=e,this.detail=t,this.key=n,this.placeholders=r}};function vn(e){return typeof e==`object`&&e&&!Array.isArray(e)?e:{}}function U(e){if(e instanceof H)return e;let t=e?.error??e,n=typeof t==`number`?t:t?.code;if(n===_n)return new H(`connection_lost`);let r=Object.hasOwn(gn,n)?gn[n]:n,i=typeof t?.message==`string`?t.message:``,a={key:typeof t?.translation_key==`string`?t.translation_key:``,placeholders:vn(t?.translation_placeholders)};return hn.includes(r)||r===`not_loaded`?new H(r,i,a):new H(`unknown`,i)}function yn(e){let t=U(e);return t.code===`not_found`?new H(`not_loaded`,t.detail,t):t}var bn={field:`fieldname_`,subject:`subject_`},xn=new Set([`duplicate_wine_id`,`consumption_wine_unknown`,`duplicate_consumption_id`,`archive_wine_not_empty`,`archive_wine_unused`,`duplicate_acquisition_id`,`acquisition_wine_unknown`]);function Sn(e,t){let n=`exc_${t.key}`;if(!t.key||!e.has(n))return``;let r={...t.placeholders};for(let[t,n]of Object.entries(bn)){let i=r[t];typeof i==`string`&&e.has(n+i)&&(r[t]=e(n+i))}let i=e(n,r),a=t.placeholders.position;return a!==void 0&&!xn.has(t.key)?e(`exc_in_wine`,{position:a,text:i}):i}function W(e,t){let n=t.placeholders?.item,r=Cn(e,t);return n===void 0?r:e(`exc_in_item`,{item:n,text:r})}function Cn(e,t){let n=Sn(e,t);if(n)return n;let r=e(`server_${t.code}`);return(t.code===`invalid_input`||t.code===`unknown`)&&t.detail?`${r} ${e(`server_detail`,{message:t.detail})}`:r}var wn=`wine_inventory/`,Tn=[2e3,5e3,1e4,3e4],En=1e4;function Dn(e){return typeof e!=`object`||!e||Array.isArray(e)?{}:Object.fromEntries(Object.entries(e).filter(([,e])=>e===null||typeof e==`string`))}var On=class{constructor(e){this._onChange=e,this.data=null,this.connected=!1,this.stale=!0,this.loadError=null,this.message=null,this.settings=null,this.vocabulary=null,this._hass=null,this._connection=null,this._active=!1,this._session=0,this._disconnects=0,this._unsubscribe=null,this._subscribing=null,this._loading=null,this._loadAgain=!1,this._retryTimer=null,this._retries=0,this._messageTimer=null,this._messageId=0,this._messageHeld=!1,this._pending=new Map,this._vocabularyLoading=null,this.sources=null,this._sourcesFor=null,this._sourcesLoading=null,this._onReady=()=>{this._syncConnected(!0)},this._onDisconnected=()=>{this._syncConnected(!1)},this._onVisibility=()=>{document.visibilityState===`visible`&&this.connected&&this.refresh().then(()=>this.loadSettings())}}get timeZone(){let e=this._hass?.config?.time_zone;return typeof e==`string`&&e?e:void 0}get writable(){return this.connected&&!this.stale&&this.data!==null}setHass(e){if(this._hass=e,e?.connection!==this._connection){let t=this._active;t&&this.detach(),this._connection=e?.connection??null,t&&this.attach()}else this._active&&this._syncConnected()}attach(){this._active=!0,this._connection&&(this._connection.addEventListener(`ready`,this._onReady),this._connection.addEventListener(`disconnected`,this._onDisconnected),document.addEventListener(`visibilitychange`,this._onVisibility),this.connected=!1,this.stale=!0,this._syncConnected())}detach(){this._active=!1,this._connection?.removeEventListener(`ready`,this._onReady),this._connection?.removeEventListener(`disconnected`,this._onDisconnected),document.removeEventListener(`visibilitychange`,this._onVisibility),this._endSession({unsubscribe:this.connected}),this.connected=!1,this.stale=!0,this.clearMessage()}_syncConnected(e){let t=e??(this._connection.connected!==!1&&this._hass?.connected!==!1);t!==this.connected&&(this.connected=t,this.stale=!0,t?(this._retries=0,this._start()):(this._disconnects+=1,this._endSession({unsubscribe:!1})),this._onChange())}_endSession({unsubscribe:e}){this._session+=1,e&&this._unsubscribe&&this._release(this._unsubscribe),this._unsubscribe=null,this._subscribing=null,this._loading=null,this._loadAgain=!1,clearTimeout(this._retryTimer),this._retryTimer=null}_release(e){Promise.resolve().then(e).catch(()=>{})}async _start(){let e=this._session;await this._subscribe(),e===this._session&&(await this.refresh(),e===this._session&&await this.loadSettings())}async loadSettings(){let e=this._session,t=null;try{t=await this._send(`settings`)}catch{t=null}e===this._session&&JSON.stringify(t)!==JSON.stringify(this.settings)&&(this.settings=t,this._onChange())}loadVocabulary(e){if(this.vocabulary)return Promise.resolve(this.vocabulary);if(this._vocabularyLoading)return this._vocabularyLoading;let t=this._send(`vocabulary`,{language:e}).then(e=>{let t=e=>Array.isArray(e)?e.filter(e=>typeof e==`string`):[];return this.vocabulary={grapes:t(e?.grapes),regions:t(e?.regions)},this.vocabulary}).catch(()=>null).finally(()=>{this._vocabularyLoading===t&&(this._vocabularyLoading=null)});return this._vocabularyLoading=t,t}loadSources(){let e=this.data?.revision??null;if(this.sources&&this._sourcesFor===e)return Promise.resolve(this.sources);if(this._sourcesLoading)return this._sourcesLoading;let t=this._send(`acquisition_sources`).then(t=>(this.sources=mn(t),this._sourcesFor=e,this.sources)).catch(()=>this.sources).finally(()=>{this._sourcesLoading===t&&(this._sourcesLoading=null)});return this._sourcesLoading=t,t}_subscribe(){if(this._unsubscribe)return Promise.resolve();if(this._subscribing)return this._subscribing;let e=this._session,t=this._disconnects,n=async()=>{try{let n=await this._connection.subscribeMessage(t=>{e===this._session&&this._onEvent(t)},{type:`${wn}subscribe`},{resubscribe:!1});e===this._session?this._unsubscribe=n:t===this._disconnects&&this._release(n)}catch(t){if(e!==this._session)return;this.loadError=yn(t),this._scheduleRetry(),this._onChange()}finally{e===this._session&&(this._subscribing=null)}};return this._subscribing=n(),this._subscribing}_onEvent(e){e?.revision!==this.data?.revision&&this.refresh()}_scheduleRetry(){if(this._retryTimer||!this.connected)return;let e=Tn[Math.min(this._retries,Tn.length-1)];this._retries+=1,this._retryTimer=setTimeout(()=>{this._retryTimer=null,this._start()},e)}retry(){clearTimeout(this._retryTimer),this._retryTimer=null,this._retries=0,this._start()}refresh(){if(!this.connected)return Promise.resolve();if(this._loading)return this._loadAgain=!0,this._loading;let e=this._session,t=async()=>{do{this._loadAgain=!1;try{let t=await this._send(`list`);if(e!==this._session)return;this.data=t,this.loadError=null,this.stale=!1,this._unsubscribe&&(this._retries=0)}catch(t){if(e!==this._session)return;this.loadError=yn(t),this._scheduleRetry()}this._onChange()}while(this._loadAgain);this._loading=null};return this._loading=t(),this._loading}async _send(e,t={}){if(!this.connected)throw new H(`offline`);try{return await this._connection.sendMessagePromise({type:wn+e,...t})}catch(e){throw U(e)}}async _change(e,t){try{let n=await this._send(e,t);return await this.refresh(),n}catch(e){throw e.code!==`offline`&&e.code!==`connection_lost`&&await this.refresh(),e}}pendingRemovals(e){return this._pending.get(e)??0}async adjust(e,t,n,{reason:r,note:i,origin:a}={}){let o=t<0?-t:0;o&&(this._pending.set(e,this.pendingRemovals(e)+o),this._onChange());try{let s={wine_id:e,delta:t};o&&r!==void 0&&(s.reason=r),o&&i!==void 0&&(s.note=i),t>0&&a&&Object.assign(s,un(a));let c=await this._change(`adjust`,s),l={};return o&&c?.consumption_id?(l.wineId=e,l.consumption={id:c.consumption_id,at:new Date().toISOString(),count:o,reason:r??`drunk`,note:i??null,rating:null}):t>0&&c?.acquisition_id&&(l.wineId=e,l.acquisition={id:c.acquisition_id,at:a?.at??new Date().toISOString(),count:t,source_type:a?.source_type??`bought`,source:a?.source??null,price_cents:a?.price_cents??null,note:a?.note??null,stock_neutral:!1}),this._showBooking({key:t>0?`toast_added`:`toast_removed`,count:Math.abs(t)},c,n,l),c}finally{if(o){let t=this.pendingRemovals(e)-o;t>0?this._pending.set(e,t):this._pending.delete(e),this._onChange()}}}async loadConsumption(e){let t=await this._send(`consumption`,{wine_id:e});return{revision:t?.revision,entries:Ft(Array.isArray(t?.entries)?t.entries:[])}}async loadAcquisitions(e){let t=await this._send(`acquisitions`,{wine_id:e});return{revision:t?.revision,entries:Ft(Array.isArray(t?.entries)?t.entries:[])}}async history(e,{before:t,limit:n}={}){let r={...e};t&&(r.before=t),n!==void 0&&(r.limit=n);let i=await this._send(`history`,r);return{revision:i?.revision,entries:Array.isArray(i?.entries)?i.entries:[],next:typeof i?.next==`string`?i.next:null,totals:i?.totals??null,years:Array.isArray(i?.years)?i.years:[],months:Array.isArray(i?.months)?i.months:null,users:Dn(i?.users)}}async historyStats(e={}){let t={};e?.start&&(t.start=e.start),e?.end&&(t.end=e.end);let n=await this._send(`history_stats`,t),r=e=>Array.isArray(e)?e:[];return{revision:n?.revision,start:typeof n?.start==`string`?n.start:null,end:typeof n?.end==`string`?n.end:null,months:Array.isArray(n?.months)?n.months:null,totals:n?.totals??null,by_type:r(n?.by_type),top_regions:r(n?.top_regions),top_grapes:r(n?.top_grapes),top_producers:r(n?.top_producers),best_rated:r(n?.best_rated),average_value_cents:Number.isInteger(n?.average_value_cents)?n.average_value_cents:null,by_user:r(n?.by_user),users:Dn(n?.users),runway:n?.runway??null,additions:n?.additions??null}}async historyYears(){let e=this.data?.revision;if(this._years&&this._years.revision===e)return this._years.years;let t=await this.history({},{limit:1});return this._years={revision:e,years:t.years},t.years}async historyCsv(e,t){return this._send(`history_csv`,{...e,language:t===`de`?`de`:`en`})}async updateConsumption(e,t,n,r,{at:i,rating:a}={}){let o={revision:e,entry_id:t,reason:n,note:r};i!==void 0&&(o.at=i),a!==void 0&&(o.rating=a);let s=await this._change(`consumption_update`,o),c=this.message;return c?.consumption?.id===t&&c.undoRevision!==void 0&&(this.message={...c,undoRevision:s.revision,consumption:{...c.consumption,reason:n,note:r,...i===void 0?{}:{at:i},...a===void 0?{}:{rating:a}},params:{...c.params,reason:n}},this._onChange()),s}async deleteConsumption(e,t){let n=await this._change(`consumption_delete`,{revision:e,entry_id:t});return this.message?.consumption?.id===t&&this.clearMessage(),n}async updateAcquisition(e,t,n){let r=await this._change(`acquisition_update`,{revision:e,entry_id:t,...fn(n)}),i=this.message;return i?.acquisition?.id===t&&i.undoRevision!==void 0&&(this.message={...i,undoRevision:r.revision,acquisition:{...i.acquisition,...fn(n)}},this._onChange()),r}async deleteAcquisition(e,t){let n=await this._change(`acquisition_delete`,{revision:e,entry_id:t});return this.message?.acquisition?.id===t&&this.clearMessage(),n}async addAcquisition(e,t,n,r,i){let a=await this._change(`acquisition_add`,{revision:e,wine_id:t,count:n,...fn(r)});return this.showMessage({key:`toast_origin_recorded`,params:{wine:i}}),a}async setQuantity(e,t,n,r){let i=await this._change(`set_quantity`,{revision:e,wine_id:t,quantity:n});return this._showBooking({key:`toast_set`},i,r),i}async create(e,{confirmDuplicate:t=!1,origin:n=null}={}){let r=dn(n),i=await this._change(`create`,{wine:e,...r?{origin:r}:{},...t?{confirm_duplicate:!0}:{}});return this.showMessage({key:`toast_created`,params:{wine:G(e)},bottles:e.quantity}),i}async save(e,t,n,r,{confirmDuplicate:i=!1}={}){let a=await this._change(`save`,{revision:e,wine_id:t,fields:n,...i?{confirm_duplicate:!0}:{}});return this.showMessage({key:`toast_saved`,params:{wine:r}}),a}async delete(e,t,n,{withHistory:r=!1}={}){let i=await this._change(`delete`,{revision:e,wine_id:t,...r?{with_history:!0}:{}});return this.showMessage({key:i.archived?`toast_archived`:`toast_deleted`,params:{wine:n}}),i}async analyze(e){return this._send(`analyze`,e)}async enrich(e){return this._send(`enrich`,e)}async pair(e){return this._send(`pair`,e)}async importItems(e,t){let n=await this._change(`import`,{items:e});return this._showBooking({key:`toast_imported`,count:e.length},n,void 0,{bottles:t}),n}async undo(e){this.clearMessage();try{let t=await this._change(`undo`,{revision:e.undoRevision});if(t?.imported){this.showMessage({key:`toast_import_undone`});return}this.showMessage({key:`toast_undone`,params:{wine:e.params.wine,stock:t.quantity}})}catch(t){this.showError(t,e.params.wine)}}async export(){return this._send(`export`)}async restore(e,t){let n=typeof t==`string`?{json:t}:t,r=await this._change(`restore`,{revision:e,...n,confirmed:!0});return this.showMessage({key:`toast_restored`}),r}_showBooking({key:e,count:t},n,r,i={}){this.message?.undoRevision>n.revision||this.showMessage({key:e,count:t,params:{wine:r,stock:n.quantity,...e===`toast_removed`?{reason:i.consumption?.reason??`drunk`}:{}},undoRevision:n.revision,...i})}showError(e,t){this.showMessage({error:U(e),params:{wine:t}})}showMessage(e){this._messageId+=1,this.message={id:this._messageId,...e},this._messageHeld=!1,this._armMessageTimer(),this._onChange()}clearMessage(){clearTimeout(this._messageTimer),this.message!==null&&(this.message=null,this._onChange())}holdMessage(e){this._messageHeld=e,this._armMessageTimer()}_armMessageTimer(){clearTimeout(this._messageTimer),this.message&&!this._messageHeld&&(this._messageTimer=setTimeout(()=>this.clearMessage(),En))}};function G(e){return e.vintage?`${e.name} ${e.vintage}`:e.name}function kn(e,t){return[t.vintage??e(`no_vintage`),t.producer,t.bottle_size_ml===750?null:rt(t.bottle_size_ml,e.lang)].filter(e=>e!=null&&e!==``).join(` · `)}function An(e,t){return[kn(e,t),t.location].filter(Boolean).join(` · `)}function jn(e,t,n){return t.status===`too_early`&&t.drink_from===n+1?e(`status_too_early_next`):e(`status_${t.status}`)}function Mn(e,t){if(t.drink_from===null)return``;let n=[`${t.drink_from}–${t.drink_until}`];return t.maturity_source!==`unknown`&&n.push(e(`source_${t.maturity_source}`)),n.join(` · `)}var K=Be(class extends Ve{constructor(e){if(super(e),e.type!==D.PROPERTY&&e.type!==D.ATTRIBUTE&&e.type!==D.BOOLEAN_ATTRIBUTE)throw Error("The `live` directive is not allowed on child or event bindings");if(!We(e))throw Error("`live` bindings can only contain a single expression")}render(e){return e}update(e,[t]){if(t===S||t===C)return t;let n=e.element,r=e.name;if(e.type===D.PROPERTY){if(t===n[r])return S}else if(e.type===D.BOOLEAN_ATTRIBUTE){if(!!t===n.hasAttribute(r))return S}else if(e.type===D.ATTRIBUTE&&n.getAttribute(r)===t+``)return S;return Je(e),t}}),q=o`
+`,nn=(e,t)=>y`<span class="wi-status" data-status=${e}>${t}</span>`,rn=[`unknown`,`red`,`white`,`rose`,`sparkling`,`dessert`,`fortified`,`orange`,`other`],an=[187,200,375,500,620,750,1e3,1500,3e3,6e3],on=`custom`,sn=new Set([`due_soon`,`past_window`]),cn={past_window:0,due_soon:1,ready:2,too_early:3,unknown:4};function R(e){return String(e??``).normalize(`NFC`).toLowerCase().toUpperCase().toLowerCase().replace(/ς/g,`σ`).normalize(`NFC`).replace(/\s+/g,` `).trim()}function z(e){return R(String(e??``).normalize(`NFD`).replace(/\p{M}/gu,``))}function ln(e){return JSON.stringify([R(e.name),R(e.producer),e.vintage??null,e.bottle_size_ml])}function un(e,t,n=null){let r=ln(t);return e.filter(e=>e.id!==n&&ln(e)===r)}function dn(e,t){let n=z(t).split(` `).filter(Boolean);if(n.length===0)return!0;let r=z(`${e.name} ${e.producer??``} ${e.vintage??``} ${e.location??``}`);return n.every(e=>r.includes(e))}function fn(e,{name:t,producer:n,vintage:r},i=5){let a=z(t);if(a.length<2)return[];let o=a.split(` `),s=z(n),c=e=>{let t=z(`${e.name} ${e.producer??``}`),n=z(e.name);if(!(o.every(e=>t.includes(e))||n.length>=4&&a.includes(n)))return 0;let i=1;return n===a&&(i+=4),s&&z(e.producer).includes(s)&&(i+=2),r!=null&&e.vintage===r&&(i+=1),i};return e.map(e=>({wine:e,points:c(e)})).filter(e=>e.points>0).sort((e,t)=>t.points-e.points||e.wine.name.localeCompare(t.wine.name)).slice(0,i).map(e=>e.wine)}var pn=`\0none`;function mn(e,t){return t===`\0none`?!e.location:e.location?R(e.location)===R(t):!1}function hn(e,t,n=`de-DE`){let r=new Map;for(let n of e){let e=String(n[t]??``).trim();if(!e)continue;let i=R(e),a=r.get(i)??{count:0,spellings:new Map};a.count+=1,a.spellings.set(e,(a.spellings.get(e)??0)+1),r.set(i,a)}let i=new Intl.Collator(n,{sensitivity:`base`,numeric:!0});return[...r.values()].map(({count:e,spellings:t})=>({count:e,text:[...t].sort((e,t)=>t[1]-e[1]||i.compare(e[0],t[0]))[0][0]})).sort((e,t)=>t.count-e.count||i.compare(e.text,t.text)).map(e=>e.text)}function gn(e,t=`de-DE`){return hn(e,`location`,t)}function _n(e,t){let n=new Set(e.map(R)),r=[...e];for(let e of Array.isArray(t)?t:[]){if(typeof e!=`string`||e.trim()===``)continue;let t=R(e);n.has(t)||(n.add(t),r.push(e.trim()))}return r}function vn(e,{query:t=``,scope:n=`all`,wineType:r=``,location:i=``}){let a=t.trim()!==``;return e.filter(e=>{if(r&&e.wine_type!==r||i&&!mn(e,i))return!1;if(n===`priority`){let t=Number.isInteger(e.reserved)?e.reserved:0;if(e.quantity-t<=0||!sn.has(e.status))return!1}else if(n===`ready`){if(e.quantity===0||e.status!==`ready`)return!1}else if(n===`all`&&e.quantity===0&&!a)return!1;return dn(e,t)})}function yn(e,t,n=`de-DE`){let r=new Intl.Collator(n,{sensitivity:`base`,numeric:!0}),i=(e,t)=>e===t?0:e===null?1:t===null?-1:e-t,a=(e,t)=>r.compare(e.name,t.name)||i(e.vintage,t.vintage)||r.compare(e.producer??``,t.producer??``)||e.bottle_size_ml-t.bottle_size_ml,o={name:a,vintage:(e,t)=>i(e.vintage,t.vintage)||a(e,t),priority:(e,t)=>cn[e.status]-cn[t.status]||i(e.drink_until,t.drink_until)||a(e,t)}[t];return[...e].sort(o)}var bn=[[`name`],[`producer`],[`vintage`,`vintageKind`],[`size`,`customSize`],[`wineType`],[`value`],[`drinkFrom`,`drinkUntil`],[`region`],[`grape`],[`note`],[`location`]],xn=[[`name`],[`producer`],[`vintage`,`vintage_kind`],[`bottle_size_ml`],[`wine_type`],[`value_cents`],[`drink_from`,`drink_until`,`maturity_source`],[`region`],[`grape`],[`note`],[`location`]];function Sn(){return{name:``,producer:``,vintage:``,vintageKind:`unknown`,quantity:`1`,size:`750`,customSize:``,wineType:`unknown`,value:``,drinkFrom:``,drinkUntil:``,region:``,grape:``,note:``,location:``}}function Cn(e,t){let n=an.includes(e.bottle_size_ml);return{name:e.name,producer:e.producer??``,vintage:e.vintage===null?``:String(e.vintage),vintageKind:e.vintage_kind,size:n?String(e.bottle_size_ml):on,customSize:n?``:String(e.bottle_size_ml),wineType:e.wine_type,value:ut(e.value_cents,t),drinkFrom:e.drink_from===null?``:String(e.drink_from),drinkUntil:e.drink_until===null?``:String(e.drink_until),region:e.region??``,grape:e.grape??``,note:e.note??``,location:e.location??``}}function wn(e,t){return{...Sn(),...Cn(e,t),vintage:``,vintageKind:`unknown`,quantity:`1`,value:``,drinkFrom:``,drinkUntil:``,note:``}}function Tn(e,t,n){let r={...e,[t]:n};return t===`vintage`?n.trim()===``?e.vintageKind===`known`&&(r.vintageKind=`unknown`):r.vintageKind=`known`:t===`vintageKind`&&n!==`known`&&(r.vintage=``),r}var En=/[\u0000-\u001f\u007f-\u009f]/;function Dn(e,{withQuantity:t=!1,baseWine:n=null}={}){let r={},i=(t,n,{required:i=!1}={})=>{let a=e[t].trim();return i&&a===``?r[t]=`error_name_required`:[...a].length>n?r[t]=`error_too_long`:En.test(a)&&(r[t]=`error_control_chars`),a===``?null:a},a=t=>{if(e[t].trim()===``)return null;let n=k(e[t],1900,2200);return n===null&&(r[t]=`error_year`),n},o=i(`name`,160,{required:!0})??``,s=i(`producer`,160),c=i(`region`,160),l=i(`grape`,160),u=i(`location`,60);r.location===`error_too_long`&&(r.location=`error_location_too_long`);let d=e.note.replace(/\r\n?/g,`
+`).trim();[...d].length>500?r.note=`error_note_too_long`:En.test(d.replace(/[\n\t]/g,` `))&&(r.note=`error_control_chars`);let f=d===``?null:d,p=a(`vintage`),m=e.vintageKind;m===`known`&&e.vintage.trim()===``&&(r.vintage=`error_vintage_required`);let ee=e.size===`custom`?k(e.customSize,50,3e4):k(e.size,50,3e4);ee===null&&(r.customSize=`error_size`);let te=lt(e.value);te.error&&(r.value=`error_value`);let ne=a(`drinkFrom`),re=a(`drinkUntil`),h=e.drinkFrom.trim()!==``;h===(e.drinkUntil.trim()!==``)?ne!==null&&re!==null&&ne>re&&(r.drinkUntil=`error_window_order`):r[h?`drinkUntil`:`drinkFrom`]=`error_window_incomplete`;let ie=`unknown`;ne!==null&&(ie=n&&n.drink_from===ne&&n.drink_until===re?n.maturity_source:`manual`);let ae;return t&&(ae=k(e.quantity,1,1e3),ae===null&&(r.quantity=`error_quantity_create`)),{fields:{name:o,producer:s,vintage:m===`known`?p:null,vintage_kind:m,wine_type:e.wineType,bottle_size_ml:ee,value_cents:te.cents??null,drink_from:ne,drink_until:re,maturity_source:ie,region:c,grape:l,note:f,location:u},quantity:ae,errors:r}}function On(e,t){let n={};for(let r of xn)if(r.some(n=>t[n]!==(e[n]??null)))for(let e of r)n[e]=t[e];return n}function kn(e,t,n){let r={...t};for(let i of bn)if(i.every(n=>t[n]===e[n]))for(let e of i)r[e]=n[e];return r}function An(e,t){return e.drink_from===null||t.drink_from!==e.drink_from||t.drink_until!==e.drink_until?!1:ln(t)!==ln(e)||t.wine_type!==e.wine_type}var jn=[`invalid_input`,`forbidden`,`not_found`,`conflict`,`duplicate`,`undo_unavailable`,`storage_error`,`ai_unavailable`],Mn={invalid_format:`invalid_input`,unauthorized:`forbidden`,unknown_command:`not_loaded`},Nn=3,B=class extends Error{constructor(e,t=``,{key:n=``,placeholders:r={}}={}){super(t||e),this.name=`InventoryError`,this.code=e,this.detail=t,this.key=n,this.placeholders=r}};function Pn(e){return typeof e==`object`&&e&&!Array.isArray(e)?e:{}}function V(e){if(e instanceof B)return e;let t=e?.error??e,n=typeof t==`number`?t:t?.code;if(n===Nn)return new B(`connection_lost`);let r=Object.hasOwn(Mn,n)?Mn[n]:n,i=typeof t?.message==`string`?t.message:``,a={key:typeof t?.translation_key==`string`?t.translation_key:``,placeholders:Pn(t?.translation_placeholders)};return jn.includes(r)||r===`not_loaded`?new B(r,i,a):new B(`unknown`,i)}function Fn(e){let t=V(e);return t.code===`not_found`?new B(`not_loaded`,t.detail,t):t}var In={field:`fieldname_`,subject:`subject_`},Ln=new Set([`duplicate_wine_id`,`consumption_wine_unknown`,`duplicate_consumption_id`,`archive_wine_not_empty`,`archive_wine_unused`,`duplicate_acquisition_id`,`acquisition_wine_unknown`]);function Rn(e,t){let n=`exc_${t.key}`;if(!t.key||!e.has(n))return``;let r={...t.placeholders};for(let[t,n]of Object.entries(In)){let i=r[t];typeof i==`string`&&e.has(n+i)&&(r[t]=e(n+i))}let i=e(n,r),a=t.placeholders.position;return a!==void 0&&!Ln.has(t.key)?e(`exc_in_wine`,{position:a,text:i}):i}function H(e,t){let n=t.placeholders?.item,r=zn(e,t);return n===void 0?r:e(`exc_in_item`,{item:n,text:r})}function zn(e,t){let n=Rn(e,t);if(n)return n;let r=e(`server_${t.code}`);return(t.code===`invalid_input`||t.code===`unknown`)&&t.detail?`${r} ${e(`server_detail`,{message:t.detail})}`:r}var Bn=`wine_inventory/`,Vn=[2e3,5e3,1e4,3e4],Hn=1e4;function Un(e){return typeof e!=`object`||!e||Array.isArray(e)?{}:Object.fromEntries(Object.entries(e).filter(([,e])=>e===null||typeof e==`string`))}var Wn=class{constructor(e){this._onChange=e,this.data=null,this.connected=!1,this.stale=!0,this.loadError=null,this.message=null,this.settings=null,this.vocabulary=null,this._hass=null,this._connection=null,this._active=!1,this._session=0,this._disconnects=0,this._unsubscribe=null,this._subscribing=null,this._loading=null,this._loadAgain=!1,this._retryTimer=null,this._retries=0,this._messageTimer=null,this._messageId=0,this._messageHeld=!1,this._pending=new Map,this._vocabularyLoading=null,this.sources=null,this._sourcesFor=null,this._sourcesLoading=null,this._onReady=()=>{this._syncConnected(!0)},this._onDisconnected=()=>{this._syncConnected(!1)},this._onVisibility=()=>{document.visibilityState===`visible`&&this.connected&&this.refresh().then(()=>this.loadSettings())}}get timeZone(){let e=this._hass?.config?.time_zone;return typeof e==`string`&&e?e:void 0}get writable(){return this.connected&&!this.stale&&this.data!==null}setHass(e){if(this._hass=e,e?.connection!==this._connection){let t=this._active;t&&this.detach(),this._connection=e?.connection??null,t&&this.attach()}else this._active&&this._syncConnected()}attach(){this._active=!0,this._connection&&(this._connection.addEventListener(`ready`,this._onReady),this._connection.addEventListener(`disconnected`,this._onDisconnected),document.addEventListener(`visibilitychange`,this._onVisibility),this.connected=!1,this.stale=!0,this._syncConnected())}detach(){this._active=!1,this._connection?.removeEventListener(`ready`,this._onReady),this._connection?.removeEventListener(`disconnected`,this._onDisconnected),document.removeEventListener(`visibilitychange`,this._onVisibility),this._endSession({unsubscribe:this.connected}),this.connected=!1,this.stale=!0,this.clearMessage()}_syncConnected(e){let t=e??(this._connection.connected!==!1&&this._hass?.connected!==!1);t!==this.connected&&(this.connected=t,this.stale=!0,t?(this._retries=0,this._start()):(this._disconnects+=1,this._endSession({unsubscribe:!1})),this._onChange())}_endSession({unsubscribe:e}){this._session+=1,e&&this._unsubscribe&&this._release(this._unsubscribe),this._unsubscribe=null,this._subscribing=null,this._loading=null,this._loadAgain=!1,clearTimeout(this._retryTimer),this._retryTimer=null}_release(e){Promise.resolve().then(e).catch(()=>{})}async _start(){let e=this._session;await this._subscribe(),e===this._session&&(await this.refresh(),e===this._session&&await this.loadSettings())}async loadSettings(){let e=this._session,t=null;try{t=await this._send(`settings`)}catch{t=null}e===this._session&&JSON.stringify(t)!==JSON.stringify(this.settings)&&(this.settings=t,this._onChange())}loadVocabulary(e){if(this.vocabulary)return Promise.resolve(this.vocabulary);if(this._vocabularyLoading)return this._vocabularyLoading;let t=this._send(`vocabulary`,{language:e}).then(e=>{let t=e=>Array.isArray(e)?e.filter(e=>typeof e==`string`):[];return this.vocabulary={grapes:t(e?.grapes),regions:t(e?.regions)},this.vocabulary}).catch(()=>null).finally(()=>{this._vocabularyLoading===t&&(this._vocabularyLoading=null)});return this._vocabularyLoading=t,t}loadSources(){let e=this.data?.revision??null;if(this.sources&&this._sourcesFor===e)return Promise.resolve(this.sources);if(this._sourcesLoading)return this._sourcesLoading;let t=this._send(`acquisition_sources`).then(t=>(this.sources=$t(t),this._sourcesFor=e,this.sources)).catch(()=>this.sources).finally(()=>{this._sourcesLoading===t&&(this._sourcesLoading=null)});return this._sourcesLoading=t,t}_subscribe(){if(this._unsubscribe)return Promise.resolve();if(this._subscribing)return this._subscribing;let e=this._session,t=this._disconnects,n=async()=>{try{let n=await this._connection.subscribeMessage(t=>{e===this._session&&this._onEvent(t)},{type:`${Bn}subscribe`},{resubscribe:!1});e===this._session?this._unsubscribe=n:t===this._disconnects&&this._release(n)}catch(t){if(e!==this._session)return;this.loadError=Fn(t),this._scheduleRetry(),this._onChange()}finally{e===this._session&&(this._subscribing=null)}};return this._subscribing=n(),this._subscribing}_onEvent(e){e?.revision!==this.data?.revision&&this.refresh()}_scheduleRetry(){if(this._retryTimer||!this.connected)return;let e=Vn[Math.min(this._retries,Vn.length-1)];this._retries+=1,this._retryTimer=setTimeout(()=>{this._retryTimer=null,this._start()},e)}retry(){clearTimeout(this._retryTimer),this._retryTimer=null,this._retries=0,this._start()}refresh(){if(!this.connected)return Promise.resolve();if(this._loading)return this._loadAgain=!0,this._loading;let e=this._session,t=async()=>{do{this._loadAgain=!1;try{let t=await this._send(`list`);if(e!==this._session)return;this.data=t,this.loadError=null,this.stale=!1,this._unsubscribe&&(this._retries=0)}catch(t){if(e!==this._session)return;this.loadError=Fn(t),this._scheduleRetry()}this._onChange()}while(this._loadAgain);this._loading=null};return this._loading=t(),this._loading}async _send(e,t={}){if(!this.connected)throw new B(`offline`);try{return await this._connection.sendMessagePromise({type:Bn+e,...t})}catch(e){throw V(e)}}async _change(e,t){try{let n=await this._send(e,t);return await this.refresh(),n}catch(e){throw e.code!==`offline`&&e.code!==`connection_lost`&&await this.refresh(),e}}pendingRemovals(e){return this._pending.get(e)??0}async adjust(e,t,n,{reason:r,note:i,origin:a}={}){let o=t<0?-t:0;o&&(this._pending.set(e,this.pendingRemovals(e)+o),this._onChange());try{let s={wine_id:e,delta:t};o&&r!==void 0&&(s.reason=r),o&&i!==void 0&&(s.note=i),t>0&&a&&Object.assign(s,Gt(a));let c=await this._change(`adjust`,s),l={};return o&&c?.consumption_id?(l.wineId=e,l.consumption={id:c.consumption_id,at:new Date().toISOString(),count:o,reason:r??`drunk`,note:i??null,rating:null}):t>0&&c?.acquisition_id&&(l.wineId=e,l.acquisition={id:c.acquisition_id,at:a?.at??new Date().toISOString(),count:t,source_type:a?.source_type??`bought`,source:a?.source??null,price_cents:a?.price_cents??null,note:a?.note??null,stock_neutral:!1}),this._showBooking({key:t>0?`toast_added`:`toast_removed`,count:Math.abs(t)},c,n,l),c}finally{if(o){let t=this.pendingRemovals(e)-o;t>0?this._pending.set(e,t):this._pending.delete(e),this._onChange()}}}async loadConsumption(e){let t=await this._send(`consumption`,{wine_id:e});return{revision:t?.revision,entries:at(Array.isArray(t?.entries)?t.entries:[])}}async loadAcquisitions(e){let t=await this._send(`acquisitions`,{wine_id:e});return{revision:t?.revision,entries:at(Array.isArray(t?.entries)?t.entries:[])}}async history(e,{before:t,limit:n}={}){let r={...e};t&&(r.before=t),n!==void 0&&(r.limit=n);let i=await this._send(`history`,r);return{revision:i?.revision,entries:Array.isArray(i?.entries)?i.entries:[],next:typeof i?.next==`string`?i.next:null,totals:i?.totals??null,years:Array.isArray(i?.years)?i.years:[],months:Array.isArray(i?.months)?i.months:null,users:Un(i?.users)}}async historyStats(e={}){let t={};e?.start&&(t.start=e.start),e?.end&&(t.end=e.end);let n=await this._send(`history_stats`,t),r=e=>Array.isArray(e)?e:[];return{revision:n?.revision,start:typeof n?.start==`string`?n.start:null,end:typeof n?.end==`string`?n.end:null,months:Array.isArray(n?.months)?n.months:null,totals:n?.totals??null,by_type:r(n?.by_type),top_regions:r(n?.top_regions),top_grapes:r(n?.top_grapes),top_producers:r(n?.top_producers),best_rated:r(n?.best_rated),average_value_cents:Number.isInteger(n?.average_value_cents)?n.average_value_cents:null,by_user:r(n?.by_user),users:Un(n?.users),runway:n?.runway??null,additions:n?.additions??null}}async historyYears(){let e=this.data?.revision;if(this._years&&this._years.revision===e)return this._years.years;let t=await this.history({},{limit:1});return this._years={revision:e,years:t.years},t.years}async historyCsv(e,t){return this._send(`history_csv`,{...e,language:t===`de`?`de`:`en`})}async updateConsumption(e,t,n,r,{at:i,rating:a}={}){let o={revision:e,entry_id:t,reason:n,note:r};i!==void 0&&(o.at=i),a!==void 0&&(o.rating=a);let s=await this._change(`consumption_update`,o),c=this.message;return c?.consumption?.id===t&&c.undoRevision!==void 0&&(this.message={...c,undoRevision:s.revision,consumption:{...c.consumption,reason:n,note:r,...i===void 0?{}:{at:i},...a===void 0?{}:{rating:a}},params:{...c.params,reason:n}},this._onChange()),s}async deleteConsumption(e,t){let n=await this._change(`consumption_delete`,{revision:e,entry_id:t});return this.message?.consumption?.id===t&&this.clearMessage(),n}async updateAcquisition(e,t,n){let r=await this._change(`acquisition_update`,{revision:e,entry_id:t,...qt(n)}),i=this.message;return i?.acquisition?.id===t&&i.undoRevision!==void 0&&(this.message={...i,undoRevision:r.revision,acquisition:{...i.acquisition,...qt(n)}},this._onChange()),r}async deleteAcquisition(e,t){let n=await this._change(`acquisition_delete`,{revision:e,entry_id:t});return this.message?.acquisition?.id===t&&this.clearMessage(),n}async addAcquisition(e,t,n,r,i){let a=await this._change(`acquisition_add`,{revision:e,wine_id:t,count:n,...qt(r)});return this.showMessage({key:`toast_origin_recorded`,params:{wine:i}}),a}async setQuantity(e,t,n,r){let i=await this._change(`set_quantity`,{revision:e,wine_id:t,quantity:n});return this._showBooking({key:`toast_set`},i,r),i}async create(e,{confirmDuplicate:t=!1,origin:n=null}={}){let r=Kt(n),i=await this._change(`create`,{wine:e,...r?{origin:r}:{},...t?{confirm_duplicate:!0}:{}});return this.showMessage({key:`toast_created`,params:{wine:U(e)},bottles:e.quantity}),i}async save(e,t,n,r,{confirmDuplicate:i=!1}={}){let a=await this._change(`save`,{revision:e,wine_id:t,fields:n,...i?{confirm_duplicate:!0}:{}});return this.showMessage({key:`toast_saved`,params:{wine:r}}),a}async delete(e,t,n,{withHistory:r=!1}={}){let i=await this._change(`delete`,{revision:e,wine_id:t,...r?{with_history:!0}:{}});return this.showMessage({key:i.archived?`toast_archived`:`toast_deleted`,params:{wine:n}}),i}async analyze(e){return this._send(`analyze`,e)}async enrich(e){return this._send(`enrich`,e)}async pair(e){return this._send(`pair`,e)}async importItems(e,t){let n=await this._change(`import`,{items:e});return this._showBooking({key:`toast_imported`,count:e.length},n,void 0,{bottles:t}),n}async undo(e){this.clearMessage();try{let t=await this._change(`undo`,{revision:e.undoRevision});if(t?.imported){this.showMessage({key:`toast_import_undone`});return}this.showMessage({key:`toast_undone`,params:{wine:e.params.wine,stock:t.quantity}})}catch(t){this.showError(t,e.params.wine)}}async export(){return this._send(`export`)}async restore(e,t){let n=typeof t==`string`?{json:t}:t,r=await this._change(`restore`,{revision:e,...n,confirmed:!0});return this.showMessage({key:`toast_restored`}),r}_showBooking({key:e,count:t},n,r,i={}){this.message?.undoRevision>n.revision||this.showMessage({key:e,count:t,params:{wine:r,stock:n.quantity,...e===`toast_removed`?{reason:i.consumption?.reason??`drunk`}:{}},undoRevision:n.revision,...i})}showError(e,t){this.showMessage({error:V(e),params:{wine:t}})}showMessage(e){this._messageId+=1,this.message={id:this._messageId,...e},this._messageHeld=!1,this._armMessageTimer(),this._onChange()}clearMessage(){clearTimeout(this._messageTimer),this.message!==null&&(this.message=null,this._onChange())}holdMessage(e){this._messageHeld=e,this._armMessageTimer()}_armMessageTimer(){clearTimeout(this._messageTimer),this.message&&!this._messageHeld&&(this._messageTimer=setTimeout(()=>this.clearMessage(),Hn))}};function U(e){return e.vintage?`${e.name} ${e.vintage}`:e.name}function W(e,t){return[t.vintage??e(`no_vintage`),t.producer,t.bottle_size_ml===750?null:ft(t.bottle_size_ml,e.lang)].filter(e=>e!=null&&e!==``).join(` · `)}function Gn(e,t){return[W(e,t),t.location].filter(Boolean).join(` · `)}function Kn(e,t,n){return t.status===`too_early`&&t.drink_from===n+1?e(`status_too_early_next`):e(`status_${t.status}`)}function qn(e,t){if(t.drink_from===null)return``;let n=[`${t.drink_from}–${t.drink_until}`];return t.maturity_source!==`unknown`&&n.push(e(`source_${t.maturity_source}`)),n.join(` · `)}var Jn=o`
+  .origin-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .origin-types {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  .origin-types legend {
+    margin-bottom: 6px;
+    padding: 0;
+  }
+
+  .type-chip {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    overflow: hidden;
+    border: 1px solid var(--wi-divider);
+    border-radius: 22px;
+    background: var(--wi-card);
+    font-size: clamp(0.8125rem, 3.7vw, 1rem);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .type-chip:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .type-chip[aria-pressed="true"] {
+    border-color: var(--wi-primary);
+    box-shadow: inset 0 0 0 1px var(--wi-primary);
+    background: color-mix(in srgb, var(--wi-primary) 12%, var(--wi-card));
+  }
+
+  .origin-details {
+    border-bottom: 0;
+  }
+`;function Yn(e,t){let n=e.t,{id:r,form:i,errors:a={},disabled:o=!1,fields:s={},onChange:c}=t,l=s.price!==!1&&i.type===`bought`,u=s.day!==!1,d=s.note!==!1,f=Qt(e.store?.sources,i.type),p=(e,t)=>t?y`<span class="field-error" id="${r}-${e}-error">${n(t)}</span>`:x,m=(e,t)=>a[e]?`${r}-${e}-error`:t?`${r}-${t}`:x;return y`
+    <div class="origin-fields">
+      <fieldset class="origin-types">
+        <legend>${n(`origin_legend`)}</legend>
+        ${O.map(e=>y`<button
+            type="button"
+            class="type-chip"
+            data-type=${e}
+            aria-pressed=${i.type===e?`true`:`false`}
+            ?disabled=${o}
+            @click=${()=>c(`type`,e)}
+          >
+            ${n(`origin_type_${e}`)}
+          </button>`)}
+      </fieldset>
+      <div class="field">
+        <label for="${r}-source">${n(tn(i.type))}</label>
+        <input
+          id="${r}-source"
+          type="text"
+          autocomplete="off"
+          maxlength="100"
+          list=${f.length?`${r}-sources`:x}
+          aria-invalid=${a.source?`true`:`false`}
+          aria-describedby=${m(`source`,`source-hint`)}
+          ?disabled=${o}
+          .value=${i.source}
+          @input=${e=>c(`source`,e.target.value)}
+        />
+        ${f.length?y`<datalist id="${r}-sources">
+              ${f.map(e=>y`<option value=${e}></option>`)}
+            </datalist>`:x}
+        ${a.source?p(`source`,a.source):y`<span class="hint" id="${r}-source-hint">${n(`origin_source_hint`)}</span>`}
+      </div>
+      ${l?y`<div class="field">
+            <label for="${r}-price">${n(`origin_price`)}</label>
+            <input
+              id="${r}-price"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-invalid=${a.price?`true`:`false`}
+              aria-describedby=${m(`price`,t.priceHint?`price-hint`:``)}
+              ?disabled=${o}
+              .value=${i.price}
+              @input=${e=>c(`price`,e.target.value)}
+            />
+            ${a.price?p(`price`,a.price):t.priceHint?y`<span class="hint" id="${r}-price-hint">${t.priceHint}</span>`:x}
+          </div>`:x}
+      ${u?y`<div class="field">
+            <label for="${r}-day">${t.dayLabel??n(`origin_date`)}</label>
+            <input
+              id="${r}-day"
+              type="date"
+              min=${pt}
+              max=${M(t.timeZone)}
+              aria-invalid=${a.day?`true`:`false`}
+              aria-describedby=${m(`day`,``)}
+              ?disabled=${o}
+              .value=${i.day}
+              @input=${e=>c(`day`,e.target.value)}
+            />
+            ${p(`day`,a.day)}
+          </div>`:x}
+      ${d?y`<div class="field">
+            <label for="${r}-note">${n(`origin_note`)}</label>
+            <input
+              id="${r}-note"
+              type="text"
+              autocomplete="off"
+              maxlength=${500}
+              aria-invalid=${a.note?`true`:`false`}
+              aria-describedby=${m(`note`,`note-hint`)}
+              ?disabled=${o}
+              .value=${i.note}
+              @input=${e=>c(`note`,e.target.value)}
+            />
+            ${a.note?p(`note`,a.note):y`<span class="hint" id="${r}-note-hint">${n(`origin_note_hint`)}</span>`}
+          </div>`:x}
+    </div>
+  `}function Xn(e){e.store?.loadSources().then(t=>{t&&e.isConnected&&e.requestUpdate()})}function Zn(e,t){let n=[`source`,`price`,`day`,`note`].find(e=>t[e]);return n?`#${e}-${n}`:``}var G=He(class extends Ue{constructor(e){if(super(e),e.type!==T.PROPERTY&&e.type!==T.ATTRIBUTE&&e.type!==T.BOOLEAN_ATTRIBUTE)throw Error("The `live` directive is not allowed on child or event bindings");if(!Ke(e))throw Error("`live` bindings can only contain a single expression")}render(e){return e}update(e,[t]){if(t===b||t===x)return t;let n=e.element,r=e.name;if(e.type===T.PROPERTY){if(t===n[r])return b}else if(e.type===T.BOOLEAN_ATTRIBUTE){if(!!t===n.hasAttribute(r))return b}else if(e.type===T.ATTRIBUTE&&n.getAttribute(r)===t+``)return b;return Xe(e),t}}),K=o`
   :host {
     --wi-bg: var(--primary-background-color, #fafafa);
     --wi-card: var(--ha-card-background, var(--card-background-color, #fff));
@@ -308,7 +438,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
   .secondary {
     color: var(--wi-text-2);
   }
-`,Nn=o`
+`,q=o`
   form,
   .stack {
     display: flex;
@@ -579,22 +709,22 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       animation-duration: 3s;
     }
   }
-`,J=class extends E{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},writable:{type:Boolean},connected:{type:Boolean},_busy:{state:!0},_error:{state:!0},_notice:{state:!0}};static styles=[q,F,Nn];constructor(){super(),this._busy=!1,this._error=null,this._notice=``}get canWrite(){return this.writable&&!this._busy}async send(e,t){if(this._busy)return!1;this._busy=!0,this._error=null,this._notice=``;try{return await e(),!0}catch(e){let n=U(e);return t?.(n)||(this._error=n),!1}finally{this._busy=!1}}close(){this.dispatchEvent(new CustomEvent(`wi-close`,{bubbles:!0,composed:!0}))}async focusLater(e){await this.updateComplete,this.renderRoot.querySelector(e)?.focus()}renderStatus(){return x`
-      ${this.connected?C:x`<p class="notice" role="status">${this.t(`connection_lost`)}</p>`}
+`,J=class extends w{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},writable:{type:Boolean},connected:{type:Boolean},_busy:{state:!0},_error:{state:!0},_notice:{state:!0}};static styles=[K,L,q];constructor(){super(),this._busy=!1,this._error=null,this._notice=``}get canWrite(){return this.writable&&!this._busy}async send(e,t){if(this._busy)return!1;this._busy=!0,this._error=null,this._notice=``;try{return await e(),!0}catch(e){let n=V(e);return t?.(n)||(this._error=n),!1}finally{this._busy=!1}}close(){this.dispatchEvent(new CustomEvent(`wi-close`,{bubbles:!0,composed:!0}))}async focusLater(e){await this.updateComplete,this.renderRoot.querySelector(e)?.focus()}renderStatus(){return y`
+      ${this.connected?x:y`<p class="notice" role="status">${this.t(`connection_lost`)}</p>`}
       <div role="alert">
-        ${this._notice?x`<p class="notice">${this._notice}</p>`:C}
-        ${this._error?x`<p class="notice error">${W(this.t,this._error)}</p>`:C}
+        ${this._notice?y`<p class="notice">${this._notice}</p>`:x}
+        ${this._error?y`<p class="notice error">${H(this.t,this._error)}</p>`:x}
       </div>
-    `}statusText(e){let t=e.status===`too_early`&&e.drink_from===(this.data?.as_of_year??0)+1;return this.t(t?`status_too_early_next`:`status_${e.status}`)}renderWineLine(e,{meta:t=kn(this.t,e),extra:n=C}={}){return x`
+    `}statusText(e){let t=e.status===`too_early`&&e.drink_from===(this.data?.as_of_year??0)+1;return this.t(t?`status_too_early_next`:`status_${e.status}`)}renderWineLine(e,{meta:t=W(this.t,e),extra:n=x}={}){return y`
       <span class="wine-line">
-        ${P(e.wine_type,`small`)}
+        ${I(e.wine_type,`small`)}
         <span class="about">
           <span class="name">${e.name}</span>
           <span class="meta">${t}</span>
-          ${e.status?it(e.status,this.statusText(e)):C} ${n}
+          ${e.status?nn(e.status,this.statusText(e)):x} ${n}
         </span>
       </span>
-    `}renderFrame(e,t){return x`
+    `}renderFrame(e,t){return y`
       <wine-inventory-dialog
         .heading=${e}
         .closeLabel=${this.t(`close`)}
@@ -602,9 +732,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       >
         ${t}
       </wine-inventory-dialog>
-    `}},Pn=[`customSize`,`wineType`,`value`,`drinkFrom`,`drinkUntil`,`region`,`grape`,`location`,`note`],Fn=class extends J{static properties={_form:{state:!0},_errors:{state:!0},_detailsOpen:{state:!0}};constructor(){super(),this._form=null,this._errors={},this._detailsOpen=!1}_set(e,t){if(this._form=Tt(this._form,e,t),this._errors[e]){let{[e]:t,...n}=this._errors;this._errors=n}}showFieldErrors(e){this._errors=e;let t=Object.keys(e);return t.length!==0&&(t.some(t=>Pn.includes(t)||t===`vintage`&&e[t]===`error_vintage_required`)&&(this._detailsOpen=!0),this.focusLater(`[aria-invalid='true']`),!0)}_errorFor(e){return this._errors[e]?x`<span class="field-error" id="${e}-error"
+    `}},Qn=[`customSize`,`wineType`,`value`,`drinkFrom`,`drinkUntil`,`region`,`grape`,`location`,`note`],$n=class extends J{static properties={_form:{state:!0},_errors:{state:!0},_detailsOpen:{state:!0}};constructor(){super(),this._form=null,this._errors={},this._detailsOpen=!1}_set(e,t){if(this._form=Tn(this._form,e,t),this._errors[e]){let{[e]:t,...n}=this._errors;this._errors=n}}showFieldErrors(e){this._errors=e;let t=Object.keys(e);return t.length!==0&&(t.some(t=>Qn.includes(t)||t===`vintage`&&e[t]===`error_vintage_required`)&&(this._detailsOpen=!0),this.focusLater(`[aria-invalid='true']`),!0)}_errorFor(e){return this._errors[e]?y`<span class="field-error" id="${e}-error"
           >${this.t(this._errors[e])}</span
-        >`:C}renderInput(e,t,{inputmode:n=`text`,autofocus:r=!1,hint:i=``,list:a=``}={}){let o=!!this._errors[e];return x`
+        >`:x}renderInput(e,t,{inputmode:n=`text`,autofocus:r=!1,hint:i=``,list:a=``}={}){let o=!!this._errors[e];return y`
       <div class="field">
         <label for=${e}>${t}</label>
         <input
@@ -613,96 +743,97 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           type="text"
           inputmode=${n}
           autocomplete="off"
-          list=${a||C}
+          list=${a||x}
           ?data-autofocus=${r}
           aria-invalid=${o?`true`:`false`}
-          aria-describedby=${o?`${e}-error`:C}
-          .value=${K(this._form[e])}
+          aria-describedby=${o?`${e}-error`:x}
+          .value=${G(this._form[e])}
           @input=${t=>this._set(e,t.target.value)}
         />
-        ${i?x`<span class="hint">${i}</span>`:C} ${this._errorFor(e)}
+        ${i?y`<span class="hint">${i}</span>`:x} ${this._errorFor(e)}
       </div>
-    `}renderSelect(e,t,n){return x`
+    `}renderSelect(e,t,n){return y`
       <div class="field">
         <label for=${e}>${t}</label>
         <select id=${e} @change=${t=>this._set(e,t.target.value)}>
-          ${n.map(([t,n])=>x`<option value=${t} .selected=${K(this._form[e]===t)}>
+          ${n.map(([t,n])=>y`<option value=${t} .selected=${G(this._form[e]===t)}>
                 ${n}
               </option>`)}
         </select>
         ${this._errorFor(e)}
       </div>
-    `}renderVintage(e,{autofocus:t=!1}={}){let n=Number(this._form.vintage),r=/^\d{4}$/.test(this._form.vintage.trim())&&n>e+1;return this.renderInput(`vintage`,this.t(`field_vintage`),{inputmode:`numeric`,autofocus:t,hint:r?this.t(`hint_future_vintage`):``})}renderSection(e,t,n){return x`
+    `}renderVintage(e,{autofocus:t=!1}={}){let n=Number(this._form.vintage),r=/^\d{4}$/.test(this._form.vintage.trim())&&n>e+1;return this.renderInput(`vintage`,this.t(`field_vintage`),{inputmode:`numeric`,autofocus:t,hint:r?this.t(`hint_future_vintage`):``})}renderSection(e,t,n){return y`
       <section class="section ${e}" aria-labelledby="${e}-title">
         <h3 class="section-title" id="${e}-title">${t}</h3>
         ${n}
       </section>
-    `}connectedCallback(){super.connectedCallback(),this.store?.loadVocabulary(this.t.lang).then(e=>{e&&this.isConnected&&this.requestUpdate()})}renderSuggested(e,t,n){let r=_t(ht(this.data?.wines??[],e,j(this.t.lang)),this.store?.vocabulary?.[n]),i=`${e}-options`;return x`
+    `}connectedCallback(){super.connectedCallback(),this.store?.loadVocabulary(this.t.lang).then(e=>{e&&this.isConnected&&this.requestUpdate()})}renderSuggested(e,t,n){let r=_n(hn(this.data?.wines??[],e,A(this.t.lang)),this.store?.vocabulary?.[n]),i=`${e}-options`;return y`
       ${this.renderInput(e,t,{list:r.length?i:``})}
-      ${r.length?x`<datalist id=${i}>
-            ${r.map(e=>x`<option value=${e}></option>`)}
-          </datalist>`:C}
-    `}renderLocation(){let e=gt(this.data?.wines??[],j(this.t.lang));return x`
+      ${r.length?y`<datalist id=${i}>
+            ${r.map(e=>y`<option value=${e}></option>`)}
+          </datalist>`:x}
+    `}renderLocation(){let e=gn(this.data?.wines??[],A(this.t.lang));return y`
       ${this.renderInput(`location`,this.t(`field_location`),{list:e.length?`location-options`:``})}
-      ${e.length?x`<datalist id="location-options">
-            ${e.map(e=>x`<option value=${e}></option>`)}
-          </datalist>`:C}
-    `}renderVintageKind(){let e=this.t;return this.renderSelect(`vintageKind`,e(`field_vintage_kind`),[[`known`,e(`vintage_kind_known`)],[`non_vintage`,e(`vintage_kind_non_vintage`)],[`unknown`,e(`vintage_kind_unknown`)]])}renderDetails(e=``,{collapsible:t=!0,vintageKind:n=!0}={}){let r=this.t,i=x`
-      ${this.renderSection(`details-section`,r(`section_details`),x`
+      ${e.length?y`<datalist id="location-options">
+            ${e.map(e=>y`<option value=${e}></option>`)}
+          </datalist>`:x}
+    `}renderVintageKind(){let e=this.t;return this.renderSelect(`vintageKind`,e(`field_vintage_kind`),[[`known`,e(`vintage_kind_known`)],[`non_vintage`,e(`vintage_kind_non_vintage`)],[`unknown`,e(`vintage_kind_unknown`)]])}renderDetails(e=``,{collapsible:t=!0,vintageKind:n=!0,valueExtra:r=x}={}){let i=this.t,a=y`
+      ${this.renderSection(`details-section`,i(`section_details`),y`
           <div class="columns">
-            ${this.renderSelect(`wineType`,r(`field_type`),I.map(e=>[e,r(`type_${e}`)]))}
-            ${this.renderSelect(`size`,r(`field_size`),[...at.map(e=>[String(e),rt(e,r.lang)]),[ot,r(`size_custom`)]])}
+            ${this.renderSelect(`wineType`,i(`field_type`),rn.map(e=>[e,i(`type_${e}`)]))}
+            ${this.renderSelect(`size`,i(`field_size`),[...an.map(e=>[String(e),ft(e,i.lang)]),[on,i(`size_custom`)]])}
           </div>
-          ${this._form.size===`custom`||n?x`<div class="columns">
-                ${this._form.size===`custom`?this.renderInput(`customSize`,r(`field_custom_size`),{inputmode:`numeric`}):C}
-                ${n?this.renderVintageKind():C}
-              </div>`:C}
+          ${this._form.size===`custom`||n?y`<div class="columns">
+                ${this._form.size===`custom`?this.renderInput(`customSize`,i(`field_custom_size`),{inputmode:`numeric`}):x}
+                ${n?this.renderVintageKind():x}
+              </div>`:x}
           <div class="columns">
-            ${this.renderSuggested(`region`,r(`field_region`),`regions`)}
-            ${this.renderSuggested(`grape`,r(`field_grape`),`grapes`)}
+            ${this.renderSuggested(`region`,i(`field_region`),`regions`)}
+            ${this.renderSuggested(`grape`,i(`field_grape`),`grapes`)}
           </div>
           ${this.renderLocation()}
         `)}
-      ${this.renderSection(`window-section`,r(`section_window_value`),x`
+      ${this.renderSection(`window-section`,i(`section_window_value`),y`
           <fieldset>
-            <legend class="visually-hidden">${r(`field_window`)}</legend>
+            <legend class="visually-hidden">${i(`field_window`)}</legend>
             <div class="columns">
-              ${this.renderInput(`drinkFrom`,r(`field_drink_from`),{inputmode:`numeric`})}
-              ${this.renderInput(`drinkUntil`,r(`field_drink_until`),{inputmode:`numeric`})}
+              ${this.renderInput(`drinkFrom`,i(`field_drink_from`),{inputmode:`numeric`})}
+              ${this.renderInput(`drinkUntil`,i(`field_drink_until`),{inputmode:`numeric`})}
             </div>
-            ${e?x`<span class="hint window-hint">${e}</span>`:C}
+            ${e?y`<span class="hint window-hint">${e}</span>`:x}
           </fieldset>
-          ${this.renderInput(`value`,r(`field_value`),{inputmode:`decimal`})}
+          ${this.renderInput(`value`,i(`field_value`),{inputmode:`decimal`})}
+          ${r}
         `)}
       <section class="section note-section">
-        <label class="section-title" for="note">${r(`field_note`)}</label>
+        <label class="section-title" for="note">${i(`field_note`)}</label>
         <textarea
           id="note"
           rows="3"
           aria-invalid=${this._errors.note?`true`:`false`}
-          aria-describedby=${this._errors.note?`note-error`:C}
-          .value=${K(this._form.note)}
+          aria-describedby=${this._errors.note?`note-error`:x}
+          .value=${G(this._form.note)}
           @input=${e=>this._set(`note`,e.target.value)}
         ></textarea>
         ${this._errorFor(`note`)}
       </section>
-    `;return t?x`
+    `;return t?y`
       <details
         ?open=${this._detailsOpen}
         @toggle=${e=>this._detailsOpen=e.target.open}
       >
-        <summary>${r(`more_fields`)}</summary>
-        <div class="stack">${i}</div>
+        <summary>${i(`more_fields`)}</summary>
+        <div class="stack">${a}</div>
       </details>
-    `:i}};k(`wine-inventory-add-dialog`,class extends Fn{static properties={templateWineId:{attribute:!1},_duplicate:{state:!0}};constructor(){super(),this._form=St(),this._duplicate=null,this._prefilled=!1}willUpdate(){if(this._prefilled)return;let e=this.data?.wines.find(e=>e.id===this.templateWineId);e&&(this._prefilled=!0,this._form=wt(e,this.t.lang))}get _size(){return A(this._form.size===`custom`?this._form.customSize:this._form.size,50,3e4)}async _submit(e){if(e.preventDefault(),!this.canWrite)return;let{fields:t,quantity:n,errors:r}=Dt(this._form,{withQuantity:!0});this.showFieldErrors(r)||await this._create({...t,quantity:n},!1)}async _create(e,t){await this.send(()=>this.store.create(e,{confirmDuplicate:t}),n=>n.code!==`duplicate`||t?!1:(this._duplicate=e,this.focusLater(`[data-autofocus]`),!0))&&this.close()}async _takeOver(e){if(!this.canWrite)return;let t=A(this._form.quantity,1,1e3);t===null?this.showFieldErrors({quantity:`error_quantity_create`}):await this.send(()=>this.store.adjust(e.id,t,G(e)))&&this.close()}_renderMatches(e){let t=this.t,n=A(this._form.quantity,1,1e3);return x`
+    `:a}};N(`wine-inventory-add-dialog`,class extends $n{static properties={templateWineId:{attribute:!1},_duplicate:{state:!0},_origin:{state:!0},_originErrors:{state:!0},_originOpen:{state:!0}};static styles=[...$n.styles,Jn];constructor(){super(),this._form=Sn(),this._duplicate=null,this._prefilled=!1,this._origin=null,this._originErrors={},this._originOpen=!1,this._parsedOrigin=null}connectedCallback(){super.connectedCallback(),Xn(this)}willUpdate(){if(this._origin??=Bt(M(this.store?.timeZone)),this._prefilled)return;let e=this.data?.wines.find(e=>e.id===this.templateWineId);e&&(this._prefilled=!0,this._form=wn(e,this.t.lang))}get _size(){return k(this._form.size===`custom`?this._form.customSize:this._form.size,50,3e4)}async _submit(e){if(e.preventDefault(),!this.canWrite)return;let{fields:t,quantity:n,errors:r}=Dn(this._form,{withQuantity:!0});if(this.showFieldErrors(r))return;let i=Ut(this._origin,{timeZone:this.store?.timeZone});this._originErrors=i.errors;let a=Zn(`add-origin`,i.errors);a?(this._originOpen=!0,this.focusLater(a)):(this._parsedOrigin=i.origin,await this._create({...t,quantity:n},!1))}async _create(e,t){await this.send(()=>this.store.create(e,{confirmDuplicate:t,origin:this._parsedOrigin}),n=>n.code!==`duplicate`||t?!1:(this._duplicate=e,this.focusLater(`[data-autofocus]`),!0))&&this.close()}async _takeOver(e){if(!this.canWrite)return;let t=k(this._form.quantity,1,1e3);if(t===null){this.showFieldErrors({quantity:`error_quantity_create`});return}let n=Ut(this._origin,{timeZone:this.store?.timeZone});this._originErrors=n.errors;let r=Zn(`add-origin`,n.errors);r?(this._originOpen=!0,this.focusLater(r)):await this.send(()=>this.store.adjust(e.id,t,U(e),{origin:n.origin}))&&this.close()}_renderMatches(e){let t=this.t,n=k(this._form.quantity,1,1e3);return y`
       <ul class="matches">
-        ${e.map(e=>x`
+        ${e.map(e=>y`
             <li>
-              ${this.renderWineLine(e,{meta:`${An(t,e)} · ${t(`similar_stock`,{count:e.quantity})}`})}
+              ${this.renderWineLine(e,{meta:`${Gn(t,e)} · ${t(`similar_stock`,{count:e.quantity})}`})}
               <button
                 type="button"
                 class="btn take-over"
-                aria-label=${t(`take_over_label`,{count:n??``,wine:G(e)})}
+                aria-label=${t(`take_over_label`,{count:n??``,wine:U(e)})}
                 ?disabled=${!this.canWrite||n===null}
                 @click=${()=>this._takeOver(e)}
               >
@@ -711,11 +842,11 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             </li>
           `)}
       </ul>
-    `}_renderDuplicate(){let e=this.t,t=ut(this.data?.wines??[],this._duplicate);return x`
+    `}_renderDuplicate(){let e=this.t,t=un(this.data?.wines??[],this._duplicate);return y`
       <div class="stack">
         <p>${e(`duplicate_create_text`)}</p>
         ${this.renderStatus()}
-        ${t.length?this._renderMatches(t):x`<p>${e(`duplicate_unlisted`)}</p>`}
+        ${t.length?this._renderMatches(t):y`<p>${e(`duplicate_unlisted`)}</p>`}
         <div class="actions sticky">
           <button
             type="button"
@@ -736,21 +867,30 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_renderForm(){let e=this.t,t=ft(this.data?.wines??[],{name:this._form.name,producer:this._form.producer,vintage:A(this._form.vintage,1900,2200)}),n=this._size,r=this._prefilled;return x`
+    `}_renderOrigin(){let e=this.t;return k(this._form.quantity,1,1e3)===null?x:y`<details
+      class="origin-details"
+      ?open=${this._originOpen}
+      @toggle=${e=>this._originOpen=e.target.open}
+    >
+      <summary>${e(`origin_section_create`)}</summary>
+      <div class="stack">
+        ${Yn(this,{id:`add-origin`,form:this._origin,errors:this._originErrors,disabled:this._busy,timeZone:this.store?.timeZone,onChange:(e,t)=>{this._origin=Vt(this._origin,e,t);let{[e]:n,...r}=this._originErrors;this._originErrors=r}})}
+      </div>
+    </details>`}_renderForm(){let e=this.t,t=fn(this.data?.wines??[],{name:this._form.name,producer:this._form.producer,vintage:k(this._form.vintage,1900,2200)}),n=this._size,r=this._prefilled;return y`
       <form novalidate @submit=${this._submit}>
-        ${this.renderSection(`identity-section`,e(`section_wine`),x`
+        ${this.renderSection(`identity-section`,e(`section_wine`),y`
             ${this.renderInput(`name`,e(`field_name`),{autofocus:!r})}
-            ${t.length?x`<section class="stack similar" aria-live="polite">
+            ${t.length?y`<section class="stack similar" aria-live="polite">
                   <h4 class="similar-title">${e(`similar_title`)}</h4>
                   ${this._renderMatches(t)}
-                </section>`:C}
+                </section>`:x}
             ${this.renderInput(`producer`,e(`field_producer`))}
             <div class="columns">
               ${this.renderVintage(this.data?.as_of_year,{autofocus:r})}
               ${this.renderInput(`quantity`,e(`field_quantity`),{inputmode:`numeric`})}
             </div>
             <div class="size-line">
-              <span>${e(`size_line`,{size:n?rt(n,e.lang):`–`})}</span>
+              <span>${e(`size_line`,{size:n?ft(n,e.lang):`–`})}</span>
               <button
                 type="button"
                 class="btn text"
@@ -760,17 +900,17 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
               </button>
             </div>
           `)}
-        ${this.renderDetails()} ${this.renderStatus()}
+        ${this._renderOrigin()} ${this.renderDetails()} ${this.renderStatus()}
         <div class="actions sticky">
           <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
             ${e(`cancel`)}
           </button>
           <button type="submit" class="btn primary" ?disabled=${!this.canWrite}>
-            ${N(M.plus)} ${e(`add_submit`)}
+            ${F(P.plus)} ${e(`add_submit`)}
           </button>
         </div>
       </form>
-    `}render(){return this.renderFrame(this.t(this._duplicate?`duplicate_title`:`add_title`),this._duplicate?this._renderDuplicate():this._renderForm())}});var In=65536,Ln=1600,Rn=[.85,.75,.65,.5];function zn(e){let t=!!e?.ai_entity;return{text:t,photo:t&&e?.photo?.primary===!0}}function Bn(e){let t=0;for(let n of String(e??``))t+=1;return t}function Vn(e){return String(e??``).trim()!==``&&Bn(e)<=65536}function Hn(e){return(Math.trunc(e)%4+4)%4}function Un(e,t,n=0,r=Ln){let i=Math.min(1,r/Math.max(e,t)),a=Math.max(1,Math.round(e*i)),o=Math.max(1,Math.round(t*i));return Hn(n)%2==0?{width:a,height:o}:{width:o,height:a}}function Wn(e,t,n){switch(Hn(n)){case 1:return{x:t,y:0,angle:Math.PI/2};case 2:return{x:e,y:t,angle:Math.PI};case 3:return{x:0,y:e,angle:-Math.PI/2};default:return{x:0,y:0,angle:0}}}function Gn(e){let t=String(e??``).replace(/\s/g,``);if(t===``)return 0;let n=t.endsWith(`==`)?2:+!!t.endsWith(`=`);return Math.floor(t.length*3/4)-n}function Kn(e,t){return e<=1048576?null:Rn.find(e=>e<t)??null}function qn(e,{kind:t,attempt:n,error:r}){if(r?.code!==`ai_unavailable`||n!==`primary`)return null;let i=e?.ai_fallback_entity;return!i||t===`photo`&&e?.photo?.fallback!==!0?null:i}function Jn({text:e,images:t},n){return t?{images:t.map(({mimeType:e,data:t})=>({mime_type:e,data:t})),ai_entity:n}:{text:e,ai_entity:n}}function Y(e,t){let n=e?.states?.[t]?.attributes?.friendly_name;return n&&n!==t?`${n} (${t})`:t}var Yn=class extends Error{constructor(e){super(e),this.key=e}};async function Xn(e){try{return await createImageBitmap(e,{imageOrientation:`from-image`})}catch{throw new Yn(`photo_unreadable`)}}function Zn(e,t){return new Promise(n=>e.toBlob(n,`image/jpeg`,t))}function Qn(e){return new Promise((t,n)=>{let r=new FileReader;r.onload=()=>t(String(r.result).split(`,`,2)[1]??``),r.onerror=()=>n(r.error),r.readAsDataURL(e)})}async function $n(e,t){let n=Un(e.width,e.height,0),r=Un(e.width,e.height,t),i=document.createElement(`canvas`);i.width=r.width,i.height=r.height;let a=i.getContext(`2d`),{x:o,y:s,angle:c}=Wn(n.width,n.height,t);a.translate(o,s),a.rotate(c),a.imageSmoothingQuality=`high`,a.drawImage(e,0,0,n.width,n.height);let l=Rn[0],u=await Zn(i,l);for(;u;){let e=Kn(u.size,l);if(e===null)break;l=e,u=await Zn(i,l)}if(i.width=0,i.height=0,!u)throw new Yn(`photo_unreadable`);let d=await Qn(u),f=Gn(d);if(f>2097152)throw new Yn(`photo_too_large`);return{mimeType:`image/jpeg`,data:d,url:URL.createObjectURL(u),width:r.width,height:r.height,bytes:f}}var er=[`front`,`back`];k(`wine-inventory-capture-dialog`,class extends J{static properties={kind:{attribute:!1},settings:{attribute:!1},hass:{attribute:!1},_text:{state:!0},_photos:{state:!0},_step:{state:!0},_attempt:{state:!0},_failure:{state:!0},_manual:{state:!0}};static styles=[...J.styles,o`
+    `}render(){return this.renderFrame(this.t(this._duplicate?`duplicate_title`:`add_title`),this._duplicate?this._renderDuplicate():this._renderForm())}});var er=65536,tr=1600,nr=[.85,.75,.65,.5];function rr(e){let t=!!e?.ai_entity;return{text:t,photo:t&&e?.photo?.primary===!0}}function ir(e){let t=0;for(let n of String(e??``))t+=1;return t}function ar(e){return String(e??``).trim()!==``&&ir(e)<=65536}function or(e){return(Math.trunc(e)%4+4)%4}function sr(e,t,n=0,r=tr){let i=Math.min(1,r/Math.max(e,t)),a=Math.max(1,Math.round(e*i)),o=Math.max(1,Math.round(t*i));return or(n)%2==0?{width:a,height:o}:{width:o,height:a}}function cr(e,t,n){switch(or(n)){case 1:return{x:t,y:0,angle:Math.PI/2};case 2:return{x:e,y:t,angle:Math.PI};case 3:return{x:0,y:e,angle:-Math.PI/2};default:return{x:0,y:0,angle:0}}}function lr(e){let t=String(e??``).replace(/\s/g,``);if(t===``)return 0;let n=t.endsWith(`==`)?2:+!!t.endsWith(`=`);return Math.floor(t.length*3/4)-n}function ur(e,t){return e<=1048576?null:nr.find(e=>e<t)??null}function dr(e,{kind:t,attempt:n,error:r}){if(r?.code!==`ai_unavailable`||n!==`primary`)return null;let i=e?.ai_fallback_entity;return!i||t===`photo`&&e?.photo?.fallback!==!0?null:i}function fr({text:e,images:t},n){return t?{images:t.map(({mimeType:e,data:t})=>({mime_type:e,data:t})),ai_entity:n}:{text:e,ai_entity:n}}function Y(e,t){let n=e?.states?.[t]?.attributes?.friendly_name;return n&&n!==t?`${n} (${t})`:t}var pr=class extends Error{constructor(e){super(e),this.key=e}};async function mr(e){try{return await createImageBitmap(e,{imageOrientation:`from-image`})}catch{throw new pr(`photo_unreadable`)}}function hr(e,t){return new Promise(n=>e.toBlob(n,`image/jpeg`,t))}function gr(e){return new Promise((t,n)=>{let r=new FileReader;r.onload=()=>t(String(r.result).split(`,`,2)[1]??``),r.onerror=()=>n(r.error),r.readAsDataURL(e)})}async function _r(e,t){let n=sr(e.width,e.height,0),r=sr(e.width,e.height,t),i=document.createElement(`canvas`);i.width=r.width,i.height=r.height;let a=i.getContext(`2d`),{x:o,y:s,angle:c}=cr(n.width,n.height,t);a.translate(o,s),a.rotate(c),a.imageSmoothingQuality=`high`,a.drawImage(e,0,0,n.width,n.height);let l=nr[0],u=await hr(i,l);for(;u;){let e=ur(u.size,l);if(e===null)break;l=e,u=await hr(i,l)}if(i.width=0,i.height=0,!u)throw new pr(`photo_unreadable`);let d=await gr(u),f=lr(d);if(f>2097152)throw new pr(`photo_too_large`);return{mimeType:`image/jpeg`,data:d,url:URL.createObjectURL(u),width:r.width,height:r.height,bytes:f}}var vr=[`front`,`back`];N(`wine-inventory-capture-dialog`,class extends J{static properties={kind:{attribute:!1},settings:{attribute:!1},hass:{attribute:!1},_text:{state:!0},_photos:{state:!0},_step:{state:!0},_attempt:{state:!0},_failure:{state:!0},_manual:{state:!0}};static styles=[...J.styles,o`
       textarea {
         min-height: 12rem;
       }
@@ -812,7 +952,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         padding: 16px 0;
         text-align: center;
       }
-    `];constructor(){super(),this.kind=`text`,this._text=``,this._photos={front:null,back:null},this._step=`input`,this._attempt=`primary`,this._failure=null,this._manual=!1,this._request=0}disconnectedCallback(){this._request+=1;for(let e of er)this._dropPhoto(e);super.disconnectedCallback()}_entity(e){let t=e===`fallback`?this.settings?.ai_fallback_entity:this.settings?.ai_entity;return t?Y(this.hass,t):``}_dropPhoto(e){let t=this._photos[e];t&&(t.image&&URL.revokeObjectURL(t.image.url),t.bitmap?.close?.(),this._photos={...this._photos,[e]:null})}_pick(e,t){this.renderRoot.querySelector(`#${e}-${t?`camera`:`file`}`)?.click()}async _chosen(e,t){let n=t.target,r=n.files?.[0];if(n.value=``,r){this._dropPhoto(e),this._error=null,this._photos={...this._photos,[e]:{busy:!0,turns:0}};try{let t=await Xn(r);if(!this.isConnected){t.close?.();return}await this._render(e,{bitmap:t,turns:0})}catch(t){this._photos={...this._photos,[e]:{error:t instanceof Yn?t.key:`photo_unreadable`}}}}}async _render(e,{bitmap:t,turns:n}){this._photos={...this._photos,[e]:{bitmap:t,turns:n,busy:!0}};try{let r=await $n(t,n);if(!this.isConnected||this._photos[e]?.bitmap!==t){URL.revokeObjectURL(r.url);return}this._photos={...this._photos,[e]:{bitmap:t,turns:n,image:r}}}catch(n){t.close?.(),this._photos={...this._photos,[e]:{error:n instanceof Yn?n.key:`photo_unreadable`}}}}async _turn(e,t){let n=this._photos[e];n?.image&&!n.busy&&(URL.revokeObjectURL(n.image.url),await this._render(e,{bitmap:n.bitmap,turns:Hn(n.turns+t)}))}get _ready(){return this.kind===`text`?Vn(this._text):!!this._photos.front?.image&&!this._photos.back?.busy}_input(){return this.kind===`text`?{text:this._text}:{images:er.map(e=>this._photos[e]?.image).filter(Boolean)}}async _analyze(e){if(!this.writable||!this._ready)return;this._request+=1;let t=this._request;this._step=`analyzing`,this._attempt=e,this._error=null,this._notice=``,this._manual=!1,this._failure=null;let n;try{n=await this.store.analyze(Jn(this._input(),e))}catch(n){if(t!==this._request||!this.isConnected)return;let r=U(n);if(qn(this.settings,{kind:this.kind,attempt:e,error:r})){this._failure=r,this._step=`fallback`,this.focusLater(`[data-autofocus]`);return}this._step=`input`,this._error=r,this._manual=r.code===`ai_unavailable`,this._manual&&this.focusLater(`.add-manually`);return}if(t!==this._request||!this.isConnected)return;let r=Array.isArray(n?.items)?n.items:[];if(r.length===0)this._step=`input`,this._notice=this.t(this.kind===`text`?`analyze_nothing_text`:`analyze_nothing_photo`);else{for(let e of er)this._dropPhoto(e);this.dispatchEvent(new CustomEvent(`wi-open`,{bubbles:!0,composed:!0,detail:{type:`import`,payload:{items:r,skipped:Number.isInteger(n.skipped)?n.skipped:0,entity:Y(this.hass,n.entity_id??``)}}}))}}_stop(){this._request+=1,this._step=`input`,this.focusLater(`.analyze`)}_openManual(){this.dispatchEvent(new CustomEvent(`wi-open`,{bubbles:!0,composed:!0,detail:{type:`add`}}))}_renderText(){let e=this.t,t=Bn(this._text),n=t>In,r=t=>t.toLocaleString(e.lang===`de`?`de-DE`:`en-GB`);return x`
+    `];constructor(){super(),this.kind=`text`,this._text=``,this._photos={front:null,back:null},this._step=`input`,this._attempt=`primary`,this._failure=null,this._manual=!1,this._request=0}disconnectedCallback(){this._request+=1;for(let e of vr)this._dropPhoto(e);super.disconnectedCallback()}_entity(e){let t=e===`fallback`?this.settings?.ai_fallback_entity:this.settings?.ai_entity;return t?Y(this.hass,t):``}_dropPhoto(e){let t=this._photos[e];t&&(t.image&&URL.revokeObjectURL(t.image.url),t.bitmap?.close?.(),this._photos={...this._photos,[e]:null})}_pick(e,t){this.renderRoot.querySelector(`#${e}-${t?`camera`:`file`}`)?.click()}async _chosen(e,t){let n=t.target,r=n.files?.[0];if(n.value=``,r){this._dropPhoto(e),this._error=null,this._photos={...this._photos,[e]:{busy:!0,turns:0}};try{let t=await mr(r);if(!this.isConnected){t.close?.();return}await this._render(e,{bitmap:t,turns:0})}catch(t){this._photos={...this._photos,[e]:{error:t instanceof pr?t.key:`photo_unreadable`}}}}}async _render(e,{bitmap:t,turns:n}){this._photos={...this._photos,[e]:{bitmap:t,turns:n,busy:!0}};try{let r=await _r(t,n);if(!this.isConnected||this._photos[e]?.bitmap!==t){URL.revokeObjectURL(r.url);return}this._photos={...this._photos,[e]:{bitmap:t,turns:n,image:r}}}catch(n){t.close?.(),this._photos={...this._photos,[e]:{error:n instanceof pr?n.key:`photo_unreadable`}}}}async _turn(e,t){let n=this._photos[e];n?.image&&!n.busy&&(URL.revokeObjectURL(n.image.url),await this._render(e,{bitmap:n.bitmap,turns:or(n.turns+t)}))}get _ready(){return this.kind===`text`?ar(this._text):!!this._photos.front?.image&&!this._photos.back?.busy}_input(){return this.kind===`text`?{text:this._text}:{images:vr.map(e=>this._photos[e]?.image).filter(Boolean)}}async _analyze(e){if(!this.writable||!this._ready)return;this._request+=1;let t=this._request;this._step=`analyzing`,this._attempt=e,this._error=null,this._notice=``,this._manual=!1,this._failure=null;let n;try{n=await this.store.analyze(fr(this._input(),e))}catch(n){if(t!==this._request||!this.isConnected)return;let r=V(n);if(dr(this.settings,{kind:this.kind,attempt:e,error:r})){this._failure=r,this._step=`fallback`,this.focusLater(`[data-autofocus]`);return}this._step=`input`,this._error=r,this._manual=r.code===`ai_unavailable`,this._manual&&this.focusLater(`.add-manually`);return}if(t!==this._request||!this.isConnected)return;let r=Array.isArray(n?.items)?n.items:[];if(r.length===0)this._step=`input`,this._notice=this.t(this.kind===`text`?`analyze_nothing_text`:`analyze_nothing_photo`);else{for(let e of vr)this._dropPhoto(e);this.dispatchEvent(new CustomEvent(`wi-open`,{bubbles:!0,composed:!0,detail:{type:`import`,payload:{items:r,skipped:Number.isInteger(n.skipped)?n.skipped:0,entity:Y(this.hass,n.entity_id??``)}}}))}}_stop(){this._request+=1,this._step=`input`,this.focusLater(`.analyze`)}_openManual(){this.dispatchEvent(new CustomEvent(`wi-open`,{bubbles:!0,composed:!0,detail:{type:`add`}}))}_renderText(){let e=this.t,t=ir(this._text),n=t>er,r=t=>t.toLocaleString(e.lang===`de`?`de-DE`:`en-GB`);return y`
       <p>${e(`text_intro`)}</p>
       <p class="notice">${e(`text_privacy`)}</p>
       <div class="field">
@@ -828,12 +968,12 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           @input=${e=>{this._text=e.target.value,this._notice=``}}
         ></textarea>
         <span id="counter" class="hint counter ${n?`over`:``}">
-          ${e(`text_counter`,{count:r(t),max:r(In)})}
+          ${e(`text_counter`,{count:r(t),max:r(er)})}
         </span>
-        ${n?x`<span class="field-error">${e(`text_over_limit`)}</span>`:C}
+        ${n?y`<span class="field-error">${e(`text_over_limit`)}</span>`:x}
       </div>
       <p class="secondary">${e(`text_send_note`,{entity:this._entity(`primary`)})}</p>
-    `}_renderSlot(e){let t=this.t,n=this._photos[e],r=t(e===`front`?`photo_front`:`photo_back`),i;return i=n?.image?x`
+    `}_renderSlot(e){let t=this.t,n=this._photos[e],r=t(e===`front`?`photo_front`:`photo_back`),i;return i=n?.image?y`
         <img src=${n.image.url} alt=${r} />
         <div class="buttons">
           <button
@@ -858,7 +998,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ${t(`photo_remove`)}
           </button>
         </div>
-      `:n?.busy?x`<p class="placeholder secondary">${t(`photo_preparing`)}</p>`:x`
+      `:n?.busy?y`<p class="placeholder secondary">${t(`photo_preparing`)}</p>`:y`
         <div class="buttons">
           <button
             type="button"
@@ -866,14 +1006,14 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?data-autofocus=${e===`front`}
             @click=${()=>this._pick(e,!0)}
           >
-            ${N(M.camera)} ${t(`photo_take`)}
+            ${F(P.camera)} ${t(`photo_take`)}
           </button>
           <button type="button" class="btn choose" @click=${()=>this._pick(e,!1)}>
             ${t(`photo_choose`)}
           </button>
         </div>
-        ${n?.error?x`<span class="field-error" role="alert">${t(n.error)}</span>`:C}
-      `,x`
+        ${n?.error?y`<span class="field-error" role="alert">${t(n.error)}</span>`:x}
+      `,y`
       <section class="photo ${e}" aria-label=${r}>
         <h3>${r}</h3>
         ${i}
@@ -893,21 +1033,21 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           @change=${t=>this._chosen(e,t)}
         />
       </section>
-    `}_renderPhoto(){let e=this.t;return x`
+    `}_renderPhoto(){let e=this.t;return y`
       <p>${e(`photo_intro`)}</p>
       ${this._renderSlot(`front`)} ${this._renderSlot(`back`)}
       <p class="secondary">${e(`photo_send_note`,{entity:this._entity(`primary`)})}</p>
-    `}_renderInput(){let e=this.t;return x`
+    `}_renderInput(){let e=this.t;return y`
       <div class="stack">
         ${this.kind===`text`?this._renderText():this._renderPhoto()} ${this.renderStatus()}
-        ${this._manual?x`<div class="stack manual">
+        ${this._manual?y`<div class="stack manual">
               <p>${e(`ai_manual_hint`)}</p>
               <div>
                 <button type="button" class="btn add-manually" @click=${this._openManual}>
-                  ${N(M.plus)} ${e(`ai_manual_button`)}
+                  ${F(P.plus)} ${e(`ai_manual_button`)}
                 </button>
               </div>
-            </div>`:C}
+            </div>`:x}
         <div class="actions sticky">
           <button type="button" class="btn" @click=${this.close}>${e(`cancel`)}</button>
           <button
@@ -916,11 +1056,11 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?disabled=${!this.writable||!this._ready}
             @click=${()=>this._analyze(`primary`)}
           >
-            ${N(M.sparkles)} ${e(`analyze`)}
+            ${F(P.sparkles)} ${e(`analyze`)}
           </button>
         </div>
       </div>
-    `}_renderAnalyzing(){let e=this.t;return x`
+    `}_renderAnalyzing(){let e=this.t;return y`
       <div class="stack">
         <div class="progress" role="status">
           <span class="spinner" aria-hidden="true"></span>
@@ -933,9 +1073,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_renderFallback(){let e=this.t,t=this._entity(`fallback`);return x`
+    `}_renderFallback(){let e=this.t,t=this._entity(`fallback`);return y`
       <div class="stack">
-        <p class="notice error" role="alert">${W(e,this._failure)}</p>
+        <p class="notice error" role="alert">${H(e,this._failure)}</p>
         <p>
           ${e(this.kind===`text`?`fallback_question_text`:`fallback_question_photo`,{entity:t})}
         </p>
@@ -958,11 +1098,11 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}render(){let e=this.t,t={input:()=>this._renderInput(),analyzing:()=>this._renderAnalyzing(),fallback:()=>this._renderFallback()}[this._step]();return this.renderFrame(e(this._step===`fallback`?`fallback_title`:`${this.kind}_title`),t)}});var tr=3145728,nr=33554432,rr=[1,2,3,4,5,6];function ir(e){let t;try{t=JSON.parse(e)}catch{return null}if(!rr.includes(t?.format_version)||!Array.isArray(t.wines))return null;let n=t.wines.reduce((e,t)=>e+(Number.isInteger(t?.quantity)?t.quantity:0),0);return{wines:t.wines.length,bottles:n}}function ar(){return typeof globalThis.CompressionStream==`function`}function or(e=ar()){return e?nr:tr}function sr(e){let t=``,n=32768;for(let r=0;r<e.length;r+=n)t+=String.fromCharCode.apply(null,e.subarray(r,r+n));return btoa(t)}async function cr(e){let t=new Blob([e]).stream().pipeThrough(new CompressionStream(`gzip`));return sr(new Uint8Array(await new Response(t).arrayBuffer()))}async function lr(e,t=ar()){if(t){let t=await cr(e);return t.length>3145728?null:{json_gzip:t}}return new Blob([e]).size>3145728?null:{json:e}}function ur(e,t,n=`application/json`){let r=URL.createObjectURL(new Blob([t],{type:n})),i=document.createElement(`a`);i.href=r,i.download=e,i.style.display=`none`,document.body.append(i),i.click(),i.remove(),setTimeout(()=>URL.revokeObjectURL(r),6e4)}k(`wine-inventory-data-dialog`,class extends J{static properties={_file:{state:!0},_fileError:{state:!0}};static styles=[...J.styles,o`
+    `}render(){let e=this.t,t={input:()=>this._renderInput(),analyzing:()=>this._renderAnalyzing(),fallback:()=>this._renderFallback()}[this._step]();return this.renderFrame(e(this._step===`fallback`?`fallback_title`:`${this.kind}_title`),t)}});var yr=3145728,br=33554432,xr=[1,2,3,4,5,6];function Sr(e){let t;try{t=JSON.parse(e)}catch{return null}if(!xr.includes(t?.format_version)||!Array.isArray(t.wines))return null;let n=t.wines.reduce((e,t)=>e+(Number.isInteger(t?.quantity)?t.quantity:0),0);return{wines:t.wines.length,bottles:n}}function Cr(){return typeof globalThis.CompressionStream==`function`}function wr(e=Cr()){return e?br:yr}function Tr(e){let t=``,n=32768;for(let r=0;r<e.length;r+=n)t+=String.fromCharCode.apply(null,e.subarray(r,r+n));return btoa(t)}async function Er(e){let t=new Blob([e]).stream().pipeThrough(new CompressionStream(`gzip`));return Tr(new Uint8Array(await new Response(t).arrayBuffer()))}async function Dr(e,t=Cr()){if(t){let t=await Er(e);return t.length>3145728?null:{json_gzip:t}}return new Blob([e]).size>3145728?null:{json:e}}function Or(e,t,n=`application/json`){let r=URL.createObjectURL(new Blob([t],{type:n})),i=document.createElement(`a`);i.href=r,i.download=e,i.style.display=`none`,document.body.append(i),i.click(),i.remove(),setTimeout(()=>URL.revokeObjectURL(r),6e4)}N(`wine-inventory-data-dialog`,class extends J{static properties={_file:{state:!0},_fileError:{state:!0}};static styles=[...J.styles,o`
       input[type="file"] {
         padding: 9px 12px;
       }
-    `];constructor(){super(),this._file=null,this._fileError=``}async _choose(e){let t=e.target,n=t.files?.[0];if(t.value=``,!n)return;this._fileError=``,this._error=null;let r=or(),i=()=>{this._fileError=this.t(`restore_too_large`,{max:r/1048576})};if(n.size>r)i();else{this._busy=!0;try{let e=await n.text(),t=ir(e);if(!t){this._fileError=this.t(`restore_bad_file`);return}let r=await lr(e);if(!r){i();return}this._file={name:n.name,payload:r,revision:this.data.revision,...t},this.focusLater(`[data-autofocus]`)}catch{this._fileError=this.t(`restore_bad_file`)}finally{this._busy=!1}}}async _restore(){this.canWrite&&await this.send(()=>this.store.restore(this._file.revision,this._file.payload),e=>e.code===`conflict`&&(this._file={...this._file,revision:this.store.data.revision},this._notice=this.t(`conflict_notice`),!0))&&this.close()}_renderConfirmation(){let e=this.t;return x`
+    `];constructor(){super(),this._file=null,this._fileError=``}async _choose(e){let t=e.target,n=t.files?.[0];if(t.value=``,!n)return;this._fileError=``,this._error=null;let r=wr(),i=()=>{this._fileError=this.t(`restore_too_large`,{max:r/1048576})};if(n.size>r)i();else{this._busy=!0;try{let e=await n.text(),t=Sr(e);if(!t){this._fileError=this.t(`restore_bad_file`);return}let r=await Dr(e);if(!r){i();return}this._file={name:n.name,payload:r,revision:this.data.revision,...t},this.focusLater(`[data-autofocus]`)}catch{this._fileError=this.t(`restore_bad_file`)}finally{this._busy=!1}}}async _restore(){this.canWrite&&await this.send(()=>this.store.restore(this._file.revision,this._file.payload),e=>e.code===`conflict`&&(this._file={...this._file,revision:this.store.data.revision},this._notice=this.t(`conflict_notice`),!0))&&this.close()}_renderConfirmation(){let e=this.t;return y`
       <div class="stack">
         <p>
           ${e(`restore_confirm_text`,{file:this._file.name,fileWines:this._file.wines,fileBottles:this._file.bottles,wines:this.data.wines.length,bottles:this.data.summary.bottles})}
@@ -988,7 +1128,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_renderChoice(){let e=this.t;return x`
+    `}_renderChoice(){let e=this.t;return y`
       <div class="stack">
         <p>${e(`restore_text`)}</p>
         <div class="field">
@@ -1000,11 +1140,11 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?disabled=${!this.canWrite}
             @change=${this._choose}
           />
-          ${this._fileError?x`<span class="field-error" role="alert">${this._fileError}</span>`:C}
+          ${this._fileError?y`<span class="field-error" role="alert">${this._fileError}</span>`:x}
         </div>
         ${this.renderStatus()}
       </div>
-    `}render(){return this.renderFrame(this.t(this._file?`restore_confirm_title`:`restore_title`),this._file?this._renderConfirmation():this._renderChoice())}}),k(`wine-inventory-dialog`,class extends E{static properties={heading:{type:String},closeLabel:{type:String},locked:{type:Boolean},_scrolled:{state:!0}};static styles=[q,F,o`
+    `}render(){return this.renderFrame(this.t(this._file?`restore_confirm_title`:`restore_title`),this._file?this._renderConfirmation():this._renderChoice())}}),N(`wine-inventory-dialog`,class extends w{static properties={heading:{type:String},closeLabel:{type:String},locked:{type:Boolean},_scrolled:{state:!0}};static styles=[K,L,o`
       :host {
         /* Inherited by the slotted content, which aligns to it. */
         --wi-pad: 20px;
@@ -1103,7 +1243,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
         }
       }
-    `];firstUpdated(){this._dialog.showModal(),(this.querySelector(`[data-autofocus]`)??this._dialog).focus()}disconnectedCallback(){this._dialog?.close(),super.disconnectedCallback()}_onScroll(e){let t=e.target.scrollTop>0;t!==this._scrolled&&(this._scrolled=t)}get _dialog(){return this.renderRoot.querySelector(`dialog`)}_requestClose(){!this.locked&&this.isConnected&&this.dispatchEvent(new CustomEvent(`wi-close`,{bubbles:!0,composed:!0}))}_onCancel(e){e.preventDefault(),this._requestClose()}_onNativeClose(){this.isConnected&&!this._dialog.open&&(this.locked?this._dialog.showModal():this._requestClose())}render(){return x`
+    `];firstUpdated(){this._dialog.showModal(),(this.querySelector(`[data-autofocus]`)??this._dialog).focus()}disconnectedCallback(){this._dialog?.close(),super.disconnectedCallback()}_onScroll(e){let t=e.target.scrollTop>0;t!==this._scrolled&&(this._scrolled=t)}get _dialog(){return this.renderRoot.querySelector(`dialog`)}_requestClose(){!this.locked&&this.isConnected&&this.dispatchEvent(new CustomEvent(`wi-close`,{bubbles:!0,composed:!0}))}_onCancel(e){e.preventDefault(),this._requestClose()}_onNativeClose(){this.isConnected&&!this._dialog.open&&(this.locked?this._dialog.showModal():this._requestClose())}render(){return y`
       <dialog
         tabindex="-1"
         aria-labelledby="heading"
@@ -1120,12 +1260,86 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?disabled=${this.locked}
             @click=${this._requestClose}
           >
-            ${N(M.close)}
+            ${F(P.close)}
           </button>
         </header>
         <div class="body" @scroll=${this._onScroll}><slot></slot></div>
       </dialog>
-    `}});var dr=/[\u0000-\u001f\u007f-\u009f]/;function X(e){let t=e?.reserved;return Number.isInteger(t)&&t>0?t:0}function fr(e){let t=Number.isInteger(e?.quantity)?e.quantity:0;return Math.max(0,t-X(e))}function Z(e,t){let n=Number.isInteger(t)&&t>0?t:0;return Math.min(Math.max(Number.isInteger(e)?e:0,0),n)}function pr(e,t,n){return Z(Z(e,n)+t,n)}function mr(e,t){let n=Z(e,t);return{down:n>0,up:n<Z(t,t)}}function hr(e){return Number.isInteger(e)&&e>=1}function gr(e){return{reserved:X(e),reservedNote:e?.reserved_note??``}}function _r(e,t){let n={},r=Number.isInteger(e?.reserved)?e.reserved:0;(r<0||r>(t??0))&&(n.reserved=`error_reserved_above`);let i=null;if(hr(r)){let t=String(e?.reservedNote??``).trim();([...t].length>160||dr.test(t))&&(n.reservedNote=`error_reserved_note`),i=t===``?null:t}return{fields:{reserved:r,reserved_note:i},errors:n}}function vr(e,t){return`reserved`in t?t.reserved===X(e)&&(t.reserved_note??null)===(e?.reserved_note??null)?{}:{reserved:t.reserved,reserved_note:t.reserved_note??null}:{}}function yr(e,t,n,r){let i=t.reserved===e.reserved&&t.reservedNote===e.reservedNote?{...n}:{...t};return{...i,reserved:Z(i.reserved,r)}}var br=[`name`,`producer`,`vintage`,`vintage_kind`,`wine_type`,`bottle_size_ml`,`region`,`grape`],xr=new Set([`name`,`producer`,`vintage`,`customSize`,`region`,`grape`]),Sr=[`producer`,`wineType`,`window`,`region`,`grape`];function Cr(e,t){return!!e?.ai_entity&&String(t?.name??``).trim()!==``}function wr(e,t){return!!e?.ai_entity&&(t??[]).some(e=>fr(e)>0)}function Tr(e,t,n=null){let{fields:r,errors:i}=Dt(e),a=Object.fromEntries(Object.entries(i).filter(([e])=>xr.has(e)));return Object.keys(a).length?{payload:null,errors:a}:{payload:{wine:Object.fromEntries(br.map(e=>[e,r[e]])),ai_entity:t,...n?{wine_id:n}:{}},errors:{}}}var Er=e=>typeof e==`string`?e.trim():``,Dr=e=>Number.isInteger(e);function Or(e,t,n){if(t){if(e===`window`){let e=t.drinkFrom.trim(),n=t.drinkUntil.trim();return e===``&&n===``?null:{from:e,until:n}}if(e===`wineType`)return t.wineType===`unknown`?null:t.wineType;let n=Er(t[e]);return n===``?null:n}if(e===`window`){let{drink_from:e,drink_until:t}=n;return Dr(e)&&Dr(t)&&e<=t?{from:String(e),until:String(t)}:null}if(e===`wineType`){let e=n.wine_type;return typeof e==`string`&&e!==`unknown`?e:null}let r=Er(n[e]);return r===``?null:r}var kr=(e,t)=>JSON.stringify(e)===JSON.stringify(t);function Ar(e,t){let n=[];if(!t||typeof t!=`object`)return n;for(let r of Sr){let i=Or(r,null,t);if(i===null)continue;let a=Or(r,e,null);r===`producer`&&a!==null||kr(a,i)||n.push({field:r,current:a,suggested:i,checked:a===null})}return n}function jr(e,t,n){let r={...e},i=null;for(let e of t)n.has(e.field)&&(e.field===`window`?(r.drinkFrom=e.suggested.from,r.drinkUntil=e.suggested.until,i={from:Number(e.suggested.from),until:Number(e.suggested.until)}):r[e.field]=e.suggested);return{form:r,aiWindow:i}}function Mr(e,t){return t?e.drinkFrom.trim()===String(t.from)&&e.drinkUntil.trim()===String(t.until):!1}function Nr(e,t){return!t||e.drink_from!==t.from||e.drink_until!==t.until?e:{...e,maturity_source:`ai_estimate`}}function Pr(e){let t=e?.hint;if(!t||typeof t!=`object`)return null;let n=Er(t.style).replace(/\s+/g,` `);return n===``||!Dr(t.drink_from)||!Dr(t.drink_until)?null:{style:n,from:t.drink_from,until:t.drink_until,differs:t.fits===!1}}function Fr(e){return Er(e?.reason).replace(/\s+/g,` `)}function Ir(e){let t=Bn(String(e??``).trim());return t>=1&&t<=500}function Lr(e,t){return{dish:String(e??``).trim(),ai_entity:t}}function Rr(e,t){let n=new Map((t??[]).map(e=>[e.id,e])),r=new Set,i=[];for(let t of Array.isArray(e)?e:[]){let e=n.get(t?.wine_id);if(e&&!r.has(e.id)&&(r.add(e.id),i.push({wine:e,reason:Fr(t)}),i.length===3))break}return i}var zr=o`
+    `}});var kr=/[\u0000-\u001f\u007f-\u009f]/;function X(e){let t=e?.reserved;return Number.isInteger(t)&&t>0?t:0}function Ar(e){let t=Number.isInteger(e?.quantity)?e.quantity:0;return Math.max(0,t-X(e))}function Z(e,t){let n=Number.isInteger(t)&&t>0?t:0;return Math.min(Math.max(Number.isInteger(e)?e:0,0),n)}function jr(e,t,n){return Z(Z(e,n)+t,n)}function Mr(e,t){let n=Z(e,t);return{down:n>0,up:n<Z(t,t)}}function Nr(e){return Number.isInteger(e)&&e>=1}function Pr(e){return{reserved:X(e),reservedNote:e?.reserved_note??``}}function Fr(e,t){let n={},r=Number.isInteger(e?.reserved)?e.reserved:0;(r<0||r>(t??0))&&(n.reserved=`error_reserved_above`);let i=null;if(Nr(r)){let t=String(e?.reservedNote??``).trim();([...t].length>160||kr.test(t))&&(n.reservedNote=`error_reserved_note`),i=t===``?null:t}return{fields:{reserved:r,reserved_note:i},errors:n}}function Ir(e,t){return`reserved`in t?t.reserved===X(e)&&(t.reserved_note??null)===(e?.reserved_note??null)?{}:{reserved:t.reserved,reserved_note:t.reserved_note??null}:{}}function Lr(e,t,n,r){let i=t.reserved===e.reserved&&t.reservedNote===e.reservedNote?{...n}:{...t};return{...i,reserved:Z(i.reserved,r)}}var Rr=[`name`,`producer`,`vintage`,`vintage_kind`,`wine_type`,`bottle_size_ml`,`region`,`grape`],zr=new Set([`name`,`producer`,`vintage`,`customSize`,`region`,`grape`]),Br=[`producer`,`wineType`,`window`,`region`,`grape`];function Vr(e,t){return!!e?.ai_entity&&String(t?.name??``).trim()!==``}function Hr(e,t){return!!e?.ai_entity&&(t??[]).some(e=>Ar(e)>0)}function Ur(e,t,n=null){let{fields:r,errors:i}=Dn(e),a=Object.fromEntries(Object.entries(i).filter(([e])=>zr.has(e)));return Object.keys(a).length?{payload:null,errors:a}:{payload:{wine:Object.fromEntries(Rr.map(e=>[e,r[e]])),ai_entity:t,...n?{wine_id:n}:{}},errors:{}}}var Wr=e=>typeof e==`string`?e.trim():``,Gr=e=>Number.isInteger(e);function Kr(e,t,n){if(t){if(e===`window`){let e=t.drinkFrom.trim(),n=t.drinkUntil.trim();return e===``&&n===``?null:{from:e,until:n}}if(e===`wineType`)return t.wineType===`unknown`?null:t.wineType;let n=Wr(t[e]);return n===``?null:n}if(e===`window`){let{drink_from:e,drink_until:t}=n;return Gr(e)&&Gr(t)&&e<=t?{from:String(e),until:String(t)}:null}if(e===`wineType`){let e=n.wine_type;return typeof e==`string`&&e!==`unknown`?e:null}let r=Wr(n[e]);return r===``?null:r}var qr=(e,t)=>JSON.stringify(e)===JSON.stringify(t);function Jr(e,t){let n=[];if(!t||typeof t!=`object`)return n;for(let r of Br){let i=Kr(r,null,t);if(i===null)continue;let a=Kr(r,e,null);r===`producer`&&a!==null||qr(a,i)||n.push({field:r,current:a,suggested:i,checked:a===null})}return n}function Yr(e,t,n){let r={...e},i=null;for(let e of t)n.has(e.field)&&(e.field===`window`?(r.drinkFrom=e.suggested.from,r.drinkUntil=e.suggested.until,i={from:Number(e.suggested.from),until:Number(e.suggested.until)}):r[e.field]=e.suggested);return{form:r,aiWindow:i}}function Xr(e,t){return t?e.drinkFrom.trim()===String(t.from)&&e.drinkUntil.trim()===String(t.until):!1}function Zr(e,t){return!t||e.drink_from!==t.from||e.drink_until!==t.until?e:{...e,maturity_source:`ai_estimate`}}function Qr(e){let t=e?.hint;if(!t||typeof t!=`object`)return null;let n=Wr(t.style).replace(/\s+/g,` `);return n===``||!Gr(t.drink_from)||!Gr(t.drink_until)?null:{style:n,from:t.drink_from,until:t.drink_until,differs:t.fits===!1}}function $r(e){return Wr(e?.reason).replace(/\s+/g,` `)}function ei(e){let t=ir(String(e??``).trim());return t>=1&&t<=500}function ti(e,t){return{dish:String(e??``).trim(),ai_entity:t}}function ni(e,t){let n=new Map((t??[]).map(e=>[e.id,e])),r=new Set,i=[];for(let t of Array.isArray(e)?e:[]){let e=n.get(t?.wine_id);if(e&&!r.has(e.id)&&(r.add(e.id),i.push({wine:e,reason:$r(t)}),i.length===3))break}return i}function ri(e,t){return new Intl.NumberFormat(A(t),{minimumFractionDigits:1,maximumFractionDigits:1}).format(e)}function ii(e,t){return new Intl.NumberFormat(A(t),{style:`currency`,currency:`EUR`,minimumFractionDigits:2,maximumFractionDigits:2}).format(e/100)}function ai(e,t){return Number.isInteger(t)&&t>=0?ii(t,e.lang):`–`}function oi(e,t){return!t||!Number.isFinite(t.years)?e(`stats_runway_none`):t.bottles>0?e(`stats_runway`,{years:ri(t.years,e.lang)}):e(`stats_runway_empty`)}function si(e,t){return!t||!Number.isInteger(t.bottles)?``:e(`stats_runway_basis`,{stock:e.count(`bottles`,t.bottles),consumed:e.count(`bottles`,t.consumed_365??0)})}function ci(e){let t=(Array.isArray(e)?e:[]).filter(e=>typeof e?.wine_type==`string`&&Number.isInteger(e.bottles)&&e.bottles>0),n=t.reduce((e,t)=>e+t.bottles,0),r=0;return{total:n,segments:t.map(e=>{let t=e.bottles/n*100,i={wine_type:e.wine_type,bottles:e.bottles,start:r,width:t};return r+=t,i})}}function li(e,t=`name`){let n=(Array.isArray(e)?e:[]).filter(e=>e&&Number.isInteger(e.bottles)&&e.bottles>0&&e[t]!==void 0),r=Math.max(1,...n.map(e=>e.bottles));return n.map(e=>({name:e[t],bottles:e.bottles,share:e.bottles/r*100}))}function ui(e){if(!Number.isFinite(e))return``;let t=Math.min(5,Math.max(1,Math.round(e)));return`★`.repeat(t)+`☆`.repeat(5-t)}function di(e){return typeof e==`string`?e.trim().split(/\s+/)[0]??``:``}function fi(e){let t=Object.entries(e??{}).filter(([,e])=>typeof e==`string`),n=new Map;for(let[,e]of t){let t=di(e).toLocaleLowerCase();n.set(t,(n.get(t)??0)+1)}return Object.fromEntries(t.map(([e,t])=>{let r=di(t);return[e,n.get(r.toLocaleLowerCase())>1?t.trim():r]}))}function pi(e,{users:t={},ids:n=[]}={}){let r={users:{...e?.users??{}},unknown:!!e?.unknown};for(let[e,n]of Object.entries(t??{}))typeof n!=`string`&&e in r.users||(r.users[e]=n??null);for(let e of n??[])e==null||e===``?r.unknown=!0:e in r.users||(r.users[e]=null);return r}function mi(e){return Object.keys(e?.users??{}).length>1}function hi(e,t,n){if(t==null||t===``)return e(`history_person_unknown`);let r=n?.[t];return typeof r==`string`&&r.trim()?r.trim():e(`history_person_removed`)}function gi(e,t,n=null,r=`en-GB`){let i=new Intl.Collator(r,{sensitivity:`base`}),a={...t?.users??{}};typeof n==`string`&&n!==``&&!(n in a)&&(a[n]=null);let o=Object.keys(a).map(t=>({value:t,label:hi(e,t,a)})).sort((e,t)=>i.compare(e.label,t.label)),s=[{value:null,label:e(`history_all_people`)},...o];return(t?.unknown||n===``)&&s.push({value:``,label:e(`history_person_unknown`)}),s}function _i(e,t,n){return t==null||t===``?``:fi(n)[t]||e(`history_person_removed`)}N(`wine-inventory-origin-dialog`,class extends J{static properties={wineId:{attribute:!1},entry:{attribute:!1},revision:{attribute:!1},deletable:{type:Boolean},linkable:{type:Boolean},adding:{type:Boolean},_form:{state:!0},_errors:{state:!0},_count:{state:!0},_countError:{state:!0},_confirmDelete:{state:!0}};static styles=[...J.styles,Jn,o`
+      .archived {
+        font-size: 0.875rem;
+        color: var(--wi-text-2);
+        font-style: italic;
+      }
+    `];constructor(){super(),this.adding=!1,this._form=null,this._original=null,this._errors={},this._count=`1`,this._countError=``,this._confirmDelete=!1,this._revision=null}connectedCallback(){super.connectedCallback(),Xn(this)}get _zone(){return this.store?.timeZone}willUpdate(){!this._form&&this.data&&(this.adding?this._form=Bt(M(this._zone)):this.entry&&(this._form=Ht(this.entry,this.t.lang,this._zone),this._original={...this._form}),this._revision=this.revision??this.data.revision)}get _wine(){return this.data?.wines.find(e=>e.id===this.wineId)}_change(e,t){if(this._form=Vt(this._form,e,t),this._errors[e]){let{[e]:t,...n}=this._errors;this._errors=n}}_onError(e){return e.code===`conflict`&&(this._revision=this.store.data.revision,this._notice=this.t(`conflict_notice`),!0)}async _save(e){if(e.preventDefault(),!this.canWrite||!this._form)return;let t=this._wine,n=null;this.adding&&(n=t?k(this._count,1,Math.min(t.quantity,1e3)):null,this._countError=n===null?`error_origin_count`:``);let{origin:r,errors:i}=Ut(this._form,{timeZone:this._zone,unchangedDay:this.adding?null:this._original.day});if(this._errors=i,this._countError){this.focusLater(`#origin-count`);return}let a=Zn(`origin`,i);a?this.focusLater(a):(!this.adding&&!Jt(this._form,this._original)||await this.send(()=>this.adding?this.store.addAcquisition(this._revision,this.wineId,n,r,U(t)):this.store.updateAcquisition(this._revision,this.entry.id,r),e=>this._onError(e)))&&this.close()}async _delete(){this.canWrite&&this.entry&&await this.send(()=>this.store.deleteAcquisition(this._revision,this.entry.id),e=>this._onError(e))&&this.close()}_goToWine(){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`edit`,wineId:this.wineId},bubbles:!0,composed:!0}))}_renderWine(){let e=this._wine;if(e)return this.renderWineLine(e);let t=this.entry?.wine;return t?this.renderWineLine({...t,status:null},{meta:W(this.t,t),extra:t.archived?y`<span class="archived">${this.t(`history_archived`)}</span>`:x}):x}_renderConfirm(){let e=this.t;return y`
+      <div class="stack">
+        <p>${e(`origin_delete_text`)}</p>
+        ${this.renderStatus()}
+        <div class="actions sticky">
+          <button
+            type="button"
+            class="btn"
+            data-autofocus
+            ?disabled=${this._busy}
+            @click=${()=>{this._confirmDelete=!1,this._error=null}}
+          >
+            ${e(`cancel`)}
+          </button>
+          <button
+            type="button"
+            class="btn danger filled confirm-delete-entry"
+            ?disabled=${!this.canWrite}
+            @click=${this._delete}
+          >
+            ${e(`reason_delete_entry`)}
+          </button>
+        </div>
+      </div>
+    `}_priceHint(){let e=this._wine;if(!e||this._form.type!==`bought`)return``;let t=this.t;return e.value_cents===null?t(`origin_price_sets`):t(`origin_price_keeps`,{value:ii(e.value_cents,t.lang)})}_renderCount(e){let t=this.t;return y`<div class="field">
+      <label for="origin-count">${t(`origin_count`)}</label>
+      <input
+        id="origin-count"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        aria-invalid=${this._countError?`true`:`false`}
+        aria-describedby=${this._countError?`origin-count-error`:`origin-count-hint`}
+        ?disabled=${this._busy}
+        .value=${this._count}
+        @input=${e=>{this._count=e.target.value,this._countError=``}}
+      />
+      ${this._countError?y`<span class="field-error" id="origin-count-error">${t(this._countError)}</span>`:y`<span class="hint" id="origin-count-hint"
+            >${t(`origin_count_hint`,{quantity:e?.quantity??0})}</span
+          >`}
+    </div>`}render(){let e=this.t,t=this.adding?e(`origin_add_title`):e(`origin_title`);if(!this.adding&&!this.entry)return this.renderFrame(t,y`<p class="notice error" role="alert">${e(`exc_acquisition_not_found`)}</p>`);if(this.adding&&!this._wine)return this.renderFrame(t,y`<p class="notice error" role="alert">${e(`wine_gone`)}</p>`);if(!this._form)return this.renderFrame(t,x);if(this._confirmDelete)return this.renderFrame(e(`origin_delete_title`),this._renderConfirm());let n=this._wine,r=this.adding?``:e.count(this.entry.stock_neutral?`origin_entry_line_afterwards`:`origin_entry_line`,this.entry.count,{date:ct(this.entry.at,A(e.lang))}),i=this.linkable&&!!n;return this.renderFrame(t,y`
+        <form class="stack" novalidate @submit=${this._save}>
+          ${this._renderWine()} ${r?y`<p class="secondary">${r}</p>`:x}
+          ${this.renderStatus()}
+          ${Yn(this,{id:`origin`,form:this._form,errors:this._errors,disabled:this._busy,priceHint:this._priceHint(),timeZone:this._zone,onChange:(e,t)=>this._change(e,t)})}
+          ${this.adding?this._renderCount(n):x}
+          ${i?y`<div>
+                <button type="button" class="btn text go-to-wine" @click=${this._goToWine}>
+                  ${e(`reason_go_to_wine`)}
+                </button>
+              </div>`:x}
+          <div class="actions sticky">
+            ${this.deletable&&!this.adding?y`<button
+                  type="button"
+                  class="btn text danger start delete-entry"
+                  ?disabled=${!this.canWrite}
+                  @click=${()=>{this._error=null,this._notice=``,this._confirmDelete=!0,this.focusLater(`[data-autofocus]`)}}
+                >
+                  ${e(`reason_delete_entry`)}
+                </button>`:x}
+            <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
+              ${e(`cancel`)}
+            </button>
+            <button type="submit" class="btn primary" data-autofocus ?disabled=${!this.canWrite}>
+              ${e(`save`)}
+            </button>
+          </div>
+        </form>
+      `)}});var vi=o`
   .reason-fields {
     display: flex;
     flex-direction: column;
@@ -1158,10 +1372,10 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
   .reason-note {
     margin-top: 8px;
   }
-`;function Br(e,t){let n=e.t,{id:r,legend:i,reason:a,note:o,noteError:s,disabled:c=!1}=t;return x`
+`;function yi(e,t){let n=e.t,{id:r,legend:i,reason:a,note:o,noteError:s,disabled:c=!1}=t;return y`
     <fieldset class="reason-fields">
       <legend>${i}</legend>
-      ${z.map(e=>x`<label class="reason-option">
+      ${D.map(e=>y`<label class="reason-option">
           <input
             type="radio"
             name="${r}-reason"
@@ -1185,10 +1399,10 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .value=${o}
           @input=${e=>t.onNote(e.target.value)}
         />
-        ${s?x`<span class="field-error" id="${r}-note-error">${n(s)}</span>`:x`<span class="hint" id="${r}-note-hint">${n(`reason_note_hint`)}</span>`}
+        ${s?y`<span class="field-error" id="${r}-note-error">${n(s)}</span>`:y`<span class="hint" id="${r}-note-hint">${n(`reason_note_hint`)}</span>`}
       </div>
     </fieldset>
-  `}k(`wine-inventory-reason-dialog`,class extends J{static properties={wineId:{attribute:!1},entry:{attribute:!1},revision:{attribute:!1},deletable:{type:Boolean},linkable:{type:Boolean},_reason:{state:!0},_note:{state:!0},_noteError:{state:!0},_day:{state:!0},_dayError:{state:!0},_rating:{state:!0},_confirmDelete:{state:!0}};static styles=[...J.styles,zr,o`
+  `}N(`wine-inventory-reason-dialog`,class extends J{static properties={wineId:{attribute:!1},entry:{attribute:!1},revision:{attribute:!1},deletable:{type:Boolean},linkable:{type:Boolean},_reason:{state:!0},_note:{state:!0},_noteError:{state:!0},_day:{state:!0},_dayError:{state:!0},_rating:{state:!0},_confirmDelete:{state:!0}};static styles=[...J.styles,vi,o`
       .rating {
         display: flex;
         flex-direction: column;
@@ -1255,7 +1469,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         color: var(--wi-text-2);
         font-style: italic;
       }
-    `];constructor(){super(),this._reason=jt,this._note=``,this._noteError=``,this._day=``,this._dayError=``,this._rating=null,this._confirmDelete=!1,this._revision=null,this._ready=!1}willUpdate(){!this._ready&&this.entry&&(this._ready=!0,this._reason=Nt(this.entry.reason)?this.entry.reason:jt,this._note=this.entry.note??``,this._day=this.entry.at?Wt(this.entry.at,this._zone):``,this._rating=en(this.entry.rating)?this.entry.rating:null,this._revision=this.revision??this.data?.revision??null)}get _zone(){return this.store?.timeZone}get _wine(){return this.data?.wines.find(e=>e.id===this.wineId)}_onError(e){return e.code===`conflict`&&(this._revision=this.store.data.revision,this._notice=this.t(`conflict_notice`),!0)}async _save(e){if(e.preventDefault(),!this.canWrite||!this.entry)return;let{note:t,error:n}=Pt(this._note);this._noteError=n??``;let r=this.entry.at?Wt(this.entry.at,this._zone):``,i=this._day!==r,a;if(i?(a=Jt(this._day,this._zone),this._dayError=a?``:`error_date`):this._dayError=``,this._dayError){this.focusLater(`#reason-date`);return}if(n){this.focusLater(`#reason-note`);return}let o=en(this.entry.rating)?this.entry.rating:null,s=this._rating!==o;if(this._reason===this.entry.reason&&t===(this.entry.note??null)&&!i&&!s){this.close();return}let c={};i&&(c.at=a),s&&(c.rating=this._rating),await this.send(()=>this.store.updateConsumption(this._revision,this.entry.id,this._reason,t,c),e=>this._onError(e))&&this.close()}async _delete(){this.canWrite&&this.entry&&await this.send(()=>this.store.deleteConsumption(this._revision,this.entry.id),e=>this._onError(e))&&this.close()}_goToWine(){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`edit`,wineId:this.wineId},bubbles:!0,composed:!0}))}_renderConfirm(){let e=this.t;return x`
+    `];constructor(){super(),this._reason=nt,this._note=``,this._noteError=``,this._day=``,this._dayError=``,this._rating=null,this._confirmDelete=!1,this._revision=null,this._ready=!1}willUpdate(){!this._ready&&this.entry&&(this._ready=!0,this._reason=rt(this.entry.reason)?this.entry.reason:nt,this._note=this.entry.note??``,this._day=this.entry.at?vt(this.entry.at,this._zone):``,this._rating=Ot(this.entry.rating)?this.entry.rating:null,this._revision=this.revision??this.data?.revision??null)}get _zone(){return this.store?.timeZone}get _wine(){return this.data?.wines.find(e=>e.id===this.wineId)}_onError(e){return e.code===`conflict`&&(this._revision=this.store.data.revision,this._notice=this.t(`conflict_notice`),!0)}async _save(e){if(e.preventDefault(),!this.canWrite||!this.entry)return;let{note:t,error:n}=it(this._note);this._noteError=n??``;let r=this.entry.at?vt(this.entry.at,this._zone):``,i=this._day!==r,a;if(i?(a=St(this._day,this._zone),this._dayError=a?``:`error_date`):this._dayError=``,this._dayError){this.focusLater(`#reason-date`);return}if(n){this.focusLater(`#reason-note`);return}let o=Ot(this.entry.rating)?this.entry.rating:null,s=this._rating!==o;if(this._reason===this.entry.reason&&t===(this.entry.note??null)&&!i&&!s){this.close();return}let c={};i&&(c.at=a),s&&(c.rating=this._rating),await this.send(()=>this.store.updateConsumption(this._revision,this.entry.id,this._reason,t,c),e=>this._onError(e))&&this.close()}async _delete(){this.canWrite&&this.entry&&await this.send(()=>this.store.deleteConsumption(this._revision,this.entry.id),e=>this._onError(e))&&this.close()}_goToWine(){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`edit`,wineId:this.wineId},bubbles:!0,composed:!0}))}_renderConfirm(){let e=this.t;return y`
       <div class="stack">
         <p>${e(`reason_delete_text`)}</p>
         ${this.renderStatus()}
@@ -1279,25 +1493,25 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_renderWine(){let e=this._wine;if(e)return this.renderWineLine(e);let t=this.entry.wine;return t?this.renderWineLine({...t,status:null},{meta:kn(this.t,t),extra:t.archived?x`<span class="archived">${this.t(`history_archived`)}</span>`:C}):C}_renderDate(){let e=this.t;return this.entry.at?x`<div class="field">
+    `}_renderWine(){let e=this._wine;if(e)return this.renderWineLine(e);let t=this.entry.wine;return t?this.renderWineLine({...t,status:null},{meta:W(this.t,t),extra:t.archived?y`<span class="archived">${this.t(`history_archived`)}</span>`:x}):x}_renderDate(){let e=this.t;return this.entry.at?y`<div class="field">
       <label for="reason-date">${e(`reason_date`)}</label>
       <input
         id="reason-date"
         type="date"
-        min=${zt}
-        max=${V(this._zone)}
+        min=${pt}
+        max=${M(this._zone)}
         required
         aria-invalid=${this._dayError?`true`:`false`}
-        aria-describedby=${this._dayError?`reason-date-error`:C}
+        aria-describedby=${this._dayError?`reason-date-error`:x}
         ?disabled=${this._busy}
         .value=${this._day}
         @input=${e=>{this._day=e.target.value,this._dayError=``}}
       />
-      ${this._dayError?x`<span class="field-error" id="reason-date-error">${e(this._dayError)}</span>`:C}
-    </div>`:C}_renderRating(){let e=this.t,t=Array.from({length:5},(e,t)=>t+1);return x`<fieldset class="rating">
+      ${this._dayError?y`<span class="field-error" id="reason-date-error">${e(this._dayError)}</span>`:x}
+    </div>`:x}_renderRating(){let e=this.t,t=Array.from({length:5},(e,t)=>t+1);return y`<fieldset class="rating">
       <legend>${e(`reason_rating`)}</legend>
       <div class="stars">
-        ${t.map(t=>x`<label
+        ${t.map(t=>y`<label
             class="star ${this._rating!==null&&t<=this._rating?`on`:``}"
             title=${e.count(`reason_rating_stars`,t)}
           >
@@ -1313,7 +1527,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
               >${this._rating!==null&&t<=this._rating?`★`:`☆`}</span
             >
           </label>`)}
-        ${this._rating===null?C:x`<button
+        ${this._rating===null?x:y`<button
               type="button"
               class="btn text clear"
               ?disabled=${this._busy}
@@ -1322,27 +1536,27 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
               ${e(`reason_rating_clear`)}
             </button>`}
       </div>
-    </fieldset>`}render(){let e=this.t;if(!this.entry)return this.renderFrame(e(`reason_title`),x`<p class="notice error" role="alert">${e(`exc_consumption_not_found`)}</p>`);if(this._confirmDelete)return this.renderFrame(e(`reason_delete_title`),this._renderConfirm());let t=this.entry.at?e(`reason_entry_line`,{count:this.entry.count,date:Rt(this.entry.at,j(e.lang))}):e.count(`bottles`,this.entry.count),n=this.linkable&&!!this._wine;return this.renderFrame(e(`reason_title`),x`
+    </fieldset>`}render(){let e=this.t;if(!this.entry)return this.renderFrame(e(`reason_title`),y`<p class="notice error" role="alert">${e(`exc_consumption_not_found`)}</p>`);if(this._confirmDelete)return this.renderFrame(e(`reason_delete_title`),this._renderConfirm());let t=this.entry.at?e(`reason_entry_line`,{count:this.entry.count,date:ct(this.entry.at,A(e.lang))}):e.count(`bottles`,this.entry.count),n=this.linkable&&!!this._wine;return this.renderFrame(e(`reason_title`),y`
         <form class="stack" novalidate @submit=${this._save}>
           ${this._renderWine()}
           <p class="secondary">${t}</p>
           ${this.renderStatus()}
-          ${Br(this,{id:`reason`,legend:e(`reason_legend`),reason:this._reason,note:this._note,noteError:this._noteError,disabled:this._busy,onReason:e=>{this._reason=e},onNote:e=>{this._note=e,this._noteError=``}})}
+          ${yi(this,{id:`reason`,legend:e(`reason_legend`),reason:this._reason,note:this._note,noteError:this._noteError,disabled:this._busy,onReason:e=>{this._reason=e},onNote:e=>{this._note=e,this._noteError=``}})}
           ${this._renderDate()} ${this._renderRating()}
-          ${n?x`<div>
+          ${n?y`<div>
                 <button type="button" class="btn text go-to-wine" @click=${this._goToWine}>
                   ${e(`reason_go_to_wine`)}
                 </button>
-              </div>`:C}
+              </div>`:x}
           <div class="actions sticky">
-            ${this.deletable?x`<button
+            ${this.deletable?y`<button
                   type="button"
                   class="btn text danger start delete-entry"
                   ?disabled=${!this.canWrite}
                   @click=${()=>{this._error=null,this._notice=``,this._confirmDelete=!0,this.focusLater(`[data-autofocus]`)}}
                 >
                   ${e(`reason_delete_entry`)}
-                </button>`:C}
+                </button>`:x}
             <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
               ${e(`cancel`)}
             </button>
@@ -1351,7 +1565,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             </button>
           </div>
         </form>
-      `)}}),k(`wine-inventory-editor-dialog`,class extends Fn{static properties={wineId:{attribute:!1},settings:{attribute:!1},hass:{attribute:!1},_step:{state:!0},_gone:{state:!0},_enrich:{state:!0},_enrichAttempt:{state:!0},_enrichFailure:{state:!0},_log:{state:!0},_entry:{state:!0}};static styles=[...Fn.styles,o`
+      `)}}),N(`wine-inventory-editor-dialog`,class extends $n{static properties={wineId:{attribute:!1},settings:{attribute:!1},hass:{attribute:!1},_step:{state:!0},_gone:{state:!0},_enrich:{state:!0},_enrichAttempt:{state:!0},_enrichFailure:{state:!0},_log:{state:!0},_entry:{state:!0},_acquisitions:{state:!0},_originEntry:{state:!0},_originAdd:{state:!0}};static styles=[...$n.styles,o`
       .suggestions {
         display: flex;
         flex-direction: column;
@@ -1438,6 +1652,16 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         padding-bottom: 8px;
       }
 
+      .last-paid {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 8px;
+        margin-top: -6px;
+        font-size: 0.875rem;
+        color: var(--wi-text-2);
+      }
+
       .consumed .entry .note {
         color: var(--wi-text-2);
         overflow-wrap: anywhere;
@@ -1479,7 +1703,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .reserved-stepper output strong {
         font-size: 1.15rem;
       }
-    `];constructor(){super(),this._step=`form`,this._gone=!1,this._base=null,this._baseForm=null,this._baseReservation=null,this._windowAnswered=!1,this._duplicateFields=null,this._enrich=null,this._enrichAttempt=`primary`,this._enrichFailure=null,this._log=null,this._entry=null,this._logFor=null,this._logRequest=0,this._aiWindow=null,this._aiReason=``,this._request=0}disconnectedCallback(){this._request+=1,this._logRequest+=1,super.disconnectedCallback()}willUpdate(){if(!this._base&&this.data){let e=this.data.wines.find(e=>e.id===this.wineId);if(!e){this._gone=!0;return}this._base={revision:this.data.revision,wine:e},this._baseForm=Ct(e,this.t.lang),this._baseReservation=gr(e),this._form={...this._baseForm,...this._baseReservation}}else if(this._form&&this.data){let e=this._currentWine?.quantity;Number.isInteger(e)&&this._form.reserved>e&&(this._form={...this._form,reserved:Z(this._form.reserved,e)})}}updated(e){if(!this.store||!this.data||this._gone)return;let t=this.data.revision;(this._logFor===null||e.has(`data`)&&t!==this._logFor||e.has(`connected`)&&this.connected&&this._log===null)&&this._loadLog(t)}async _loadLog(e){this._logFor=e,this._logRequest+=1;let t=this._logRequest;try{let e=await this.store.loadConsumption(this.wineId);t===this._logRequest&&this.isConnected&&(this._log=e)}catch{t===this._logRequest&&(this._logFor=-1)}}get _currentWine(){return this.data?.wines.find(e=>e.id===this.wineId)}get _label(){return G(this._base.wine)}_goTo(e,t=`[data-autofocus]`){this._step=e,this._error=null,this.focusLater(t)}_rebase(){let e=this.store.data?.wines.find(e=>e.id===this.wineId);if(this._goTo(`form`,`[type='submit']`),!e){this._gone=!0;return}let t=Ct(e,this.t.lang),n=gr(e);this._form={...kt(this._baseForm,this._form,t),...yr(this._baseReservation,this._form,n,e.quantity)},this._baseForm=t,this._baseReservation=n,this._base={revision:this.store.data.revision,wine:e},this._windowAnswered=!1,this._notice=this.t(`conflict_notice`)}_handleChangeError(e){return e.code===`conflict`||e.code===`not_found`?(this._rebase(),!0):!1}_parse(){let{fields:e,errors:t}=Dt(this._form,{baseWine:this._base.wine}),n=this._currentWine?.quantity??this._base.wine.quantity,r=_r(this._form,n),i={...t,...r.errors};return Object.keys(i).length&&this._goTo(`form`,`[aria-invalid='true']`),this.showFieldErrors(i)?null:{...Nr(e,this._aiWindow),...r.fields}}_entity(e){let t=this.settings,n=e===`fallback`?t?.ai_fallback_entity:t?.ai_entity;return n?Y(this.hass,n):``}async _askEnrich(e){if(!this.canWrite)return;let{payload:t,errors:n}=Tr(this._form,e,this.wineId);if(!t){this.showFieldErrors(n);return}this._request+=1;let r=this._request;this._enrichAttempt=e,this._enrichFailure=null,this._notice=``,this._goTo(`enriching`,`.stop`);let i;try{i=await this.store.enrich({...t,language:this.t.lang})}catch(t){if(r!==this._request||!this.isConnected)return;let n=U(t);if(qn(this.settings,{kind:`text`,attempt:e,error:n})){this._enrichFailure=n,this._goTo(`enrich_fallback`);return}this._goTo(`form`,`.enrich`),this._error=n;return}if(r!==this._request||!this.isConnected)return;let a=Ar(this._form,i?.suggestions);this._enrich={rows:a,chosen:new Set(a.filter(e=>e.checked).map(e=>e.field)),entity:Y(this.hass,i?.entity_id??this._entity(e)),reason:Fr(i),hint:Pr(i)},this._goTo(`enrich`,a.length?`.suggestion input`:`[data-autofocus]`)}_stopEnrich(){this._request+=1,this._goTo(`form`,`.enrich`)}_toggleSuggestion(e,t){let n=new Set(this._enrich.chosen);t?n.add(e):n.delete(e),this._enrich={...this._enrich,chosen:n}}_applyEnrich(){let{rows:e,chosen:t,reason:n}=this._enrich,{form:r,aiWindow:i}=jr(this._form,e,t);this._form=r,i&&(this._aiWindow=i,this._aiReason=n),this._enrich=null,this._goTo(`form`,`.enrich`),this._notice=this.t(`enrich_applied`)}async _submit(e){if(e.preventDefault(),!this.canWrite)return;let t=this._parse();t&&(!this._windowAnswered&&At(this._base.wine,t)?(this._notice=``,this._goTo(`window`)):await this._save(t,!1))}async _save(e,t){let n={...Ot(this._base.wine,e),...vr(this._base.wine,e)};(Object.keys(n).length===0||await this.send(()=>this.store.save(this._base.revision,this.wineId,n,this._label,{confirmDuplicate:t}),n=>n.code===`duplicate`&&!t?(this._duplicateFields=e,this._goTo(`duplicate`),!0):this._handleChangeError(n)))&&this.close()}async _answerWindow(e){if(this._windowAnswered=!0,e===`change`){this._goTo(`form`,`#drinkFrom`);return}e===`remove`&&(this._form={...this._form,drinkFrom:``,drinkUntil:``});let t=this._parse();t&&(this._goTo(`form`,`[type='submit']`),await this._save(t,!1))}async _delete(e=!1){this.canWrite&&await this.send(()=>this.store.delete(this._base.revision,this.wineId,this._label,{withHistory:e}),e=>this._handleChangeError(e))&&this.close()}_renderWindowQuestion(){let e=this.t,{drink_from:t,drink_until:n}=this._base.wine;return x`
+    `];constructor(){super(),this._step=`form`,this._gone=!1,this._base=null,this._baseForm=null,this._baseReservation=null,this._windowAnswered=!1,this._duplicateFields=null,this._enrich=null,this._enrichAttempt=`primary`,this._enrichFailure=null,this._log=null,this._entry=null,this._acquisitions=null,this._originEntry=null,this._originAdd=!1,this._logFor=null,this._logRequest=0,this._aiWindow=null,this._aiReason=``,this._request=0}disconnectedCallback(){this._request+=1,this._logRequest+=1,super.disconnectedCallback()}willUpdate(){if(!this._base&&this.data){let e=this.data.wines.find(e=>e.id===this.wineId);if(!e){this._gone=!0;return}this._base={revision:this.data.revision,wine:e},this._baseForm=Cn(e,this.t.lang),this._baseReservation=Pr(e),this._form={...this._baseForm,...this._baseReservation}}else if(this._form&&this.data){let e=this._currentWine?.quantity;Number.isInteger(e)&&this._form.reserved>e&&(this._form={...this._form,reserved:Z(this._form.reserved,e)})}}updated(e){if(!this.store||!this.data||this._gone)return;let t=this.data.revision;(this._logFor===null||e.has(`data`)&&t!==this._logFor||e.has(`connected`)&&this.connected&&this._log===null)&&this._loadLog(t)}async _loadLog(e){this._logFor=e,this._logRequest+=1;let t=this._logRequest;try{let[e,n]=await Promise.all([this.store.loadConsumption(this.wineId),this.store.loadAcquisitions(this.wineId).catch(()=>null)]);t===this._logRequest&&this.isConnected&&(this._log=e,this._acquisitions=n)}catch{t===this._logRequest&&(this._logFor=-1)}}get _currentWine(){return this.data?.wines.find(e=>e.id===this.wineId)}get _label(){return U(this._base.wine)}_goTo(e,t=`[data-autofocus]`){this._step=e,this._error=null,this.focusLater(t)}_rebase(){let e=this.store.data?.wines.find(e=>e.id===this.wineId);if(this._goTo(`form`,`[type='submit']`),!e){this._gone=!0;return}let t=Cn(e,this.t.lang),n=Pr(e);this._form={...kn(this._baseForm,this._form,t),...Lr(this._baseReservation,this._form,n,e.quantity)},this._baseForm=t,this._baseReservation=n,this._base={revision:this.store.data.revision,wine:e},this._windowAnswered=!1,this._notice=this.t(`conflict_notice`)}_handleChangeError(e){return e.code===`conflict`||e.code===`not_found`?(this._rebase(),!0):!1}_parse(){let{fields:e,errors:t}=Dn(this._form,{baseWine:this._base.wine}),n=this._currentWine?.quantity??this._base.wine.quantity,r=Fr(this._form,n),i={...t,...r.errors};return Object.keys(i).length&&this._goTo(`form`,`[aria-invalid='true']`),this.showFieldErrors(i)?null:{...Zr(e,this._aiWindow),...r.fields}}_entity(e){let t=this.settings,n=e===`fallback`?t?.ai_fallback_entity:t?.ai_entity;return n?Y(this.hass,n):``}async _askEnrich(e){if(!this.canWrite)return;let{payload:t,errors:n}=Ur(this._form,e,this.wineId);if(!t){this.showFieldErrors(n);return}this._request+=1;let r=this._request;this._enrichAttempt=e,this._enrichFailure=null,this._notice=``,this._goTo(`enriching`,`.stop`);let i;try{i=await this.store.enrich({...t,language:this.t.lang})}catch(t){if(r!==this._request||!this.isConnected)return;let n=V(t);if(dr(this.settings,{kind:`text`,attempt:e,error:n})){this._enrichFailure=n,this._goTo(`enrich_fallback`);return}this._goTo(`form`,`.enrich`),this._error=n;return}if(r!==this._request||!this.isConnected)return;let a=Jr(this._form,i?.suggestions);this._enrich={rows:a,chosen:new Set(a.filter(e=>e.checked).map(e=>e.field)),entity:Y(this.hass,i?.entity_id??this._entity(e)),reason:$r(i),hint:Qr(i)},this._goTo(`enrich`,a.length?`.suggestion input`:`[data-autofocus]`)}_stopEnrich(){this._request+=1,this._goTo(`form`,`.enrich`)}_toggleSuggestion(e,t){let n=new Set(this._enrich.chosen);t?n.add(e):n.delete(e),this._enrich={...this._enrich,chosen:n}}_applyEnrich(){let{rows:e,chosen:t,reason:n}=this._enrich,{form:r,aiWindow:i}=Yr(this._form,e,t);this._form=r,i&&(this._aiWindow=i,this._aiReason=n),this._enrich=null,this._goTo(`form`,`.enrich`),this._notice=this.t(`enrich_applied`)}async _submit(e){if(e.preventDefault(),!this.canWrite)return;let t=this._parse();t&&(!this._windowAnswered&&An(this._base.wine,t)?(this._notice=``,this._goTo(`window`)):await this._save(t,!1))}async _save(e,t){let n={...On(this._base.wine,e),...Ir(this._base.wine,e)};(Object.keys(n).length===0||await this.send(()=>this.store.save(this._base.revision,this.wineId,n,this._label,{confirmDuplicate:t}),n=>n.code===`duplicate`&&!t?(this._duplicateFields=e,this._goTo(`duplicate`),!0):this._handleChangeError(n)))&&this.close()}async _answerWindow(e){if(this._windowAnswered=!0,e===`change`){this._goTo(`form`,`#drinkFrom`);return}e===`remove`&&(this._form={...this._form,drinkFrom:``,drinkUntil:``});let t=this._parse();t&&(this._goTo(`form`,`[type='submit']`),await this._save(t,!1))}async _delete(e=!1){this.canWrite&&await this.send(()=>this.store.delete(this._base.revision,this.wineId,this._label,{withHistory:e}),e=>this._handleChangeError(e))&&this.close()}_renderWindowQuestion(){let e=this.t,{drink_from:t,drink_until:n}=this._base.wine;return y`
       <div class="stack">
         <p>${e(`window_text`,{from:t,until:n})}</p>
         ${this.renderStatus()}
@@ -1509,19 +1733,19 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_renderDuplicate(){let e=this.t,t=ut(this.data.wines,this._duplicateFields,this.wineId);return x`
+    `}_renderDuplicate(){let e=this.t,t=un(this.data.wines,this._duplicateFields,this.wineId);return y`
       <div class="stack">
         <p>${e(`duplicate_save_text`)}</p>
         ${this.renderStatus()}
-        ${t.length?x`<ul class="matches">
-                ${t.map(t=>x`<li>
-                    ${this.renderWineLine(t,{meta:`${An(e,t)} · ${e(`similar_stock`,{count:t.quantity})}`})}
+        ${t.length?y`<ul class="matches">
+                ${t.map(t=>y`<li>
+                    ${this.renderWineLine(t,{meta:`${Gn(e,t)} · ${e(`similar_stock`,{count:t.quantity})}`})}
                     <button type="button" class="btn open" @click=${()=>this._open(t)}>
                       ${e(`duplicate_open_existing`)}
                     </button>
                   </li>`)}
               </ul>
-              <p class="hint">${e(`duplicate_open_hint`)}</p>`:x`<p>${e(`duplicate_unlisted`)}</p>`}
+              <p class="hint">${e(`duplicate_open_hint`)}</p>`:y`<p>${e(`duplicate_unlisted`)}</p>`}
         <div class="actions sticky">
           <button
             type="button"
@@ -1542,7 +1766,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_stepReserved(e,t){this._set(`reserved`,pr(this._form.reserved,e,t))}_renderReserved(e){let t=this.t;if(e<=0&&X(this._base.wine)===0)return C;let n=Z(this._form.reserved,e),r=mr(n,e);return this.renderSection(`reserved-section`,t(`section_reserved`),x`
+    `}_stepReserved(e,t){this._set(`reserved`,jr(this._form.reserved,e,t))}_renderReserved(e){let t=this.t;if(e<=0&&X(this._base.wine)===0)return x;let n=Z(this._form.reserved,e),r=Mr(n,e);return this.renderSection(`reserved-section`,t(`section_reserved`),y`
         <div class="reserved-row">
           <span id="reserved-label">${t(`reserved_count`)}</span>
           <div class="reserved-stepper" role="group" aria-labelledby="reserved-label">
@@ -1570,17 +1794,17 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             </button>
           </div>
         </div>
-        ${this._errors.reserved?this._errorFor(`reserved`):C}
-        ${hr(n)?this.renderInput(`reservedNote`,t(`reserved_note`),{hint:t(`reserved_note_hint`)}):C}
+        ${this._errors.reserved?this._errorFor(`reserved`):x}
+        ${Nr(n)?this.renderInput(`reservedNote`,t(`reserved_note`),{hint:t(`reserved_note_hint`)}):x}
         <span class="hint">${t(`reserved_hint`)}</span>
-      `)}_renderConsumed(){let e=this.t,t=this._log?.entries??[];if(t.length===0)return C;let n=j(e.lang);return x`
+      `)}_renderConsumed(){let e=this.t,t=this._log?.entries??[];if(t.length===0)return x;let n=A(e.lang);return y`
       <details class="consumed">
         <summary>
           ${e(`consumption_title`)}
-          <span class="summary-text">${Lt(e,t)}</span>
+          <span class="summary-text">${st(e,t)}</span>
         </summary>
         <ul>
-          ${t.map(t=>{let r=e(`consumption_entry`,{date:Rt(t.at,n),count:t.count,reason:e(`reason_${t.reason}`)});return x`<li>
+          ${t.map(t=>{let r=e(`consumption_entry`,{date:ct(t.at,n),count:t.count,reason:e(`reason_${t.reason}`)});return y`<li>
               <button
                 type="button"
                 class="entry"
@@ -1589,17 +1813,71 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                 @click=${()=>{this._entry=t}}
               >
                 <span>${r}</span>
-                ${t.note?x`<span class="note">${t.note}</span>`:C}
+                ${t.note?y`<span class="note">${t.note}</span>`:x}
               </button>
             </li>`})}
         </ul>
         <div class="history-link">
           <button type="button" class="btn text show-history" @click=${this._showInHistory}>
-            ${N(M.search)} ${e(`consumption_show_history`)}
+            ${F(P.search)} ${e(`consumption_show_history`)}
           </button>
         </div>
       </details>
-    `}_followLogChange(){let e=this.store.data,t=e?.wines.find(e=>e.id===this.wineId);t&&JSON.stringify(t)===JSON.stringify(this._base.wine)&&(this._base={revision:e.revision,wine:this._base.wine})}_renderEntryDialog(){return this._entry?x`<wine-inventory-reason-dialog
+    `}_followLogChange(){let e=this.store.data,t=e?.wines.find(e=>e.id===this.wineId);if(!t)return;if(JSON.stringify(t)===JSON.stringify(this._base.wine)){this._base={revision:e.revision,wine:this._base.wine};return}let{value_cents:n,updated_at:r,...i}=t,{value_cents:a,updated_at:o,...s}=this._base.wine;if(JSON.stringify(i)!==JSON.stringify(s))return;let c=Cn(t,this.t.lang);this._form=kn(this._baseForm,this._form,c),this._baseForm=c,this._base={revision:e.revision,wine:t}}_renderLastPaid(){let e=this.t,t=Zt(this._acquisitions?.entries);if(t===null)return x;let n=lt(this._form.value);return!n.error&&n.cents===t?x:y`<div class="last-paid">
+      <span>${e(`origin_last_paid`,{price:ii(t,e.lang)})}</span>
+      <button
+        type="button"
+        class="btn text use-paid"
+        ?disabled=${!this.canWrite}
+        @click=${()=>this._set(`value`,ut(t,e.lang))}
+      >
+        ${e(`origin_use_value`)}
+      </button>
+    </div>`}_renderOrigin(e){let t=this.t,n=this._acquisitions?.entries;if(!n||n.length===0&&e<=0)return x;let r=A(t.lang),i=e=>ii(e,t.lang);return y`
+      <details class="consumed origin">
+        <summary>
+          ${t(`origin_title`)}
+          <span class="summary-text">${Xt(t,n)}</span>
+        </summary>
+        ${n.length?y`<ul>
+              ${n.map(e=>{let n=`${ct(e.at,r)}: ${en(t,e,i)}`,a=[n,e.stock_neutral?t(`origin_afterwards`):``,e.note].filter(Boolean).join(`, `);return y`<li>
+                  <button
+                    type="button"
+                    class="entry"
+                    aria-label=${t(`origin_entry_open`,{entry:a})}
+                    ?disabled=${!this.canWrite}
+                    @click=${()=>{this._originEntry=e}}
+                  >
+                    <span>${n}</span>
+                    ${e.stock_neutral?y`<span class="note">${t(`origin_afterwards`)}</span>`:x}
+                    ${e.note?y`<span class="note">${e.note}</span>`:x}
+                  </button>
+                </li>`})}
+            </ul>`:x}
+        ${e>0?y`<div class="history-link">
+              <button
+                type="button"
+                class="btn text add-origin"
+                ?disabled=${!this.canWrite}
+                @click=${()=>{this._originAdd=!0}}
+              >
+                ${F(P.plus)} ${t(`origin_add`)}
+              </button>
+            </div>`:x}
+      </details>
+    `}_renderOriginDialog(){return!this._originEntry&&!this._originAdd?x:y`<wine-inventory-origin-dialog
+      .store=${this.store}
+      .t=${this.t}
+      .data=${this.data}
+      .writable=${this.writable}
+      .connected=${this.connected}
+      .wineId=${this.wineId}
+      .entry=${this._originEntry}
+      .adding=${this._originAdd}
+      .revision=${this._originAdd?void 0:this._acquisitions?.revision}
+      .deletable=${!0}
+      @wi-close=${e=>{e.stopPropagation(),this._originEntry=null,this._originAdd=!1,this._followLogChange()}}
+    ></wine-inventory-origin-dialog>`}_renderEntryDialog(){return this._entry?y`<wine-inventory-reason-dialog
       .store=${this.store}
       .t=${this.t}
       .data=${this.data}
@@ -1610,7 +1888,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .revision=${this._log?.revision}
       .deletable=${!0}
       @wi-close=${e=>{e.stopPropagation(),this._entry=null,this._followLogChange()}}
-    ></wine-inventory-reason-dialog>`:C}_showInHistory(){this.dispatchEvent(new CustomEvent(`wi-show-history`,{detail:{wineId:this.wineId,label:this._label},bubbles:!0,composed:!0}))}_open(e){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`quantity`,wineId:e.id},bubbles:!0,composed:!0}))}_newVintage(){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`add`,wineId:this.wineId},bubbles:!0,composed:!0}))}_renderDeleteQuestion(){let e=this.t,t=this._log?.entries.length??0;return x`
+    ></wine-inventory-reason-dialog>`:x}_showInHistory(){this.dispatchEvent(new CustomEvent(`wi-show-history`,{detail:{wineId:this.wineId,label:this._label},bubbles:!0,composed:!0}))}_open(e){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`quantity`,wineId:e.id},bubbles:!0,composed:!0}))}_newVintage(){this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`add`,wineId:this.wineId},bubbles:!0,composed:!0}))}_renderDeleteQuestion(){let e=this.t,t=this._log?.entries.length??0;return y`
       <div class="stack">
         <p>
           ${t?e.count(`delete_text_history`,t,{wine:this._label}):e(`delete_text`,{wine:this._label})}
@@ -1627,7 +1905,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           >
             ${e(`cancel`)}
           </button>
-          ${t?x`
+          ${t?y`
                 <button
                   type="button"
                   class="btn primary confirm-archive"
@@ -1644,7 +1922,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                 >
                   ${e(`delete_with_history`)}
                 </button>
-              `:x`
+              `:y`
                 <button
                   type="button"
                   class="btn danger filled confirm-delete"
@@ -1656,38 +1934,39 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
               `}
         </div>
       </div>
-    `}_renderForm(){let e=this.t,t=this._currentWine,n=t?.quantity??this._base.wine.quantity,r=this._base.wine.maturity_source,i=r===`unknown`?``:`${e(`window_origin`,{source:e(`source_${r}`)})}. ${e(`window_origin_changed`)}`;Mr(this._form,this._aiWindow)&&(i=`${this._aiReason?e(`enrich_window_reason`,{reason:this._aiReason}):`${e(`window_origin`,{source:e(`source_ai_estimate`)})}.`} ${e(`window_origin_changed`)}`);let a=t??this._base.wine;return x`
+    `}_renderForm(){let e=this.t,t=this._currentWine,n=t?.quantity??this._base.wine.quantity,r=this._base.wine.maturity_source,i=r===`unknown`?``:`${e(`window_origin`,{source:e(`source_${r}`)})}. ${e(`window_origin_changed`)}`;Xr(this._form,this._aiWindow)&&(i=`${this._aiReason?e(`enrich_window_reason`,{reason:this._aiReason}):`${e(`window_origin`,{source:e(`source_ai_estimate`)})}.`} ${e(`window_origin_changed`)}`);let a=t??this._base.wine;return y`
       <form novalidate @submit=${this._submit}>
         <div class="wine-head">
-          ${P(a.wine_type)}
+          ${I(a.wine_type)}
           <div class="about">
             <p class="name">${a.name}</p>
-            <p class="meta">${kn(e,a)}</p>
+            <p class="meta">${W(e,a)}</p>
             <p class="meta stock">
-              ${e(`stock_line`,{bottles:e.count(`bottles`,n)})}${X(a)>0?x` · ${e(`reserved_label`,{count:X(a)})}`:C}
+              ${e(`stock_line`,{bottles:e.count(`bottles`,n)})}${X(a)>0?y` · ${e(`reserved_label`,{count:X(a)})}`:x}
             </p>
-            ${it(a.status,this.statusText(a))}
+            ${nn(a.status,this.statusText(a))}
           </div>
         </div>
-        ${this.renderSection(`identity-section`,e(`section_wine`),x`
+        ${this.renderSection(`identity-section`,e(`section_wine`),y`
             ${this.renderInput(`name`,e(`field_name`))}
             ${this.renderInput(`producer`,e(`field_producer`))}
             <div class="columns">
               ${this.renderVintage(this.data.as_of_year)} ${this.renderVintageKind()}
             </div>
-            ${Cr(this.settings,this._form)?x`<div>
+            ${Vr(this.settings,this._form)?y`<div>
                   <button
                     type="button"
                     class="btn tinted enrich"
                     ?disabled=${!this.canWrite}
                     @click=${()=>this._askEnrich(`primary`)}
                   >
-                    ${N(M.sparkles)} ${e(`enrich_button`)}
+                    ${F(P.sparkles)} ${e(`enrich_button`)}
                   </button>
-                </div>`:C}
+                </div>`:x}
           `)}
-        ${this.renderDetails(i,{collapsible:!1,vintageKind:!1})}
+        ${this.renderDetails(i,{collapsible:!1,vintageKind:!1,valueExtra:this._renderLastPaid()})}
         ${this._renderReserved(n)} ${this._renderConsumed()}
+        ${this._renderOrigin(n)}
         <div class="quiet">
           <button
             type="button"
@@ -1695,18 +1974,18 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?disabled=${!this.canWrite}
             @click=${this._newVintage}
           >
-            ${N(M.plus)} ${e(`new_vintage`)}
+            ${F(P.plus)} ${e(`new_vintage`)}
           </button>
           <button
             type="button"
             class="btn text danger delete"
-            aria-describedby=${n>0?`delete-hint`:C}
+            aria-describedby=${n>0?`delete-hint`:x}
             ?disabled=${!this.canWrite||n>0}
             @click=${()=>{this._notice=``,this._goTo(`delete`)}}
           >
             ${e(`delete`)}
           </button>
-          ${n>0?x`<span class="hint" id="delete-hint">${e(`delete_only_zero`)}</span>`:C}
+          ${n>0?y`<span class="hint" id="delete-hint">${e(`delete_only_zero`)}</span>`:x}
         </div>
         ${this.renderStatus()}
         <div class="actions sticky">
@@ -1718,7 +1997,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </form>
-    `}_renderEnriching(){let e=this.t,t=this._entity(this._enrichAttempt);return x`
+    `}_renderEnriching(){let e=this.t,t=this._entity(this._enrichAttempt);return y`
       <div class="stack">
         <div class="progress" role="status">
           <span class="spinner" aria-hidden="true"></span>
@@ -1730,9 +2009,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           <button type="button" class="btn stop" @click=${this._stopEnrich}>${e(`cancel`)}</button>
         </div>
       </div>
-    `}_renderEnrichFallback(){let e=this.t;return x`
+    `}_renderEnrichFallback(){let e=this.t;return y`
       <div class="stack">
-        <p class="notice error" role="alert">${W(e,this._enrichFailure)}</p>
+        <p class="notice error" role="alert">${H(e,this._enrichFailure)}</p>
         <p>${e(`fallback_question_enrich`,{entity:this._entity(`fallback`)})}</p>
         <div class="actions sticky">
           <button
@@ -1753,14 +2032,14 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_suggestionText(e,t){let n=this.t;return t===null?n(`enrich_empty_value`):e===`wineType`?n(`type_${t}`):e===`window`?`${t.from}–${t.until}`:t}_renderHint(e){let t=this.t;return x`<p class="rule-of-thumb ${e.differs?`differs`:``}">
+    `}_suggestionText(e,t){let n=this.t;return t===null?n(`enrich_empty_value`):e===`wineType`?n(`type_${t}`):e===`window`?`${t.from}–${t.until}`:t}_renderHint(e){let t=this.t;return y`<p class="rule-of-thumb ${e.differs?`differs`:``}">
       ${t(`enrich_hint`,{style:e.style,from:e.from,until:e.until})}
-      ${e.differs?t(`enrich_hint_differs`):C}
-    </p>`}_renderEnrich(){let e=this.t,{rows:t,chosen:n,entity:r,reason:i,hint:a}=this._enrich,o={producer:e(`field_producer`),wineType:e(`field_type`),window:e(`field_window`),region:e(`field_region`),grape:e(`field_grape`)};return x`
+      ${e.differs?t(`enrich_hint_differs`):x}
+    </p>`}_renderEnrich(){let e=this.t,{rows:t,chosen:n,entity:r,reason:i,hint:a}=this._enrich,o={producer:e(`field_producer`),wineType:e(`field_type`),window:e(`field_window`),region:e(`field_region`),grape:e(`field_grape`)};return y`
       <div class="stack">
         <p class="secondary">${e(`enrich_source`,{entity:r})}</p>
-        ${t.length?x`<ul class="suggestions">
-              ${t.map(t=>x`<li>
+        ${t.length?y`<ul class="suggestions">
+              ${t.map(t=>y`<li>
                   <label class="suggestion ${t.field}">
                     <input
                       type="checkbox"
@@ -1775,13 +2054,13 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                       <span class="secondary">
                         ${e(`enrich_current`)}: ${this._suggestionText(t.field,t.current)}
                       </span>
-                      ${t.field===`window`&&i?x`<span class="secondary reason">${i}</span>`:C}
+                      ${t.field===`window`&&i?y`<span class="secondary reason">${i}</span>`:x}
                     </span>
                   </label>
-                  ${t.field===`window`&&a?this._renderHint(a):C}
+                  ${t.field===`window`&&a?this._renderHint(a):x}
                 </li>`)}
-            </ul>`:x`<p>${e(`enrich_nothing_new`)}</p>`}
-        ${a&&!t.some(e=>e.field===`window`)?this._renderHint(a):C}
+            </ul>`:y`<p>${e(`enrich_nothing_new`)}</p>`}
+        ${a&&!t.some(e=>e.field===`window`)?this._renderHint(a):x}
         <div class="actions sticky">
           <button
             type="button"
@@ -1791,22 +2070,22 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           >
             ${e(t.length?`cancel`:`back`)}
           </button>
-          ${t.length?x`<button
+          ${t.length?y`<button
                 type="button"
                 class="btn primary apply"
                 ?disabled=${n.size===0}
                 @click=${this._applyEnrich}
               >
                 ${e(`enrich_apply`)}
-              </button>`:C}
+              </button>`:x}
         </div>
       </div>
-    `}render(){let e=this.t;if(this._gone||!this._base)return this.renderFrame(e(`edit_title`),x`<div class="stack">
+    `}render(){let e=this.t;if(this._gone||!this._base)return this.renderFrame(e(`edit_title`),y`<div class="stack">
           <p class="notice error" role="alert">${e(`wine_gone`)}</p>
           <div class="actions">
             <button type="button" class="btn" @click=${this.close}>${e(`close`)}</button>
           </div>
-        </div>`);let[t,n]={form:()=>[e(`edit_title`),this._renderForm()],window:()=>[e(`window_title`),this._renderWindowQuestion()],duplicate:()=>[e(`duplicate_title`),this._renderDuplicate()],delete:()=>[e(`delete_title`),this._renderDeleteQuestion()],enriching:()=>[e(`enrich_title`),this._renderEnriching()],enrich_fallback:()=>[e(`fallback_title`),this._renderEnrichFallback()],enrich:()=>[e(`enrich_title`),this._renderEnrich()]}[this._step]();return x`${this.renderFrame(t,n)}${this._renderEntryDialog()}`}});var Vr=[`all`,`priority`,`ready`,`catalog`],Hr=[`name`,`vintage`,`priority`],Ur=`name`;function Wr(e,{query:t=``,wineType:n=``,location:r=``}={}){return Object.fromEntries(Vr.map(i=>[i,vt(e,{query:t,scope:i,wineType:n,location:r}).length]))}function Gr(e,t){if(!t||e.length===0)return``;if(t===`\0none`)return t;let n=L(t);return e.find(e=>L(e)===n)??``}function Kr(e){return vt(e,{scope:`priority`}).length}function qr({hasData:e=!1,isAdmin:t=!1}={}){let n=[];return e&&n.push(`export`),e&&t&&n.push(`restore`),t&&n.push(`settings`),n}function Jr({wineType:e=``,sort:t=Ur,location:n=``}={}){return e!==``||t!==`name`||n!==``}var Yr={type:`wineType`,location:`location`,sort:`sort`};k(`wine-inventory-filter-sheet`,class extends J{static properties={wineType:{type:String},location:{type:String},locations:{attribute:!1},sort:{type:String}};static styles=[q,Nn,F,o`
+        </div>`);let[t,n]={form:()=>[e(`edit_title`),this._renderForm()],window:()=>[e(`window_title`),this._renderWindowQuestion()],duplicate:()=>[e(`duplicate_title`),this._renderDuplicate()],delete:()=>[e(`delete_title`),this._renderDeleteQuestion()],enriching:()=>[e(`enrich_title`),this._renderEnriching()],enrich_fallback:()=>[e(`fallback_title`),this._renderEnrichFallback()],enrich:()=>[e(`enrich_title`),this._renderEnrich()]}[this._step]();return y`${this.renderFrame(t,n)}${this._renderEntryDialog()}${this._renderOriginDialog()}`}});var bi=[`all`,`priority`,`ready`,`catalog`],xi=[`name`,`vintage`,`priority`],Si=`name`;function Ci(e,{query:t=``,wineType:n=``,location:r=``}={}){return Object.fromEntries(bi.map(i=>[i,vn(e,{query:t,scope:i,wineType:n,location:r}).length]))}function wi(e,t){if(!t||e.length===0)return``;if(t===`\0none`)return t;let n=R(t);return e.find(e=>R(e)===n)??``}function Ti(e){return vn(e,{scope:`priority`}).length}function Ei({hasData:e=!1,isAdmin:t=!1}={}){let n=[];return e&&n.push(`export`),e&&t&&n.push(`restore`),t&&n.push(`settings`),n}function Di({wineType:e=``,sort:t=Si,location:n=``}={}){return e!==``||t!==`name`||n!==``}var Oi={type:`wineType`,location:`location`,sort:`sort`};N(`wine-inventory-filter-sheet`,class extends J{static properties={wineType:{type:String},location:{type:String},locations:{attribute:!1},sort:{type:String}};static styles=[K,q,L,o`
       .options {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
@@ -1844,44 +2123,44 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         height: 32px;
         flex: none;
       }
-    `];constructor(){super(),this.wineType=``,this.location=``,this.locations=[],this.sort=Ur}_emit(e){let t={wineType:this.wineType,location:this.location,sort:this.sort,...e};this.wineType=t.wineType,this.location=t.location,this.sort=t.sort,this.dispatchEvent(new CustomEvent(`wi-filter`,{detail:t,bubbles:!0,composed:!0}))}_option(e,t,n,r,i){return x`<label class="option">
+    `];constructor(){super(),this.wineType=``,this.location=``,this.locations=[],this.sort=Si}_emit(e){let t={wineType:this.wineType,location:this.location,sort:this.sort,...e};this.wineType=t.wineType,this.location=t.location,this.sort=t.sort,this.dispatchEvent(new CustomEvent(`wi-filter`,{detail:t,bubbles:!0,composed:!0}))}_option(e,t,n,r,i){return y`<label class="option">
       <input
         type="radio"
         name=${e}
         .value=${t}
         .checked=${n}
         ?data-autofocus=${n&&e===`type`}
-        @change=${()=>this._emit({[Yr[e]]:t})}
+        @change=${()=>this._emit({[Oi[e]]:t})}
       />
       ${i}<span>${r}</span>
-    </label>`}_renderLocations(){let e=this.t;return x`<fieldset>
+    </label>`}_renderLocations(){let e=this.t;return y`<fieldset>
       <legend>${e(`field_location`)}</legend>
       <div class="options">
         ${this._option(`location`,``,this.location===``,e(`location_all`))}
         ${this.locations.map(e=>this._option(`location`,e,this.location===e,e))}
-        ${this._option(`location`,pt,this.location===pt,e(`location_none`))}
+        ${this._option(`location`,pn,this.location===pn,e(`location_none`))}
       </div>
-    </fieldset>`}render(){let e=this.t;return this.renderFrame(e(`filter_sheet`),x`<div class="stack">
+    </fieldset>`}render(){let e=this.t;return this.renderFrame(e(`filter_sheet`),y`<div class="stack">
         <fieldset>
           <legend>${e(`type_filter`)}</legend>
           <div class="options">
-            ${this._option(`type`,``,this.wineType===``,e(`type_all`),x`<span class="all" aria-hidden="true"></span>`)}
-            ${I.map(t=>this._option(`type`,t,this.wineType===t,e(`type_${t}`),P(t,`small`)))}
+            ${this._option(`type`,``,this.wineType===``,e(`type_all`),y`<span class="all" aria-hidden="true"></span>`)}
+            ${rn.map(t=>this._option(`type`,t,this.wineType===t,e(`type_${t}`),I(t,`small`)))}
           </div>
         </fieldset>
-        ${this.locations.length?this._renderLocations():C}
+        ${this.locations.length?this._renderLocations():x}
         <fieldset>
           <legend>${e(`sort`)}</legend>
           <div class="options">
-            ${Hr.map(t=>this._option(`sort`,t,this.sort===t,e(`sort_${t}`)))}
+            ${xi.map(t=>this._option(`sort`,t,this.sort===t,e(`sort_${t}`)))}
           </div>
         </fieldset>
         <div class="actions">
           <button
             type="button"
             class="btn start reset"
-            ?disabled=${!Jr({wineType:this.wineType,location:this.location,sort:this.sort})}
-            @click=${()=>this._emit({wineType:``,location:``,sort:Ur})}
+            ?disabled=${!Di({wineType:this.wineType,location:this.location,sort:this.sort})}
+            @click=${()=>this._emit({wineType:``,location:``,sort:Si})}
           >
             ${e(`filter_reset`)}
           </button>
@@ -1889,7 +2168,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ${e(`filter_done`)}
           </button>
         </div>
-      </div>`)}});var Xr=o`
+      </div>`)}});var ki=o`
   :host {
     display: block;
     min-height: 100vh;
@@ -2472,7 +2751,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     padding: 6px 0;
     overflow-wrap: anywhere;
   }
-`,Zr=[`stock`,`history`,`stats`,`review`],Q={history:`all`,review:`12m`},Qr=1900,$r=e=>String(e).padStart(2,`0`);function ei(e,t=1/0){let n=String(e??``).trim();if(n===`12m`||n===`all`)return n;if(!/^\d{4}$/.test(n))return null;let r=Number(n);return r>=Qr&&r<=t?r:null}function ti(e){return String(e)}function ni(e,t,n=new Date){if(e===`all`)return[];if(Number.isInteger(e))return Array.from({length:12},(t,n)=>`${e}-${$r(n+1)}`);let[r,i]=V(t,n).split(`-`).map(Number);return Array.from({length:12},(e,t)=>{let n=i-12+t,a=Math.floor(n/12);return`${r+a}-${$r(n-a*12+1)}`})}function ri(e,t,n=new Date){let r=V(t,n);if(e===`12m`)return{start:`${ni(e,t,n)[0]}-01`,end:r};if(Number.isInteger(e)){let i=e===B(t,n)?r:`${e}-12-31`;return{start:`${e}-01-01`,end:i}}return{}}function ii(e,t,n=null){let r=new Set((Array.isArray(e)?e:[]).filter(e=>Number.isInteger(e)&&e<t));return Number.isInteger(n)&&n<t&&r.add(n),[`12m`,t,...[...r].sort((e,t)=>t-e),`all`]}function ai(e,t,n){return t===`12m`?e(`period_12m`):t===`all`?e(`period_all`):t===n?e(`period_year_to_date`,{year:t}):String(t)}function oi(e,t){let n=new URLSearchParams(e),r=n.get(`view`),i=Zr.includes(r)?r:`stock`;return{view:i,period:i in Q?ei(n.get(`period`),t):null,direction:i===`history`&&n.get(`dir`)===`in`?`in`:`out`}}function si(e,t,n,r=`out`){let i=new URLSearchParams(e);t===`stock`?i.delete(`view`):i.set(`view`,t),t in Q&&n!==null&&n!==Q[t]?i.set(`period`,ti(n)):i.delete(`period`),t===`history`&&r===`in`?i.set(`dir`,`in`):i.delete(`dir`);let a=i.toString();return a?`?${a}`:``}function ci(e,t){return new Intl.NumberFormat(j(t),{minimumFractionDigits:1,maximumFractionDigits:1}).format(e)}function li(e,t){return new Intl.NumberFormat(j(t),{style:`currency`,currency:`EUR`,minimumFractionDigits:2,maximumFractionDigits:2}).format(e/100)}function ui(e,t){return Number.isInteger(t)&&t>=0?li(t,e.lang):`–`}function di(e,t){return!t||!Number.isFinite(t.years)?e(`stats_runway_none`):t.bottles>0?e(`stats_runway`,{years:ci(t.years,e.lang)}):e(`stats_runway_empty`)}function fi(e,t){return!t||!Number.isInteger(t.bottles)?``:e(`stats_runway_basis`,{stock:e.count(`bottles`,t.bottles),consumed:e.count(`bottles`,t.consumed_365??0)})}function pi(e){let t=(Array.isArray(e)?e:[]).filter(e=>typeof e?.wine_type==`string`&&Number.isInteger(e.bottles)&&e.bottles>0),n=t.reduce((e,t)=>e+t.bottles,0),r=0;return{total:n,segments:t.map(e=>{let t=e.bottles/n*100,i={wine_type:e.wine_type,bottles:e.bottles,start:r,width:t};return r+=t,i})}}function mi(e,t=`name`){let n=(Array.isArray(e)?e:[]).filter(e=>e&&Number.isInteger(e.bottles)&&e.bottles>0&&e[t]!==void 0),r=Math.max(1,...n.map(e=>e.bottles));return n.map(e=>({name:e[t],bottles:e.bottles,share:e.bottles/r*100}))}function hi(e){if(!Number.isFinite(e))return``;let t=Math.min(5,Math.max(1,Math.round(e)));return`★`.repeat(t)+`☆`.repeat(5-t)}function gi(e){return typeof e==`string`?e.trim().split(/\s+/)[0]??``:``}function _i(e){let t=Object.entries(e??{}).filter(([,e])=>typeof e==`string`),n=new Map;for(let[,e]of t){let t=gi(e).toLocaleLowerCase();n.set(t,(n.get(t)??0)+1)}return Object.fromEntries(t.map(([e,t])=>{let r=gi(t);return[e,n.get(r.toLocaleLowerCase())>1?t.trim():r]}))}function vi(e,{users:t={},ids:n=[]}={}){let r={users:{...e?.users??{}},unknown:!!e?.unknown};for(let[e,n]of Object.entries(t??{}))typeof n!=`string`&&e in r.users||(r.users[e]=n??null);for(let e of n??[])e==null||e===``?r.unknown=!0:e in r.users||(r.users[e]=null);return r}function yi(e){return Object.keys(e?.users??{}).length>1}function bi(e,t,n){if(t==null||t===``)return e(`history_person_unknown`);let r=n?.[t];return typeof r==`string`&&r.trim()?r.trim():e(`history_person_removed`)}function xi(e,t,n=null,r=`en-GB`){let i=new Intl.Collator(r,{sensitivity:`base`}),a={...t?.users??{}};typeof n==`string`&&n!==``&&!(n in a)&&(a[n]=null);let o=Object.keys(a).map(t=>({value:t,label:bi(e,t,a)})).sort((e,t)=>i.compare(e.label,t.label)),s=[{value:null,label:e(`history_all_people`)},...o];return(t?.unknown||n===``)&&s.push({value:``,label:e(`history_person_unknown`)}),s}function Si(e,t,n){return t==null||t===``?``:_i(n)[t]||e(`history_person_removed`)}var Ci=`important`,wi=` !`+Ci,Ti=Be(class extends Ve{constructor(e){if(super(e),e.type!==D.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.")}render(e){return Object.keys(e).reduce((t,n)=>{let r=e[n];return r==null?t:t+`${n=n.includes(`-`)?n:n.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g,`-$&`).toLowerCase()}:${r};`},``)}update(e,[t]){let{style:n}=e.element;if(this.ft===void 0)return this.ft=new Set(Object.keys(t)),this.render(t);for(let e of this.ft)t[e]??(this.ft.delete(e),e.includes(`-`)?n.removeProperty(e):n[e]=null);for(let e in t){let r=t[e];if(r!=null){this.ft.add(e);let t=typeof r==`string`&&r.endsWith(wi);e.includes(`-`)||t?n.setProperty(e,t?r.slice(0,-11):r,t?Ci:``):n[e]=r}}return S}});function Ei(e){return e?e.vintage?`${e.name} ${e.vintage}`:e.name:``}var Di=o`
+`,Ai=[`stock`,`history`,`stats`,`review`],Q={history:`all`,review:`12m`},ji=1900,Mi=e=>String(e).padStart(2,`0`);function Ni(e,t=1/0){let n=String(e??``).trim();if(n===`12m`||n===`all`)return n;if(!/^\d{4}$/.test(n))return null;let r=Number(n);return r>=ji&&r<=t?r:null}function Pi(e){return String(e)}function Fi(e,t,n=new Date){if(e===`all`)return[];if(Number.isInteger(e))return Array.from({length:12},(t,n)=>`${e}-${Mi(n+1)}`);let[r,i]=M(t,n).split(`-`).map(Number);return Array.from({length:12},(e,t)=>{let n=i-12+t,a=Math.floor(n/12);return`${r+a}-${Mi(n-a*12+1)}`})}function Ii(e,t,n=new Date){let r=M(t,n);if(e===`12m`)return{start:`${Fi(e,t,n)[0]}-01`,end:r};if(Number.isInteger(e)){let i=e===j(t,n)?r:`${e}-12-31`;return{start:`${e}-01-01`,end:i}}return{}}function Li(e,t,n=null){let r=new Set((Array.isArray(e)?e:[]).filter(e=>Number.isInteger(e)&&e<t));return Number.isInteger(n)&&n<t&&r.add(n),[`12m`,t,...[...r].sort((e,t)=>t-e),`all`]}function Ri(e,t,n){return t===`12m`?e(`period_12m`):t===`all`?e(`period_all`):t===n?e(`period_year_to_date`,{year:t}):String(t)}function zi(e,t){let n=new URLSearchParams(e),r=n.get(`view`),i=Ai.includes(r)?r:`stock`;return{view:i,period:i in Q?Ni(n.get(`period`),t):null,direction:i===`history`&&n.get(`dir`)===`in`?`in`:`out`}}function Bi(e,t,n,r=`out`){let i=new URLSearchParams(e);t===`stock`?i.delete(`view`):i.set(`view`,t),t in Q&&n!==null&&n!==Q[t]?i.set(`period`,Pi(n)):i.delete(`period`),t===`history`&&r===`in`?i.set(`dir`,`in`):i.delete(`dir`);let a=i.toString();return a?`?${a}`:``}var Vi=`important`,Hi=` !`+Vi,Ui=He(class extends Ue{constructor(e){if(super(e),e.type!==T.ATTRIBUTE||e.name!==`style`||e.strings?.length>2)throw Error("The `styleMap` directive must be used in the `style` attribute and must be the only part in the attribute.")}render(e){return Object.keys(e).reduce((t,n)=>{let r=e[n];return r==null?t:t+`${n=n.includes(`-`)?n:n.replace(/(?:^(webkit|moz|ms|o)|)(?=[A-Z])/g,`-$&`).toLowerCase()}:${r};`},``)}update(e,[t]){let{style:n}=e.element;if(this.ft===void 0)return this.ft=new Set(Object.keys(t)),this.render(t);for(let e of this.ft)t[e]??(this.ft.delete(e),e.includes(`-`)?n.removeProperty(e):n[e]=null);for(let e in t){let r=t[e];if(r!=null){this.ft.add(e);let t=typeof r==`string`&&r.endsWith(Hi);e.includes(`-`)||t?n.setProperty(e,t?r.slice(0,-11):r,t?Vi:``):n[e]=r}}return b}});function Wi(e){return e?e.vintage?`${e.name} ${e.vintage}`:e.name:``}var Gi=o`
   :host {
     display: flex;
     flex-direction: column;
@@ -2562,6 +2841,23 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     .tiles.stock-tiles {
       grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.5fr);
     }
+  }
+
+  /* Additions of the Review (B.8.10): a heading, tiles and two lists. */
+  .additions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .additions > h2 {
+    margin: 8px 0 0;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .additions .empty-period {
+    padding: 8px 0;
   }
 
   .empty-period {
@@ -2940,81 +3236,104 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
   .bar rect.other {
     fill: var(--wi-reason-other);
   }
-`;function Oi(e,{id:t,period:n,years:r,current:i,onChange:a}){let o=ii(r,i,n),s=String(n);return x`<label class="sr-only" for=${t}>${e(`period_label`)}</label>
+`;function Ki(e,{id:t,period:n,years:r,current:i,onChange:a}){let o=Li(r,i,n),s=String(n);return y`<label class="sr-only" for=${t}>${e(`period_label`)}</label>
     <select id=${t} .value=${s} @change=${e=>a(e.target.value)}>
-      ${o.map(t=>x`<option value=${String(t)} ?selected=${s===String(t)}>
-            ${ai(e,t,i)}
+      ${o.map(t=>y`<option value=${String(t)} ?selected=${s===String(t)}>
+            ${Ri(e,t,i)}
           </option>`)}
-    </select>`}function ki(e,t,n){let r=t?.by_reason??{};return x`<section class="tiles" aria-label=${e(`review_tiles`)}>
-    ${z.map(t=>x`<div class="tile" data-reason=${t}>
+    </select>`}function qi(e,t,n){let r=t?.by_reason??{};return y`<section class="tiles" aria-label=${e(`review_tiles`)}>
+    ${D.map(t=>y`<div class="tile" data-reason=${t}>
         <span class="term"><span class="swatch"></span>${e(`reason_${t}`)}</span>
         <span class="number">${r[t]?.bottles??0}</span>
       </div>`)}
     <div class="tile value">
       <span class="term">${e(`summary_value`)}</span>
-      <span class="number">${Ai(e,t)}</span>
-      ${t?.unvalued>0?x`<span class="sub">${e(`value_unvalued`,{count:t.unvalued})}</span>`:C}
+      <span class="number">${Ji(e,t)}</span>
+      ${t?.unvalued>0?y`<span class="sub">${e(`value_unvalued`,{count:t.unvalued})}</span>`:x}
       <span class="sub">${e(`review_average`,{amount:n})}</span>
     </div>
-  </section>`}function Ai(e,t,n=null){let r=t?.bottles??0,i=t?.unvalued??0;return r>0&&i>=r?e(`value_unknown`):r===0?`–`:e(`value_approx`,{amount:(n??ji)(t.value_cents??0,e.lang)})}function ji(e,t){return new Intl.NumberFormat(j(t),{style:`currency`,currency:`EUR`,maximumFractionDigits:0}).format(e/100)}function Mi(e,t,n){let r=z.filter(e=>t.by_reason[e]>0).map(n=>e(`consumption_summary_${n}`,{count:t.by_reason[n]})).join(`, `),i=e.count(`bottles`,t.total);return r?e(`history_chart_bar_detail`,{period:n,bottles:i,details:r}):e(`history_chart_bar`,{period:n,bottles:i})}function Ni(e,t,{title:n,perYear:r=!1}){if(t.length===0)return C;let i=j(e.lang),a=Math.max(1,...t.map(e=>e.total));return x`<section class="card chart" aria-labelledby="chart-title">
+  </section>`}function Ji(e,t,n=null){let r=t?.bottles??0,i=t?.unvalued??0;return r>0&&i>=r?e(`value_unknown`):r===0?`–`:e(`value_approx`,{amount:(n??Yi)(t.value_cents??0,e.lang)})}function Yi(e,t){return new Intl.NumberFormat(A(t),{style:`currency`,currency:`EUR`,maximumFractionDigits:0}).format(e/100)}function Xi(e,t,n){let r=D.filter(e=>t.by_reason[e]>0).map(n=>e(`consumption_summary_${n}`,{count:t.by_reason[n]})).join(`, `),i=e.count(`bottles`,t.total);return r?e(`history_chart_bar_detail`,{period:n,bottles:i,details:r}):e(`history_chart_bar`,{period:n,bottles:i})}function Zi(e,t,{title:n,perYear:r=!1}){if(t.length===0)return x;let i=A(e.lang),a=Math.max(1,...t.map(e=>e.total));return y`<section class="card chart" aria-labelledby="chart-title">
     <h2 id="chart-title">${n}</h2>
     <ul class="legend" aria-hidden="true">
-      ${z.map(t=>x`<li data-reason=${t}><span class="swatch"></span>${e(`reason_${t}`)}</li>`)}
+      ${D.map(t=>y`<li data-reason=${t}><span class="swatch"></span>${e(`reason_${t}`)}</li>`)}
     </ul>
     <ul class="bars">
-      ${t.map(t=>{let n=r?String(t.label):Xt(t.key,i),o=r?String(t.label):Zt(t.label,i).replace(/\.$/,``),s=Mi(e,t,n),c=100,l=z.map(e=>{let n=t.by_reason[e]/a*100;return n<=0?C:(c-=n,Te`<rect class=${e} x="1" width="8" y=${c} height=${n}></rect>`)});return x`<li class="bar" role="img" aria-label=${s} title=${s}>
+      ${t.map(t=>{let n=r?String(t.label):wt(t.key,i),o=r?String(t.label):Tt(t.label,i).replace(/\.$/,``),s=Xi(e,t,n),c=100,l=D.map(e=>{let n=t.by_reason[e]/a*100;return n<=0?x:(c-=n,De`<rect class=${e} x="1" width="8" y=${c} height=${n}></rect>`)});return y`<li class="bar" role="img" aria-label=${s} title=${s}>
           <span class="bar-value" aria-hidden="true">${t.total>0?t.total:` `}</span>
           <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true">${l}</svg>
           <span class="bar-label" aria-hidden="true">${o}</span>
         </li>`})}
     </ul>
-  </section>`}function Pi(e,{id:t,title:n,items:r,attribute:i,label:a}){let{segments:o}=pi(r.map(e=>({wine_type:e.key,bottles:e.bottles})));if(o.length===0)return C;let s=o.map(t=>e(`stats_type_item`,{type:a(t.wine_type),bottles:e.count(`bottles`,t.bottles)}));return x`<section class="card panel-card" aria-labelledby=${t}>
+  </section>`}function Qi(e,{id:t,title:n,items:r,attribute:i,label:a}){let{segments:o}=ci(r.map(e=>({wine_type:e.key,bottles:e.bottles})));if(o.length===0)return x;let s=o.map(t=>e(`stats_type_item`,{type:a(t.wine_type),bottles:e.count(`bottles`,t.bottles)}));return y`<section class="card panel-card" aria-labelledby=${t}>
     <h2 id=${t}>${n}</h2>
     <div class="type-bar" role="img" aria-label=${s.join(`, `)}>
-      ${o.map((e,t)=>x`<span
-            data-type=${i===`type`?e.wine_type:C}
-            data-status=${i===`status`?e.wine_type:C}
+      ${o.map((e,t)=>y`<span
+            data-type=${i===`type`?e.wine_type:x}
+            data-status=${i===`status`?e.wine_type:x}
             title=${s[t]}
-            style=${Ti({flex:`${e.width} 0 0`})}
+            style=${Ui({flex:`${e.width} 0 0`})}
           ></span>`)}
     </div>
     <ul class="legend type-legend" aria-hidden="true">
-      ${o.map(e=>x`<li
-            data-type=${i===`type`?e.wine_type:C}
-            data-status=${i===`status`?e.wine_type:C}
+      ${o.map(e=>y`<li
+            data-type=${i===`type`?e.wine_type:x}
+            data-status=${i===`status`?e.wine_type:x}
           >
             <span class="swatch"></span>${a(e.wine_type)} ${e.bottles}
           </li>`)}
     </ul>
-  </section>`}function $(e,{id:t,title:n,items:r,key:i=`name`,label:a=e=>e,tone:o=``}){let s=mi(r,i);return s.length===0?C:x`<section class="card panel-card" aria-labelledby=${t}>
+  </section>`}function $(e,{id:t,title:n,items:r,key:i=`name`,label:a=e=>e,tone:o=``}){let s=li(r,i);return s.length===0?x:y`<section class="card panel-card" aria-labelledby=${t}>
     <h2 id=${t}>${n}</h2>
     <ol class="ranking ${o}">
-      ${s.map(t=>x`<li>
+      ${s.map(t=>y`<li>
           <span class="label" title=${a(t.name)}>${a(t.name)}</span>
           <span class="count"
             ><span aria-hidden="true">${t.bottles}</span
             ><span class="sr-only">${e.count(`bottles`,t.bottles)}</span></span
           >
           <span class="meter" aria-hidden="true"
-            ><span style=${Ti({width:`${t.share}%`})}></span
+            ><span style=${Ui({width:`${t.share}%`})}></span
           ></span>
         </li>`)}
     </ol>
-  </section>`}function Fi(e,t){let n=(t??[]).filter(e=>Number.isFinite(e?.average));return n.length===0?C:x`<section class="card panel-card" aria-labelledby="best-rated">
+  </section>`}function $i(e,t){let n=(t??[]).filter(e=>Number.isFinite(e?.average));return n.length===0?x:y`<section class="card panel-card" aria-labelledby="best-rated">
     <h2 id="best-rated">${e(`stats_best_rated`)}</h2>
     <ol class="best">
-      ${n.map(t=>{let n=e(`stats_rating_average`,{average:ci(t.average,e.lang)});return x`<li>
-          ${P(t.wine?.wine_type,`small`)}
+      ${n.map(t=>{let n=e(`stats_rating_average`,{average:ri(t.average,e.lang)});return y`<li>
+          ${I(t.wine?.wine_type,`small`)}
           <span class="about">
-            <span class="name">${Ei(t.wine)||`–`}</span>
+            <span class="name">${Wi(t.wine)||`–`}</span>
             <span class="score">
-              <span class="stars" aria-hidden="true">${hi(t.average)}</span>
+              <span class="stars" aria-hidden="true">${ui(t.average)}</span>
               <span>${n} · ${e.count(`stats_ratings`,t.ratings??0)}</span>
             </span>
           </span>
         </li>`})}
     </ol>
-  </section>`}function Ii(e,t){let n=t?.by_user??[],r=n.map(e=>e.user_id).filter(e=>typeof e==`string`);return new Set(r).size<2?C:$(e,{id:`who`,title:e(`stats_who`),items:n.map(e=>({name:e.user_id??``,bottles:e.bottles})),label:n=>bi(e,n,t.users),tone:`people`})}k(`wine-inventory-history-view`,class extends E{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},writable:{type:Boolean},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},wine:{attribute:!1},_reason:{state:!0},_query:{state:!0},_result:{state:!0},_loading:{state:!0},_loadingMore:{state:!0},_error:{state:!0},_exporting:{state:!0},period:{attribute:!1},_person:{state:!0},_people:{state:!0}};static styles=[q,Nn,F,Xr,Di,o`
+  </section>`}function ea(e,t){let n=t?.totals,r=n?.by_type??{};if(!(n?.bottles>0))return y`<section class="additions" aria-labelledby="additions-title">
+      <h2 id="additions-title">${e(`additions_title`)}</h2>
+      <p class="empty-period">${e(`additions_empty`)}</p>
+    </section>`;let i=t.average_price_cents,a=Ji(e,{bottles:r.bought??0,unvalued:n.unpriced??0,value_cents:n.price_cents??0});return y`<section class="additions" aria-labelledby="additions-title">
+    <h2 id="additions-title">${e(`additions_title`)}</h2>
+    <div class="tiles" role="group" aria-label=${e(`additions_tiles`)}>
+      ${O.map(t=>y`<div class="tile" data-origin=${t}>
+          <span class="term">${e(`origin_type_${t}`)}</span>
+          <span class="number">${r[t]??0}</span>
+        </div>`)}
+      <div class="tile value">
+        <span class="term">${e(`additions_spent`)}</span>
+        <span class="number">${a}</span>
+        ${n.unpriced>0?y`<span class="sub">${e(`additions_unpriced`,{count:n.unpriced})}</span>`:x}
+        ${Number.isInteger(i)?y`<span class="sub"
+              >${e(`additions_average`,{amount:ai(e,i)})}</span
+            >`:x}
+      </div>
+    </div>
+    <div class="cards">
+      ${$(e,{id:`additions-shops`,title:e(`additions_shops`),items:t.top_shops})}
+      ${$(e,{id:`additions-givers`,title:e(`additions_givers`),items:t.givers})}
+    </div>
+  </section>`}function ta(e,t){let n=t?.by_user??[],r=n.map(e=>e.user_id).filter(e=>typeof e==`string`);return new Set(r).size<2?x:$(e,{id:`who`,title:e(`stats_who`),items:n.map(e=>({name:e.user_id??``,bottles:e.bottles})),label:n=>hi(e,n,t.users),tone:`people`})}N(`wine-inventory-history-view`,class extends w{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},writable:{type:Boolean},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},wine:{attribute:!1},direction:{attribute:!1},_reason:{state:!0},_type:{state:!0},_query:{state:!0},_result:{state:!0},_loading:{state:!0},_loadingMore:{state:!0},_error:{state:!0},_exporting:{state:!0},period:{attribute:!1},_person:{state:!0},_people:{state:!0}};static styles=[K,q,L,ki,Gi,o`
       .entry .person {
         font-size: 0.8125rem;
         color: var(--wi-text-2);
@@ -3037,6 +3356,45 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .chip.wine-chip .wi-icon {
         width: 18px;
         height: 18px;
+      }
+
+      .dir-switch {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid var(--wi-divider);
+        border-radius: 22px;
+        background: var(--wi-card);
+      }
+
+      .dir-switch .segment {
+        min-width: 0;
+        min-height: 44px;
+        padding: 0 4px;
+        overflow: hidden;
+        border: 0;
+        border-radius: 21px;
+        background: none;
+        color: var(--wi-text-2);
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .dir-switch .segment:focus-visible {
+        outline-offset: -2px;
+      }
+
+      .dir-switch .segment[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--wi-primary) 16%, var(--wi-card));
+        color: color-mix(in srgb, var(--wi-primary) 75%, var(--wi-text));
+      }
+
+      @media (min-width: 871px) {
+        .dir-switch {
+          align-self: flex-start;
+          width: 20rem;
+          max-width: 100%;
+        }
       }
 
       .tools {
@@ -3151,43 +3509,52 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .history-empty .wi-bottle {
         opacity: 0.8;
       }
-    `];constructor(){super(),this.active=!1,this.dark=!1,this.wine=null,this.period=`all`,this._periodFor=void 0,this._reason=``,this._query=``,this._sentQuery=``,this._result=null,this._loading=!1,this._loadingMore=!1,this._error=null,this._exporting=!1,this._loadedFor=null,this._request=0,this._searchTimer=null,this._observer=null,this._observed=null,this._lastOpened=null,this._wineFor=void 0,this._person=null,this._people={users:{},unknown:!1}}disconnectedCallback(){clearTimeout(this._searchTimer),this._observer?.disconnect(),this._observer=null,this._observed=null,this._request+=1,super.disconnectedCallback()}get _zone(){return this.store?.timeZone}willUpdate(){let e=this.wine?.id??null;if(e===this._wineFor&&this.period===this._periodFor)return;let t=e!==this._wineFor;this._wineFor=e,this._periodFor=this.period,t&&e&&(this._reason=``,this._query=``,this._sentQuery=``,this._person=null,clearTimeout(this._searchTimer)),this._request+=1,this._loading=!1,this._loadedFor=null}updated(){this._wantsLoad()&&this._reload({keep:this._result!==null&&this._loadedFor!==null}),this._observeMore()}_wantsLoad(){return!this.active||!this.connected||!this.store||!this.data||this._loading||this._error&&this._loadedFor===this.data.revision?!1:this._loadedFor!==this.data.revision}_filters(){return Qt({range:ri(this.period,this._zone),reason:this._reason,wineId:this.wine?.id??``,query:this._sentQuery,person:this._person})}async _reload({keep:e=!1}={}){if(!this.store||!this.data)return;this._request+=1;let t=this._request;this._loadedFor=this.data.revision,this._loading=!0,this._error=null;try{let n=e?cn(this._result?.entries.length??0):[100],r=null;for(let e of n){let n=await this.store.history(this._filters(),{before:r?.next??void 0,limit:e});if(t!==this._request)return;if(r=r?{...n,entries:[...r.entries,...n.entries]}:n,!n.next)break}this._result=r,this._learnPeople(r)}catch(e){if(t!==this._request)return;this._error=U(e)}finally{t===this._request&&(this._loading=!1)}}async _loadMore(){let e=this._result;if(!e?.next||this._loading||this._loadingMore||!this.connected)return;let t=this._request;this._loadingMore=!0;try{let n=await this.store.history(this._filters(),{before:e.next,limit:100});if(t!==this._request||this._result!==e)return;this._result={...n,entries:[...e.entries,...n.entries],users:{...e.users,...n.users}},this._learnPeople(n)}catch(e){t===this._request&&(this._error=U(e));return}finally{this._loadingMore=!1}await this.updateComplete;let n=this.renderRoot.querySelector(`.more`);n&&n.getBoundingClientRect().top<window.innerHeight+400&&this._loadMore()}_observeMore(){let e=this.renderRoot.querySelector(`.more`);e!==this._observed&&(this._observer?.disconnect(),this._observed=e,e&&typeof IntersectionObserver==`function`&&(this._observer=new IntersectionObserver(e=>{e.some(e=>e.isIntersecting)&&this._loadMore()},{rootMargin:`0px 0px 400px 0px`}),this._observer.observe(e)))}_learnPeople(e){this._people=vi(this._people,{users:e.users,ids:e.entries.map(e=>e.user_id??null)})}_setPeriod(e){let t=ei(e,B(this._zone));t!==null&&t!==this.period&&this.dispatchEvent(new CustomEvent(`wi-period`,{detail:{view:`history`,period:t},bubbles:!0,composed:!0}))}_setPerson(e){this._person=e===`*`?null:e===`~`?``:e,this._reload()}_setReason(e){e!==this._reason&&(this._reason=e,this._reload())}_onSearch(e){this._query=e,clearTimeout(this._searchTimer),this._searchTimer=setTimeout(()=>{this._query.trim()!==this._sentQuery.trim()&&(this._sentQuery=this._query,this._reload())},300)}_clearWine(){this.dispatchEvent(new CustomEvent(`wi-history-wine`,{detail:null,bubbles:!0,composed:!0}))}_open(e){this._lastOpened=e.id,this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:`reason`,wineId:e.wine_id,payload:{entry:e,revision:this._result?.revision,deletable:!0}},bubbles:!0,composed:!0}))}restoreFocus(){((this._lastOpened?this.renderRoot.querySelector(`.entry[data-id="${CSS.escape(this._lastOpened)}"]`):null)??this.renderRoot.querySelector(`select, input, button`))?.focus()}async _exportCsv(){if(!this._exporting){this._exporting=!0;try{let{filename:e,csv:t}=await this.store.historyCsv(this._filters(),this.t.lang);ur(e,t,`text/csv;charset=utf-8`),this.store.showMessage({key:`toast_exported`,params:{filename:e}})}catch(e){this.store.showError(e)}finally{this._exporting=!1}}}_renderPerson(){let e=this.t;if(!yi(this._people)&&this._person===null)return C;let t=e=>e===null?`*`:e===``?`~`:e,n=t(this._person),r=xi(e,this._people,this._person,j(e.lang));return x`<label class="sr-only" for="history-person">${e(`history_person`)}</label>
+    `];constructor(){super(),this.active=!1,this.dark=!1,this.wine=null,this.period=`all`,this.direction=`out`,this._periodFor=void 0,this._directionFor=void 0,this._reason=``,this._type=``,this._query=``,this._sentQuery=``,this._result=null,this._loading=!1,this._loadingMore=!1,this._error=null,this._exporting=!1,this._loadedFor=null,this._request=0,this._searchTimer=null,this._observer=null,this._observed=null,this._lastOpened=null,this._wineFor=void 0,this._person=null,this._people={users:{},unknown:!1}}disconnectedCallback(){clearTimeout(this._searchTimer),this._observer?.disconnect(),this._observer=null,this._observed=null,this._request+=1,super.disconnectedCallback()}get _zone(){return this.store?.timeZone}willUpdate(){let e=this.wine?.id??null;if(e===this._wineFor&&this.period===this._periodFor&&this.direction===this._directionFor)return;let t=e!==this._wineFor,n=this._directionFor!==void 0&&this.direction!==this._directionFor;this._wineFor=e,this._periodFor=this.period,this._directionFor=this.direction,n&&(this._reason=``,this._type=``,this._result=null),t&&e&&(this._reason=``,this._type=``,this._query=``,this._sentQuery=``,this._person=null,clearTimeout(this._searchTimer)),this._request+=1,this._loading=!1,this._loadedFor=null}updated(){this._wantsLoad()&&this._reload({keep:this._result!==null&&this._loadedFor!==null}),this._observeMore()}_wantsLoad(){return!this.active||!this.connected||!this.store||!this.data||this._loading||this._error&&this._loadedFor===this.data.revision?!1:this._loadedFor!==this.data.revision}_filters(){return Et({range:Ii(this.period,this._zone),reason:this._reason,sourceType:this._type,direction:this.direction,wineId:this.wine?.id??``,query:this._sentQuery,person:this._person})}get _incoming(){return this.direction===`in`}async _reload({keep:e=!1}={}){if(!this.store||!this.data)return;this._request+=1;let t=this._request;this._loadedFor=this.data.revision,this._loading=!0,this._error=null;try{let n=e?Ft(this._result?.entries.length??0):[100],r=null;for(let e of n){let n=await this.store.history(this._filters(),{before:r?.next??void 0,limit:e});if(t!==this._request)return;if(r=r?{...n,entries:[...r.entries,...n.entries]}:n,!n.next)break}this._result=r,this._learnPeople(r)}catch(e){if(t!==this._request)return;this._error=V(e)}finally{t===this._request&&(this._loading=!1)}}async _loadMore(){let e=this._result;if(!e?.next||this._loading||this._loadingMore||!this.connected)return;let t=this._request;this._loadingMore=!0;try{let n=await this.store.history(this._filters(),{before:e.next,limit:100});if(t!==this._request||this._result!==e)return;this._result={...n,entries:[...e.entries,...n.entries],users:{...e.users,...n.users}},this._learnPeople(n)}catch(e){t===this._request&&(this._error=V(e));return}finally{this._loadingMore=!1}await this.updateComplete;let n=this.renderRoot.querySelector(`.more`);n&&n.getBoundingClientRect().top<window.innerHeight+400&&this._loadMore()}_observeMore(){let e=this.renderRoot.querySelector(`.more`);e!==this._observed&&(this._observer?.disconnect(),this._observed=e,e&&typeof IntersectionObserver==`function`&&(this._observer=new IntersectionObserver(e=>{e.some(e=>e.isIntersecting)&&this._loadMore()},{rootMargin:`0px 0px 400px 0px`}),this._observer.observe(e)))}_learnPeople(e){this._people=pi(this._people,{users:e.users,ids:e.entries.map(e=>e.user_id??null)})}_setPeriod(e){let t=Ni(e,j(this._zone));t!==null&&t!==this.period&&this.dispatchEvent(new CustomEvent(`wi-period`,{detail:{view:`history`,period:t},bubbles:!0,composed:!0}))}_setPerson(e){this._person=e===`*`?null:e===`~`?``:e,this._reload()}_setDirection(e){e!==this.direction&&this.dispatchEvent(new CustomEvent(`wi-direction`,{detail:{direction:e},bubbles:!0,composed:!0}))}_setType(e){e!==this._type&&(this._type=e,this._reload())}_setReason(e){e!==this._reason&&(this._reason=e,this._reload())}_onSearch(e){this._query=e,clearTimeout(this._searchTimer),this._searchTimer=setTimeout(()=>{this._query.trim()!==this._sentQuery.trim()&&(this._sentQuery=this._query,this._reload())},300)}_clearWine(){this.dispatchEvent(new CustomEvent(`wi-history-wine`,{detail:null,bubbles:!0,composed:!0}))}_open(e){this._lastOpened=e.id,this.dispatchEvent(new CustomEvent(`wi-open`,{detail:{type:this._incoming?`origin`:`reason`,wineId:e.wine_id,payload:{entry:e,revision:this._result?.revision,deletable:!0}},bubbles:!0,composed:!0}))}restoreFocus(){((this._lastOpened?this.renderRoot.querySelector(`.entry[data-id="${CSS.escape(this._lastOpened)}"]`):null)??this.renderRoot.querySelector(`select, input, button`))?.focus()}async _exportCsv(){if(!this._exporting){this._exporting=!0;try{let{filename:e,csv:t}=await this.store.historyCsv(this._filters(),this.t.lang);Or(e,t,`text/csv;charset=utf-8`),this.store.showMessage({key:`toast_exported`,params:{filename:e}})}catch(e){this.store.showError(e)}finally{this._exporting=!1}}}_renderPerson(){let e=this.t;if(!mi(this._people)&&this._person===null)return x;let t=e=>e===null?`*`:e===``?`~`:e,n=t(this._person),r=gi(e,this._people,this._person,A(e.lang));return y`<label class="sr-only" for="history-person">${e(`history_person`)}</label>
       <select
         id="history-person"
         .value=${n}
         @change=${e=>this._setPerson(e.target.value)}
       >
-        ${r.map(e=>x`<option value=${t(e.value)} ?selected=${n===t(e.value)}>
+        ${r.map(e=>y`<option value=${t(e.value)} ?selected=${n===t(e.value)}>
               ${e.label}
             </option>`)}
-      </select>`}_renderPeriodRow(e){return x`<div class="period-row">
-      ${Oi(this.t,{id:`history-period`,period:this.period,years:e,current:B(this._zone),onChange:e=>this._setPeriod(e)})}
+      </select>`}_renderPeriodRow(e){return y`<div class="period-row">
+      ${Ki(this.t,{id:`history-period`,period:this.period,years:e,current:j(this._zone),onChange:e=>this._setPeriod(e)})}
       ${this._renderPerson()}
-    </div>`}_renderSearch(){let e=this.t;return x`<div class="search-row">
+    </div>`}_renderDirection(){let e=this.t;return y`<div class="dir-switch" role="group" aria-label=${e(`dir_label`)}>
+      ${Lt.map(t=>y`<button
+          type="button"
+          class="segment dir-${t}"
+          aria-pressed=${this.direction===t?`true`:`false`}
+          @click=${()=>this._setDirection(t)}
+        >
+          ${e(`dir_${t}`)}
+        </button>`)}
+    </div>`}_renderSearch(){let e=this.t;return y`<div class="search-row">
       <div class="search-field">
-        ${N(M.search)}
+        ${F(P.search)}
         <input
           type="search"
           class="search"
           aria-label=${e(`search`)}
-          placeholder=${e(`history_search_placeholder`)}
+          placeholder=${e(this._incoming?`history_in_search_placeholder`:`history_search_placeholder`)}
           autocomplete="off"
           enterkeyhint="search"
           .value=${this._query}
           @input=${e=>this._onSearch(e.target.value)}
         />
       </div>
-    </div>`}_renderChips(e){let t=this.t,n=e?.by_reason??{},r=e=>n[e]?.bottles??0,i=z.reduce((e,t)=>e+r(t),0),a=(e,t,n)=>x`<button
+    </div>`}_renderChips(e){if(this._incoming)return this._renderTypeChips(e);let t=this.t,n=e?.by_reason??{},r=e=>n[e]?.bottles??0,i=D.reduce((e,t)=>e+r(t),0),a=(e,t,n)=>y`<button
         type="button"
         class="chip"
-        data-reason=${e||C}
+        data-reason=${e||x}
         aria-pressed=${this._reason===e?`true`:`false`}
         @click=${()=>this._setReason(e)}
       >
-        ${e?x`<span class="swatch"></span>`:C}<span>${t}</span
+        ${e?y`<span class="swatch"></span>`:x}<span>${t}</span
         ><span class="chip-count">${n}</span>
-      </button>`;return x`<div class="chips" role="group" aria-label=${t(`history_reasons`)}>
-      ${this.wine?x`<button
+      </button>`;return y`<div class="chips" role="group" aria-label=${t(`history_reasons`)}>
+      ${this.wine?y`<button
             type="button"
             class="chip wine-chip"
             aria-pressed="true"
@@ -3195,20 +3562,63 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             title=${t(`history_wine_remove`,{wine:this.wine.label})}
             @click=${this._clearWine}
           >
-            <span class="label">${this.wine.label}</span>${N(M.close)}
-          </button>`:C}
+            <span class="label">${this.wine.label}</span>${F(P.close)}
+          </button>`:x}
       ${a(``,t(`filter_all`),i)}
-      ${z.map(e=>a(e,t(`reason_${e}`),r(e)))}
-    </div>`}_renderTools(){let e=this.t;return x`<div class="tools">
+      ${D.map(e=>a(e,t(`reason_${e}`),r(e)))}
+    </div>`}_renderTypeChips(e){let t=this.t,n=e?.by_type??{},r=e=>n[e]??0,i=O.reduce((e,t)=>e+r(t),0),a=(e,t,n)=>y`<button
+        type="button"
+        class="chip"
+        data-type=${e||x}
+        aria-pressed=${this._type===e?`true`:`false`}
+        @click=${()=>this._setType(e)}
+      >
+        <span>${t}</span><span class="chip-count">${n}</span>
+      </button>`;return y`<div class="chips" role="group" aria-label=${t(`history_in_types`)}>
+      ${this.wine?y`<button
+            type="button"
+            class="chip wine-chip"
+            aria-pressed="true"
+            aria-label=${t(`history_wine_remove`,{wine:this.wine.label})}
+            title=${t(`history_wine_remove`,{wine:this.wine.label})}
+            @click=${this._clearWine}
+          >
+            <span class="label">${this.wine.label}</span>${F(P.close)}
+          </button>`:x}
+      ${a(``,t(`filter_all`),i)}
+      ${O.map(e=>a(e,t(`origin_type_${e}`),r(e)))}
+    </div>`}_renderTools(){let e=this.t;return y`<div class="tools">
       <button
         type="button"
         class="btn text export-csv"
         ?disabled=${!this.connected||this._exporting}
         @click=${this._exportCsv}
       >
-        ${N(M.download)}<span>${e(`history_export_csv`)}</span>
+        ${F(P.download)}<span>${e(`history_export_csv`)}</span>
       </button>
-    </div>`}_renderEntry(e){let t=this.t,n=j(t.lang),r=e.wine??{},i=Ei(r)||`–`,a=t(`history_count`,{count:e.count}),o=t(`reason_${e.reason}`),s=en(e.rating)?e.rating:null,c=Yt(e.at,n,this._zone),l=yi(this._people)?Si(t,e.user_id,this._people.users):``,u=[c,i,`${a} ${o}`,l?t(`history_by_person`,{person:l}):``,s?t(`history_rating`,{rating:s}):``,e.note??``,r.archived?t(`history_archived`):``].filter(Boolean).join(`, `);return x`<li>
+    </div>`}_renderAddition(e){let t=this.t,n=A(t.lang),r=e.wine??{},i=Wi(r)||`–`,a=Ct(e.at,n,this._zone),o=en(t,e,e=>ii(e,t.lang)),s=mi(this._people)?_i(t,e.user_id,this._people.users):``,c=e.stock_neutral?t(`origin_afterwards`):``,l=[a,i,o,c,s?t(`history_by_person`,{person:s}):``,e.note??``,r.archived?t(`history_archived`):``].filter(Boolean).join(`, `);return y`<li>
+      <button
+        type="button"
+        class="entry"
+        data-id=${e.id}
+        aria-label=${t(`history_in_entry_open`,{entry:l})}
+        ?disabled=${!this.writable}
+        @click=${()=>this._open(e)}
+      >
+        <span class="day">${a}</span>
+        ${I(r.wine_type,`small`)}
+        <span class="text">
+          <span class="name">${i}</span>
+          <span class="line">
+            <span>${o}</span>
+            ${c?y`<span class="archived">${c}</span>`:x}
+            ${r.archived?y`<span class="archived">${t(`history_archived`)}</span>`:x}
+            ${s?y`<span class="person">${s}</span>`:x}
+          </span>
+          ${e.note?y`<span class="note">${e.note}</span>`:x}
+        </span>
+      </button>
+    </li>`}_renderEntry(e){if(this._incoming)return this._renderAddition(e);let t=this.t,n=A(t.lang),r=e.wine??{},i=Wi(r)||`–`,a=t(`history_count`,{count:e.count}),o=t(`reason_${e.reason}`),s=Ot(e.rating)?e.rating:null,c=Ct(e.at,n,this._zone),l=mi(this._people)?_i(t,e.user_id,this._people.users):``,u=[c,i,`${a} ${o}`,l?t(`history_by_person`,{person:l}):``,s?t(`history_rating`,{rating:s}):``,e.note??``,r.archived?t(`history_archived`):``].filter(Boolean).join(`, `);return y`<li>
       <button
         type="button"
         class="entry"
@@ -3218,37 +3628,37 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         @click=${()=>this._open(e)}
       >
         <span class="day">${c}</span>
-        ${P(r.wine_type,`small`)}
+        ${I(r.wine_type,`small`)}
         <span class="text">
           <span class="name">${i}</span>
           <span class="line">
             <span>${a} ${o}</span>
-            ${s?x`<span class="stars">${tn(s)}</span>`:C}
-            ${r.archived?x`<span class="archived">${t(`history_archived`)}</span>`:C}
-            ${l?x`<span class="person">${l}</span>`:C}
+            ${s?y`<span class="stars">${kt(s)}</span>`:x}
+            ${r.archived?y`<span class="archived">${t(`history_archived`)}</span>`:x}
+            ${l?y`<span class="person">${l}</span>`:x}
           </span>
-          ${e.note?x`<span class="note">${e.note}</span>`:C}
+          ${e.note?y`<span class="note">${e.note}</span>`:x}
         </span>
       </button>
-    </li>`}_renderTimeline(e){let t=this.t,n=j(t.lang);return e.entries.length===0?x`<p class="empty secondary">${t(`history_no_matches`)}</p>`:x`
-      ${$e(nn(e.entries,e.months,this._zone),e=>e.month,e=>x`<section class="month">
+    </li>`}_renderTimeline(e){let t=this.t,n=A(t.lang);return e.entries.length===0?y`<p class="empty secondary">${t(`history_no_matches`)}</p>`:y`
+      ${tt(At(e.entries,e.months,this._zone),e=>e.month,e=>y`<section class="month">
           <h3 class="month-head">
-            ${t(`history_month`,{month:Xt(e.month,n),bottles:t.count(`bottles`,e.bottles)})}
+            ${t(`history_month`,{month:wt(e.month,n),bottles:t.count(`bottles`,e.bottles)})}
           </h3>
           <ul class="card entries">
-            ${$e(e.entries,e=>e.id,e=>this._renderEntry(e))}
+            ${tt(e.entries,e=>e.id,e=>this._renderEntry(e))}
           </ul>
         </section>`)}
-      ${e.next?x`<button
+      ${e.next?y`<button
             type="button"
             class="btn more"
             ?disabled=${this._loadingMore||!this.connected}
             @click=${this._loadMore}
           >
             ${t(this._loadingMore?`history_loading_more`:`history_more`)}
-          </button>`:C}
-    `}_renderError(){let e=this.t;return this._error?x`<div class="notice error banner" role="alert">
-      <span>${e(`history_load_failed`)} ${W(e,this._error)}</span>
+          </button>`:x}
+    `}_renderError(){let e=this.t;return this._error?y`<div class="notice error banner" role="alert">
+      <span>${e(`history_load_failed`)} ${H(e,this._error)}</span>
       <button
         type="button"
         class="btn"
@@ -3257,16 +3667,30 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       >
         ${e(`retry`)}
       </button>
-    </div>`:C}render(){let e=this.t;if(!e)return C;let t=this._result;if(!t)return this._error?this._renderError():x`<p class="empty secondary">${e(`history_loading`)}</p>`;let n=this._filters();return t.years.length===0&&!this.wine?x`${this._renderError()}
+    </div>`:x}render(){let e=this.t;if(!e)return x;let t=this._result,n=this._renderDirection();if(!t)return this._error?y`${n}${this._renderError()}`:y`${n}<p class="empty secondary">${e(`history_loading`)}</p>`;let r=this._filters();return t.years.length===0&&!this.wine?y`${n}${this._renderError()}
         <div class="invite history-empty">
-          ${P(`red`)}
-          <p class="invite-title">${e(`history_empty`)}</p>
-        </div>`:x`
-      ${this._renderError()} ${this._renderPeriodRow(t.years)} ${this._renderSearch()}
+          ${I(`red`)}
+          <p class="invite-title">${e(this._incoming?`history_in_empty`:`history_empty`)}</p>
+        </div>`:y`
+      ${n} ${this._renderError()} ${this._renderPeriodRow(t.years)}
+      ${this._renderSearch()}
       ${this._renderChips(t.totals)}
-      ${$t(n)||t.entries.length>0?this._renderTools():C}
+      ${Dt(r)||t.entries.length>0?this._renderTools():x}
       <div aria-busy=${this._loading?`true`:`false`}>${this._renderTimeline(t)}</div>
-    `}});var Li=1e3;function Ri(e){return{name:``,producer:null,vintage:null,vintage_kind:`unknown`,wine_type:`unknown`,bottle_size_ml:750,value_cents:null,drink_from:null,drink_until:null,maturity_source:`unknown`,region:null,grape:null,note:null,location:null,...e}}var zi={name:`name`,producer:`producer`,vintage:`vintage`,non_vintage:`vintageKind`,vintage_kind:`vintageKind`,wine_type:`wineType`,bottle_size_ml:`size`,quantity:`quantity`,price_per_bottle:`value`,value_cents:`value`,region:`region`,grape:`grape`,drink_from:`drinkFrom`,drink_until:`drinkUntil`};function Bi(e){let t=new Set;for(let n of Array.isArray(e)?e:[]){let e=zi[n];e&&t.add(e)}return t}function Vi(e,t,n,r){let i=Ri(e.wine),a=Number.isInteger(e.quantity)?e.quantity:1,o=n.find(t=>t.id===e.match_wine_id)??null;return{key:t,base:i,form:{...St(),...Ct(i,r),quantity:String(a)},dropped:Bi(e.dropped),mode:o?`add`:`new`,targetId:o?.id??null,overwrite:!1}}function Hi(e){return Dt(e.form,{withQuantity:!0,baseWine:e.base})}function Ui(e,t,n=8){let{fields:r}=Hi(e),i=[],a=e=>{e&&!i.includes(e)&&i.push(e)};if(a(t.find(t=>t.id===e.targetId)),r.bottle_size_ml!==null)for(let e of ut(t,r))a(e);let o=ft(t,{name:e.form.name,producer:e.form.producer,vintage:r.vintage},n);for(let e of o)a(e);return i.slice(0,n)}function Wi(e,t){let n={};t.wine_type!==`unknown`&&t.wine_type!==e.wine_type&&(n.wine_type=t.wine_type),t.value_cents!==null&&t.value_cents!==e.value_cents&&(n.value_cents=t.value_cents),t.drink_from!==null&&(t.drink_from!==e.drink_from||t.drink_until!==e.drink_until)&&(n.drink_from=t.drink_from,n.drink_until=t.drink_until,n.maturity_source=t.maturity_source);for(let r of[`region`,`grape`])t[r]!==null&&t[r]!==e[r]&&(n[r]=t[r]);return n}function Gi(e,t){let n=[];return{entries:e.map(e=>{if(e.mode!==`new`)return e;let{fields:r,errors:i}=Hi(e);if(i.name||i.vintage||i.customSize)return e;let[a]=ut(t,r);return a?(n.push(e.key),{...e,mode:`add`,targetId:a.id,overwrite:!1}):e}),changed:n}}function Ki(e,t){let n=[],r=[],i=new Map,a=new Map,o=new Map,s=(e,t,n=null)=>{(Object.keys(t).length||n)&&i.set(e,{fields:t,entry:n})};return e.forEach((e,i)=>{let{fields:c,quantity:l,errors:u}=Hi(e);if(e.mode===`add`){let i=t.find(t=>t.id===e.targetId),a=u.quantity?{quantity:u.quantity}:{};if(!i){s(e.key,a,{key:`import_target_missing`});return}let d=(o.get(i.id)??i.quantity)+(l??0);if(o.set(i.id,d),e.overwrite&&Object.keys(u).length){s(e.key,u);return}if(u.quantity){s(e.key,a);return}if(d>Li){s(e.key,{},{key:`import_too_many`,params:{maximum:Li}});return}let f=e.overwrite?Wi(i,c):{};n.push({wine_id:i.id,add:l,...Object.keys(f).length?{fields:f}:{}}),r.push(e.key);return}if(Object.keys(u).length){s(e.key,u);return}if(ut(t,c).length){s(e.key,{},{key:`import_exists`});return}let d=lt(c);a.has(d)?s(e.key,{},{key:`import_twice`,params:{item:a.get(d)}}):(a.set(d,i+1),n.push({wine:{...c,quantity:l}}),r.push(e.key))}),n.length>100&&i.size===0&&i.set(null,{fields:{},entry:{key:`import_too_large`,params:{maximum:100}}}),{items:n,keys:r,problems:i}}function qi(e){return e.reduce((e,t)=>e+(t.add??t.wine?.quantity??0),0)}var Ji=[`region`,`grape`];k(`wine-inventory-import-dialog`,class extends J{static properties={result:{attribute:!1},_entries:{state:!0},_problems:{state:!0}};static styles=[...J.styles,o`
+    `}});var na=1e3;function ra(e){return{name:``,producer:null,vintage:null,vintage_kind:`unknown`,wine_type:`unknown`,bottle_size_ml:750,value_cents:null,drink_from:null,drink_until:null,maturity_source:`unknown`,region:null,grape:null,note:null,location:null,...e}}function ia(e,t,n=new Date){let r=Array.isArray(e)?e:[],i=r.find(e=>typeof e?.shop==`string`&&e.shop.trim()!==``)?.shop,a=r.find(e=>typeof e?.order_date==`string`&&bt(e.order_date))?.order_date,o=Bt(a??M(t,n));return i&&(o.source=i.trim()),{form:o,read:!!(i||a)}}function aa(e,t){if(!e)return null;let n=e.source_type===`bought`&&Number.isInteger(t)?t:null;return Kt({...e,price_cents:n})}var oa={name:`name`,producer:`producer`,vintage:`vintage`,non_vintage:`vintageKind`,vintage_kind:`vintageKind`,wine_type:`wineType`,bottle_size_ml:`size`,quantity:`quantity`,price_per_bottle:`value`,value_cents:`value`,region:`region`,grape:`grape`,drink_from:`drinkFrom`,drink_until:`drinkUntil`};function sa(e){let t=new Set;for(let n of Array.isArray(e)?e:[]){let e=oa[n];e&&t.add(e)}return t}function ca(e,t,n,r){let i=ra(e.wine),a=Number.isInteger(e.quantity)?e.quantity:1,o=n.find(t=>t.id===e.match_wine_id)??null;return{key:t,base:i,form:{...Sn(),...Cn(i,r),quantity:String(a)},dropped:sa(e.dropped),mode:o?`add`:`new`,targetId:o?.id??null,overwrite:!1}}function la(e){return Dn(e.form,{withQuantity:!0,baseWine:e.base})}function ua(e,t,n=8){let{fields:r}=la(e),i=[],a=e=>{e&&!i.includes(e)&&i.push(e)};if(a(t.find(t=>t.id===e.targetId)),r.bottle_size_ml!==null)for(let e of un(t,r))a(e);let o=fn(t,{name:e.form.name,producer:e.form.producer,vintage:r.vintage},n);for(let e of o)a(e);return i.slice(0,n)}function da(e,t){let n={};t.wine_type!==`unknown`&&t.wine_type!==e.wine_type&&(n.wine_type=t.wine_type),t.value_cents!==null&&t.value_cents!==e.value_cents&&(n.value_cents=t.value_cents),t.drink_from!==null&&(t.drink_from!==e.drink_from||t.drink_until!==e.drink_until)&&(n.drink_from=t.drink_from,n.drink_until=t.drink_until,n.maturity_source=t.maturity_source);for(let r of[`region`,`grape`])t[r]!==null&&t[r]!==e[r]&&(n[r]=t[r]);return n}function fa(e,t){let n=[];return{entries:e.map(e=>{if(e.mode!==`new`)return e;let{fields:r,errors:i}=la(e);if(i.name||i.vintage||i.customSize)return e;let[a]=un(t,r);return a?(n.push(e.key),{...e,mode:`add`,targetId:a.id,overwrite:!1}):e}),changed:n}}function pa(e,t,n=null){let r=[],i=[],a=new Map,o=new Map,s=new Map,c=(e,t,n=null)=>{(Object.keys(t).length||n)&&a.set(e,{fields:t,entry:n})};return e.forEach((e,a)=>{let{fields:l,quantity:u,errors:d}=la(e);if(e.mode===`add`){let a=t.find(t=>t.id===e.targetId),o=d.quantity?{quantity:d.quantity}:{};if(!a){c(e.key,o,{key:`import_target_missing`});return}let f=(s.get(a.id)??a.quantity)+(u??0);if(s.set(a.id,f),e.overwrite&&Object.keys(d).length){c(e.key,d);return}if(d.quantity){c(e.key,o);return}if(f>na){c(e.key,{},{key:`import_too_many`,params:{maximum:na}});return}let p=e.overwrite?da(a,l):{},m=aa(n,l?.value_cents);r.push({wine_id:a.id,add:u,...Object.keys(p).length?{fields:p}:{},...m?{origin:m}:{}}),i.push(e.key);return}if(Object.keys(d).length){c(e.key,d);return}if(un(t,l).length){c(e.key,{},{key:`import_exists`});return}let f=ln(l);if(o.has(f)){c(e.key,{},{key:`import_twice`,params:{item:o.get(f)}});return}o.set(f,a+1);let p=aa(n,l.value_cents);r.push({wine:{...l,quantity:u},...p?{origin:p}:{}}),i.push(e.key)}),r.length>100&&a.size===0&&a.set(null,{fields:{},entry:{key:`import_too_large`,params:{maximum:100}}}),{items:r,keys:i,problems:a}}function ma(e){return e.reduce((e,t)=>e+(t.add??t.wine?.quantity??0),0)}var ha=[`region`,`grape`];N(`wine-inventory-import-dialog`,class extends J{static properties={result:{attribute:!1},_entries:{state:!0},_problems:{state:!0},_origin:{state:!0},_originErrors:{state:!0}};static styles=[...J.styles,Jn,o`
+      .origin-all {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid var(--wi-divider);
+        border-radius: var(--wi-radius);
+      }
+
+      .origin-all h3 {
+        margin: 0;
+      }
+
       .items {
         display: flex;
         flex-direction: column;
@@ -3376,9 +3800,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       details {
         border-bottom: 0;
       }
-    `];constructor(){super(),this.result=null,this._entries=null,this._problems=new Map}willUpdate(){this._entries===null&&this.result&&this.data&&(this._entries=this.result.items.map((e,t)=>Vi(e,t,this.data.wines,this.t.lang)))}_update(e,t){this._entries=this._entries.map(n=>n.key===e?{...n,...t(n)}:n)}_clearProblem(e,t=null){let n=this._problems.get(e);if(!n)return;let r=new Map(this._problems);if(t){let{[t]:i,...a}=n.fields;r.set(e,{...n,fields:a})}else r.delete(e);r.delete(null),this._problems=r}_set(e,t,n){this._update(e,e=>{let r=new Set(e.dropped);return r.delete(t),t===`vintage`&&r.delete(`vintageKind`),{form:Tt(e.form,t,n),dropped:r}}),this._clearProblem(e,t)}_setMode(e,t,n){this._update(e,e=>({mode:t,turned:!1,targetId:t===`add`?e.targetId??n[0]?.id??null:e.targetId})),this._clearProblem(e)}_remove(e){this._entries=this._entries.filter(t=>t.key!==e),this._clearProblem(e),this.focusLater(`.import`)}_position(e){return this._entries.findIndex(t=>t.key===e)+1}_resolve(e){let{entries:t,changed:n}=Gi(this._entries,e);return n.length!==0&&(this._entries=t.map(e=>n.includes(e.key)?{...e,turned:!0}:e),this._notice=this.t(`import_turned`,{items:n.map(e=>this._position(e)).join(`, `)}),this.focusLater(`li[data-key="${n[0]}"] input[value="add"]`),!0)}async _import(){if(!this.canWrite||!this._entries?.length||(this._error=null,this._notice=``,this._resolve(this.data.wines)))return;let{items:e,keys:t,problems:n}=Ki(this._entries,this.data.wines);this._problems=n,n.size?this.focusLater(`.item.invalid [aria-invalid='true'], .item.invalid input[type='radio']`):await this.send(()=>this.store.importItems(e,qi(e)),e=>{if(e.code===`duplicate`&&this._resolve(this.store.data.wines))return!0;let n=e.placeholders?.item;return Number.isInteger(n)&&t[n-1]!==void 0&&(e.placeholders={...e.placeholders,item:this._position(t[n-1])}),!1})?this.close():this._error&&this._reveal(`[role='alert'] .error`)}async _reveal(e){await this.updateComplete,this.renderRoot.querySelector(e)?.scrollIntoView({block:`nearest`})}_label(e,t,n){return x`<label for=${`e${e.key}-${t}`}
-      >${n}${e.dropped.has(t)?x`<span class="badge">${this.t(`not_recognized`)}</span>`:C}</label
-    >`}_fieldError(e,t){let n=this._problems.get(e.key)?.fields?.[t];return n?x`<span class="field-error" id="e${e.key}-${t}-error">${this.t(n)}</span>`:C}_input(e,t,n,{inputmode:r=`text`}={}){let i=`e${e.key}-${t}`,a=!!this._problems.get(e.key)?.fields?.[t];return x`
+    `];constructor(){super(),this.result=null,this._entries=null,this._problems=new Map,this._origin=null,this._originRead=!1,this._originErrors={}}connectedCallback(){super.connectedCallback(),Xn(this)}willUpdate(){if(this._origin===null&&this.result){let{form:e,read:t}=ia(this.result.items,this.store?.timeZone);this._origin=e,this._originRead=t}this._entries===null&&this.result&&this.data&&(this._entries=this.result.items.map((e,t)=>ca(e,t,this.data.wines,this.t.lang)))}_update(e,t){this._entries=this._entries.map(n=>n.key===e?{...n,...t(n)}:n)}_clearProblem(e,t=null){let n=this._problems.get(e);if(!n)return;let r=new Map(this._problems);if(t){let{[t]:i,...a}=n.fields;r.set(e,{...n,fields:a})}else r.delete(e);r.delete(null),this._problems=r}_set(e,t,n){this._update(e,e=>{let r=new Set(e.dropped);return r.delete(t),t===`vintage`&&r.delete(`vintageKind`),{form:Tn(e.form,t,n),dropped:r}}),this._clearProblem(e,t)}_setMode(e,t,n){this._update(e,e=>({mode:t,turned:!1,targetId:t===`add`?e.targetId??n[0]?.id??null:e.targetId})),this._clearProblem(e)}_remove(e){this._entries=this._entries.filter(t=>t.key!==e),this._clearProblem(e),this.focusLater(`.import`)}_position(e){return this._entries.findIndex(t=>t.key===e)+1}_resolve(e){let{entries:t,changed:n}=fa(this._entries,e);return n.length!==0&&(this._entries=t.map(e=>n.includes(e.key)?{...e,turned:!0}:e),this._notice=this.t(`import_turned`,{items:n.map(e=>this._position(e)).join(`, `)}),this.focusLater(`li[data-key="${n[0]}"] input[value="add"]`),!0)}async _import(){if(!this.canWrite||!this._entries?.length||(this._error=null,this._notice=``,this._resolve(this.data.wines)))return;let e=Ut(this._origin,{timeZone:this.store?.timeZone});this._originErrors=e.errors;let t=Zn(`import-origin`,e.errors);if(t){this.focusLater(t);return}let{items:n,keys:r,problems:i}=pa(this._entries,this.data.wines,e.origin);this._problems=i,i.size?this.focusLater(`.item.invalid [aria-invalid='true'], .item.invalid input[type='radio']`):await this.send(()=>this.store.importItems(n,ma(n)),e=>{if(e.code===`duplicate`&&this._resolve(this.store.data.wines))return!0;let t=e.placeholders?.item;return Number.isInteger(t)&&r[t-1]!==void 0&&(e.placeholders={...e.placeholders,item:this._position(r[t-1])}),!1})?this.close():this._error&&this._reveal(`[role='alert'] .error`)}async _reveal(e){await this.updateComplete,this.renderRoot.querySelector(e)?.scrollIntoView({block:`nearest`})}_label(e,t,n){return y`<label for=${`e${e.key}-${t}`}
+      >${n}${e.dropped.has(t)?y`<span class="badge">${this.t(`not_recognized`)}</span>`:x}</label
+    >`}_fieldError(e,t){let n=this._problems.get(e.key)?.fields?.[t];return n?y`<span class="field-error" id="e${e.key}-${t}-error">${this.t(n)}</span>`:x}_input(e,t,n,{inputmode:r=`text`}={}){let i=`e${e.key}-${t}`,a=!!this._problems.get(e.key)?.fields?.[t];return y`
       <div class="field ${e.dropped.has(t)?`unrecognized`:``}">
         ${this._label(e,t,n)}
         <input
@@ -3387,26 +3811,26 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           inputmode=${r}
           autocomplete="off"
           aria-invalid=${a?`true`:`false`}
-          aria-describedby=${a?`${i}-error`:C}
-          .value=${K(e.form[t])}
+          aria-describedby=${a?`${i}-error`:x}
+          .value=${G(e.form[t])}
           @input=${n=>this._set(e.key,t,n.target.value)}
         />
         ${this._fieldError(e,t)}
       </div>
-    `}_select(e,t,n,r){return x`
+    `}_select(e,t,n,r){return y`
       <div class="field ${e.dropped.has(t)?`unrecognized`:``}">
         ${this._label(e,t,n)}
         <select
           id="e${e.key}-${t}"
           @change=${n=>this._set(e.key,t,n.target.value)}
         >
-          ${r.map(([n,r])=>x`<option value=${n} .selected=${K(e.form[t]===n)}>
+          ${r.map(([n,r])=>y`<option value=${n} .selected=${G(e.form[t]===n)}>
                 ${r}
               </option>`)}
         </select>
         ${this._fieldError(e,t)}
       </div>
-    `}_renderFields(e){let t=this.t,n=this._problems.get(e.key)?.fields??{},r=Ji.some(t=>e.dropped.has(t)||n[t]);return x`
+    `}_renderFields(e){let t=this.t,n=this._problems.get(e.key)?.fields??{},r=ha.some(t=>e.dropped.has(t)||n[t]);return y`
       ${this._input(e,`name`,t(`field_name`))}
       ${this._input(e,`producer`,t(`field_producer`))}
       <div class="columns">
@@ -3415,13 +3839,13 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       </div>
       <div class="columns">
         ${this._input(e,`quantity`,t(`field_quantity`),{inputmode:`numeric`})}
-        ${this._select(e,`wineType`,t(`field_type`),I.map(e=>[e,t(`type_${e}`)]))}
+        ${this._select(e,`wineType`,t(`field_type`),rn.map(e=>[e,t(`type_${e}`)]))}
       </div>
       <div class="columns">
-        ${this._select(e,`size`,t(`field_size`),[...at.map(e=>[String(e),rt(e,t.lang)]),[ot,t(`size_custom`)]])}
+        ${this._select(e,`size`,t(`field_size`),[...an.map(e=>[String(e),ft(e,t.lang)]),[on,t(`size_custom`)]])}
         ${e.form.size===`custom`?this._input(e,`customSize`,t(`field_custom_size`),{inputmode:`numeric`}):this._input(e,`value`,t(`field_value`),{inputmode:`decimal`})}
       </div>
-      ${e.form.size===`custom`?this._input(e,`value`,t(`field_value`),{inputmode:`decimal`}):C}
+      ${e.form.size===`custom`?this._input(e,`value`,t(`field_value`),{inputmode:`decimal`}):x}
       <fieldset>
         <legend>${t(`field_window`)}</legend>
         <div class="columns">
@@ -3436,43 +3860,43 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           ${this._input(e,`grape`,t(`field_grape`))}
         </div>
       </details>
-    `}_candidateText(e){return`${e.name} · ${kn(this.t,e)} · ${this.t(`similar_stock`,{count:e.quantity})}`}_renderChoice(e,t){let n=this.t,r=`mode-${e.key}`,i=t.find(t=>t.id===e.targetId),a=e.mode===`add`,o=A(e.form.quantity,1,1e3),s=this._problems.get(e.key)?.entry;return x`
+    `}_candidateText(e){return`${e.name} · ${W(this.t,e)} · ${this.t(`similar_stock`,{count:e.quantity})}`}_renderChoice(e,t){let n=this.t,r=`mode-${e.key}`,i=t.find(t=>t.id===e.targetId),a=e.mode===`add`,o=k(e.form.quantity,1,1e3),s=this._problems.get(e.key)?.entry;return y`
       <fieldset class="choice">
         <legend>${n(`import_choice`)}</legend>
-        ${e.turned?x`<p class="notice turned">${n(`import_turned_here`)}</p>`:C}
+        ${e.turned?y`<p class="notice turned">${n(`import_turned_here`)}</p>`:x}
         <label class="radio">
           <input
             type="radio"
             name=${r}
             value="add"
-            .checked=${K(a)}
+            .checked=${G(a)}
             ?disabled=${t.length===0}
             @change=${()=>this._setMode(e.key,`add`,t)}
           />
           ${n(t.length?`import_add`:`import_add_none`)}
         </label>
-        ${a?x`
+        ${a?y`
               <div class="field">
                 <label for="e${e.key}-target">${n(`import_target`)}</label>
                 <select
                   id="e${e.key}-target"
                   @change=${t=>{this._update(e.key,()=>({targetId:t.target.value,turned:!1})),this._clearProblem(e.key)}}
                 >
-                  ${t.map(t=>x`<option value=${t.id} .selected=${K(t.id===e.targetId)}>
+                  ${t.map(t=>y`<option value=${t.id} .selected=${G(t.id===e.targetId)}>
                         ${this._candidateText(t)}
                       </option>`)}
                 </select>
               </div>
-              ${i?x`<div class="target">
-                    ${this.renderWineLine(i,{extra:x`<span class="stock">
+              ${i?y`<div class="target">
+                    ${this.renderWineLine(i,{extra:y`<span class="stock">
                         ${n(`import_stock_change`,{from:i.quantity,to:o===null?`?`:i.quantity+o})}
                       </span>`})}
-                  </div>`:C}
+                  </div>`:x}
               <label class="toggle">
                 <input
                   type="checkbox"
                   role="switch"
-                  .checked=${K(e.overwrite)}
+                  .checked=${G(e.overwrite)}
                   @change=${t=>{this._update(e.key,()=>({overwrite:t.target.checked})),this._clearProblem(e.key)}}
                 />
                 ${n(`import_overwrite`)}
@@ -3480,26 +3904,26 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
               <span class="hint">
                 ${n(e.overwrite?`import_overwrite_on`:`import_overwrite_off`)}
               </span>
-            `:C}
+            `:x}
         <label class="radio">
           <input
             type="radio"
             name=${r}
             value="new"
-            .checked=${K(!a)}
+            .checked=${G(!a)}
             @change=${()=>this._setMode(e.key,`new`,t)}
           />
           ${n(`import_new`)}
         </label>
-        ${s?x`<p class="notice error" role="alert">${n(s.key,s.params)}</p>`:C}
+        ${s?y`<p class="notice error" role="alert">${n(s.key,s.params)}</p>`:x}
       </fieldset>
-    `}_renderEntry(e,t){let n=this.t,r=Ui(e,this.data.wines),i=this._problems.has(e.key),a=t+1;return x`
+    `}_renderEntry(e,t){let n=this.t,r=ua(e,this.data.wines),i=this._problems.has(e.key),a=t+1;return y`
       <li class="item ${i?`invalid`:``}" data-key=${e.key}>
         <div class="item-head">
-          ${P(e.form.wineType,`small`)}
+          ${I(e.form.wineType,`small`)}
           <div class="about">
             <h3>${n(`import_item`,{item:a})}</h3>
-            ${e.form.name.trim()?x`<span class="meta">${e.form.name}</span>`:C}
+            ${e.form.name.trim()?y`<span class="meta">${e.form.name}</span>`:x}
           </div>
           <button
             type="button"
@@ -3509,24 +3933,31 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?disabled=${this._busy}
             @click=${()=>this._remove(e.key)}
           >
-            ${N(M.close)}
+            ${F(P.close)}
           </button>
         </div>
         ${this._renderFields(e)} ${this._renderChoice(e,r)}
       </li>
-    `}render(){let e=this.t,t=this._entries??[],n=this._problems.get(null)?.entry,r=t.length;return this.renderFrame(e(`import_title`),x`
+    `}_renderOriginAll(){let e=this.t;return this._origin?y`<section class="origin-all" aria-labelledby="origin-all-title">
+      <h3 class="section-title" id="origin-all-title">${e(`origin_all`)}</h3>
+      ${Yn(this,{id:`import-origin`,form:this._origin,errors:this._originErrors,disabled:this._busy,fields:{price:!1,note:!1},dayLabel:e(`origin_all_date`),timeZone:this.store?.timeZone,onChange:(e,t)=>{this._origin=Vt(this._origin,e,t);let{[e]:n,...r}=this._originErrors;this._originErrors=r}})}
+      <span class="hint"
+        >${e(this._originRead?`origin_all_hint_read`:`origin_all_hint_empty`)}</span
+      >
+    </section>`:x}render(){let e=this.t,t=this._entries??[],n=this._problems.get(null)?.entry,r=t.length;return this.renderFrame(e(`import_title`),y`
         <div class="stack">
           <p class="secondary">
-            ${this.result?.entity?e(`import_source`,{entity:this.result.entity}):C}
+            ${this.result?.entity?e(`import_source`,{entity:this.result.entity}):x}
             ${e(`import_intro`)}
           </p>
-          ${this.result?.skipped>0?x`<p class="notice skipped">
+          ${this.result?.skipped>0?y`<p class="notice skipped">
                 ${e.count(`import_skipped`,this.result.skipped)}
-              </p>`:C}
-          ${r?x`<ol class="items">
-                ${$e(t,e=>e.key,(e,t)=>this._renderEntry(e,t))}
-              </ol>`:x`<p class="empty">${e(`import_empty`)}</p>`}
-          ${n?x`<p class="notice error">${e(n.key,n.params)}</p>`:C}
+              </p>`:x}
+          ${r?this._renderOriginAll():x}
+          ${r?y`<ol class="items">
+                ${tt(t,e=>e.key,(e,t)=>this._renderEntry(e,t))}
+              </ol>`:y`<p class="empty">${e(`import_empty`)}</p>`}
+          ${n?y`<p class="notice error">${e(n.key,n.params)}</p>`:x}
           ${this.renderStatus()}
           <div class="actions sticky">
             <button type="button" class="btn" ?disabled=${this._busy} @click=${this.close}>
@@ -3542,7 +3973,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             </button>
           </div>
         </div>
-      `)}}),k(`wine-inventory-pair-dialog`,class extends J{static properties={settings:{attribute:!1},hass:{attribute:!1},_dish:{state:!0},_step:{state:!0},_attempt:{state:!0},_failure:{state:!0},_answer:{state:!0}};static styles=[...J.styles,o`
+      `)}}),N(`wine-inventory-pair-dialog`,class extends J{static properties={settings:{attribute:!1},hass:{attribute:!1},_dish:{state:!0},_step:{state:!0},_attempt:{state:!0},_failure:{state:!0},_answer:{state:!0}};static styles=[...J.styles,o`
       .pairings {
         display: flex;
         flex-direction: column;
@@ -3582,7 +4013,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .dish {
         overflow-wrap: anywhere;
       }
-    `];constructor(){super(),this._dish=``,this._step=`input`,this._attempt=`primary`,this._failure=null,this._answer=null,this._request=0}disconnectedCallback(){this._request+=1,super.disconnectedCallback()}_entity(e){let t=this.settings,n=e===`fallback`?t?.ai_fallback_entity:t?.ai_entity;return n?Y(this.hass,n):``}_goTo(e,t=`[data-autofocus]`){this._step=e,this.focusLater(t)}async _suggest(e){if(!this.writable||!Ir(this._dish))return;this._request+=1;let t=this._request,n=Lr(this._dish,e);this._attempt=e,this._error=null,this._notice=``,this._failure=null,this._goTo(`asking`,`.stop`);let r;try{r=await this.store.pair({...n,language:this.t.lang})}catch(n){if(t!==this._request||!this.isConnected)return;let r=U(n);if(qn(this.settings,{kind:`text`,attempt:e,error:r})){this._failure=r,this._goTo(`fallback`);return}this._goTo(`input`),this._error=r;return}t===this._request&&this.isConnected&&(this._answer={entity:Y(this.hass,r?.entity_id??``),dish:n.dish,suggestions:Array.isArray(r?.suggestions)?r.suggestions:[]},this._goTo(`result`,`.pairing, [data-autofocus]`))}_stop(){this._request+=1,this._goTo(`input`)}_openWine(e){this.dispatchEvent(new CustomEvent(`wi-open`,{bubbles:!0,composed:!0,detail:{type:`edit`,wineId:e}}))}_renderInput(){let e=this.t,t=Bn(this._dish.trim())>500;return x`
+    `];constructor(){super(),this._dish=``,this._step=`input`,this._attempt=`primary`,this._failure=null,this._answer=null,this._request=0}disconnectedCallback(){this._request+=1,super.disconnectedCallback()}_entity(e){let t=this.settings,n=e===`fallback`?t?.ai_fallback_entity:t?.ai_entity;return n?Y(this.hass,n):``}_goTo(e,t=`[data-autofocus]`){this._step=e,this.focusLater(t)}async _suggest(e){if(!this.writable||!ei(this._dish))return;this._request+=1;let t=this._request,n=ti(this._dish,e);this._attempt=e,this._error=null,this._notice=``,this._failure=null,this._goTo(`asking`,`.stop`);let r;try{r=await this.store.pair({...n,language:this.t.lang})}catch(n){if(t!==this._request||!this.isConnected)return;let r=V(n);if(dr(this.settings,{kind:`text`,attempt:e,error:r})){this._failure=r,this._goTo(`fallback`);return}this._goTo(`input`),this._error=r;return}t===this._request&&this.isConnected&&(this._answer={entity:Y(this.hass,r?.entity_id??``),dish:n.dish,suggestions:Array.isArray(r?.suggestions)?r.suggestions:[]},this._goTo(`result`,`.pairing, [data-autofocus]`))}_stop(){this._request+=1,this._goTo(`input`)}_openWine(e){this.dispatchEvent(new CustomEvent(`wi-open`,{bubbles:!0,composed:!0,detail:{type:`edit`,wineId:e}}))}_renderInput(){let e=this.t,t=ir(this._dish.trim())>500;return y`
       <form
         class="stack"
         novalidate
@@ -3599,13 +4030,13 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             data-autofocus
             placeholder=${e(`pair_placeholder`)}
             aria-invalid=${t?`true`:`false`}
-            aria-describedby=${t?`dish-error`:C}
+            aria-describedby=${t?`dish-error`:x}
             .value=${this._dish}
             @input=${e=>this._dish=e.target.value}
           />
-          ${t?x`<span class="field-error" id="dish-error">
+          ${t?y`<span class="field-error" id="dish-error">
                 ${e(`pair_over_limit`,{max:500})}
-              </span>`:C}
+              </span>`:x}
         </div>
         <p class="secondary">${e(`pair_send_note`,{entity:this._entity(`primary`)})}</p>
         ${this.renderStatus()}
@@ -3614,13 +4045,13 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           <button
             type="submit"
             class="btn primary suggest"
-            ?disabled=${!this.writable||!Ir(this._dish)}
+            ?disabled=${!this.writable||!ei(this._dish)}
           >
-            ${N(M.sparkles)} ${e(`pair_suggest`)}
+            ${F(P.sparkles)} ${e(`pair_suggest`)}
           </button>
         </div>
       </form>
-    `}_renderAsking(){let e=this.t;return x`
+    `}_renderAsking(){let e=this.t;return y`
       <div class="stack">
         <div class="progress" role="status">
           <span class="spinner" aria-hidden="true"></span>
@@ -3631,9 +4062,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           <button type="button" class="btn stop" @click=${this._stop}>${e(`cancel`)}</button>
         </div>
       </div>
-    `}_renderFallback(){let e=this.t;return x`
+    `}_renderFallback(){let e=this.t;return y`
       <div class="stack">
-        <p class="notice error" role="alert">${W(e,this._failure)}</p>
+        <p class="notice error" role="alert">${H(e,this._failure)}</p>
         <p>${e(`fallback_question_pair`,{entity:this._entity(`fallback`)})}</p>
         <div class="actions sticky">
           <button
@@ -3654,23 +4085,23 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </div>
-    `}_windowText(e){let t=this.t;if(e.drink_from===null)return C;let n=[`${e.drink_from}–${e.drink_until}`];return e.maturity_source!==`unknown`&&n.push(t(`source_${e.maturity_source}`)),x`<span class="meta window">${n.join(` · `)}</span>`}_renderResult(){let e=this.t,{entity:t,dish:n,suggestions:r}=this._answer,i=Rr(r,this.data?.wines);return x`
+    `}_windowText(e){let t=this.t;if(e.drink_from===null)return x;let n=[`${e.drink_from}–${e.drink_until}`];return e.maturity_source!==`unknown`&&n.push(t(`source_${e.maturity_source}`)),y`<span class="meta window">${n.join(` · `)}</span>`}_renderResult(){let e=this.t,{entity:t,dish:n,suggestions:r}=this._answer,i=ni(r,this.data?.wines);return y`
       <div class="stack">
         <p class="secondary dish">${e(`pair_result_intro`,{entity:t,dish:n})}</p>
-        ${i.length?x`<ul class="pairings">
-                ${i.map(({wine:t,reason:n})=>x`<li>
+        ${i.length?y`<ul class="pairings">
+                ${i.map(({wine:t,reason:n})=>y`<li>
                     <button
                       type="button"
                       class="pairing"
                       data-id=${t.id}
                       @click=${()=>this._openWine(t.id)}
                     >
-                      ${this.renderWineLine(t,{meta:`${kn(e,t)} · ${e.count(`bottles`,t.quantity)}`,extra:this._windowText(t)})}
-                      ${n?x`<span class="reason">${n}</span>`:C}
+                      ${this.renderWineLine(t,{meta:`${W(e,t)} · ${e.count(`bottles`,t.quantity)}`,extra:this._windowText(t)})}
+                      ${n?y`<span class="reason">${n}</span>`:x}
                     </button>
                   </li>`)}
               </ul>
-              <p class="hint">${e(`pair_open_hint`)}</p>`:x`<p class="none">${e(`pair_none`)}</p>`}
+              <p class="hint">${e(`pair_open_hint`)}</p>`:y`<p class="none">${e(`pair_none`)}</p>`}
         <div class="actions sticky">
           <button
             type="button"
@@ -3683,14 +4114,14 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           <button type="button" class="btn primary" @click=${this.close}>${e(`close`)}</button>
         </div>
       </div>
-    `}render(){let e=this.t,t={input:()=>this._renderInput(),asking:()=>this._renderAsking(),fallback:()=>this._renderFallback(),result:()=>this._renderResult()}[this._step]();return this.renderFrame(e(this._step===`fallback`?`fallback_title`:`pair_title`),t)}}),k(`wine-inventory-quantity-dialog`,class extends J{static properties={wineId:{attribute:!1},_count:{state:!0},_target:{state:!0},_countError:{state:!0},_targetError:{state:!0},_reason:{state:!0},_note:{state:!0},_noteError:{state:!0}};static styles=[...J.styles,zr,o`
+    `}render(){let e=this.t,t={input:()=>this._renderInput(),asking:()=>this._renderAsking(),fallback:()=>this._renderFallback(),result:()=>this._renderResult()}[this._step]();return this.renderFrame(e(this._step===`fallback`?`fallback_title`:`pair_title`),t)}}),N(`wine-inventory-quantity-dialog`,class extends J{static properties={wineId:{attribute:!1},_count:{state:!0},_target:{state:!0},_countError:{state:!0},_targetError:{state:!0},_reason:{state:!0},_note:{state:!0},_noteError:{state:!0},_origin:{state:!0},_originErrors:{state:!0},_originOpen:{state:!0}};static styles=[...J.styles,vi,Jn,o`
       form.multi,
       form.set {
         display: flex;
         flex-direction: column;
         gap: 12px;
       }
-    `];constructor(){super(),this._count=`1`,this._target=``,this._countError=``,this._targetError=``,this._reason=jt,this._note=``,this._noteError=``,this._revision=null}willUpdate(){this._revision===null&&this.data&&(this._revision=this.data.revision)}get _wine(){return this.data?.wines.find(e=>e.id===this.wineId)}async _book(e){let t=this._wine;if(!this.canWrite||!t)return;let n=A(this._count,1,1e3),r=``;if(n===null?r=`error_quantity_multi`:e<0&&n>t.quantity?r=`error_quantity_remove`:e>0&&t.quantity+n>1e3&&(r=`error_quantity_max`),this._countError=r,r){this.focusLater(`#count`);return}let i;if(e<0){let{note:e,error:t}=Pt(this._note);if(this._noteError=t??``,t){this.focusLater(`#count-reason-note`);return}i={reason:this._reason,note:e}}await this.send(()=>this.store.adjust(t.id,e*n,G(t),i))&&this.close()}async _setQuantity(e){e.preventDefault();let t=this._wine;if(!this.canWrite||!t)return;let n=A(this._target,0,1e3);this._targetError=n===null?`error_quantity_set`:``,n===null?this.focusLater(`#target`):await this.send(()=>this.store.setQuantity(this._revision,t.id,n,G(t)),e=>e.code===`conflict`&&(this._revision=this.store.data.revision,this._notice=this.t(`conflict_notice`),!0))&&this.close()}_renderCount(e,t,n,r,i,a=``){return x`
+    `];constructor(){super(),this._count=`1`,this._target=``,this._countError=``,this._targetError=``,this._reason=nt,this._note=``,this._noteError=``,this._origin=null,this._originErrors={},this._originOpen=!1,this._revision=null}connectedCallback(){super.connectedCallback(),Xn(this)}willUpdate(){this._revision===null&&this.data&&(this._revision=this.data.revision),this._origin??=Bt(M(this.store?.timeZone))}get _wine(){return this.data?.wines.find(e=>e.id===this.wineId)}async _book(e){let t=this._wine;if(!this.canWrite||!t)return;let n=k(this._count,1,1e3),r=``;if(n===null?r=`error_quantity_multi`:e<0&&n>t.quantity?r=`error_quantity_remove`:e>0&&t.quantity+n>1e3&&(r=`error_quantity_max`),this._countError=r,r){this.focusLater(`#count`);return}let i;if(e>0){let{origin:e,errors:t}=Ut(this._origin,{timeZone:this.store?.timeZone});this._originErrors=t;let n=Zn(`count-origin`,t);if(n){this._originOpen=!0,this.focusLater(n);return}i={origin:e}}if(e<0){let{note:e,error:t}=it(this._note);if(this._noteError=t??``,t){this.focusLater(`#count-reason-note`);return}i={reason:this._reason,note:e}}await this.send(()=>this.store.adjust(t.id,e*n,U(t),i))&&this.close()}async _setQuantity(e){e.preventDefault();let t=this._wine;if(!this.canWrite||!t)return;let n=k(this._target,0,1e3);this._targetError=n===null?`error_quantity_set`:``,n===null?this.focusLater(`#target`):await this.send(()=>this.store.setQuantity(this._revision,t.id,n,U(t)),e=>e.code===`conflict`&&(this._revision=this.store.data.revision,this._notice=this.t(`conflict_notice`),!0))&&this.close()}_renderCount(e,t,n,r,i,a=``){return y`
       <div class="field">
         <label for=${e}>${t}</label>
         <input
@@ -3700,15 +4131,15 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           autocomplete="off"
           placeholder=${a}
           aria-invalid=${r?`true`:`false`}
-          aria-describedby=${r?`${e}-error`:C}
+          aria-describedby=${r?`${e}-error`:x}
           .value=${n}
           @input=${e=>i(e.target.value)}
         />
-        ${r?x`<span class="field-error" id="${e}-error">${this.t(r)}</span>`:C}
+        ${r?y`<span class="field-error" id="${e}-error">${this.t(r)}</span>`:x}
       </div>
-    `}render(){let e=this.t,t=this._wine;return t?this.renderFrame(e(`quantity_title`),x`
+    `}render(){let e=this.t,t=this._wine;return t?this.renderFrame(e(`quantity_title`),y`
         <div class="stack">
-          ${this.renderWineLine(t,{extra:x`<span class="stock"
+          ${this.renderWineLine(t,{extra:y`<span class="stock"
               >${e(`stock_line`,{bottles:e.count(`bottles`,t.quantity)})}</span
             >`})}
           ${this.renderStatus()}
@@ -3719,7 +4150,17 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           >
             <h3 class="section-title">${e(`multi_title`)}</h3>
             ${this._renderCount(`count`,e(`multi_count`),this._count,this._countError,e=>{this._count=e,this._countError=``})}
-            ${Br(this,{id:`count-reason`,legend:e(`reason_when_removing`),reason:this._reason,note:this._note,noteError:this._noteError,disabled:this._busy,onReason:e=>{this._reason=e},onNote:e=>{this._note=e,this._noteError=``}})}
+            ${yi(this,{id:`count-reason`,legend:e(`reason_when_removing`),reason:this._reason,note:this._note,noteError:this._noteError,disabled:this._busy,onReason:e=>{this._reason=e},onNote:e=>{this._note=e,this._noteError=``}})}
+            <details
+              class="origin-details"
+              ?open=${this._originOpen}
+              @toggle=${e=>this._originOpen=e.target.open}
+            >
+              <summary>${e(`origin_section_quantity`)}</summary>
+              <div class="stack">
+                ${Yn(this,{id:`count-origin`,form:this._origin,errors:this._originErrors,disabled:this._busy,timeZone:this.store?.timeZone,onChange:(e,t)=>{this._origin=Vt(this._origin,e,t);let{[e]:n,...r}=this._originErrors;this._originErrors=r}})}
+              </div>
+            </details>
             <div class="columns">
               <!-- First in order, so that Enter adds; shown on the right. -->
               <button
@@ -3728,7 +4169,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                 style="order: 2"
                 ?disabled=${!this.canWrite}
               >
-                ${N(M.plus)} ${e(`multi_add`)}
+                ${F(P.plus)} ${e(`multi_add`)}
               </button>
               <button
                 type="button"
@@ -3737,7 +4178,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                 ?disabled=${!this.canWrite||t.quantity===0}
                 @click=${()=>this._book(-1)}
               >
-                ${N(M.minus)} ${e(`multi_remove`)}
+                ${F(P.minus)} ${e(`multi_remove`)}
               </button>
             </div>
           </form>
@@ -3749,22 +4190,23 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             </button>
           </form>
         </div>
-      `):this.renderFrame(e(`quantity_title`),x`<p class="notice error" role="alert">${e(`wine_gone`)}</p>`)}}),k(`wine-inventory-review-view`,class extends E{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},period:{attribute:!1},_stats:{state:!0},_years:{state:!0},_loading:{state:!0},_error:{state:!0}};static styles=[q,Nn,F,Xr,Di];constructor(){super(),this.active=!1,this.dark=!1,this.period=`12m`,this._stats=null,this._years=[],this._loading=!1,this._error=null,this._loadedFor=null,this._request=0}disconnectedCallback(){this._request+=1,this._loading=!1,super.disconnectedCallback()}get _zone(){return this.store?.timeZone}_key(){return`${this.data?.revision}|${this.period}|${V(this._zone)}`}updated(){this.active&&this.connected&&this.store&&this.data&&!this._loading&&(this._error&&this._loadedFor===this._key()||this._loadedFor!==this._key()&&this._load())}async _load(){this._request+=1;let e=this._request;this._loadedFor=this._key(),this._loading=!0,this._error=null;try{let[t,n]=await Promise.all([this.store.historyYears().catch(()=>this._years),this.store.historyStats(ri(this.period,this._zone))]);if(e!==this._request)return;this._years=t,this._stats=n}catch(t){e===this._request&&(this._error=U(t))}finally{e===this._request&&(this._loading=!1)}}_setPeriod(e){let t=ei(e,B(this._zone));t!==null&&t!==this.period&&this.dispatchEvent(new CustomEvent(`wi-period`,{detail:{view:`review`,period:t},bubbles:!0,composed:!0}))}_renderChart(e){let t=this.t;return Array.isArray(e.months)?this.period===`all`?Ni(t,on({year:null,months:e.months,years:this._years}),{title:t(`history_chart_years`),perYear:!0}):Ni(t,sn(ni(this.period,this._zone),e.months),{title:t(`review_chart_months`)}):C}_renderBody(e){let t=this.t;return e.totals?.bottles>0?x`
-      ${ki(t,e.totals,ui(t,e.average_value_cents))}
+      `):this.renderFrame(e(`quantity_title`),y`<p class="notice error" role="alert">${e(`wine_gone`)}</p>`)}}),N(`wine-inventory-review-view`,class extends w{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},period:{attribute:!1},_stats:{state:!0},_years:{state:!0},_loading:{state:!0},_error:{state:!0}};static styles=[K,q,L,ki,Gi];constructor(){super(),this.active=!1,this.dark=!1,this.period=`12m`,this._stats=null,this._years=[],this._loading=!1,this._error=null,this._loadedFor=null,this._request=0}disconnectedCallback(){this._request+=1,this._loading=!1,super.disconnectedCallback()}get _zone(){return this.store?.timeZone}_key(){return`${this.data?.revision}|${this.period}|${M(this._zone)}`}updated(){this.active&&this.connected&&this.store&&this.data&&!this._loading&&(this._error&&this._loadedFor===this._key()||this._loadedFor!==this._key()&&this._load())}async _load(){this._request+=1;let e=this._request;this._loadedFor=this._key(),this._loading=!0,this._error=null;try{let[t,n]=await Promise.all([this.store.historyYears().catch(()=>this._years),this.store.historyStats(Ii(this.period,this._zone))]);if(e!==this._request)return;this._years=t,this._stats=n}catch(t){e===this._request&&(this._error=V(t))}finally{e===this._request&&(this._loading=!1)}}_setPeriod(e){let t=Ni(e,j(this._zone));t!==null&&t!==this.period&&this.dispatchEvent(new CustomEvent(`wi-period`,{detail:{view:`review`,period:t},bubbles:!0,composed:!0}))}_renderChart(e){let t=this.t;return Array.isArray(e.months)?this.period===`all`?Zi(t,Nt({year:null,months:e.months,years:this._years}),{title:t(`history_chart_years`),perYear:!0}):Zi(t,Pt(Fi(this.period,this._zone),e.months),{title:t(`review_chart_months`)}):x}_renderBody(e){return y`${this._renderConsumption(e)}
+    ${e.additions?ea(this.t,e.additions):x}`}_renderConsumption(e){let t=this.t;return e.totals?.bottles>0?y`
+      ${qi(t,e.totals,ai(t,e.average_value_cents))}
       ${this._renderChart(e)}
       <div class="cards">
-        ${Pi(t,{id:`review-types`,title:t(`stats_by_type`),items:e.by_type.map(e=>({key:e.wine_type,bottles:e.bottles})),attribute:`type`,label:e=>t(`type_${e}`)})}
+        ${Qi(t,{id:`review-types`,title:t(`stats_by_type`),items:e.by_type.map(e=>({key:e.wine_type,bottles:e.bottles})),attribute:`type`,label:e=>t(`type_${e}`)})}
         ${$(t,{id:`review-regions`,title:t(`stats_top_regions`),items:e.top_regions})}
         ${$(t,{id:`review-grapes`,title:t(`stats_top_grapes`),items:e.top_grapes})}
         ${$(t,{id:`review-producers`,title:t(`stats_top_producers`),items:e.top_producers})}
-        ${Fi(t,e.best_rated)} ${Ii(t,e)}
+        ${$i(t,e.best_rated)} ${ta(t,e)}
       </div>
-    `:x`<p class="empty-period">${t(`review_empty`)}</p>`}render(){let e=this.t;if(!e)return C;let t=this._stats;return x`
+    `:y`<p class="empty-period">${t(`review_empty`)}</p>`}render(){let e=this.t;if(!e)return x;let t=this._stats;return y`
       <div class="period-row">
-        ${Oi(e,{id:`review-period`,period:this.period,years:this._years,current:B(this._zone),onChange:e=>this._setPeriod(e)})}
+        ${Ki(e,{id:`review-period`,period:this.period,years:this._years,current:j(this._zone),onChange:e=>this._setPeriod(e)})}
       </div>
-      ${this._error?x`<div class="notice error banner" role="alert">
-            <span>${e(`review_load_failed`)} ${W(e,this._error)}</span>
+      ${this._error?y`<div class="notice error banner" role="alert">
+            <span>${e(`review_load_failed`)} ${H(e,this._error)}</span>
             <button
               type="button"
               class="btn"
@@ -3773,15 +4215,15 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             >
               ${e(`retry`)}
             </button>
-          </div>`:C}
+          </div>`:x}
       <div class="review" aria-busy=${this._loading?`true`:`false`}>
-        ${t?this._renderBody(t):this._error?C:x`<p class="empty secondary">${e(`stats_loading`)}</p>`}
+        ${t?this._renderBody(t):this._error?x:y`<p class="empty secondary">${e(`stats_loading`)}</p>`}
       </div>
-    `}});var Yi=[`too_early`,`ready`,`due_soon`,`past_window`,`unknown`];function Xi(e,t){let n=new Map;for(let[t,r]of e){let e=String(t??``).trim();if(!e||r<=0)continue;let i=L(e);n.has(i)||n.set(i,{bottles:0,spellings:new Map});let a=n.get(i);a.bottles+=r,a.spellings.set(e,(a.spellings.get(e)??0)+r)}let r=new Intl.Collator(t,{sensitivity:`base`,numeric:!0});return[...n.values()].map(e=>{let[t]=[...e.spellings].sort((e,t)=>t[1]-e[1]||r.compare(e[0],t[0]))[0];return{name:t,bottles:e.bottles}}).sort((e,t)=>t.bottles-e.bottles||r.compare(e.name,t.name))}function Zi(e){return String(e??``).split(`,`)[0].trim()}function Qi(e){return Math.floor(e/10)*10}function $i(e,t=`en-GB`){let n=(Array.isArray(e)?e:[]).filter(e=>Number.isInteger(e?.quantity)&&e.quantity>0),r={bottles:0,reserved:0,wines:n.length,value_cents:0,unvalued:0,maturity:[],by_type:[],countries:[],regions:[],has_countries:!1,vintages:[],places:[],reservations:[]},i=new Map(Yi.map(e=>[e,0])),a=new Map,o=new Map,s=0,c=0,l=[];for(let e of n){let t=e.quantity;r.bottles+=t,r.reserved+=X(e),Number.isInteger(e.value_cents)?r.value_cents+=t*e.value_cents:r.unvalued+=t;let n=i.has(e.status)?e.status:`unknown`;i.set(n,i.get(n)+t);let u=I.includes(e.wine_type)?e.wine_type:`unknown`;if(a.set(u,(a.get(u)??0)+t),Number.isInteger(e.vintage)){let n=Qi(e.vintage);o.set(n,(o.get(n)??0)+t)}else e.vintage_kind===`non_vintage`?s+=t:c+=t;l.push([e.location,t]),X(e)>0&&r.reservations.push({wine_id:e.id,name:e.name,vintage:e.vintage??null,wine_type:e.wine_type,reserved:X(e),quantity:e.quantity,note:e.reserved_note??null})}r.maturity=Yi.filter(e=>i.get(e)>0).map(e=>({status:e,bottles:i.get(e)})),r.by_type=[...a].sort((e,t)=>t[1]-e[1]||I.indexOf(e[0])-I.indexOf(t[0])).map(([e,t])=>({wine_type:e,bottles:t})),r.regions=Xi(n.map(e=>[e.region,e.quantity]),t).slice(0,5),r.has_countries=n.some(e=>String(e.region??``).includes(`,`)),r.countries=Xi(n.map(e=>[Zi(e.region),e.quantity]),t).slice(0,5),r.vintages=[...o].sort((e,t)=>e[0]-t[0]).map(([e,t])=>({kind:`decade`,decade:e,bottles:t})),s>0&&r.vintages.push({kind:`non_vintage`,bottles:s}),c>0&&r.vintages.push({kind:`unknown`,bottles:c});let u=Xi(l,t),d=l.filter(([e])=>!String(e??``).trim()).reduce((e,[,t])=>e+t,0);r.places=[...u],d>0&&r.places.push({name:null,bottles:d}),r.places.length<2&&(r.places=[]);let f=new Intl.Collator(t,{sensitivity:`base`,numeric:!0});return r.reservations.sort((e,t)=>t.reserved-e.reserved||f.compare(e.name,t.name)),r}k(`wine-inventory-stats-view`,class extends E{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},_runway:{state:!0}};static styles=[q,Nn,F,Xr,Di];constructor(){super(),this.active=!1,this.dark=!1,this._runway=null,this._runwayFor=null,this._request=0}disconnectedCallback(){this._request+=1,super.disconnectedCallback()}updated(){if(!this.active||!this.connected||!this.store||!this.data)return;let e=`${this.data.revision}|${V(this.store.timeZone)}`;e!==this._runwayFor&&this._loadRunway(e)}async _loadRunway(e){this._runwayFor=e,this._request+=1;let t=this._request;try{let e=await this.store.historyStats({});t===this._request&&(this._runway=e.runway)}catch{t===this._request&&(this._runway=null)}}_renderTiles(e){let t=this.t,n={bottles:e.bottles,value_cents:e.value_cents,unvalued:e.unvalued};return x`<section class="tiles stock-tiles" aria-label=${t(`stats_tiles`)}>
+    `}});var ga=[`too_early`,`ready`,`due_soon`,`past_window`,`unknown`];function _a(e,t){let n=new Map;for(let[t,r]of e){let e=String(t??``).trim();if(!e||r<=0)continue;let i=R(e);n.has(i)||n.set(i,{bottles:0,spellings:new Map});let a=n.get(i);a.bottles+=r,a.spellings.set(e,(a.spellings.get(e)??0)+r)}let r=new Intl.Collator(t,{sensitivity:`base`,numeric:!0});return[...n.values()].map(e=>{let[t]=[...e.spellings].sort((e,t)=>t[1]-e[1]||r.compare(e[0],t[0]))[0];return{name:t,bottles:e.bottles}}).sort((e,t)=>t.bottles-e.bottles||r.compare(e.name,t.name))}function va(e){return String(e??``).split(`,`)[0].trim()}function ya(e){return Math.floor(e/10)*10}function ba(e,t=`en-GB`){let n=(Array.isArray(e)?e:[]).filter(e=>Number.isInteger(e?.quantity)&&e.quantity>0),r={bottles:0,reserved:0,wines:n.length,value_cents:0,unvalued:0,maturity:[],by_type:[],countries:[],regions:[],has_countries:!1,vintages:[],places:[],reservations:[]},i=new Map(ga.map(e=>[e,0])),a=new Map,o=new Map,s=0,c=0,l=[];for(let e of n){let t=e.quantity;r.bottles+=t,r.reserved+=X(e),Number.isInteger(e.value_cents)?r.value_cents+=t*e.value_cents:r.unvalued+=t;let n=i.has(e.status)?e.status:`unknown`;i.set(n,i.get(n)+t);let u=rn.includes(e.wine_type)?e.wine_type:`unknown`;if(a.set(u,(a.get(u)??0)+t),Number.isInteger(e.vintage)){let n=ya(e.vintage);o.set(n,(o.get(n)??0)+t)}else e.vintage_kind===`non_vintage`?s+=t:c+=t;l.push([e.location,t]),X(e)>0&&r.reservations.push({wine_id:e.id,name:e.name,vintage:e.vintage??null,wine_type:e.wine_type,reserved:X(e),quantity:e.quantity,note:e.reserved_note??null})}r.maturity=ga.filter(e=>i.get(e)>0).map(e=>({status:e,bottles:i.get(e)})),r.by_type=[...a].sort((e,t)=>t[1]-e[1]||rn.indexOf(e[0])-rn.indexOf(t[0])).map(([e,t])=>({wine_type:e,bottles:t})),r.regions=_a(n.map(e=>[e.region,e.quantity]),t).slice(0,5),r.has_countries=n.some(e=>String(e.region??``).includes(`,`)),r.countries=_a(n.map(e=>[va(e.region),e.quantity]),t).slice(0,5),r.vintages=[...o].sort((e,t)=>e[0]-t[0]).map(([e,t])=>({kind:`decade`,decade:e,bottles:t})),s>0&&r.vintages.push({kind:`non_vintage`,bottles:s}),c>0&&r.vintages.push({kind:`unknown`,bottles:c});let u=_a(l,t),d=l.filter(([e])=>!String(e??``).trim()).reduce((e,[,t])=>e+t,0);r.places=[...u],d>0&&r.places.push({name:null,bottles:d}),r.places.length<2&&(r.places=[]);let f=new Intl.Collator(t,{sensitivity:`base`,numeric:!0});return r.reservations.sort((e,t)=>t.reserved-e.reserved||f.compare(e.name,t.name)),r}N(`wine-inventory-stats-view`,class extends w{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},_runway:{state:!0}};static styles=[K,q,L,ki,Gi];constructor(){super(),this.active=!1,this.dark=!1,this._runway=null,this._runwayFor=null,this._request=0}disconnectedCallback(){this._request+=1,super.disconnectedCallback()}updated(){if(!this.active||!this.connected||!this.store||!this.data)return;let e=`${this.data.revision}|${M(this.store.timeZone)}`;e!==this._runwayFor&&this._loadRunway(e)}async _loadRunway(e){this._runwayFor=e,this._request+=1;let t=this._request;try{let e=await this.store.historyStats({});t===this._request&&(this._runway=e.runway)}catch{t===this._request&&(this._runway=null)}}_renderTiles(e){let t=this.t,n={bottles:e.bottles,value_cents:e.value_cents,unvalued:e.unvalued};return y`<section class="tiles stock-tiles" aria-label=${t(`stats_tiles`)}>
       <div class="tile">
         <span class="term">${t(`summary_bottles`)}</span>
         <span class="number">${e.bottles}</span>
-        ${e.reserved>0?x`<span class="sub">${t(`summary_reserved`,{count:e.reserved})}</span>`:C}
+        ${e.reserved>0?y`<span class="sub">${t(`summary_reserved`,{count:e.reserved})}</span>`:x}
       </div>
       <div class="tile">
         <span class="term">${t(`stats_wines`)}</span>
@@ -3789,50 +4231,50 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       </div>
       <div class="tile value">
         <span class="term">${t(`summary_value`)}</span>
-        <span class="number">${Ai(t,n,nt)}</span>
-        ${e.unvalued>0?x`<span class="sub">${t(`value_unvalued`,{count:e.unvalued})}</span>`:C}
+        <span class="number">${Ji(t,n,dt)}</span>
+        ${e.unvalued>0?y`<span class="sub">${t(`value_unvalued`,{count:e.unvalued})}</span>`:x}
       </div>
-    </section>`}_renderRunway(){let e=this.t;if(!this._runway)return C;let t=fi(e,this._runway);return x`<section class="card panel-card wide" aria-labelledby="stats-runway">
+    </section>`}_renderRunway(){let e=this.t;if(!this._runway)return x;let t=si(e,this._runway);return y`<section class="card panel-card wide" aria-labelledby="stats-runway">
       <h2 id="stats-runway">${e(`stats_runway_title`)}</h2>
-      <p class="sentence">${di(e,this._runway)}</p>
-      ${t?x`<span class="hint">${t}</span>`:C}
-    </section>`}_vintageLabel(e){let t=this.t;return e===`non_vintage`?t(`stats_vintage_non_vintage`):e===`unknown`?t(`stats_vintage_unknown`):t(`stats_decade`,{decade:e})}_renderReservations(e){let t=this.t;return e.reservations.length===0?C:x`<section class="card panel-card wide" aria-labelledby="stats-reservations">
+      <p class="sentence">${oi(e,this._runway)}</p>
+      ${t?y`<span class="hint">${t}</span>`:x}
+    </section>`}_vintageLabel(e){let t=this.t;return e===`non_vintage`?t(`stats_vintage_non_vintage`):e===`unknown`?t(`stats_vintage_unknown`):t(`stats_decade`,{decade:e})}_renderReservations(e){let t=this.t;return e.reservations.length===0?x:y`<section class="card panel-card wide" aria-labelledby="stats-reservations">
       <h2 id="stats-reservations">${t(`stats_reservations`)}</h2>
       <ul class="reservations">
-        ${e.reservations.map(e=>x`<li>
-            ${P(e.wine_type,`small`)}
+        ${e.reservations.map(e=>y`<li>
+            ${I(e.wine_type,`small`)}
             <span class="about">
-              <span class="name">${Ei(e)}</span>
+              <span class="name">${Wi(e)}</span>
               <span class="hint">
                 ${t(`stats_reserved_of`,{count:e.reserved,quantity:e.quantity})}
               </span>
-              ${e.note?x`<span class="note">${e.note}</span>`:C}
+              ${e.note?y`<span class="note">${e.note}</span>`:x}
             </span>
           </li>`)}
       </ul>
-    </section>`}render(){let e=this.t;if(!e||!this.data)return C;let t=$i(this.data.wines,j(e.lang));return t.bottles===0?x`<p class="empty-period">${e(`stats_runway_empty`)}</p>
-        <div class="cards">${this._renderRunway()}</div>`:x`
+    </section>`}render(){let e=this.t;if(!e||!this.data)return x;let t=ba(this.data.wines,A(e.lang));return t.bottles===0?y`<p class="empty-period">${e(`stats_runway_empty`)}</p>
+        <div class="cards">${this._renderRunway()}</div>`:y`
       ${this._renderTiles(t)}
       <div class="cards">
-        ${Pi(e,{id:`stats-maturity`,title:e(`stats_by_maturity`),items:t.maturity.map(e=>({key:e.status,bottles:e.bottles})),attribute:`status`,label:t=>e(`status_${t}`)})}
-        ${Pi(e,{id:`stats-types`,title:e(`stats_stock_by_type`),items:t.by_type.map(e=>({key:e.wine_type,bottles:e.bottles})),attribute:`type`,label:t=>e(`type_${t}`)})}
-        ${t.has_countries?$(e,{id:`stats-countries`,title:e(`stats_countries`),items:t.countries}):C}
+        ${Qi(e,{id:`stats-maturity`,title:e(`stats_by_maturity`),items:t.maturity.map(e=>({key:e.status,bottles:e.bottles})),attribute:`status`,label:t=>e(`status_${t}`)})}
+        ${Qi(e,{id:`stats-types`,title:e(`stats_stock_by_type`),items:t.by_type.map(e=>({key:e.wine_type,bottles:e.bottles})),attribute:`type`,label:t=>e(`type_${t}`)})}
+        ${t.has_countries?$(e,{id:`stats-countries`,title:e(`stats_countries`),items:t.countries}):x}
         ${$(e,{id:`stats-regions`,title:e(`stats_regions`),items:t.regions})}
         ${$(e,{id:`stats-vintages`,title:e(`stats_vintages`),items:t.vintages.map(e=>({name:e.kind===`decade`?e.decade:e.kind,bottles:e.bottles})),label:e=>this._vintageLabel(e)})}
         ${$(e,{id:`stats-places`,title:e(`stats_places`),items:t.places,label:t=>t===null?e(`location_none`):t})}
         ${this._renderReservations(t)} ${this._renderRunway()}
       </div>
-    `}});var ea={en:{title:`Wine cellar`,open_menu:`Open sidebar`,add:`Add`,more_menu:`More actions`,restore_menu:`Restore from backup …`,settings_menu:`Integration settings`,capture_text:`From text`,capture_photo:`Photo`,summary_bottles:`Bottles`,summary_priority:`Priority`,summary_value:`Value`,summary_priority_wines_one:`in 1 wine`,summary_priority_wines_other:`in {count} wines`,value_approx:`approx. {amount}`,value_unvalued:`({count} without value)`,value_unknown:`unknown`,search:`Search`,search_placeholder:`Name, producer or vintage`,filter_label:`Filter`,filter_all:`All`,filter_priority:`Priority`,filter_ready:`Ready`,filter_catalog:`Catalog with zero stock`,type_filter:`Wine type`,type_all:`All wine types`,location_all:`All places`,location_none:`Without place`,sort:`Sort by`,sort_name:`Name`,sort_vintage:`Vintage`,sort_priority:`Priority`,no_vintage:`no vintage`,quantity_decrease:`Remove one bottle: {wine}`,quantity_increase:`Add one bottle: {wine}`,quantity_open:`Stock {count}, add, remove or correct: {wine}`,status_unknown:`Unknown`,status_too_early:`Keep`,status_too_early_next:`Keep – from next year`,status_past_window:`Past drinking window`,status_due_soon:`Drink soon`,status_ready:`Ready`,source_manual:`manual`,source_source_text:`from text`,source_ai_estimate:`AI estimate`,type_unknown:`Unknown`,type_red:`Red`,type_white:`White`,type_rose:`Rosé`,type_sparkling:`Sparkling`,type_dessert:`Dessert`,type_fortified:`Fortified`,type_orange:`Orange`,type_other:`Other`,loading:`Loading inventory …`,load_failed:`The inventory could not be loaded.`,outdated:`What you see may be out of date.`,retry:`Retry`,connection_lost:`No connection. Changes are disabled until the connection is back.`,reloading:`Connected again, reloading the inventory …`,empty:`No wines yet.`,empty_stock:`No wine in stock. All entries are in the catalog.`,no_matches:`No matches.`,result_count_one:`1 entry`,result_count_other:`{count} entries`,bottles_one:`1 bottle`,bottles_other:`{count} bottles`,toast_added_one:`Added 1 bottle: {wine}. Stock {stock}.`,toast_added_other:`Added {count} bottles: {wine}. Stock {stock}.`,toast_removed_one:`Removed 1 bottle: {wine} ({reason}). Stock {stock}.`,toast_removed_other:`Removed {count} bottles: {wine} ({reason}). Stock {stock}.`,toast_set:`Stock set: {wine}. Stock {stock}.`,toast_undone:`Undone: {wine}. Stock {stock}.`,toast_created:`Added new wine: {wine} ({bottles}).`,toast_saved:`Saved: {wine}.`,toast_deleted:`Deleted: {wine}.`,toast_archived:`Removed from the catalog: {wine}. The history is kept.`,toast_exported:`Export created: {filename}`,toast_restored:`Inventory restored.`,toast_imported_one:`Imported 1 wine ({bottles}).`,toast_imported_other:`Imported {count} wines ({bottles}).`,toast_import_undone:`Import undone.`,toast_error:`{wine}: {message}`,undo:`Undo`,dismiss:`Dismiss message`,close:`Close`,cancel:`Cancel`,back:`Back`,save:`Save`,field_name:`Name`,field_producer:`Producer`,field_vintage:`Vintage`,field_quantity:`Quantity`,field_size:`Bottle size`,field_custom_size:`Size in ml`,field_vintage_kind:`Vintage kind`,vintage_kind_known:`with vintage`,vintage_kind_non_vintage:`non-vintage (NV)`,vintage_kind_unknown:`unknown`,size_custom:`other size`,field_type:`Wine type`,field_value:`Value per bottle in €`,field_window:`Drinking window`,field_drink_from:`from (year)`,field_drink_until:`until (year)`,window_origin:`Origin: {source}`,window_origin_changed:`Changed years count as manual.`,field_region:`Region`,field_grape:`Grape or blend`,field_location:`Storage place`,field_note:`Note`,more_fields:`More details`,size_line:`Bottle size: {size}`,change:`Change`,hint_future_vintage:`Note: the vintage is later than next year.`,add_title:`Add wine`,add_submit:`Add wine`,similar_title:`Similar wines in your inventory`,similar_stock:`Stock {count}`,take_over:`Add +{count}`,take_over_label:`Add {count} to {wine}`,duplicate_title:`Wine already exists`,duplicate_create_text:`Name, producer, vintage and bottle size match an existing wine. Adding to it leaves its details unchanged.`,duplicate_save_text:`After this change, name, producer, vintage and bottle size match another wine. Nothing is merged automatically.`,duplicate_unlisted:`The server reports an existing wine with the same details.`,duplicate_create_anyway:`Add as a separate variant`,duplicate_save_anyway:`Save as a separate variant`,duplicate_open_existing:`Add bottles to the existing wine`,duplicate_open_hint:`Switching to the existing wine discards what you entered here.`,edit_title:`Edit wine`,stock_line:`Stock: {bottles}`,conflict_notice:`The inventory changed in the meantime. It has been reloaded and your input is kept. Please check and confirm again.`,wine_gone:`This wine no longer exists.`,new_vintage:`Add as new vintage`,delete:`Delete wine`,delete_only_zero:`A wine can only be deleted when its stock is 0.`,delete_title:`Delete wine?`,delete_text:`{wine} will be permanently removed from the catalog. This cannot be undone.`,delete_confirm:`Delete permanently`,window_title:`What about the drinking window?`,window_text:`The wine's identity or type has changed. Current drinking window: {from}–{until}.`,window_keep:`Keep window`,window_change:`Change window`,window_remove:`Remove window`,quantity_title:`Change stock`,multi_title:`Add or remove bottles`,multi_count:`Number of bottles`,multi_add:`Add`,multi_remove:`Remove`,set_title:`Correct stock`,set_label:`New stock`,set_submit:`Set quantity`,export_button:`Download export`,restore_title:`Restore from backup`,restore_text:`Replaces the whole inventory with the contents of an export file.`,restore_file:`Choose export file`,restore_confirm_title:`Replace inventory?`,restore_confirm_text:`File “{file}”: {fileWines} entries, {fileBottles} bottles. Now: {wines} entries, {bottles} bottles. The current inventory is replaced completely; the server keeps a backup of it first.`,restore_confirm:`Replace inventory`,restore_bad_file:`This file is not an export of Wine Inventory.`,restore_too_large:`The file is too large (at most {max} MiB).`,text_title:`Add from text`,text_intro:`Paste an order confirmation, invoice or web page. The AI suggests the wines in it; nothing is saved before you confirm.`,text_privacy:`Before sending, remove your address, customer number and other personal details from the text.`,text_label:`Purchase text`,text_counter:`{count} / {max} characters`,text_over_limit:`The text is too long. Please shorten it.`,text_send_note:`Nothing is sent until you press Analyze. Then the text goes to {entity}.`,photo_title:`Add from photo`,photo_intro:`Take or choose a photo of the label. The back label often names grape and drinking window.`,photo_front:`Front label (required)`,photo_back:`Back label (optional)`,photo_take:`Take photo`,photo_choose:`Choose image`,photo_turn_left:`Turn left`,photo_turn_right:`Turn right`,photo_remove:`Remove`,photo_preparing:`Preparing photo …`,photo_unreadable:`This image could not be read. Please use a JPEG, PNG or WebP photo.`,photo_too_large:`This photo is too large even after scaling down.`,photo_send_note:`Nothing is sent until you press Analyze. Then the photos go to {entity} for this analysis only; they are not stored.`,analyze:`Analyze`,analyzing:`Analyzing with {entity} … This can take up to a minute.`,analyzing_close:`You can cancel or close this dialog; the result is then discarded.`,analyze_nothing_text:`No wine was recognized in the text.`,analyze_nothing_photo:`No wine was recognized on the photos.`,fallback_title:`AI not available`,fallback_question_text:`Try again with the fallback {entity}? The text is then sent to it.`,fallback_question_photo:`Try again with the fallback {entity}? The photos are then sent to it.`,fallback_confirm:`Use fallback`,ai_manual_hint:`You can still add the wine by hand.`,ai_manual_button:`Add by hand`,ai_asking:`Asking {entity} … This can take up to a minute.`,ai_asking_cancel:`You can cancel; the answer is then discarded.`,fallback_question_enrich:`Try again with the fallback {entity}? The wine's details are then sent to it.`,fallback_question_pair:`Try again with the fallback {entity}? The dish and the wines in stock are then sent to it.`,enrich_button:`Complete with AI`,enrich_title:`Complete with AI`,enrich_send_note:`Name, producer, vintage, type, size, region and grape go to {entity}. It answers from its own knowledge; the data can be wrong.`,enrich_source:`Suggested by {entity}. The data can be wrong; take over only what fits.`,enrich_current:`Now`,enrich_suggested:`Suggested`,enrich_empty_value:`empty`,enrich_nothing_new:`The AI suggests nothing beyond what is already filled in.`,enrich_apply:`Apply`,enrich_applied:`Taken over into the form. Nothing is saved before you press Save.`,enrich_window_reason:`AI estimate: {reason}`,enrich_hint:`Rule of thumb for {style}: {from}–{until}`,enrich_hint_differs:`The suggestion differs from it.`,pair_button:`What goes with …?`,pair_title:`What goes with …?`,pair_intro:`Describe the dish. The AI picks up to three wines from your stock.`,pair_label:`Dish`,pair_placeholder:`e.g. roast lamb with rosemary`,pair_over_limit:`At most {max} characters.`,pair_send_note:`Nothing is sent until you press Suggest. Then the dish and your wines in stock (name, producer, vintage, type, region, grape, status) go to {entity}.`,pair_suggest:`Suggest`,pair_result_intro:`Suggested by {entity} for: {dish}`,pair_none:`Nothing in your stock fits.`,pair_open_hint:`Tap a wine to open it. Nothing is booked here.`,pair_again:`Other dish`,import_title:`Check and import`,import_source:`Recognized by {entity}.`,import_intro:`Check the suggestions. Nothing is saved before you import.`,import_skipped_one:`1 item without a usable name was left out.`,import_skipped_other:`{count} items without a usable name were left out.`,import_item:`Wine {item}`,import_remove:`Remove wine {item} from the import`,not_recognized:`not recognized`,import_choice:`Where the bottles go`,import_add:`Add to an existing wine`,import_add_none:`Add to an existing wine (none found)`,import_target:`Existing wine`,import_stock_change:`Stock {from} → {to}`,import_overwrite:`Overwrite master data`,import_overwrite_off:`The existing wine keeps its details; only the bottles are added.`,import_overwrite_on:`Recognized type, value, drinking window, region and grape replace the existing ones. Name, producer, vintage and size stay.`,import_new:`Create as a new wine`,import_empty:`No wines left to import.`,import_submit_one:`Import 1 wine`,import_submit_other:`Import {count} wines`,import_submit_none:`Import`,import_turned:`Wine {items} matches an existing wine and now adds to it. Please check and import again.`,import_turned_here:`This wine already exists, so the bottles now go to it. Please check.`,import_target_missing:`The chosen wine no longer exists. Choose another one or create a new wine.`,import_too_many:`A wine cannot have more than {maximum} bottles.`,import_exists:`This wine already exists. Add the bottles to it instead.`,import_twice:`Same wine as wine {item}. Remove one or change it.`,import_too_large:`At most {maximum} wines can be imported at once.`,error_name_required:`Please enter a name.`,error_too_long:`At most 160 characters.`,error_note_too_long:`At most 500 characters.`,error_location_too_long:`At most 60 characters.`,error_control_chars:`Control characters are not allowed.`,error_year:`Please enter a year from 1900 to 2200.`,error_vintage_required:`Please enter the vintage or change the vintage kind.`,error_size:`Please enter a whole number from 50 to 30000 ml.`,error_value:`Amount up to €100000 with at most two decimals and no thousands separator.`,error_window_incomplete:`Please enter both years or leave both empty.`,error_window_order:`The end must not be before the start.`,error_quantity_create:`Please enter a whole number from 1 to 1000.`,error_quantity_multi:`Please enter a whole number from 1 to 1000.`,error_quantity_remove:`There are not that many bottles.`,error_quantity_max:`A wine cannot have more than 1000 bottles.`,error_quantity_set:`Please enter a whole number from 0 to 1000.`,server_invalid_input:`Invalid input. Nothing was changed.`,server_forbidden:`You are not allowed to do this.`,server_not_found:`The wine was not found.`,server_conflict:`The inventory changed in the meantime. Please check and confirm again.`,server_duplicate:`A wine with the same details already exists.`,server_undo_unavailable:`Undo is no longer possible because the inventory has changed since.`,server_storage_error:`Saving failed. The inventory was reloaded and the action counts as not done.`,server_ai_unavailable:`The AI is not available.`,server_connection_lost:`Connection lost. After reconnecting, please check whether the change was saved.`,server_offline:`No connection. Nothing was sent.`,server_not_loaded:`The Wine Inventory integration is not loaded.`,server_unknown:`Unexpected error.`,server_detail:`Server message: {message}`,exc_in_wine:`Wine {position}: {text}`,exc_in_item:`Wine {item}: {text}`,exc_ai_unavailable:`The AI is not available: switched off, not reachable, failed or no answer within 60 seconds.`,exc_ai_answer_unusable:`The AI gave no usable answer.`,exc_ai_not_configured:`No AI is set up for capture. An administrator can choose one in the integration options.`,exc_fallback_not_configured:`No fallback AI is set up.`,exc_photo_not_supported:`The chosen AI cannot read photos.`,exc_image_invalid:`Photo {item} could not be read. Please use a JPEG, PNG or WebP image.`,exc_image_too_large:`Photo {item} is too large (at most {max_mib} MiB).`,exc_not_a_label:`The photos do not show a wine label.`,exc_analyze_input:`Send either a text or one to {max} photos.`,exc_no_suggestions:`The AI found no supplementary data for this wine.`,exc_dish_invalid:`Describe the dish in 1 to 500 characters.`,exc_no_stock:`There are no wines in stock to choose from.`,exc_backup_not_json:`Backup: not valid JSON.`,exc_backup_not_text:`Backup: JSON text required.`,exc_backup_unknown_format:`Backup: unknown format.`,exc_backup_unsupported_version:`Backup: this format version is not supported.`,exc_context_invalid:`Choose the knowledge from own, profile, rules, producer and records.`,exc_control_characters:`{field}: control characters are not allowed.`,exc_delete_needs_empty:`A wine can only be deleted at quantity 0.`,exc_duplicate_wine_id:`Wine {position}: the ID occurs more than once.`,exc_field_required:`{field}: required.`,exc_fields_missing:`Wine: fields are missing.`,exc_flag_required:`{field}: boolean required.`,exc_import_item_invalid:`Item {item} cannot be imported.`,exc_import_items:`Import: 1 to {maximum} items required.`,exc_invalid_delta:`The change must be a whole number from -{maximum} to {maximum}, but not 0.`,exc_invalid_integer:`{field}: whole number from {min} to {max} required.`,exc_invalid_revision:`{field}: whole number from 0 required.`,exc_invalid_target:`Enter a wine name.`,exc_invalid_timestamp:`{field}: UTC timestamp (ISO 8601) required.`,exc_invalid_wine_id:`ID: UUID version 4 required.`,exc_list_required:`Wine list: list required.`,exc_name_ambiguous:`{count} variants match {name}. Use the wine ID or add the vintage.`,exc_name_not_found:`No wine found with the name {name} and this vintage.`,exc_object_required:`{subject}: object required.`,exc_quantity_above_maximum:`A wine can have at most {maximum} bottles.`,exc_quantity_below_zero:`Not enough bottles. The stock is {quantity}.`,exc_restore_unconfirmed:`The restore must be confirmed.`,exc_stored_state_incomplete:`Stored state: information is missing.`,exc_text_required:`{field}: text required.`,exc_text_too_long:`{field}: at most {max} characters.`,exc_too_many_wines:`At most {maximum} wine variants are possible.`,exc_unknown_fields:`{subject}: unknown or disallowed fields.`,exc_unknown_value:`{field}: unknown value.`,exc_vintage_mismatch:`Vintage: give it exactly when the vintage kind is “known”.`,exc_window_incomplete:`Drinking window: give start and end together or not at all.`,exc_window_order:`Drinking window: the start is after the end.`,exc_window_source_mismatch:`Drinking window source: “unknown” exactly when no drinking window is given.`,fieldname_name:`Name`,fieldname_producer:`Producer`,fieldname_vintage:`Vintage`,fieldname_vintage_kind:`Vintage kind`,fieldname_wine_type:`Wine type`,fieldname_bottle_size_ml:`Bottle size`,fieldname_quantity:`Quantity`,fieldname_value_cents:`Value`,fieldname_drink_from:`Drinking window start`,fieldname_drink_until:`Drinking window end`,fieldname_maturity_source:`Drinking window source`,fieldname_region:`Region`,fieldname_grape:`Grape`,fieldname_note:`Note`,fieldname_location:`Storage place`,fieldname_added_at:`Added at`,fieldname_updated_at:`Updated at`,fieldname_revision:`Revision`,fieldname_wine_id:`Wine ID`,fieldname_confirm_duplicate:`Confirm duplicate`,fieldname_confirmed:`Confirmation`,fieldname_text:`Text`,fieldname_images:`Photos`,fieldname_ai_entity:`AI entity`,fieldname_items:`Wines to import`,fieldname_add:`Bottles to add`,fieldname_fields:`Details`,fieldname_dish:`Dish`,subject_wine:`Wine`,subject_change:`Change`,subject_stored_state:`Stored state`,ai_menu:`AI actions`,filter_sheet:`Filter and sorting`,filter_sheet_changed:`Filter and sorting (changed)`,filter_reset:`Reset`,filter_done:`Done`,empty_invite:`Add the first bottle to start your inventory.`,section_wine:`Wine`,section_details:`Details`,section_window_value:`Drinking window and value`,reason_drunk:`Drunk`,reason_gifted:`Gifted`,reason_other:`Other`,reason_inline_drunk:`drunk`,reason_inline_gifted:`gifted`,reason_inline_other:`other`,reason_title:`Reason for removal`,reason_legend:`Reason`,reason_when_removing:`Reason, if bottles are removed`,reason_note:`Note (optional)`,reason_note_hint:`For example “for Anna”. Up to 500 characters.`,reason_delete_entry:`Delete entry`,reason_delete_title:`Delete entry?`,reason_delete_text:`The entry is removed from the consumption log. The stock stays as it is.`,reason_entry_line:`{count} removed on {date}`,consumption_title:`Consumed`,consumption_summary_drunk:`{count} drunk`,consumption_summary_gifted:`{count} gifted`,consumption_summary_other:`{count} other`,consumption_entry:`{date}: {count} × {reason}`,consumption_entry_open:`Change the reason of this entry: {entry}`,toast_reason:`Reason`,error_note:`Please use up to 500 characters on one line.`,delete_text_log:`{wine} will be permanently removed from the catalog, together with its consumption log. This cannot be undone.`,delete_text_history_one:`{wine} leaves the catalog. Its history (1 entry) is kept.`,delete_text_history_other:`{wine} leaves the catalog. Its history ({count} entries) is kept.`,delete_archive:`Remove from catalog`,delete_with_history:`Delete with history`,exc_archive_list_required:`Archive: list required.`,exc_archive_wine_not_empty:`Archived wine {position}: the quantity must be 0.`,exc_archive_wine_unused:`Archived wine {position}: it has no consumption entry.`,exc_at_invalid:`{field}: ISO 8601 time with offset required.`,exc_at_too_old:`{field}: not before {year}.`,exc_at_in_future:`{field}: not in the future.`,fieldname_at:`Booked at`,exc_consumption_not_found:`The consumption entry was not found.`,exc_reason_needs_withdrawal:`A reason or a note is only possible when removing bottles.`,exc_consumption_fields_missing:`Consumption entry: fields are missing.`,exc_consumption_list_required:`Consumption log: list required.`,exc_consumption_wine_unknown:`Consumption entry {position}: the wine does not exist.`,exc_duplicate_consumption_id:`Consumption entry {position}: the ID occurs more than once.`,exc_too_many_consumption:`At most {maximum} consumption entries are possible.`,view_label:`View`,view_stock:`Stock`,view_history:`History`,history_search_placeholder:`Wine, producer or note`,history_reasons:`Reason`,history_wine_remove:`Show all wines instead of {wine}`,history_export_csv:`Export CSV`,history_month:`{month} · {bottles}`,history_count:`{count} ×`,history_archived:`no longer in the catalog`,history_rating:`Rating: {rating} of 5`,history_empty:`Nothing consumed yet.`,history_no_matches:`No entries for this selection.`,history_loading:`Loading history …`,history_load_failed:`The history could not be loaded.`,history_more:`Show older entries`,history_loading_more:`Loading older entries …`,history_entry_open:`Change entry: {entry}`,history_chart_years:`Bottles per year`,history_chart_bar:`{period}: {bottles}`,history_chart_bar_detail:`{period}: {bottles} ({details})`,reason_date:`Date`,error_date:`Choose a day from 1900 until today.`,reason_rating:`Rating (optional)`,reason_rating_stars_one:`1 star`,reason_rating_stars_other:`{count} stars`,reason_rating_clear:`No rating`,reason_go_to_wine:`Go to wine`,consumption_show_history:`Show in history`,exc_restore_payload_required:`Restore: send the export either as text or compressed.`,exc_restore_too_large:`The export is larger than {maximum} MiB after decompressing and cannot be restored.`,exc_restore_bad_encoding:`The compressed export could not be read.`,fieldname_rating:`Rating`,fieldname_year:`Year`,fieldname_reason:`Reason`,fieldname_query:`Search`,fieldname_limit:`Page size`,fieldname_before:`Entry`,fieldname_entry_id:`Entry ID`,fieldname_language:`Language`,fieldname_with_history:`With history`,fieldname_json:`Export`,fieldname_json_gzip:`Compressed export`,stats_loading:`Loading statistics …`,stats_runway:`The stock lasts about {years} years at the pace of the last 12 months.`,stats_runway_none:`Nothing consumed in the last 12 months.`,stats_runway_empty:`There are no bottles in stock.`,stats_runway_basis:`{stock} in stock, {consumed} in the last 12 months`,stats_by_type:`Drunk by wine type`,stats_type_item:`{type}: {bottles}`,stats_top_regions:`Top regions`,stats_top_grapes:`Top grapes`,stats_top_producers:`Top producers`,stats_best_rated:`Best rated`,stats_rating_average:`{average} of 5`,stats_ratings_one:`1 rating`,stats_ratings_other:`{count} ratings`,stats_who:`Who`,history_person:`Person`,history_all_people:`All people`,history_person_unknown:`Unknown`,history_person_removed:`Removed user`,history_by_person:`by {person}`,section_reserved:`Reserved`,reserved_count:`Reserved bottles`,reserved_of_stock:`of {quantity}`,reserved_decrease:`Reserve one bottle fewer`,reserved_increase:`Reserve one bottle more`,reserved_hint:`Reserved bottles are left out of the priority and of “What goes with …?”. Removing bottles works as before.`,reserved_note:`Note (optional)`,reserved_note_hint:`For example “for Christmas”. Up to 160 characters on one line.`,reserved_label:`{count} reserved`,reserved_label_note:`{count} reserved: {note}`,summary_reserved:`{count} reserved`,error_reserved_note:`Please use up to 160 characters on one line.`,error_reserved_above:`Not more than the stock can be reserved.`,exc_reserved_above_quantity:`The stock is {quantity}. No more bottles can be reserved.`,fieldname_reserved:`Reserved`,fieldname_reserved_note:`Reservation note`,fieldname_user_id:`Person`,view_stats:`Statistics`,view_review:`Review`,period_label:`Period`,period_12m:`Last 12 months`,period_year_to_date:`{year} to date`,period_all:`All time`,review_tiles:`Consumed in the period`,review_average:`{amount} per bottle on average`,review_chart_months:`Bottles per month`,review_empty:`Nothing consumed in this period.`,review_load_failed:`The review could not be loaded.`,stats_tiles:`Stock`,stats_wines:`Wines in stock`,stats_runway_title:`How long the stock lasts`,stats_by_maturity:`By maturity`,stats_stock_by_type:`By wine type`,stats_countries:`Countries`,stats_regions:`Regions`,stats_vintages:`Vintages`,stats_decade:`{decade}s`,stats_vintage_non_vintage:`Non-vintage`,stats_vintage_unknown:`Vintage unknown`,stats_places:`Storage places`,stats_reservations:`Reservations`,stats_reserved_of:`{count} of {quantity} reserved`,exc_period_conflict:`Give either a year or a start and an end day, not both.`,exc_period_invalid:`{field}: a day as YYYY-MM-DD is required; the end must not be before the start.`,fieldname_start:`Start`,fieldname_end:`End`,toast_origin:`Origin`,toast_origin_recorded:`Origin recorded: {wine}.`,origin_title:`Origin`,origin_add_title:`Add origin`,origin_legend:`Where do the bottles come from?`,origin_type_bought:`Bought`,origin_type_gift:`Gift`,origin_type_other:`Other`,origin_source_bought:`Shop or winery`,origin_source_gift:`From whom`,origin_source_other:`How`,origin_source_hint:`Optional. Suggestions come from earlier entries.`,origin_price:`Price per bottle (€)`,origin_price_keeps:`The reference value of the wine stays {value}. In the editor you can use the price as reference value.`,origin_price_sets:`The price becomes the reference value of the wine, which has none yet.`,origin_date:`Date`,origin_note:`Note (optional)`,origin_note_hint:`For example “for a birthday” or an order number. Up to 500 characters on one line.`,origin_count:`Number of bottles`,origin_count_hint:`The bottles are already in stock; the stock does not change. At most {quantity}.`,origin_entry_line_one:`1 bottle added on {date}`,origin_entry_line_other:`{count} bottles added on {date}`,origin_entry_line_afterwards_one:`1 bottle recorded afterwards on {date}`,origin_entry_line_afterwards_other:`{count} bottles recorded afterwards on {date}`,origin_afterwards:`recorded afterwards`,origin_delete_title:`Delete entry?`,origin_delete_text:`The entry is removed from the acquisition log. The stock does not change.`,error_source:`Please use up to 100 characters on one line.`,error_origin_count:`Enter a whole number from 1 up to the stock.`,origin_summary_bought:`{count} bought`,origin_summary_gift:`{count} gift`,origin_summary_other:`{count} other`,origin_none:`No origin recorded`,origin_add:`Add origin`,origin_entry_open:`Change the origin of this entry: {entry}`,origin_line_bought:`{count} × bought`,origin_line_gift:`{count} × gift`,origin_line_gift_from:`{count} × from {source}`,origin_line_other:`{count} × other`,origin_last_paid:`Last paid: {price}`,origin_use_value:`Use as reference value`,origin_section_quantity:`Origin when adding bottles`,origin_section_create:`Origin`,origin_all:`Origin for all`,origin_all_date:`Order date`,origin_all_hint_read:`Read from the text. It applies to every wine; each wine's price is its own.`,origin_all_hint_empty:`A photo gives no origin. You can fill in the fields; they apply to every wine.`,dir_label:`Show`,dir_out:`Withdrawals`,dir_in:`Additions`,history_in_empty:`Nothing added yet.`,history_in_types:`Origin`,history_in_search_placeholder:`Wine, producer, source or note`,history_in_entry_open:`Change the origin of this entry: {entry}`,additions_title:`Additions`,additions_tiles:`Added in the period`,additions_spent:`Spent`,additions_unpriced:`({count} without price)`,additions_average:`{amount} per bought bottle on average`,additions_shops:`Top shops`,additions_givers:`Gift from`,additions_empty:`Nothing added in this period.`,exc_acquisition_not_found:`The acquisition entry was not found.`,exc_origin_needs_addition:`An origin is only possible when adding bottles.`,exc_price_needs_purchase:`A price is only possible for bought bottles.`,exc_acquisition_above_stock:`Not more than the stock ({quantity}) can be recorded afterwards.`,exc_acquisition_fields_missing:`Acquisition entry: fields are missing.`,exc_acquisition_list_required:`Acquisition log: list required.`,exc_too_many_acquisitions:`At most {maximum} acquisition entries are possible.`,exc_duplicate_acquisition_id:`Acquisition entry {position}: the ID occurs more than once.`,exc_acquisition_wine_unknown:`Acquisition entry {position}: the wine does not exist.`,fieldname_source_type:`Origin type`,fieldname_source:`Source`,fieldname_price_cents:`Price per bottle`,fieldname_count:`Number of bottles`,fieldname_direction:`Direction`,fieldname_origin_note:`Origin note`},de:{title:`Weinkeller`,open_menu:`Seitenleiste öffnen`,add:`Hinzufügen`,more_menu:`Weitere Aktionen`,restore_menu:`Sicherung wiederherstellen …`,settings_menu:`Integration einstellen`,capture_text:`Aus Text`,capture_photo:`Foto`,summary_bottles:`Flaschen`,summary_priority:`Priorität`,summary_value:`Wert`,summary_priority_wines_one:`in 1 Wein`,summary_priority_wines_other:`in {count} Weinen`,value_approx:`ca. {amount}`,value_unvalued:`({count} ohne Wert)`,value_unknown:`unbekannt`,search:`Suche`,search_placeholder:`Name, Erzeuger oder Jahrgang`,filter_label:`Filter`,filter_all:`Alle`,filter_priority:`Priorität`,filter_ready:`Trinkreif`,filter_catalog:`Katalog mit Nullbeständen`,type_filter:`Weinart`,type_all:`Alle Weinarten`,location_all:`Alle Lagerorte`,location_none:`Ohne Lagerort`,sort:`Sortierung`,sort_name:`Name`,sort_vintage:`Jahrgang`,sort_priority:`Priorität`,no_vintage:`ohne Jahrgang`,quantity_decrease:`Eine Flasche entnehmen: {wine}`,quantity_increase:`Eine Flasche hinzufügen: {wine}`,quantity_open:`Bestand {count}, Mehrmenge oder Ist-Korrektur: {wine}`,status_unknown:`Unbekannt`,status_too_early:`Noch lagern`,status_too_early_next:`Noch lagern – ab nächstem Jahr`,status_past_window:`Trinkfenster überschritten`,status_due_soon:`Bald trinken`,status_ready:`Trinkreif`,source_manual:`manuell`,source_source_text:`aus Text`,source_ai_estimate:`KI-Schätzung`,type_unknown:`Unbekannt`,type_red:`Rot`,type_white:`Weiß`,type_rose:`Rosé`,type_sparkling:`Schaumwein`,type_dessert:`Süßwein`,type_fortified:`Likörwein`,type_orange:`Orange`,type_other:`Sonstige`,loading:`Bestand wird geladen …`,load_failed:`Der Bestand konnte nicht geladen werden.`,outdated:`Die Anzeige ist möglicherweise veraltet.`,retry:`Erneut versuchen`,connection_lost:`Keine Verbindung. Änderungen sind gesperrt, bis die Verbindung wieder steht.`,reloading:`Verbindung steht wieder, der Bestand wird neu geladen …`,empty:`Noch keine Weine erfasst.`,empty_stock:`Kein Wein auf Lager. Alle Einträge stehen im Katalog.`,no_matches:`Keine Treffer.`,result_count_one:`1 Eintrag`,result_count_other:`{count} Einträge`,bottles_one:`1 Flasche`,bottles_other:`{count} Flaschen`,toast_added_one:`1 Flasche hinzugefügt: {wine}. Bestand {stock}.`,toast_added_other:`{count} Flaschen hinzugefügt: {wine}. Bestand {stock}.`,toast_removed_one:`1 Flasche entnommen: {wine} ({reason}). Bestand {stock}.`,toast_removed_other:`{count} Flaschen entnommen: {wine} ({reason}). Bestand {stock}.`,toast_set:`Bestand gesetzt: {wine}. Bestand {stock}.`,toast_undone:`Rückgängig gemacht: {wine}. Bestand {stock}.`,toast_created:`Neu angelegt: {wine} ({bottles}).`,toast_saved:`Gespeichert: {wine}.`,toast_deleted:`Gelöscht: {wine}.`,toast_archived:`Aus dem Katalog entfernt: {wine}. Die Historie bleibt erhalten.`,toast_exported:`Export erstellt: {filename}`,toast_restored:`Bestand wiederhergestellt.`,toast_imported_one:`1 Wein importiert ({bottles}).`,toast_imported_other:`{count} Weine importiert ({bottles}).`,toast_import_undone:`Import rückgängig gemacht.`,toast_error:`{wine}: {message}`,undo:`Rückgängig`,dismiss:`Meldung schließen`,close:`Schließen`,cancel:`Abbrechen`,back:`Zurück`,save:`Speichern`,field_name:`Name`,field_producer:`Erzeuger`,field_vintage:`Jahrgang`,field_quantity:`Menge`,field_size:`Flaschengröße`,field_custom_size:`Größe in ml`,field_vintage_kind:`Jahrgangsangabe`,vintage_kind_known:`mit Jahrgang`,vintage_kind_non_vintage:`jahrgangslos (NV)`,vintage_kind_unknown:`unbekannt`,size_custom:`andere Größe`,field_type:`Weinart`,field_value:`Richtwert je Flasche in €`,field_window:`Trinkfenster`,field_drink_from:`von (Jahr)`,field_drink_until:`bis (Jahr)`,window_origin:`Herkunft: {source}`,window_origin_changed:`Geänderte Angaben gelten als manuell.`,field_region:`Region`,field_grape:`Rebsorte oder Cuvée`,field_location:`Lagerort`,field_note:`Notiz`,more_fields:`Weitere Angaben`,size_line:`Flaschengröße: {size}`,change:`Ändern`,hint_future_vintage:`Hinweis: Der Jahrgang liegt nach dem nächsten Jahr.`,add_title:`Wein hinzufügen`,add_submit:`Anlegen`,similar_title:`Ähnliche Weine im Bestand`,similar_stock:`Bestand {count}`,take_over:`Zugang +{count}`,take_over_label:`Zugang {count} zu {wine}`,duplicate_title:`Wein bereits vorhanden`,duplicate_create_text:`Name, Erzeuger, Jahrgang und Flaschengröße stimmen mit einem vorhandenen Wein überein. Beim Zugang bleiben dessen Angaben unverändert.`,duplicate_save_text:`Nach dieser Änderung stimmen Name, Erzeuger, Jahrgang und Flaschengröße mit einem anderen Wein überein. Es wird nichts automatisch zusammengeführt.`,duplicate_unlisted:`Der Server meldet einen vorhandenen Wein mit denselben Angaben.`,duplicate_create_anyway:`Als getrennte Variante anlegen`,duplicate_save_anyway:`Als getrennte Variante speichern`,duplicate_open_existing:`Zugang zum vorhandenen Wein buchen`,duplicate_open_hint:`Beim Wechsel zum vorhandenen Wein werden die Eingaben hier verworfen.`,edit_title:`Wein bearbeiten`,stock_line:`Bestand: {bottles}`,conflict_notice:`Der Bestand wurde inzwischen geändert. Die Anzeige ist neu geladen, die Eingaben sind erhalten. Bitte prüfen und erneut bestätigen.`,wine_gone:`Dieser Wein ist nicht mehr vorhanden.`,new_vintage:`Als neuen Jahrgang anlegen`,delete:`Wein löschen`,delete_only_zero:`Löschen geht nur bei Bestand 0.`,delete_title:`Wein löschen?`,delete_text:`{wine} wird endgültig aus dem Katalog gelöscht. Das lässt sich nicht rückgängig machen.`,delete_confirm:`Endgültig löschen`,window_title:`Was passiert mit dem Trinkfenster?`,window_text:`Angaben zum Wein oder die Weinart haben sich geändert. Bisheriges Trinkfenster: {from}–{until}.`,window_keep:`Fenster behalten`,window_change:`Fenster ändern`,window_remove:`Fenster löschen`,quantity_title:`Bestand ändern`,multi_title:`Zugang oder Entnahme`,multi_count:`Anzahl Flaschen`,multi_add:`Zugang`,multi_remove:`Entnahme`,set_title:`Ist-Korrektur`,set_label:`Neuer Bestand`,set_submit:`Menge setzen`,export_button:`Export herunterladen`,restore_title:`Sicherung wiederherstellen`,restore_text:`Ersetzt den gesamten Bestand durch den Inhalt einer Exportdatei.`,restore_file:`Exportdatei auswählen`,restore_confirm_title:`Bestand ersetzen?`,restore_confirm_text:`Datei „{file}“: {fileWines} Einträge, {fileBottles} Flaschen. Aktuell: {wines} Einträge, {bottles} Flaschen. Der aktuelle Bestand wird vollständig ersetzt und vorher als Sicherung auf dem Server abgelegt.`,restore_confirm:`Bestand ersetzen`,restore_bad_file:`Die Datei ist keine Exportdatei von Wine Inventory.`,restore_too_large:`Die Datei ist zu groß (höchstens {max} MiB).`,text_title:`Aus Text erfassen`,text_intro:`Bestellbestätigung, Rechnung oder Webseite einfügen. Die KI schlägt die enthaltenen Weine vor; gespeichert wird erst nach deiner Bestätigung.`,text_privacy:`Vor dem Senden bitte Adresse, Kundennummer und andere persönliche Angaben aus dem Text löschen.`,text_label:`Kauftext`,text_counter:`{count} / {max} Zeichen`,text_over_limit:`Der Text ist zu lang. Bitte kürzen.`,text_send_note:`Gesendet wird erst mit „Analysieren“. Dann geht der Text an {entity}.`,photo_title:`Per Foto erfassen`,photo_intro:`Etikett fotografieren oder ein Foto auswählen. Auf dem Rückenetikett stehen oft Rebsorte und Trinkempfehlung.`,photo_front:`Vorderetikett (erforderlich)`,photo_back:`Rückenetikett (optional)`,photo_take:`Foto aufnehmen`,photo_choose:`Bild auswählen`,photo_turn_left:`Nach links drehen`,photo_turn_right:`Nach rechts drehen`,photo_remove:`Entfernen`,photo_preparing:`Foto wird vorbereitet …`,photo_unreadable:`Dieses Bild lässt sich nicht lesen. Bitte ein JPEG-, PNG- oder WebP-Foto verwenden.`,photo_too_large:`Dieses Foto ist auch verkleinert zu groß.`,photo_send_note:`Gesendet wird erst mit „Analysieren“. Dann gehen die Fotos nur für diese Analyse an {entity}; sie werden nicht gespeichert.`,analyze:`Analysieren`,analyzing:`Analyse mit {entity} … Das kann bis zu einer Minute dauern.`,analyzing_close:`Du kannst abbrechen oder den Dialog schließen; das Ergebnis wird dann verworfen.`,analyze_nothing_text:`Im Text wurde kein Wein erkannt.`,analyze_nothing_photo:`Auf den Fotos wurde kein Wein erkannt.`,fallback_title:`KI nicht erreichbar`,fallback_question_text:`Mit der Ersatz-KI {entity} erneut versuchen? Der Text wird dann dorthin gesendet.`,fallback_question_photo:`Mit der Ersatz-KI {entity} erneut versuchen? Die Fotos werden dann dorthin gesendet.`,fallback_confirm:`Ersatz-KI verwenden`,ai_manual_hint:`Du kannst den Wein weiterhin von Hand erfassen.`,ai_manual_button:`Von Hand erfassen`,ai_asking:`Frage bei {entity} an … Das kann bis zu einer Minute dauern.`,ai_asking_cancel:`Du kannst abbrechen; die Antwort wird dann verworfen.`,fallback_question_enrich:`Mit der Ersatz-KI {entity} erneut versuchen? Die Angaben zum Wein werden dann dorthin gesendet.`,fallback_question_pair:`Mit der Ersatz-KI {entity} erneut versuchen? Das Gericht und die Weine im Bestand werden dann dorthin gesendet.`,enrich_button:`Mit KI ergänzen`,enrich_title:`Mit KI ergänzen`,enrich_send_note:`Name, Erzeuger, Jahrgang, Weinart, Größe, Region und Rebsorte gehen an {entity}. Sie antwortet aus eigenem Wissen; die Angaben können falsch sein.`,enrich_source:`Vorschlag von {entity}. Die Angaben können falsch sein; übernimm nur, was passt.`,enrich_current:`Bisher`,enrich_suggested:`Vorschlag`,enrich_empty_value:`leer`,enrich_nothing_new:`Die KI schlägt nichts vor, was nicht schon ausgefüllt ist.`,enrich_apply:`Übernehmen`,enrich_applied:`In das Formular übernommen. Gespeichert wird erst mit „Speichern“.`,enrich_window_reason:`KI-Schätzung: {reason}`,enrich_hint:`Faustregel für {style}: {from}–{until}`,enrich_hint_differs:`Der Vorschlag weicht davon ab.`,pair_button:`Was passt zu …?`,pair_title:`Was passt zu …?`,pair_intro:`Beschreibe das Gericht. Die KI wählt bis zu drei Weine aus deinem Bestand.`,pair_label:`Gericht`,pair_placeholder:`z. B. Lammbraten mit Rosmarin`,pair_over_limit:`Höchstens {max} Zeichen.`,pair_send_note:`Gesendet wird erst mit „Vorschlagen“. Dann gehen das Gericht und deine Weine im Bestand (Name, Erzeuger, Jahrgang, Weinart, Region, Rebsorte, Status) an {entity}.`,pair_suggest:`Vorschlagen`,pair_result_intro:`Vorschlag von {entity} für: {dish}`,pair_none:`Nichts in deinem Bestand passt.`,pair_open_hint:`Tippe auf einen Wein, um ihn zu öffnen. Hier wird nichts gebucht.`,pair_again:`Anderes Gericht`,import_title:`Prüfen und importieren`,import_source:`Erkannt von {entity}.`,import_intro:`Bitte die Vorschläge prüfen. Gespeichert wird erst beim Import.`,import_skipped_one:`1 Position ohne verwendbaren Namen wurde ausgelassen.`,import_skipped_other:`{count} Positionen ohne verwendbaren Namen wurden ausgelassen.`,import_item:`Wein {item}`,import_remove:`Wein {item} aus dem Import entfernen`,not_recognized:`nicht erkannt`,import_choice:`Wohin die Flaschen gehen`,import_add:`Zugang zu vorhandenem Wein`,import_add_none:`Zugang zu vorhandenem Wein (keiner gefunden)`,import_target:`Vorhandener Wein`,import_stock_change:`Bestand {from} → {to}`,import_overwrite:`Stammdaten überschreiben`,import_overwrite_off:`Der vorhandene Wein behält seine Angaben; nur die Flaschen kommen dazu.`,import_overwrite_on:`Erkannte Weinart, Richtwert, Trinkfenster, Region und Rebsorte ersetzen die bisherigen. Name, Erzeuger, Jahrgang und Größe bleiben.`,import_new:`Als neuen Wein anlegen`,import_empty:`Keine Weine mehr zum Importieren.`,import_submit_one:`1 Wein importieren`,import_submit_other:`{count} Weine importieren`,import_submit_none:`Importieren`,import_turned:`Wein {items} stimmt mit einem vorhandenen Wein überein und ist jetzt ein Zugang dazu. Bitte prüfen und erneut importieren.`,import_turned_here:`Dieser Wein ist bereits vorhanden; die Flaschen gehen jetzt als Zugang dorthin. Bitte prüfen.`,import_target_missing:`Der gewählte Wein ist nicht mehr vorhanden. Bitte einen anderen wählen oder neu anlegen.`,import_too_many:`Mehr als {maximum} Flaschen je Wein sind nicht möglich.`,import_exists:`Dieser Wein ist bereits vorhanden. Bitte die Flaschen als Zugang buchen.`,import_twice:`Derselbe Wein wie Wein {item}. Bitte einen entfernen oder ändern.`,import_too_large:`Höchstens {maximum} Weine je Import sind möglich.`,error_name_required:`Bitte einen Namen eingeben.`,error_too_long:`Höchstens 160 Zeichen.`,error_note_too_long:`Höchstens 500 Zeichen.`,error_location_too_long:`Höchstens 60 Zeichen.`,error_control_chars:`Steuerzeichen sind nicht erlaubt.`,error_year:`Bitte ein Jahr von 1900 bis 2200 eingeben.`,error_vintage_required:`Bitte den Jahrgang eingeben oder die Jahrgangsangabe ändern.`,error_size:`Bitte eine ganze Zahl von 50 bis 30000 ml eingeben.`,error_value:`Betrag bis 100000 € mit höchstens zwei Nachkommastellen, ohne Tausenderpunkt.`,error_window_incomplete:`Bitte beide Jahre eingeben oder beide leer lassen.`,error_window_order:`Das Ende darf nicht vor dem Beginn liegen.`,error_quantity_create:`Bitte eine ganze Zahl von 1 bis 1000 eingeben.`,error_quantity_multi:`Bitte eine ganze Zahl von 1 bis 1000 eingeben.`,error_quantity_remove:`So viele Flaschen sind nicht vorhanden.`,error_quantity_max:`Mehr als 1000 Flaschen je Wein sind nicht möglich.`,error_quantity_set:`Bitte eine ganze Zahl von 0 bis 1000 eingeben.`,server_invalid_input:`Ungültige Eingabe. Es wurde nichts geändert.`,server_forbidden:`Keine Berechtigung für diese Aktion.`,server_not_found:`Der Wein wurde nicht gefunden.`,server_conflict:`Der Bestand wurde inzwischen geändert. Bitte prüfen und erneut bestätigen.`,server_duplicate:`Ein Wein mit denselben Angaben ist bereits vorhanden.`,server_undo_unavailable:`Rückgängig ist nicht mehr möglich, weil sich der Bestand seitdem geändert hat.`,server_storage_error:`Speichern fehlgeschlagen. Der Bestand wurde neu geladen, die Aktion gilt als nicht ausgeführt.`,server_ai_unavailable:`Die KI ist nicht erreichbar.`,server_connection_lost:`Verbindung verloren. Ob die Änderung gespeichert wurde, bitte nach dem Neuverbinden prüfen.`,server_offline:`Keine Verbindung. Es wurde nichts gesendet.`,server_not_loaded:`Die Integration Wine Inventory ist nicht geladen.`,server_unknown:`Unerwarteter Fehler.`,server_detail:`Meldung des Servers: {message}`,exc_in_wine:`Wein {position}: {text}`,exc_in_item:`Wein {item}: {text}`,exc_ai_unavailable:`Die KI ist nicht erreichbar: ausgeschaltet, nicht verbunden, mit Fehler oder ohne Antwort binnen 60 Sekunden.`,exc_ai_answer_unusable:`Die KI hat keine verwendbare Antwort geliefert.`,exc_ai_not_configured:`Für die Erfassung ist keine KI eingerichtet. Ein Administrator kann sie in den Optionen der Integration wählen.`,exc_fallback_not_configured:`Es ist keine Ersatz-KI eingerichtet.`,exc_photo_not_supported:`Die gewählte KI kann keine Fotos lesen.`,exc_image_invalid:`Foto {item} ließ sich nicht lesen. Bitte ein JPEG-, PNG- oder WebP-Bild verwenden.`,exc_image_too_large:`Foto {item} ist zu groß (höchstens {max_mib} MiB).`,exc_not_a_label:`Die Fotos zeigen kein Weinetikett.`,exc_analyze_input:`Entweder einen Text oder ein bis {max} Fotos senden.`,exc_no_suggestions:`Die KI hat keine ergänzenden Angaben zu diesem Wein gefunden.`,exc_dish_invalid:`Beschreibe das Gericht mit 1 bis 500 Zeichen.`,exc_no_stock:`Es sind keine Weine im Bestand, aus denen gewählt werden kann.`,exc_backup_not_json:`Sicherung: kein gültiges JSON.`,exc_backup_not_text:`Sicherung: JSON-Text erforderlich.`,exc_backup_unknown_format:`Sicherung: unbekanntes Format.`,exc_backup_unsupported_version:`Sicherung: Diese Formatversion wird nicht unterstützt.`,exc_context_invalid:`Wähle das Wissen aus own, profile, rules, producer und records.`,exc_control_characters:`{field}: Steuerzeichen sind nicht erlaubt.`,exc_delete_needs_empty:`Löschen ist nur bei Menge 0 möglich.`,exc_duplicate_wine_id:`Wein {position}: Die ID kommt mehrfach vor.`,exc_field_required:`{field}: Pflichtfeld.`,exc_fields_missing:`Wein: Es fehlen Felder.`,exc_flag_required:`{field}: Wahrheitswert erforderlich.`,exc_import_item_invalid:`Position {item} kann nicht importiert werden.`,exc_import_items:`Import: 1 bis {maximum} Positionen erforderlich.`,exc_invalid_delta:`Die Änderung muss eine ganze Zahl von -{maximum} bis {maximum} sein, aber nicht 0.`,exc_invalid_integer:`{field}: ganze Zahl von {min} bis {max} erforderlich.`,exc_invalid_revision:`{field}: ganze Zahl ab 0 erforderlich.`,exc_invalid_target:`Bitte einen Weinnamen angeben.`,exc_invalid_timestamp:`{field}: Zeitstempel in UTC (ISO 8601) erforderlich.`,exc_invalid_wine_id:`ID: UUID Version 4 erforderlich.`,exc_list_required:`Weinliste: Liste erforderlich.`,exc_name_ambiguous:`{count} Varianten passen zu {name}. Bitte die Wein-ID verwenden oder den Jahrgang ergänzen.`,exc_name_not_found:`Kein Wein mit dem Namen {name} und diesem Jahrgang gefunden.`,exc_object_required:`{subject}: Objekt erforderlich.`,exc_quantity_above_maximum:`Höchstens {maximum} Flaschen je Wein sind möglich.`,exc_quantity_below_zero:`Nicht genug Flaschen. Der Bestand ist {quantity}.`,exc_restore_unconfirmed:`Die Wiederherstellung muss bestätigt werden.`,exc_stored_state_incomplete:`Speicherstand: Es fehlen Angaben.`,exc_text_required:`{field}: Text erforderlich.`,exc_text_too_long:`{field}: höchstens {max} Zeichen.`,exc_too_many_wines:`Höchstens {maximum} Weinvarianten sind möglich.`,exc_unknown_fields:`{subject}: unbekannte oder nicht erlaubte Felder.`,exc_unknown_value:`{field}: unbekannter Wert.`,exc_vintage_mismatch:`Jahrgang: genau dann angeben, wenn die Jahrgangsangabe „bekannt“ ist.`,exc_window_incomplete:`Trinkfenster: Beginn und Ende nur gemeinsam angeben.`,exc_window_order:`Trinkfenster: Der Beginn liegt nach dem Ende.`,exc_window_source_mismatch:`Herkunft des Trinkfensters: „unbekannt“ genau dann, wenn kein Trinkfenster angegeben ist.`,fieldname_name:`Name`,fieldname_producer:`Erzeuger`,fieldname_vintage:`Jahrgang`,fieldname_vintage_kind:`Jahrgangsangabe`,fieldname_wine_type:`Weinart`,fieldname_bottle_size_ml:`Flaschengröße`,fieldname_quantity:`Menge`,fieldname_value_cents:`Richtwert`,fieldname_drink_from:`Trinkfenster-Beginn`,fieldname_drink_until:`Trinkfenster-Ende`,fieldname_maturity_source:`Herkunft des Trinkfensters`,fieldname_region:`Region`,fieldname_grape:`Rebsorte`,fieldname_note:`Notiz`,fieldname_location:`Lagerort`,fieldname_added_at:`Anlagezeitpunkt`,fieldname_updated_at:`Änderungszeitpunkt`,fieldname_revision:`Revision`,fieldname_wine_id:`Wein-ID`,fieldname_confirm_duplicate:`Duplikat bestätigen`,fieldname_confirmed:`Bestätigung`,fieldname_text:`Text`,fieldname_images:`Fotos`,fieldname_ai_entity:`KI-Entität`,fieldname_items:`Zu importierende Weine`,fieldname_add:`Zugang`,fieldname_fields:`Angaben`,fieldname_dish:`Gericht`,subject_wine:`Wein`,subject_change:`Änderung`,subject_stored_state:`Speicherstand`,ai_menu:`KI-Aktionen`,filter_sheet:`Filter und Sortierung`,filter_sheet_changed:`Filter und Sortierung (geändert)`,filter_reset:`Zurücksetzen`,filter_done:`Fertig`,empty_invite:`Füge die erste Flasche hinzu, um mit dem Bestand zu beginnen.`,section_wine:`Wein`,section_details:`Details`,section_window_value:`Trinkfenster und Wert`,reason_drunk:`Getrunken`,reason_gifted:`Verschenkt`,reason_other:`Anderweitig`,reason_inline_drunk:`getrunken`,reason_inline_gifted:`verschenkt`,reason_inline_other:`anderweitig`,reason_title:`Grund der Entnahme`,reason_legend:`Grund`,reason_when_removing:`Grund, wenn Flaschen entnommen werden`,reason_note:`Notiz (optional)`,reason_note_hint:`Zum Beispiel „für Anna“. Bis zu 500 Zeichen.`,reason_delete_entry:`Eintrag löschen`,reason_delete_title:`Eintrag löschen?`,reason_delete_text:`Der Eintrag wird aus dem Verbrauchsprotokoll entfernt. Der Bestand bleibt unverändert.`,reason_entry_line:`{count} entnommen am {date}`,consumption_title:`Verbraucht`,consumption_summary_drunk:`{count} getrunken`,consumption_summary_gifted:`{count} verschenkt`,consumption_summary_other:`{count} anderweitig`,consumption_entry:`{date}: {count} × {reason}`,consumption_entry_open:`Grund dieses Eintrags ändern: {entry}`,toast_reason:`Grund`,error_note:`Bitte höchstens 500 Zeichen in einer Zeile.`,delete_text_log:`{wine} wird zusammen mit dem Verbrauchsprotokoll endgültig aus dem Katalog gelöscht. Das lässt sich nicht rückgängig machen.`,delete_text_history_one:`{wine} verlässt den Katalog. Die Historie (1 Eintrag) bleibt erhalten.`,delete_text_history_other:`{wine} verlässt den Katalog. Die Historie ({count} Einträge) bleibt erhalten.`,delete_archive:`Aus dem Katalog entfernen`,delete_with_history:`Mit Historie löschen`,exc_archive_list_required:`Archiv: Liste erforderlich.`,exc_archive_wine_not_empty:`Archivierter Wein {position}: Die Menge muss 0 sein.`,exc_archive_wine_unused:`Archivierter Wein {position}: Er hat keinen Verbrauchseintrag.`,exc_at_invalid:`{field}: Zeitangabe nach ISO 8601 mit Zeitzonenversatz erforderlich.`,exc_at_too_old:`{field}: nicht vor {year}.`,exc_at_in_future:`{field}: nicht in der Zukunft.`,fieldname_at:`Gebucht am`,exc_consumption_not_found:`Der Verbrauchseintrag wurde nicht gefunden.`,exc_reason_needs_withdrawal:`Grund und Notiz sind nur beim Entnehmen von Flaschen möglich.`,exc_consumption_fields_missing:`Verbrauchseintrag: Felder fehlen.`,exc_consumption_list_required:`Verbrauchsprotokoll: Liste erforderlich.`,exc_consumption_wine_unknown:`Verbrauchseintrag {position}: Der Wein existiert nicht.`,exc_duplicate_consumption_id:`Verbrauchseintrag {position}: Die ID kommt mehrfach vor.`,exc_too_many_consumption:`Höchstens {maximum} Verbrauchseinträge sind möglich.`,view_label:`Ansicht`,view_stock:`Bestand`,view_history:`Historie`,history_search_placeholder:`Wein, Erzeuger oder Notiz`,history_reasons:`Grund`,history_wine_remove:`Alle Weine statt {wine} zeigen`,history_export_csv:`CSV exportieren`,history_month:`{month} · {bottles}`,history_count:`{count} ×`,history_archived:`nicht mehr im Katalog`,history_rating:`Bewertung: {rating} von 5`,history_empty:`Noch nichts verbraucht.`,history_no_matches:`Keine Einträge für diese Auswahl.`,history_loading:`Historie wird geladen …`,history_load_failed:`Die Historie konnte nicht geladen werden.`,history_more:`Ältere Einträge anzeigen`,history_loading_more:`Ältere Einträge werden geladen …`,history_entry_open:`Eintrag ändern: {entry}`,history_chart_years:`Flaschen pro Jahr`,history_chart_bar:`{period}: {bottles}`,history_chart_bar_detail:`{period}: {bottles} ({details})`,reason_date:`Datum`,error_date:`Bitte einen Tag zwischen 1900 und heute wählen.`,reason_rating:`Bewertung (optional)`,reason_rating_stars_one:`1 Stern`,reason_rating_stars_other:`{count} Sterne`,reason_rating_clear:`Keine Bewertung`,reason_go_to_wine:`Zum Wein`,consumption_show_history:`In der Historie zeigen`,exc_restore_payload_required:`Wiederherstellung: Den Export entweder als Text oder komprimiert senden.`,exc_restore_too_large:`Der Export ist entpackt größer als {maximum} MiB und kann nicht wiederhergestellt werden.`,exc_restore_bad_encoding:`Der komprimierte Export konnte nicht gelesen werden.`,fieldname_rating:`Bewertung`,fieldname_year:`Jahr`,fieldname_reason:`Grund`,fieldname_query:`Suche`,fieldname_limit:`Seitengröße`,fieldname_before:`Eintrag`,fieldname_entry_id:`Eintrags-ID`,fieldname_language:`Sprache`,fieldname_with_history:`Mit Historie`,fieldname_json:`Export`,fieldname_json_gzip:`Komprimierter Export`,stats_loading:`Statistik wird geladen …`,stats_runway:`Der Vorrat reicht beim Tempo der letzten 12 Monate etwa {years} Jahre.`,stats_runway_none:`In den letzten 12 Monaten wurde nichts verbraucht.`,stats_runway_empty:`Es sind keine Flaschen im Bestand.`,stats_runway_basis:`{stock} im Bestand, {consumed} in den letzten 12 Monaten`,stats_by_type:`Getrunken nach Weinart`,stats_type_item:`{type}: {bottles}`,stats_top_regions:`Top-Regionen`,stats_top_grapes:`Top-Rebsorten`,stats_top_producers:`Top-Erzeuger`,stats_best_rated:`Am besten bewertet`,stats_rating_average:`{average} von 5`,stats_ratings_one:`1 Bewertung`,stats_ratings_other:`{count} Bewertungen`,stats_who:`Wer`,history_person:`Person`,history_all_people:`Alle Personen`,history_person_unknown:`Unbekannt`,history_person_removed:`Entfernter Benutzer`,history_by_person:`von {person}`,section_reserved:`Reserviert`,reserved_count:`Reservierte Flaschen`,reserved_of_stock:`von {quantity}`,reserved_decrease:`Eine Flasche weniger reservieren`,reserved_increase:`Eine Flasche mehr reservieren`,reserved_hint:`Reservierte Flaschen zählen nicht zur Priorität und nicht zu „Was passt zu …?“. Entnehmen geht wie bisher.`,reserved_note:`Notiz (optional)`,reserved_note_hint:`Zum Beispiel „für Weihnachten“. Bis zu 160 Zeichen in einer Zeile.`,reserved_label:`{count} reserviert`,reserved_label_note:`{count} reserviert: {note}`,summary_reserved:`{count} reserviert`,error_reserved_note:`Bitte höchstens 160 Zeichen in einer Zeile.`,error_reserved_above:`Es kann nicht mehr als der Bestand reserviert werden.`,exc_reserved_above_quantity:`Der Bestand ist {quantity}. Es können nicht mehr Flaschen reserviert werden.`,fieldname_reserved:`Reserviert`,fieldname_reserved_note:`Reservierungsnotiz`,fieldname_user_id:`Person`,view_stats:`Statistik`,view_review:`Rückblick`,period_label:`Zeitraum`,period_12m:`Letzte 12 Monate`,period_year_to_date:`{year} bis heute`,period_all:`Gesamter Zeitraum`,review_tiles:`Verbraucht im Zeitraum`,review_average:`Im Schnitt {amount} pro Flasche`,review_chart_months:`Flaschen pro Monat`,review_empty:`In diesem Zeitraum wurde nichts verbraucht.`,review_load_failed:`Der Rückblick konnte nicht geladen werden.`,stats_tiles:`Bestand`,stats_wines:`Weine im Bestand`,stats_runway_title:`Wie lange der Vorrat reicht`,stats_by_maturity:`Nach Trinkreife`,stats_stock_by_type:`Nach Weinart`,stats_countries:`Länder`,stats_regions:`Regionen`,stats_vintages:`Jahrgänge`,stats_decade:`{decade}er`,stats_vintage_non_vintage:`Ohne Jahrgang`,stats_vintage_unknown:`Jahrgang unbekannt`,stats_places:`Lagerorte`,stats_reservations:`Reservierungen`,stats_reserved_of:`{count} von {quantity} reserviert`,exc_period_conflict:`Entweder ein Jahr oder Start- und Endtag angeben, nicht beides.`,exc_period_invalid:`{field}: Tag im Format JJJJ-MM-TT erforderlich; das Ende darf nicht vor dem Beginn liegen.`,fieldname_start:`Beginn`,fieldname_end:`Ende`,toast_origin:`Herkunft`,toast_origin_recorded:`Herkunft nachgetragen: {wine}.`,origin_title:`Herkunft`,origin_add_title:`Herkunft nachtragen`,origin_legend:`Woher kommen die Flaschen?`,origin_type_bought:`Gekauft`,origin_type_gift:`Geschenkt`,origin_type_other:`Anderweitig`,origin_source_bought:`Händler oder Weingut`,origin_source_gift:`Von wem`,origin_source_other:`Wie`,origin_source_hint:`Freiwillig. Vorschläge kommen aus früheren Einträgen.`,origin_price:`Preis je Flasche (€)`,origin_price_keeps:`Der Richtwert des Weins bleibt {value}. Im Editor lässt sich der Preis als Richtwert übernehmen.`,origin_price_sets:`Der Preis wird als Richtwert des Weins übernommen, der noch keinen hat.`,origin_date:`Datum`,origin_note:`Notiz (optional)`,origin_note_hint:`Zum Beispiel „Zum Geburtstag“ oder eine Bestellnummer. Bis zu 500 Zeichen in einer Zeile.`,origin_count:`Anzahl Flaschen`,origin_count_hint:`Die Flaschen liegen schon im Bestand; der Bestand ändert sich nicht. Höchstens {quantity}.`,origin_entry_line_one:`1 Flasche hinzugefügt am {date}`,origin_entry_line_other:`{count} Flaschen hinzugefügt am {date}`,origin_entry_line_afterwards_one:`1 Flasche nachgetragen am {date}`,origin_entry_line_afterwards_other:`{count} Flaschen nachgetragen am {date}`,origin_afterwards:`nachgetragen`,origin_delete_title:`Eintrag löschen?`,origin_delete_text:`Der Eintrag wird aus dem Zugangsprotokoll entfernt. Der Bestand ändert sich nicht.`,error_source:`Bitte höchstens 100 Zeichen in einer Zeile.`,error_origin_count:`Bitte eine ganze Zahl von 1 bis zum Bestand eingeben.`,origin_summary_bought:`{count} gekauft`,origin_summary_gift:`{count} geschenkt`,origin_summary_other:`{count} anderweitig`,origin_none:`Keine Herkunft erfasst`,origin_add:`Herkunft nachtragen`,origin_entry_open:`Herkunft dieses Eintrags ändern: {entry}`,origin_line_bought:`{count} × gekauft`,origin_line_gift:`{count} × geschenkt`,origin_line_gift_from:`{count} × von {source}`,origin_line_other:`{count} × anderweitig`,origin_last_paid:`Zuletzt bezahlt: {price}`,origin_use_value:`Als Richtwert übernehmen`,origin_section_quantity:`Herkunft, wenn Flaschen hinzukommen`,origin_section_create:`Herkunft`,origin_all:`Herkunft für alle`,origin_all_date:`Bestelldatum`,origin_all_hint_read:`Aus dem Text gelesen. Gilt für jeden Wein; den Preis hat jeder Wein selbst.`,origin_all_hint_empty:`Ein Foto liefert keine Herkunft. Die Felder lassen sich ausfüllen und gelten für jeden Wein.`,dir_label:`Anzeige`,dir_out:`Entnahmen`,dir_in:`Zugänge`,history_in_empty:`Noch nichts hinzugefügt.`,history_in_types:`Herkunft`,history_in_search_placeholder:`Wein, Erzeuger, Quelle oder Notiz`,history_in_entry_open:`Herkunft dieses Eintrags ändern: {entry}`,additions_title:`Zugänge`,additions_tiles:`Hinzugekommen im Zeitraum`,additions_spent:`Ausgegeben`,additions_unpriced:`({count} ohne Preis)`,additions_average:`Im Schnitt {amount} je gekaufter Flasche`,additions_shops:`Top-Händler`,additions_givers:`Geschenkt von`,additions_empty:`In diesem Zeitraum ist nichts hinzugekommen.`,exc_acquisition_not_found:`Der Zugangseintrag wurde nicht gefunden.`,exc_origin_needs_addition:`Eine Herkunft ist nur beim Hinzufügen von Flaschen möglich.`,exc_price_needs_purchase:`Ein Preis ist nur bei gekauften Flaschen möglich.`,exc_acquisition_above_stock:`Es können höchstens so viele Flaschen nachgetragen werden, wie im Bestand sind ({quantity}).`,exc_acquisition_fields_missing:`Zugangseintrag: Felder fehlen.`,exc_acquisition_list_required:`Zugangsprotokoll: Liste erforderlich.`,exc_too_many_acquisitions:`Höchstens {maximum} Zugangseinträge sind möglich.`,exc_duplicate_acquisition_id:`Zugangseintrag {position}: Die ID kommt mehrfach vor.`,exc_acquisition_wine_unknown:`Zugangseintrag {position}: Der Wein existiert nicht.`,fieldname_source_type:`Art der Herkunft`,fieldname_source:`Quelle`,fieldname_price_cents:`Preis je Flasche`,fieldname_count:`Anzahl Flaschen`,fieldname_direction:`Richtung`,fieldname_origin_note:`Notiz zur Herkunft`}};function ta(e){return String(e??``).toLowerCase().split(`-`)[0]===`de`?`de`:`en`}function na(e){let t=ea[e]??ea.en,n=(e,n={})=>(t[e]??ea.en[e]??e).replace(/\{(\w+)\}/g,(e,t)=>Object.hasOwn(n,t)?String(n[t]):e);return n.lang=ea[e]?e:`en`,n.has=e=>Object.hasOwn(t,e)||Object.hasOwn(ea.en,e),n.count=(e,t,r={})=>n(`${e}_${t===1?`one`:`other`}`,{...r,count:t}),n}var ra=`/config/integrations/integration/wine_inventory`;function ia(e,t){return JSON.stringify([e?.language,e?.themes?.darkMode,e?.user?.is_admin,e?.dockedSidebar,t])}k(`wine-inventory-panel`,class extends E{static properties={narrow:{type:Boolean},route:{attribute:!1},panel:{attribute:!1},_query:{state:!0},_scope:{state:!0},_wineType:{state:!0},_location:{state:!0},_sort:{state:!0},_dialog:{state:!0},_menu:{state:!0},_view:{state:!0},_periods:{state:!0},_historyWine:{state:!0}};static styles=[q,Nn,F,Xr];constructor(){if(super(),this.narrow=!1,this._query=``,this._scope=`all`,this._wineType=``,this._location=``,this._places=[],this._sort=Ur,this._dialog=null,this._menu=null,this._view=`stock`,this._periods={...Q},this._historyWine=null,this._seen=new Set,this._onOutsidePointer=e=>{let t=this.renderRoot.querySelector(`.menu-host.${this._menu}`);e.composedPath().includes(t)||(this._menu=null)},this._dialogCount=0,this._opener=null,this._hass=void 0,this._viewKey=``,this._t=na(`en`),this._store=new On(()=>this.requestUpdate()),Object.hasOwn(this,`hass`)){let e=this.hass;delete this.hass,this.hass=e}}get hass(){return this._hass}set hass(e){this._hass=e,this._store.setHass(e),this._updateView()}_updateView(){let e=ia(this._hass,this.narrow);if(e===this._viewKey)return;this._viewKey=e;let t=ta(this._hass?.language);t!==this._t.lang&&(this._t=na(t)),this.style.colorScheme=this._hass?.themes?.darkMode?`dark`:`light`,this.requestUpdate()}connectedCallback(){super.connectedCallback(),this._readAddress(),this._store.attach(),this._resizeObserver??=new ResizeObserver(()=>this._trackPanelLeft()),this._resizeObserver.observe(this)}_readAddress(){let{view:e,period:t}=oi(location.search,B(this._store.timeZone));this._view=e,e in Q&&(this._periods={...this._periods,[e]:t??Q[e]})}_writeAddress(){let e=new URL(location.href);e.search=si(e.search,this._view,this._periods[this._view]??null),history.replaceState(history.state,``,e)}_trackPanelLeft(){let e=Math.max(0,Math.round(this.getBoundingClientRect().left));this.style.setProperty(`--wi-panel-left`,`${e}px`);let t=this.renderRoot.querySelector(`.appbar`);t&&this.style.setProperty(`--wi-appbar-height`,`${t.offsetHeight}px`)}disconnectedCallback(){this._resizeObserver?.disconnect(),this._store.detach(),this._dialog=null,this._menu=null,window.removeEventListener(`pointerdown`,this._onOutsidePointer,!0),super.disconnectedCallback()}willUpdate(e){e.has(`narrow`)&&this._updateView(),e.has(`route`)&&e.get(`route`)!==void 0&&this._readAddress(),this._seen.add(this._view),this.lang=this._t.lang,this._places=gt(this._store.data?.wines??[],j(this._t.lang)),this._store.data&&(this._location=Gr(this._places,this._location)),this._menu!==`ai`||this._store.writable&&this._aiEntries().length!==0||(this._menu=null),this._menu===`more`&&this._moreEntries().length===0&&(this._menu=null)}firstUpdated(){this._trackPanelLeft()}updated(e){if(e.has(`_menu`)){let e=this._menu?`addEventListener`:`removeEventListener`;window[e](`pointerdown`,this._onOutsidePointer,!0)}}_openDialog(e,t=null,n=null){this._dialog||(this._opener=this.renderRoot.activeElement),this._dialogCount+=1,this._dialog={type:e,wineId:t,payload:n,key:this._dialogCount}}async _closeDialog(){this._dialog=null,await this.updateComplete;let e=this._opener;this._opener=null,e?.isConnected&&(typeof e.restoreFocus==`function`?e.restoreFocus():e.focus())}_setView(e){Zr.includes(e)&&e!==this._view&&(this._view=e,this._writeAddress())}_setPeriod(e,t){e in Q&&(this._periods={...this._periods,[e]:t},e===this._view&&this._writeAddress())}_showHistory(e,t){this._dialog=null,this._opener=null,this._historyWine={id:e,label:t},this._periods={...this._periods,history:`all`},this._view===`history`?this._writeAddress():this._setView(`history`),window.scrollTo?.({top:0})}_toggleSidebar(){this.dispatchEvent(new Event(`hass-toggle-menu`,{bubbles:!0,composed:!0}))}async _step(e,t){if(!this._store.writable)return;let n=G(e);try{await this._store.adjust(e.id,t,n)}catch(e){this._store.showError(e,n)}}_renderAppBar(){let e=this._t;return x`
+    `}});var xa={en:{title:`Wine cellar`,open_menu:`Open sidebar`,add:`Add`,more_menu:`More actions`,restore_menu:`Restore from backup …`,settings_menu:`Integration settings`,capture_text:`From text`,capture_photo:`Photo`,summary_bottles:`Bottles`,summary_priority:`Priority`,summary_value:`Value`,summary_priority_wines_one:`in 1 wine`,summary_priority_wines_other:`in {count} wines`,value_approx:`approx. {amount}`,value_unvalued:`({count} without value)`,value_unknown:`unknown`,search:`Search`,search_placeholder:`Name, producer or vintage`,filter_label:`Filter`,filter_all:`All`,filter_priority:`Priority`,filter_ready:`Ready`,filter_catalog:`Catalog with zero stock`,type_filter:`Wine type`,type_all:`All wine types`,location_all:`All places`,location_none:`Without place`,sort:`Sort by`,sort_name:`Name`,sort_vintage:`Vintage`,sort_priority:`Priority`,no_vintage:`no vintage`,quantity_decrease:`Remove one bottle: {wine}`,quantity_increase:`Add one bottle: {wine}`,quantity_open:`Stock {count}, add, remove or correct: {wine}`,status_unknown:`Unknown`,status_too_early:`Keep`,status_too_early_next:`Keep – from next year`,status_past_window:`Past drinking window`,status_due_soon:`Drink soon`,status_ready:`Ready`,source_manual:`manual`,source_source_text:`from text`,source_ai_estimate:`AI estimate`,type_unknown:`Unknown`,type_red:`Red`,type_white:`White`,type_rose:`Rosé`,type_sparkling:`Sparkling`,type_dessert:`Dessert`,type_fortified:`Fortified`,type_orange:`Orange`,type_other:`Other`,loading:`Loading inventory …`,load_failed:`The inventory could not be loaded.`,outdated:`What you see may be out of date.`,retry:`Retry`,connection_lost:`No connection. Changes are disabled until the connection is back.`,reloading:`Connected again, reloading the inventory …`,empty:`No wines yet.`,empty_stock:`No wine in stock. All entries are in the catalog.`,no_matches:`No matches.`,result_count_one:`1 entry`,result_count_other:`{count} entries`,bottles_one:`1 bottle`,bottles_other:`{count} bottles`,toast_added_one:`Added 1 bottle: {wine}. Stock {stock}.`,toast_added_other:`Added {count} bottles: {wine}. Stock {stock}.`,toast_removed_one:`Removed 1 bottle: {wine} ({reason}). Stock {stock}.`,toast_removed_other:`Removed {count} bottles: {wine} ({reason}). Stock {stock}.`,toast_set:`Stock set: {wine}. Stock {stock}.`,toast_undone:`Undone: {wine}. Stock {stock}.`,toast_created:`Added new wine: {wine} ({bottles}).`,toast_saved:`Saved: {wine}.`,toast_deleted:`Deleted: {wine}.`,toast_archived:`Removed from the catalog: {wine}. The history is kept.`,toast_exported:`Export created: {filename}`,toast_restored:`Inventory restored.`,toast_imported_one:`Imported 1 wine ({bottles}).`,toast_imported_other:`Imported {count} wines ({bottles}).`,toast_import_undone:`Import undone.`,toast_error:`{wine}: {message}`,undo:`Undo`,dismiss:`Dismiss message`,close:`Close`,cancel:`Cancel`,back:`Back`,save:`Save`,field_name:`Name`,field_producer:`Producer`,field_vintage:`Vintage`,field_quantity:`Quantity`,field_size:`Bottle size`,field_custom_size:`Size in ml`,field_vintage_kind:`Vintage kind`,vintage_kind_known:`with vintage`,vintage_kind_non_vintage:`non-vintage (NV)`,vintage_kind_unknown:`unknown`,size_custom:`other size`,field_type:`Wine type`,field_value:`Value per bottle in €`,field_window:`Drinking window`,field_drink_from:`from (year)`,field_drink_until:`until (year)`,window_origin:`Origin: {source}`,window_origin_changed:`Changed years count as manual.`,field_region:`Region`,field_grape:`Grape or blend`,field_location:`Storage place`,field_note:`Note`,more_fields:`More details`,size_line:`Bottle size: {size}`,change:`Change`,hint_future_vintage:`Note: the vintage is later than next year.`,add_title:`Add wine`,add_submit:`Add wine`,similar_title:`Similar wines in your inventory`,similar_stock:`Stock {count}`,take_over:`Add +{count}`,take_over_label:`Add {count} to {wine}`,duplicate_title:`Wine already exists`,duplicate_create_text:`Name, producer, vintage and bottle size match an existing wine. Adding to it leaves its details unchanged.`,duplicate_save_text:`After this change, name, producer, vintage and bottle size match another wine. Nothing is merged automatically.`,duplicate_unlisted:`The server reports an existing wine with the same details.`,duplicate_create_anyway:`Add as a separate variant`,duplicate_save_anyway:`Save as a separate variant`,duplicate_open_existing:`Add bottles to the existing wine`,duplicate_open_hint:`Switching to the existing wine discards what you entered here.`,edit_title:`Edit wine`,stock_line:`Stock: {bottles}`,conflict_notice:`The inventory changed in the meantime. It has been reloaded and your input is kept. Please check and confirm again.`,wine_gone:`This wine no longer exists.`,new_vintage:`Add as new vintage`,delete:`Delete wine`,delete_only_zero:`A wine can only be deleted when its stock is 0.`,delete_title:`Delete wine?`,delete_text:`{wine} will be permanently removed from the catalog. This cannot be undone.`,delete_confirm:`Delete permanently`,window_title:`What about the drinking window?`,window_text:`The wine's identity or type has changed. Current drinking window: {from}–{until}.`,window_keep:`Keep window`,window_change:`Change window`,window_remove:`Remove window`,quantity_title:`Change stock`,multi_title:`Add or remove bottles`,multi_count:`Number of bottles`,multi_add:`Add`,multi_remove:`Remove`,set_title:`Correct stock`,set_label:`New stock`,set_submit:`Set quantity`,export_button:`Download export`,restore_title:`Restore from backup`,restore_text:`Replaces the whole inventory with the contents of an export file.`,restore_file:`Choose export file`,restore_confirm_title:`Replace inventory?`,restore_confirm_text:`File “{file}”: {fileWines} entries, {fileBottles} bottles. Now: {wines} entries, {bottles} bottles. The current inventory is replaced completely; the server keeps a backup of it first.`,restore_confirm:`Replace inventory`,restore_bad_file:`This file is not an export of Wine Inventory.`,restore_too_large:`The file is too large (at most {max} MiB).`,text_title:`Add from text`,text_intro:`Paste an order confirmation, invoice or web page. The AI suggests the wines in it; nothing is saved before you confirm.`,text_privacy:`Before sending, remove your address, customer number and other personal details from the text.`,text_label:`Purchase text`,text_counter:`{count} / {max} characters`,text_over_limit:`The text is too long. Please shorten it.`,text_send_note:`Nothing is sent until you press Analyze. Then the text goes to {entity}.`,photo_title:`Add from photo`,photo_intro:`Take or choose a photo of the label. The back label often names grape and drinking window.`,photo_front:`Front label (required)`,photo_back:`Back label (optional)`,photo_take:`Take photo`,photo_choose:`Choose image`,photo_turn_left:`Turn left`,photo_turn_right:`Turn right`,photo_remove:`Remove`,photo_preparing:`Preparing photo …`,photo_unreadable:`This image could not be read. Please use a JPEG, PNG or WebP photo.`,photo_too_large:`This photo is too large even after scaling down.`,photo_send_note:`Nothing is sent until you press Analyze. Then the photos go to {entity} for this analysis only; they are not stored.`,analyze:`Analyze`,analyzing:`Analyzing with {entity} … This can take up to a minute.`,analyzing_close:`You can cancel or close this dialog; the result is then discarded.`,analyze_nothing_text:`No wine was recognized in the text.`,analyze_nothing_photo:`No wine was recognized on the photos.`,fallback_title:`AI not available`,fallback_question_text:`Try again with the fallback {entity}? The text is then sent to it.`,fallback_question_photo:`Try again with the fallback {entity}? The photos are then sent to it.`,fallback_confirm:`Use fallback`,ai_manual_hint:`You can still add the wine by hand.`,ai_manual_button:`Add by hand`,ai_asking:`Asking {entity} … This can take up to a minute.`,ai_asking_cancel:`You can cancel; the answer is then discarded.`,fallback_question_enrich:`Try again with the fallback {entity}? The wine's details are then sent to it.`,fallback_question_pair:`Try again with the fallback {entity}? The dish and the wines in stock are then sent to it.`,enrich_button:`Complete with AI`,enrich_title:`Complete with AI`,enrich_send_note:`Name, producer, vintage, type, size, region and grape go to {entity}. It answers from its own knowledge; the data can be wrong.`,enrich_source:`Suggested by {entity}. The data can be wrong; take over only what fits.`,enrich_current:`Now`,enrich_suggested:`Suggested`,enrich_empty_value:`empty`,enrich_nothing_new:`The AI suggests nothing beyond what is already filled in.`,enrich_apply:`Apply`,enrich_applied:`Taken over into the form. Nothing is saved before you press Save.`,enrich_window_reason:`AI estimate: {reason}`,enrich_hint:`Rule of thumb for {style}: {from}–{until}`,enrich_hint_differs:`The suggestion differs from it.`,pair_button:`What goes with …?`,pair_title:`What goes with …?`,pair_intro:`Describe the dish. The AI picks up to three wines from your stock.`,pair_label:`Dish`,pair_placeholder:`e.g. roast lamb with rosemary`,pair_over_limit:`At most {max} characters.`,pair_send_note:`Nothing is sent until you press Suggest. Then the dish and your wines in stock (name, producer, vintage, type, region, grape, status) go to {entity}.`,pair_suggest:`Suggest`,pair_result_intro:`Suggested by {entity} for: {dish}`,pair_none:`Nothing in your stock fits.`,pair_open_hint:`Tap a wine to open it. Nothing is booked here.`,pair_again:`Other dish`,import_title:`Check and import`,import_source:`Recognized by {entity}.`,import_intro:`Check the suggestions. Nothing is saved before you import.`,import_skipped_one:`1 item without a usable name was left out.`,import_skipped_other:`{count} items without a usable name were left out.`,import_item:`Wine {item}`,import_remove:`Remove wine {item} from the import`,not_recognized:`not recognized`,import_choice:`Where the bottles go`,import_add:`Add to an existing wine`,import_add_none:`Add to an existing wine (none found)`,import_target:`Existing wine`,import_stock_change:`Stock {from} → {to}`,import_overwrite:`Overwrite master data`,import_overwrite_off:`The existing wine keeps its details; only the bottles are added.`,import_overwrite_on:`Recognized type, value, drinking window, region and grape replace the existing ones. Name, producer, vintage and size stay.`,import_new:`Create as a new wine`,import_empty:`No wines left to import.`,import_submit_one:`Import 1 wine`,import_submit_other:`Import {count} wines`,import_submit_none:`Import`,import_turned:`Wine {items} matches an existing wine and now adds to it. Please check and import again.`,import_turned_here:`This wine already exists, so the bottles now go to it. Please check.`,import_target_missing:`The chosen wine no longer exists. Choose another one or create a new wine.`,import_too_many:`A wine cannot have more than {maximum} bottles.`,import_exists:`This wine already exists. Add the bottles to it instead.`,import_twice:`Same wine as wine {item}. Remove one or change it.`,import_too_large:`At most {maximum} wines can be imported at once.`,error_name_required:`Please enter a name.`,error_too_long:`At most 160 characters.`,error_note_too_long:`At most 500 characters.`,error_location_too_long:`At most 60 characters.`,error_control_chars:`Control characters are not allowed.`,error_year:`Please enter a year from 1900 to 2200.`,error_vintage_required:`Please enter the vintage or change the vintage kind.`,error_size:`Please enter a whole number from 50 to 30000 ml.`,error_value:`Amount up to €100000 with at most two decimals and no thousands separator.`,error_window_incomplete:`Please enter both years or leave both empty.`,error_window_order:`The end must not be before the start.`,error_quantity_create:`Please enter a whole number from 1 to 1000.`,error_quantity_multi:`Please enter a whole number from 1 to 1000.`,error_quantity_remove:`There are not that many bottles.`,error_quantity_max:`A wine cannot have more than 1000 bottles.`,error_quantity_set:`Please enter a whole number from 0 to 1000.`,server_invalid_input:`Invalid input. Nothing was changed.`,server_forbidden:`You are not allowed to do this.`,server_not_found:`The wine was not found.`,server_conflict:`The inventory changed in the meantime. Please check and confirm again.`,server_duplicate:`A wine with the same details already exists.`,server_undo_unavailable:`Undo is no longer possible because the inventory has changed since.`,server_storage_error:`Saving failed. The inventory was reloaded and the action counts as not done.`,server_ai_unavailable:`The AI is not available.`,server_connection_lost:`Connection lost. After reconnecting, please check whether the change was saved.`,server_offline:`No connection. Nothing was sent.`,server_not_loaded:`The Wine Inventory integration is not loaded.`,server_unknown:`Unexpected error.`,server_detail:`Server message: {message}`,exc_in_wine:`Wine {position}: {text}`,exc_in_item:`Wine {item}: {text}`,exc_ai_unavailable:`The AI is not available: switched off, not reachable, failed or no answer within 60 seconds.`,exc_ai_answer_unusable:`The AI gave no usable answer.`,exc_ai_not_configured:`No AI is set up for capture. An administrator can choose one in the integration options.`,exc_fallback_not_configured:`No fallback AI is set up.`,exc_photo_not_supported:`The chosen AI cannot read photos.`,exc_image_invalid:`Photo {item} could not be read. Please use a JPEG, PNG or WebP image.`,exc_image_too_large:`Photo {item} is too large (at most {max_mib} MiB).`,exc_not_a_label:`The photos do not show a wine label.`,exc_analyze_input:`Send either a text or one to {max} photos.`,exc_no_suggestions:`The AI found no supplementary data for this wine.`,exc_dish_invalid:`Describe the dish in 1 to 500 characters.`,exc_no_stock:`There are no wines in stock to choose from.`,exc_backup_not_json:`Backup: not valid JSON.`,exc_backup_not_text:`Backup: JSON text required.`,exc_backup_unknown_format:`Backup: unknown format.`,exc_backup_unsupported_version:`Backup: this format version is not supported.`,exc_context_invalid:`Choose the knowledge from own, profile, rules, producer and records.`,exc_control_characters:`{field}: control characters are not allowed.`,exc_delete_needs_empty:`A wine can only be deleted at quantity 0.`,exc_duplicate_wine_id:`Wine {position}: the ID occurs more than once.`,exc_field_required:`{field}: required.`,exc_fields_missing:`Wine: fields are missing.`,exc_flag_required:`{field}: boolean required.`,exc_import_item_invalid:`Item {item} cannot be imported.`,exc_import_items:`Import: 1 to {maximum} items required.`,exc_invalid_delta:`The change must be a whole number from -{maximum} to {maximum}, but not 0.`,exc_invalid_integer:`{field}: whole number from {min} to {max} required.`,exc_invalid_revision:`{field}: whole number from 0 required.`,exc_invalid_target:`Enter a wine name.`,exc_invalid_timestamp:`{field}: UTC timestamp (ISO 8601) required.`,exc_invalid_wine_id:`ID: UUID version 4 required.`,exc_list_required:`Wine list: list required.`,exc_name_ambiguous:`{count} variants match {name}. Use the wine ID or add the vintage.`,exc_name_not_found:`No wine found with the name {name} and this vintage.`,exc_object_required:`{subject}: object required.`,exc_quantity_above_maximum:`A wine can have at most {maximum} bottles.`,exc_quantity_below_zero:`Not enough bottles. The stock is {quantity}.`,exc_restore_unconfirmed:`The restore must be confirmed.`,exc_stored_state_incomplete:`Stored state: information is missing.`,exc_text_required:`{field}: text required.`,exc_text_too_long:`{field}: at most {max} characters.`,exc_too_many_wines:`At most {maximum} wine variants are possible.`,exc_unknown_fields:`{subject}: unknown or disallowed fields.`,exc_unknown_value:`{field}: unknown value.`,exc_vintage_mismatch:`Vintage: give it exactly when the vintage kind is “known”.`,exc_window_incomplete:`Drinking window: give start and end together or not at all.`,exc_window_order:`Drinking window: the start is after the end.`,exc_window_source_mismatch:`Drinking window source: “unknown” exactly when no drinking window is given.`,fieldname_name:`Name`,fieldname_producer:`Producer`,fieldname_vintage:`Vintage`,fieldname_vintage_kind:`Vintage kind`,fieldname_wine_type:`Wine type`,fieldname_bottle_size_ml:`Bottle size`,fieldname_quantity:`Quantity`,fieldname_value_cents:`Value`,fieldname_drink_from:`Drinking window start`,fieldname_drink_until:`Drinking window end`,fieldname_maturity_source:`Drinking window source`,fieldname_region:`Region`,fieldname_grape:`Grape`,fieldname_note:`Note`,fieldname_location:`Storage place`,fieldname_added_at:`Added at`,fieldname_updated_at:`Updated at`,fieldname_revision:`Revision`,fieldname_wine_id:`Wine ID`,fieldname_confirm_duplicate:`Confirm duplicate`,fieldname_confirmed:`Confirmation`,fieldname_text:`Text`,fieldname_images:`Photos`,fieldname_ai_entity:`AI entity`,fieldname_items:`Wines to import`,fieldname_add:`Bottles to add`,fieldname_fields:`Details`,fieldname_dish:`Dish`,subject_wine:`Wine`,subject_change:`Change`,subject_stored_state:`Stored state`,ai_menu:`AI actions`,filter_sheet:`Filter and sorting`,filter_sheet_changed:`Filter and sorting (changed)`,filter_reset:`Reset`,filter_done:`Done`,empty_invite:`Add the first bottle to start your inventory.`,section_wine:`Wine`,section_details:`Details`,section_window_value:`Drinking window and value`,reason_drunk:`Drunk`,reason_gifted:`Gifted`,reason_other:`Other`,reason_inline_drunk:`drunk`,reason_inline_gifted:`gifted`,reason_inline_other:`other`,reason_title:`Reason for removal`,reason_legend:`Reason`,reason_when_removing:`Reason, if bottles are removed`,reason_note:`Note (optional)`,reason_note_hint:`For example “for Anna”. Up to 500 characters.`,reason_delete_entry:`Delete entry`,reason_delete_title:`Delete entry?`,reason_delete_text:`The entry is removed from the consumption log. The stock stays as it is.`,reason_entry_line:`{count} removed on {date}`,consumption_title:`Consumed`,consumption_summary_drunk:`{count} drunk`,consumption_summary_gifted:`{count} gifted`,consumption_summary_other:`{count} other`,consumption_entry:`{date}: {count} × {reason}`,consumption_entry_open:`Change the reason of this entry: {entry}`,toast_reason:`Reason`,error_note:`Please use up to 500 characters on one line.`,delete_text_log:`{wine} will be permanently removed from the catalog, together with its consumption log. This cannot be undone.`,delete_text_history_one:`{wine} leaves the catalog. Its history (1 entry) is kept.`,delete_text_history_other:`{wine} leaves the catalog. Its history ({count} entries) is kept.`,delete_archive:`Remove from catalog`,delete_with_history:`Delete with history`,exc_archive_list_required:`Archive: list required.`,exc_archive_wine_not_empty:`Archived wine {position}: the quantity must be 0.`,exc_archive_wine_unused:`Archived wine {position}: it has no consumption entry.`,exc_at_invalid:`{field}: ISO 8601 time with offset required.`,exc_at_too_old:`{field}: not before {year}.`,exc_at_in_future:`{field}: not in the future.`,fieldname_at:`Booked at`,exc_consumption_not_found:`The consumption entry was not found.`,exc_reason_needs_withdrawal:`A reason or a note is only possible when removing bottles.`,exc_consumption_fields_missing:`Consumption entry: fields are missing.`,exc_consumption_list_required:`Consumption log: list required.`,exc_consumption_wine_unknown:`Consumption entry {position}: the wine does not exist.`,exc_duplicate_consumption_id:`Consumption entry {position}: the ID occurs more than once.`,exc_too_many_consumption:`At most {maximum} consumption entries are possible.`,view_label:`View`,view_stock:`Stock`,view_history:`History`,history_search_placeholder:`Wine, producer or note`,history_reasons:`Reason`,history_wine_remove:`Show all wines instead of {wine}`,history_export_csv:`Export CSV`,history_month:`{month} · {bottles}`,history_count:`{count} ×`,history_archived:`no longer in the catalog`,history_rating:`Rating: {rating} of 5`,history_empty:`Nothing consumed yet.`,history_no_matches:`No entries for this selection.`,history_loading:`Loading history …`,history_load_failed:`The history could not be loaded.`,history_more:`Show older entries`,history_loading_more:`Loading older entries …`,history_entry_open:`Change entry: {entry}`,history_chart_years:`Bottles per year`,history_chart_bar:`{period}: {bottles}`,history_chart_bar_detail:`{period}: {bottles} ({details})`,reason_date:`Date`,error_date:`Choose a day from 1900 until today.`,reason_rating:`Rating (optional)`,reason_rating_stars_one:`1 star`,reason_rating_stars_other:`{count} stars`,reason_rating_clear:`No rating`,reason_go_to_wine:`Go to wine`,consumption_show_history:`Show in history`,exc_restore_payload_required:`Restore: send the export either as text or compressed.`,exc_restore_too_large:`The export is larger than {maximum} MiB after decompressing and cannot be restored.`,exc_restore_bad_encoding:`The compressed export could not be read.`,fieldname_rating:`Rating`,fieldname_year:`Year`,fieldname_reason:`Reason`,fieldname_query:`Search`,fieldname_limit:`Page size`,fieldname_before:`Entry`,fieldname_entry_id:`Entry ID`,fieldname_language:`Language`,fieldname_with_history:`With history`,fieldname_json:`Export`,fieldname_json_gzip:`Compressed export`,stats_loading:`Loading statistics …`,stats_runway:`The stock lasts about {years} years at the pace of the last 12 months.`,stats_runway_none:`Nothing consumed in the last 12 months.`,stats_runway_empty:`There are no bottles in stock.`,stats_runway_basis:`{stock} in stock, {consumed} in the last 12 months`,stats_by_type:`Drunk by wine type`,stats_type_item:`{type}: {bottles}`,stats_top_regions:`Top regions`,stats_top_grapes:`Top grapes`,stats_top_producers:`Top producers`,stats_best_rated:`Best rated`,stats_rating_average:`{average} of 5`,stats_ratings_one:`1 rating`,stats_ratings_other:`{count} ratings`,stats_who:`Who`,history_person:`Person`,history_all_people:`All people`,history_person_unknown:`Unknown`,history_person_removed:`Removed user`,history_by_person:`by {person}`,section_reserved:`Reserved`,reserved_count:`Reserved bottles`,reserved_of_stock:`of {quantity}`,reserved_decrease:`Reserve one bottle fewer`,reserved_increase:`Reserve one bottle more`,reserved_hint:`Reserved bottles are left out of the priority and of “What goes with …?”. Removing bottles works as before.`,reserved_note:`Note (optional)`,reserved_note_hint:`For example “for Christmas”. Up to 160 characters on one line.`,reserved_label:`{count} reserved`,reserved_label_note:`{count} reserved: {note}`,summary_reserved:`{count} reserved`,error_reserved_note:`Please use up to 160 characters on one line.`,error_reserved_above:`Not more than the stock can be reserved.`,exc_reserved_above_quantity:`The stock is {quantity}. No more bottles can be reserved.`,fieldname_reserved:`Reserved`,fieldname_reserved_note:`Reservation note`,fieldname_user_id:`Person`,view_stats:`Statistics`,view_review:`Review`,period_label:`Period`,period_12m:`Last 12 months`,period_year_to_date:`{year} to date`,period_all:`All time`,review_tiles:`Consumed in the period`,review_average:`{amount} per bottle on average`,review_chart_months:`Bottles per month`,review_empty:`Nothing consumed in this period.`,review_load_failed:`The review could not be loaded.`,stats_tiles:`Stock`,stats_wines:`Wines in stock`,stats_runway_title:`How long the stock lasts`,stats_by_maturity:`By maturity`,stats_stock_by_type:`By wine type`,stats_countries:`Countries`,stats_regions:`Regions`,stats_vintages:`Vintages`,stats_decade:`{decade}s`,stats_vintage_non_vintage:`Non-vintage`,stats_vintage_unknown:`Vintage unknown`,stats_places:`Storage places`,stats_reservations:`Reservations`,stats_reserved_of:`{count} of {quantity} reserved`,exc_period_conflict:`Give either a year or a start and an end day, not both.`,exc_period_invalid:`{field}: a day as YYYY-MM-DD is required; the end must not be before the start.`,fieldname_start:`Start`,fieldname_end:`End`,toast_origin:`Origin`,toast_origin_recorded:`Origin recorded: {wine}.`,origin_title:`Origin`,origin_add_title:`Add origin`,origin_legend:`Where do the bottles come from?`,origin_type_bought:`Bought`,origin_type_gift:`Gift`,origin_type_other:`Other`,origin_source_bought:`Shop or winery`,origin_source_gift:`From whom`,origin_source_other:`How`,origin_source_hint:`Optional. Suggestions come from earlier entries.`,origin_price:`Price per bottle (€)`,origin_price_keeps:`The reference value of the wine stays {value}. In the editor you can use the price as reference value.`,origin_price_sets:`The price becomes the reference value of the wine, which has none yet.`,origin_date:`Date`,origin_note:`Note (optional)`,origin_note_hint:`For example “for a birthday” or an order number. Up to 500 characters on one line.`,origin_count:`Number of bottles`,origin_count_hint:`The bottles are already in stock; the stock does not change. At most {quantity}.`,origin_entry_line_one:`1 bottle added on {date}`,origin_entry_line_other:`{count} bottles added on {date}`,origin_entry_line_afterwards_one:`1 bottle recorded afterwards on {date}`,origin_entry_line_afterwards_other:`{count} bottles recorded afterwards on {date}`,origin_afterwards:`recorded afterwards`,origin_delete_title:`Delete entry?`,origin_delete_text:`The entry is removed from the acquisition log. The stock does not change.`,error_source:`Please use up to 100 characters on one line.`,error_origin_count:`Enter a whole number from 1 up to the stock.`,origin_summary_bought:`{count} bought`,origin_summary_gift:`{count} gift`,origin_summary_other:`{count} other`,origin_none:`No origin recorded`,origin_add:`Add origin`,origin_entry_open:`Change the origin of this entry: {entry}`,origin_line_bought:`{count} × bought`,origin_line_gift:`{count} × gift`,origin_line_gift_from:`{count} × from {source}`,origin_line_other:`{count} × other`,origin_last_paid:`Last paid: {price}`,origin_use_value:`Use as reference value`,origin_section_quantity:`Origin when adding bottles`,origin_section_create:`Origin`,origin_all:`Origin for all`,origin_all_date:`Order date`,origin_all_hint_read:`Read from the text. It applies to every wine; each wine's price is its own.`,origin_all_hint_empty:`A photo gives no origin. You can fill in the fields; they apply to every wine.`,dir_label:`Show`,dir_out:`Withdrawals`,dir_in:`Additions`,history_in_empty:`Nothing added yet.`,history_in_types:`Origin`,history_in_search_placeholder:`Wine, producer, source or note`,history_in_entry_open:`Change the origin of this entry: {entry}`,additions_title:`Additions`,additions_tiles:`Added in the period`,additions_spent:`Spent`,additions_unpriced:`({count} without price)`,additions_average:`{amount} per bought bottle on average`,additions_shops:`Top shops`,additions_givers:`Gift from`,additions_empty:`Nothing added in this period.`,exc_acquisition_not_found:`The acquisition entry was not found.`,exc_origin_needs_addition:`An origin is only possible when adding bottles.`,exc_price_needs_purchase:`A price is only possible for bought bottles.`,exc_acquisition_above_stock:`Not more than the stock ({quantity}) can be recorded afterwards.`,exc_acquisition_fields_missing:`Acquisition entry: fields are missing.`,exc_acquisition_list_required:`Acquisition log: list required.`,exc_too_many_acquisitions:`At most {maximum} acquisition entries are possible.`,exc_duplicate_acquisition_id:`Acquisition entry {position}: the ID occurs more than once.`,exc_acquisition_wine_unknown:`Acquisition entry {position}: the wine does not exist.`,fieldname_source_type:`Origin type`,fieldname_source:`Source`,fieldname_price_cents:`Price per bottle`,fieldname_count:`Number of bottles`,fieldname_direction:`Direction`,fieldname_origin_note:`Origin note`},de:{title:`Weinkeller`,open_menu:`Seitenleiste öffnen`,add:`Hinzufügen`,more_menu:`Weitere Aktionen`,restore_menu:`Sicherung wiederherstellen …`,settings_menu:`Integration einstellen`,capture_text:`Aus Text`,capture_photo:`Foto`,summary_bottles:`Flaschen`,summary_priority:`Priorität`,summary_value:`Wert`,summary_priority_wines_one:`in 1 Wein`,summary_priority_wines_other:`in {count} Weinen`,value_approx:`ca. {amount}`,value_unvalued:`({count} ohne Wert)`,value_unknown:`unbekannt`,search:`Suche`,search_placeholder:`Name, Erzeuger oder Jahrgang`,filter_label:`Filter`,filter_all:`Alle`,filter_priority:`Priorität`,filter_ready:`Trinkreif`,filter_catalog:`Katalog mit Nullbeständen`,type_filter:`Weinart`,type_all:`Alle Weinarten`,location_all:`Alle Lagerorte`,location_none:`Ohne Lagerort`,sort:`Sortierung`,sort_name:`Name`,sort_vintage:`Jahrgang`,sort_priority:`Priorität`,no_vintage:`ohne Jahrgang`,quantity_decrease:`Eine Flasche entnehmen: {wine}`,quantity_increase:`Eine Flasche hinzufügen: {wine}`,quantity_open:`Bestand {count}, Mehrmenge oder Ist-Korrektur: {wine}`,status_unknown:`Unbekannt`,status_too_early:`Noch lagern`,status_too_early_next:`Noch lagern – ab nächstem Jahr`,status_past_window:`Trinkfenster überschritten`,status_due_soon:`Bald trinken`,status_ready:`Trinkreif`,source_manual:`manuell`,source_source_text:`aus Text`,source_ai_estimate:`KI-Schätzung`,type_unknown:`Unbekannt`,type_red:`Rot`,type_white:`Weiß`,type_rose:`Rosé`,type_sparkling:`Schaumwein`,type_dessert:`Süßwein`,type_fortified:`Likörwein`,type_orange:`Orange`,type_other:`Sonstige`,loading:`Bestand wird geladen …`,load_failed:`Der Bestand konnte nicht geladen werden.`,outdated:`Die Anzeige ist möglicherweise veraltet.`,retry:`Erneut versuchen`,connection_lost:`Keine Verbindung. Änderungen sind gesperrt, bis die Verbindung wieder steht.`,reloading:`Verbindung steht wieder, der Bestand wird neu geladen …`,empty:`Noch keine Weine erfasst.`,empty_stock:`Kein Wein auf Lager. Alle Einträge stehen im Katalog.`,no_matches:`Keine Treffer.`,result_count_one:`1 Eintrag`,result_count_other:`{count} Einträge`,bottles_one:`1 Flasche`,bottles_other:`{count} Flaschen`,toast_added_one:`1 Flasche hinzugefügt: {wine}. Bestand {stock}.`,toast_added_other:`{count} Flaschen hinzugefügt: {wine}. Bestand {stock}.`,toast_removed_one:`1 Flasche entnommen: {wine} ({reason}). Bestand {stock}.`,toast_removed_other:`{count} Flaschen entnommen: {wine} ({reason}). Bestand {stock}.`,toast_set:`Bestand gesetzt: {wine}. Bestand {stock}.`,toast_undone:`Rückgängig gemacht: {wine}. Bestand {stock}.`,toast_created:`Neu angelegt: {wine} ({bottles}).`,toast_saved:`Gespeichert: {wine}.`,toast_deleted:`Gelöscht: {wine}.`,toast_archived:`Aus dem Katalog entfernt: {wine}. Die Historie bleibt erhalten.`,toast_exported:`Export erstellt: {filename}`,toast_restored:`Bestand wiederhergestellt.`,toast_imported_one:`1 Wein importiert ({bottles}).`,toast_imported_other:`{count} Weine importiert ({bottles}).`,toast_import_undone:`Import rückgängig gemacht.`,toast_error:`{wine}: {message}`,undo:`Rückgängig`,dismiss:`Meldung schließen`,close:`Schließen`,cancel:`Abbrechen`,back:`Zurück`,save:`Speichern`,field_name:`Name`,field_producer:`Erzeuger`,field_vintage:`Jahrgang`,field_quantity:`Menge`,field_size:`Flaschengröße`,field_custom_size:`Größe in ml`,field_vintage_kind:`Jahrgangsangabe`,vintage_kind_known:`mit Jahrgang`,vintage_kind_non_vintage:`jahrgangslos (NV)`,vintage_kind_unknown:`unbekannt`,size_custom:`andere Größe`,field_type:`Weinart`,field_value:`Richtwert je Flasche in €`,field_window:`Trinkfenster`,field_drink_from:`von (Jahr)`,field_drink_until:`bis (Jahr)`,window_origin:`Herkunft: {source}`,window_origin_changed:`Geänderte Angaben gelten als manuell.`,field_region:`Region`,field_grape:`Rebsorte oder Cuvée`,field_location:`Lagerort`,field_note:`Notiz`,more_fields:`Weitere Angaben`,size_line:`Flaschengröße: {size}`,change:`Ändern`,hint_future_vintage:`Hinweis: Der Jahrgang liegt nach dem nächsten Jahr.`,add_title:`Wein hinzufügen`,add_submit:`Anlegen`,similar_title:`Ähnliche Weine im Bestand`,similar_stock:`Bestand {count}`,take_over:`Zugang +{count}`,take_over_label:`Zugang {count} zu {wine}`,duplicate_title:`Wein bereits vorhanden`,duplicate_create_text:`Name, Erzeuger, Jahrgang und Flaschengröße stimmen mit einem vorhandenen Wein überein. Beim Zugang bleiben dessen Angaben unverändert.`,duplicate_save_text:`Nach dieser Änderung stimmen Name, Erzeuger, Jahrgang und Flaschengröße mit einem anderen Wein überein. Es wird nichts automatisch zusammengeführt.`,duplicate_unlisted:`Der Server meldet einen vorhandenen Wein mit denselben Angaben.`,duplicate_create_anyway:`Als getrennte Variante anlegen`,duplicate_save_anyway:`Als getrennte Variante speichern`,duplicate_open_existing:`Zugang zum vorhandenen Wein buchen`,duplicate_open_hint:`Beim Wechsel zum vorhandenen Wein werden die Eingaben hier verworfen.`,edit_title:`Wein bearbeiten`,stock_line:`Bestand: {bottles}`,conflict_notice:`Der Bestand wurde inzwischen geändert. Die Anzeige ist neu geladen, die Eingaben sind erhalten. Bitte prüfen und erneut bestätigen.`,wine_gone:`Dieser Wein ist nicht mehr vorhanden.`,new_vintage:`Als neuen Jahrgang anlegen`,delete:`Wein löschen`,delete_only_zero:`Löschen geht nur bei Bestand 0.`,delete_title:`Wein löschen?`,delete_text:`{wine} wird endgültig aus dem Katalog gelöscht. Das lässt sich nicht rückgängig machen.`,delete_confirm:`Endgültig löschen`,window_title:`Was passiert mit dem Trinkfenster?`,window_text:`Angaben zum Wein oder die Weinart haben sich geändert. Bisheriges Trinkfenster: {from}–{until}.`,window_keep:`Fenster behalten`,window_change:`Fenster ändern`,window_remove:`Fenster löschen`,quantity_title:`Bestand ändern`,multi_title:`Zugang oder Entnahme`,multi_count:`Anzahl Flaschen`,multi_add:`Zugang`,multi_remove:`Entnahme`,set_title:`Ist-Korrektur`,set_label:`Neuer Bestand`,set_submit:`Menge setzen`,export_button:`Export herunterladen`,restore_title:`Sicherung wiederherstellen`,restore_text:`Ersetzt den gesamten Bestand durch den Inhalt einer Exportdatei.`,restore_file:`Exportdatei auswählen`,restore_confirm_title:`Bestand ersetzen?`,restore_confirm_text:`Datei „{file}“: {fileWines} Einträge, {fileBottles} Flaschen. Aktuell: {wines} Einträge, {bottles} Flaschen. Der aktuelle Bestand wird vollständig ersetzt und vorher als Sicherung auf dem Server abgelegt.`,restore_confirm:`Bestand ersetzen`,restore_bad_file:`Die Datei ist keine Exportdatei von Wine Inventory.`,restore_too_large:`Die Datei ist zu groß (höchstens {max} MiB).`,text_title:`Aus Text erfassen`,text_intro:`Bestellbestätigung, Rechnung oder Webseite einfügen. Die KI schlägt die enthaltenen Weine vor; gespeichert wird erst nach deiner Bestätigung.`,text_privacy:`Vor dem Senden bitte Adresse, Kundennummer und andere persönliche Angaben aus dem Text löschen.`,text_label:`Kauftext`,text_counter:`{count} / {max} Zeichen`,text_over_limit:`Der Text ist zu lang. Bitte kürzen.`,text_send_note:`Gesendet wird erst mit „Analysieren“. Dann geht der Text an {entity}.`,photo_title:`Per Foto erfassen`,photo_intro:`Etikett fotografieren oder ein Foto auswählen. Auf dem Rückenetikett stehen oft Rebsorte und Trinkempfehlung.`,photo_front:`Vorderetikett (erforderlich)`,photo_back:`Rückenetikett (optional)`,photo_take:`Foto aufnehmen`,photo_choose:`Bild auswählen`,photo_turn_left:`Nach links drehen`,photo_turn_right:`Nach rechts drehen`,photo_remove:`Entfernen`,photo_preparing:`Foto wird vorbereitet …`,photo_unreadable:`Dieses Bild lässt sich nicht lesen. Bitte ein JPEG-, PNG- oder WebP-Foto verwenden.`,photo_too_large:`Dieses Foto ist auch verkleinert zu groß.`,photo_send_note:`Gesendet wird erst mit „Analysieren“. Dann gehen die Fotos nur für diese Analyse an {entity}; sie werden nicht gespeichert.`,analyze:`Analysieren`,analyzing:`Analyse mit {entity} … Das kann bis zu einer Minute dauern.`,analyzing_close:`Du kannst abbrechen oder den Dialog schließen; das Ergebnis wird dann verworfen.`,analyze_nothing_text:`Im Text wurde kein Wein erkannt.`,analyze_nothing_photo:`Auf den Fotos wurde kein Wein erkannt.`,fallback_title:`KI nicht erreichbar`,fallback_question_text:`Mit der Ersatz-KI {entity} erneut versuchen? Der Text wird dann dorthin gesendet.`,fallback_question_photo:`Mit der Ersatz-KI {entity} erneut versuchen? Die Fotos werden dann dorthin gesendet.`,fallback_confirm:`Ersatz-KI verwenden`,ai_manual_hint:`Du kannst den Wein weiterhin von Hand erfassen.`,ai_manual_button:`Von Hand erfassen`,ai_asking:`Frage bei {entity} an … Das kann bis zu einer Minute dauern.`,ai_asking_cancel:`Du kannst abbrechen; die Antwort wird dann verworfen.`,fallback_question_enrich:`Mit der Ersatz-KI {entity} erneut versuchen? Die Angaben zum Wein werden dann dorthin gesendet.`,fallback_question_pair:`Mit der Ersatz-KI {entity} erneut versuchen? Das Gericht und die Weine im Bestand werden dann dorthin gesendet.`,enrich_button:`Mit KI ergänzen`,enrich_title:`Mit KI ergänzen`,enrich_send_note:`Name, Erzeuger, Jahrgang, Weinart, Größe, Region und Rebsorte gehen an {entity}. Sie antwortet aus eigenem Wissen; die Angaben können falsch sein.`,enrich_source:`Vorschlag von {entity}. Die Angaben können falsch sein; übernimm nur, was passt.`,enrich_current:`Bisher`,enrich_suggested:`Vorschlag`,enrich_empty_value:`leer`,enrich_nothing_new:`Die KI schlägt nichts vor, was nicht schon ausgefüllt ist.`,enrich_apply:`Übernehmen`,enrich_applied:`In das Formular übernommen. Gespeichert wird erst mit „Speichern“.`,enrich_window_reason:`KI-Schätzung: {reason}`,enrich_hint:`Faustregel für {style}: {from}–{until}`,enrich_hint_differs:`Der Vorschlag weicht davon ab.`,pair_button:`Was passt zu …?`,pair_title:`Was passt zu …?`,pair_intro:`Beschreibe das Gericht. Die KI wählt bis zu drei Weine aus deinem Bestand.`,pair_label:`Gericht`,pair_placeholder:`z. B. Lammbraten mit Rosmarin`,pair_over_limit:`Höchstens {max} Zeichen.`,pair_send_note:`Gesendet wird erst mit „Vorschlagen“. Dann gehen das Gericht und deine Weine im Bestand (Name, Erzeuger, Jahrgang, Weinart, Region, Rebsorte, Status) an {entity}.`,pair_suggest:`Vorschlagen`,pair_result_intro:`Vorschlag von {entity} für: {dish}`,pair_none:`Nichts in deinem Bestand passt.`,pair_open_hint:`Tippe auf einen Wein, um ihn zu öffnen. Hier wird nichts gebucht.`,pair_again:`Anderes Gericht`,import_title:`Prüfen und importieren`,import_source:`Erkannt von {entity}.`,import_intro:`Bitte die Vorschläge prüfen. Gespeichert wird erst beim Import.`,import_skipped_one:`1 Position ohne verwendbaren Namen wurde ausgelassen.`,import_skipped_other:`{count} Positionen ohne verwendbaren Namen wurden ausgelassen.`,import_item:`Wein {item}`,import_remove:`Wein {item} aus dem Import entfernen`,not_recognized:`nicht erkannt`,import_choice:`Wohin die Flaschen gehen`,import_add:`Zugang zu vorhandenem Wein`,import_add_none:`Zugang zu vorhandenem Wein (keiner gefunden)`,import_target:`Vorhandener Wein`,import_stock_change:`Bestand {from} → {to}`,import_overwrite:`Stammdaten überschreiben`,import_overwrite_off:`Der vorhandene Wein behält seine Angaben; nur die Flaschen kommen dazu.`,import_overwrite_on:`Erkannte Weinart, Richtwert, Trinkfenster, Region und Rebsorte ersetzen die bisherigen. Name, Erzeuger, Jahrgang und Größe bleiben.`,import_new:`Als neuen Wein anlegen`,import_empty:`Keine Weine mehr zum Importieren.`,import_submit_one:`1 Wein importieren`,import_submit_other:`{count} Weine importieren`,import_submit_none:`Importieren`,import_turned:`Wein {items} stimmt mit einem vorhandenen Wein überein und ist jetzt ein Zugang dazu. Bitte prüfen und erneut importieren.`,import_turned_here:`Dieser Wein ist bereits vorhanden; die Flaschen gehen jetzt als Zugang dorthin. Bitte prüfen.`,import_target_missing:`Der gewählte Wein ist nicht mehr vorhanden. Bitte einen anderen wählen oder neu anlegen.`,import_too_many:`Mehr als {maximum} Flaschen je Wein sind nicht möglich.`,import_exists:`Dieser Wein ist bereits vorhanden. Bitte die Flaschen als Zugang buchen.`,import_twice:`Derselbe Wein wie Wein {item}. Bitte einen entfernen oder ändern.`,import_too_large:`Höchstens {maximum} Weine je Import sind möglich.`,error_name_required:`Bitte einen Namen eingeben.`,error_too_long:`Höchstens 160 Zeichen.`,error_note_too_long:`Höchstens 500 Zeichen.`,error_location_too_long:`Höchstens 60 Zeichen.`,error_control_chars:`Steuerzeichen sind nicht erlaubt.`,error_year:`Bitte ein Jahr von 1900 bis 2200 eingeben.`,error_vintage_required:`Bitte den Jahrgang eingeben oder die Jahrgangsangabe ändern.`,error_size:`Bitte eine ganze Zahl von 50 bis 30000 ml eingeben.`,error_value:`Betrag bis 100000 € mit höchstens zwei Nachkommastellen, ohne Tausenderpunkt.`,error_window_incomplete:`Bitte beide Jahre eingeben oder beide leer lassen.`,error_window_order:`Das Ende darf nicht vor dem Beginn liegen.`,error_quantity_create:`Bitte eine ganze Zahl von 1 bis 1000 eingeben.`,error_quantity_multi:`Bitte eine ganze Zahl von 1 bis 1000 eingeben.`,error_quantity_remove:`So viele Flaschen sind nicht vorhanden.`,error_quantity_max:`Mehr als 1000 Flaschen je Wein sind nicht möglich.`,error_quantity_set:`Bitte eine ganze Zahl von 0 bis 1000 eingeben.`,server_invalid_input:`Ungültige Eingabe. Es wurde nichts geändert.`,server_forbidden:`Keine Berechtigung für diese Aktion.`,server_not_found:`Der Wein wurde nicht gefunden.`,server_conflict:`Der Bestand wurde inzwischen geändert. Bitte prüfen und erneut bestätigen.`,server_duplicate:`Ein Wein mit denselben Angaben ist bereits vorhanden.`,server_undo_unavailable:`Rückgängig ist nicht mehr möglich, weil sich der Bestand seitdem geändert hat.`,server_storage_error:`Speichern fehlgeschlagen. Der Bestand wurde neu geladen, die Aktion gilt als nicht ausgeführt.`,server_ai_unavailable:`Die KI ist nicht erreichbar.`,server_connection_lost:`Verbindung verloren. Ob die Änderung gespeichert wurde, bitte nach dem Neuverbinden prüfen.`,server_offline:`Keine Verbindung. Es wurde nichts gesendet.`,server_not_loaded:`Die Integration Wine Inventory ist nicht geladen.`,server_unknown:`Unerwarteter Fehler.`,server_detail:`Meldung des Servers: {message}`,exc_in_wine:`Wein {position}: {text}`,exc_in_item:`Wein {item}: {text}`,exc_ai_unavailable:`Die KI ist nicht erreichbar: ausgeschaltet, nicht verbunden, mit Fehler oder ohne Antwort binnen 60 Sekunden.`,exc_ai_answer_unusable:`Die KI hat keine verwendbare Antwort geliefert.`,exc_ai_not_configured:`Für die Erfassung ist keine KI eingerichtet. Ein Administrator kann sie in den Optionen der Integration wählen.`,exc_fallback_not_configured:`Es ist keine Ersatz-KI eingerichtet.`,exc_photo_not_supported:`Die gewählte KI kann keine Fotos lesen.`,exc_image_invalid:`Foto {item} ließ sich nicht lesen. Bitte ein JPEG-, PNG- oder WebP-Bild verwenden.`,exc_image_too_large:`Foto {item} ist zu groß (höchstens {max_mib} MiB).`,exc_not_a_label:`Die Fotos zeigen kein Weinetikett.`,exc_analyze_input:`Entweder einen Text oder ein bis {max} Fotos senden.`,exc_no_suggestions:`Die KI hat keine ergänzenden Angaben zu diesem Wein gefunden.`,exc_dish_invalid:`Beschreibe das Gericht mit 1 bis 500 Zeichen.`,exc_no_stock:`Es sind keine Weine im Bestand, aus denen gewählt werden kann.`,exc_backup_not_json:`Sicherung: kein gültiges JSON.`,exc_backup_not_text:`Sicherung: JSON-Text erforderlich.`,exc_backup_unknown_format:`Sicherung: unbekanntes Format.`,exc_backup_unsupported_version:`Sicherung: Diese Formatversion wird nicht unterstützt.`,exc_context_invalid:`Wähle das Wissen aus own, profile, rules, producer und records.`,exc_control_characters:`{field}: Steuerzeichen sind nicht erlaubt.`,exc_delete_needs_empty:`Löschen ist nur bei Menge 0 möglich.`,exc_duplicate_wine_id:`Wein {position}: Die ID kommt mehrfach vor.`,exc_field_required:`{field}: Pflichtfeld.`,exc_fields_missing:`Wein: Es fehlen Felder.`,exc_flag_required:`{field}: Wahrheitswert erforderlich.`,exc_import_item_invalid:`Position {item} kann nicht importiert werden.`,exc_import_items:`Import: 1 bis {maximum} Positionen erforderlich.`,exc_invalid_delta:`Die Änderung muss eine ganze Zahl von -{maximum} bis {maximum} sein, aber nicht 0.`,exc_invalid_integer:`{field}: ganze Zahl von {min} bis {max} erforderlich.`,exc_invalid_revision:`{field}: ganze Zahl ab 0 erforderlich.`,exc_invalid_target:`Bitte einen Weinnamen angeben.`,exc_invalid_timestamp:`{field}: Zeitstempel in UTC (ISO 8601) erforderlich.`,exc_invalid_wine_id:`ID: UUID Version 4 erforderlich.`,exc_list_required:`Weinliste: Liste erforderlich.`,exc_name_ambiguous:`{count} Varianten passen zu {name}. Bitte die Wein-ID verwenden oder den Jahrgang ergänzen.`,exc_name_not_found:`Kein Wein mit dem Namen {name} und diesem Jahrgang gefunden.`,exc_object_required:`{subject}: Objekt erforderlich.`,exc_quantity_above_maximum:`Höchstens {maximum} Flaschen je Wein sind möglich.`,exc_quantity_below_zero:`Nicht genug Flaschen. Der Bestand ist {quantity}.`,exc_restore_unconfirmed:`Die Wiederherstellung muss bestätigt werden.`,exc_stored_state_incomplete:`Speicherstand: Es fehlen Angaben.`,exc_text_required:`{field}: Text erforderlich.`,exc_text_too_long:`{field}: höchstens {max} Zeichen.`,exc_too_many_wines:`Höchstens {maximum} Weinvarianten sind möglich.`,exc_unknown_fields:`{subject}: unbekannte oder nicht erlaubte Felder.`,exc_unknown_value:`{field}: unbekannter Wert.`,exc_vintage_mismatch:`Jahrgang: genau dann angeben, wenn die Jahrgangsangabe „bekannt“ ist.`,exc_window_incomplete:`Trinkfenster: Beginn und Ende nur gemeinsam angeben.`,exc_window_order:`Trinkfenster: Der Beginn liegt nach dem Ende.`,exc_window_source_mismatch:`Herkunft des Trinkfensters: „unbekannt“ genau dann, wenn kein Trinkfenster angegeben ist.`,fieldname_name:`Name`,fieldname_producer:`Erzeuger`,fieldname_vintage:`Jahrgang`,fieldname_vintage_kind:`Jahrgangsangabe`,fieldname_wine_type:`Weinart`,fieldname_bottle_size_ml:`Flaschengröße`,fieldname_quantity:`Menge`,fieldname_value_cents:`Richtwert`,fieldname_drink_from:`Trinkfenster-Beginn`,fieldname_drink_until:`Trinkfenster-Ende`,fieldname_maturity_source:`Herkunft des Trinkfensters`,fieldname_region:`Region`,fieldname_grape:`Rebsorte`,fieldname_note:`Notiz`,fieldname_location:`Lagerort`,fieldname_added_at:`Anlagezeitpunkt`,fieldname_updated_at:`Änderungszeitpunkt`,fieldname_revision:`Revision`,fieldname_wine_id:`Wein-ID`,fieldname_confirm_duplicate:`Duplikat bestätigen`,fieldname_confirmed:`Bestätigung`,fieldname_text:`Text`,fieldname_images:`Fotos`,fieldname_ai_entity:`KI-Entität`,fieldname_items:`Zu importierende Weine`,fieldname_add:`Zugang`,fieldname_fields:`Angaben`,fieldname_dish:`Gericht`,subject_wine:`Wein`,subject_change:`Änderung`,subject_stored_state:`Speicherstand`,ai_menu:`KI-Aktionen`,filter_sheet:`Filter und Sortierung`,filter_sheet_changed:`Filter und Sortierung (geändert)`,filter_reset:`Zurücksetzen`,filter_done:`Fertig`,empty_invite:`Füge die erste Flasche hinzu, um mit dem Bestand zu beginnen.`,section_wine:`Wein`,section_details:`Details`,section_window_value:`Trinkfenster und Wert`,reason_drunk:`Getrunken`,reason_gifted:`Verschenkt`,reason_other:`Anderweitig`,reason_inline_drunk:`getrunken`,reason_inline_gifted:`verschenkt`,reason_inline_other:`anderweitig`,reason_title:`Grund der Entnahme`,reason_legend:`Grund`,reason_when_removing:`Grund, wenn Flaschen entnommen werden`,reason_note:`Notiz (optional)`,reason_note_hint:`Zum Beispiel „für Anna“. Bis zu 500 Zeichen.`,reason_delete_entry:`Eintrag löschen`,reason_delete_title:`Eintrag löschen?`,reason_delete_text:`Der Eintrag wird aus dem Verbrauchsprotokoll entfernt. Der Bestand bleibt unverändert.`,reason_entry_line:`{count} entnommen am {date}`,consumption_title:`Verbraucht`,consumption_summary_drunk:`{count} getrunken`,consumption_summary_gifted:`{count} verschenkt`,consumption_summary_other:`{count} anderweitig`,consumption_entry:`{date}: {count} × {reason}`,consumption_entry_open:`Grund dieses Eintrags ändern: {entry}`,toast_reason:`Grund`,error_note:`Bitte höchstens 500 Zeichen in einer Zeile.`,delete_text_log:`{wine} wird zusammen mit dem Verbrauchsprotokoll endgültig aus dem Katalog gelöscht. Das lässt sich nicht rückgängig machen.`,delete_text_history_one:`{wine} verlässt den Katalog. Die Historie (1 Eintrag) bleibt erhalten.`,delete_text_history_other:`{wine} verlässt den Katalog. Die Historie ({count} Einträge) bleibt erhalten.`,delete_archive:`Aus dem Katalog entfernen`,delete_with_history:`Mit Historie löschen`,exc_archive_list_required:`Archiv: Liste erforderlich.`,exc_archive_wine_not_empty:`Archivierter Wein {position}: Die Menge muss 0 sein.`,exc_archive_wine_unused:`Archivierter Wein {position}: Er hat keinen Verbrauchseintrag.`,exc_at_invalid:`{field}: Zeitangabe nach ISO 8601 mit Zeitzonenversatz erforderlich.`,exc_at_too_old:`{field}: nicht vor {year}.`,exc_at_in_future:`{field}: nicht in der Zukunft.`,fieldname_at:`Gebucht am`,exc_consumption_not_found:`Der Verbrauchseintrag wurde nicht gefunden.`,exc_reason_needs_withdrawal:`Grund und Notiz sind nur beim Entnehmen von Flaschen möglich.`,exc_consumption_fields_missing:`Verbrauchseintrag: Felder fehlen.`,exc_consumption_list_required:`Verbrauchsprotokoll: Liste erforderlich.`,exc_consumption_wine_unknown:`Verbrauchseintrag {position}: Der Wein existiert nicht.`,exc_duplicate_consumption_id:`Verbrauchseintrag {position}: Die ID kommt mehrfach vor.`,exc_too_many_consumption:`Höchstens {maximum} Verbrauchseinträge sind möglich.`,view_label:`Ansicht`,view_stock:`Bestand`,view_history:`Historie`,history_search_placeholder:`Wein, Erzeuger oder Notiz`,history_reasons:`Grund`,history_wine_remove:`Alle Weine statt {wine} zeigen`,history_export_csv:`CSV exportieren`,history_month:`{month} · {bottles}`,history_count:`{count} ×`,history_archived:`nicht mehr im Katalog`,history_rating:`Bewertung: {rating} von 5`,history_empty:`Noch nichts verbraucht.`,history_no_matches:`Keine Einträge für diese Auswahl.`,history_loading:`Historie wird geladen …`,history_load_failed:`Die Historie konnte nicht geladen werden.`,history_more:`Ältere Einträge anzeigen`,history_loading_more:`Ältere Einträge werden geladen …`,history_entry_open:`Eintrag ändern: {entry}`,history_chart_years:`Flaschen pro Jahr`,history_chart_bar:`{period}: {bottles}`,history_chart_bar_detail:`{period}: {bottles} ({details})`,reason_date:`Datum`,error_date:`Bitte einen Tag zwischen 1900 und heute wählen.`,reason_rating:`Bewertung (optional)`,reason_rating_stars_one:`1 Stern`,reason_rating_stars_other:`{count} Sterne`,reason_rating_clear:`Keine Bewertung`,reason_go_to_wine:`Zum Wein`,consumption_show_history:`In der Historie zeigen`,exc_restore_payload_required:`Wiederherstellung: Den Export entweder als Text oder komprimiert senden.`,exc_restore_too_large:`Der Export ist entpackt größer als {maximum} MiB und kann nicht wiederhergestellt werden.`,exc_restore_bad_encoding:`Der komprimierte Export konnte nicht gelesen werden.`,fieldname_rating:`Bewertung`,fieldname_year:`Jahr`,fieldname_reason:`Grund`,fieldname_query:`Suche`,fieldname_limit:`Seitengröße`,fieldname_before:`Eintrag`,fieldname_entry_id:`Eintrags-ID`,fieldname_language:`Sprache`,fieldname_with_history:`Mit Historie`,fieldname_json:`Export`,fieldname_json_gzip:`Komprimierter Export`,stats_loading:`Statistik wird geladen …`,stats_runway:`Der Vorrat reicht beim Tempo der letzten 12 Monate etwa {years} Jahre.`,stats_runway_none:`In den letzten 12 Monaten wurde nichts verbraucht.`,stats_runway_empty:`Es sind keine Flaschen im Bestand.`,stats_runway_basis:`{stock} im Bestand, {consumed} in den letzten 12 Monaten`,stats_by_type:`Getrunken nach Weinart`,stats_type_item:`{type}: {bottles}`,stats_top_regions:`Top-Regionen`,stats_top_grapes:`Top-Rebsorten`,stats_top_producers:`Top-Erzeuger`,stats_best_rated:`Am besten bewertet`,stats_rating_average:`{average} von 5`,stats_ratings_one:`1 Bewertung`,stats_ratings_other:`{count} Bewertungen`,stats_who:`Wer`,history_person:`Person`,history_all_people:`Alle Personen`,history_person_unknown:`Unbekannt`,history_person_removed:`Entfernter Benutzer`,history_by_person:`von {person}`,section_reserved:`Reserviert`,reserved_count:`Reservierte Flaschen`,reserved_of_stock:`von {quantity}`,reserved_decrease:`Eine Flasche weniger reservieren`,reserved_increase:`Eine Flasche mehr reservieren`,reserved_hint:`Reservierte Flaschen zählen nicht zur Priorität und nicht zu „Was passt zu …?“. Entnehmen geht wie bisher.`,reserved_note:`Notiz (optional)`,reserved_note_hint:`Zum Beispiel „für Weihnachten“. Bis zu 160 Zeichen in einer Zeile.`,reserved_label:`{count} reserviert`,reserved_label_note:`{count} reserviert: {note}`,summary_reserved:`{count} reserviert`,error_reserved_note:`Bitte höchstens 160 Zeichen in einer Zeile.`,error_reserved_above:`Es kann nicht mehr als der Bestand reserviert werden.`,exc_reserved_above_quantity:`Der Bestand ist {quantity}. Es können nicht mehr Flaschen reserviert werden.`,fieldname_reserved:`Reserviert`,fieldname_reserved_note:`Reservierungsnotiz`,fieldname_user_id:`Person`,view_stats:`Statistik`,view_review:`Rückblick`,period_label:`Zeitraum`,period_12m:`Letzte 12 Monate`,period_year_to_date:`{year} bis heute`,period_all:`Gesamter Zeitraum`,review_tiles:`Verbraucht im Zeitraum`,review_average:`Im Schnitt {amount} pro Flasche`,review_chart_months:`Flaschen pro Monat`,review_empty:`In diesem Zeitraum wurde nichts verbraucht.`,review_load_failed:`Der Rückblick konnte nicht geladen werden.`,stats_tiles:`Bestand`,stats_wines:`Weine im Bestand`,stats_runway_title:`Wie lange der Vorrat reicht`,stats_by_maturity:`Nach Trinkreife`,stats_stock_by_type:`Nach Weinart`,stats_countries:`Länder`,stats_regions:`Regionen`,stats_vintages:`Jahrgänge`,stats_decade:`{decade}er`,stats_vintage_non_vintage:`Ohne Jahrgang`,stats_vintage_unknown:`Jahrgang unbekannt`,stats_places:`Lagerorte`,stats_reservations:`Reservierungen`,stats_reserved_of:`{count} von {quantity} reserviert`,exc_period_conflict:`Entweder ein Jahr oder Start- und Endtag angeben, nicht beides.`,exc_period_invalid:`{field}: Tag im Format JJJJ-MM-TT erforderlich; das Ende darf nicht vor dem Beginn liegen.`,fieldname_start:`Beginn`,fieldname_end:`Ende`,toast_origin:`Herkunft`,toast_origin_recorded:`Herkunft nachgetragen: {wine}.`,origin_title:`Herkunft`,origin_add_title:`Herkunft nachtragen`,origin_legend:`Woher kommen die Flaschen?`,origin_type_bought:`Gekauft`,origin_type_gift:`Geschenkt`,origin_type_other:`Anderweitig`,origin_source_bought:`Händler oder Weingut`,origin_source_gift:`Von wem`,origin_source_other:`Wie`,origin_source_hint:`Freiwillig. Vorschläge kommen aus früheren Einträgen.`,origin_price:`Preis je Flasche (€)`,origin_price_keeps:`Der Richtwert des Weins bleibt {value}. Im Editor lässt sich der Preis als Richtwert übernehmen.`,origin_price_sets:`Der Preis wird als Richtwert des Weins übernommen, der noch keinen hat.`,origin_date:`Datum`,origin_note:`Notiz (optional)`,origin_note_hint:`Zum Beispiel „Zum Geburtstag“ oder eine Bestellnummer. Bis zu 500 Zeichen in einer Zeile.`,origin_count:`Anzahl Flaschen`,origin_count_hint:`Die Flaschen liegen schon im Bestand; der Bestand ändert sich nicht. Höchstens {quantity}.`,origin_entry_line_one:`1 Flasche hinzugefügt am {date}`,origin_entry_line_other:`{count} Flaschen hinzugefügt am {date}`,origin_entry_line_afterwards_one:`1 Flasche nachgetragen am {date}`,origin_entry_line_afterwards_other:`{count} Flaschen nachgetragen am {date}`,origin_afterwards:`nachgetragen`,origin_delete_title:`Eintrag löschen?`,origin_delete_text:`Der Eintrag wird aus dem Zugangsprotokoll entfernt. Der Bestand ändert sich nicht.`,error_source:`Bitte höchstens 100 Zeichen in einer Zeile.`,error_origin_count:`Bitte eine ganze Zahl von 1 bis zum Bestand eingeben.`,origin_summary_bought:`{count} gekauft`,origin_summary_gift:`{count} geschenkt`,origin_summary_other:`{count} anderweitig`,origin_none:`Keine Herkunft erfasst`,origin_add:`Herkunft nachtragen`,origin_entry_open:`Herkunft dieses Eintrags ändern: {entry}`,origin_line_bought:`{count} × gekauft`,origin_line_gift:`{count} × geschenkt`,origin_line_gift_from:`{count} × von {source}`,origin_line_other:`{count} × anderweitig`,origin_last_paid:`Zuletzt bezahlt: {price}`,origin_use_value:`Als Richtwert übernehmen`,origin_section_quantity:`Herkunft, wenn Flaschen hinzukommen`,origin_section_create:`Herkunft`,origin_all:`Herkunft für alle`,origin_all_date:`Bestelldatum`,origin_all_hint_read:`Aus dem Text gelesen. Gilt für jeden Wein; den Preis hat jeder Wein selbst.`,origin_all_hint_empty:`Ein Foto liefert keine Herkunft. Die Felder lassen sich ausfüllen und gelten für jeden Wein.`,dir_label:`Anzeige`,dir_out:`Entnahmen`,dir_in:`Zugänge`,history_in_empty:`Noch nichts hinzugefügt.`,history_in_types:`Herkunft`,history_in_search_placeholder:`Wein, Erzeuger, Quelle oder Notiz`,history_in_entry_open:`Herkunft dieses Eintrags ändern: {entry}`,additions_title:`Zugänge`,additions_tiles:`Hinzugekommen im Zeitraum`,additions_spent:`Ausgegeben`,additions_unpriced:`({count} ohne Preis)`,additions_average:`Im Schnitt {amount} je gekaufter Flasche`,additions_shops:`Top-Händler`,additions_givers:`Geschenkt von`,additions_empty:`In diesem Zeitraum ist nichts hinzugekommen.`,exc_acquisition_not_found:`Der Zugangseintrag wurde nicht gefunden.`,exc_origin_needs_addition:`Eine Herkunft ist nur beim Hinzufügen von Flaschen möglich.`,exc_price_needs_purchase:`Ein Preis ist nur bei gekauften Flaschen möglich.`,exc_acquisition_above_stock:`Es können höchstens so viele Flaschen nachgetragen werden, wie im Bestand sind ({quantity}).`,exc_acquisition_fields_missing:`Zugangseintrag: Felder fehlen.`,exc_acquisition_list_required:`Zugangsprotokoll: Liste erforderlich.`,exc_too_many_acquisitions:`Höchstens {maximum} Zugangseinträge sind möglich.`,exc_duplicate_acquisition_id:`Zugangseintrag {position}: Die ID kommt mehrfach vor.`,exc_acquisition_wine_unknown:`Zugangseintrag {position}: Der Wein existiert nicht.`,fieldname_source_type:`Art der Herkunft`,fieldname_source:`Quelle`,fieldname_price_cents:`Preis je Flasche`,fieldname_count:`Anzahl Flaschen`,fieldname_direction:`Richtung`,fieldname_origin_note:`Notiz zur Herkunft`}};function Sa(e){return String(e??``).toLowerCase().split(`-`)[0]===`de`?`de`:`en`}function Ca(e){let t=xa[e]??xa.en,n=(e,n={})=>(t[e]??xa.en[e]??e).replace(/\{(\w+)\}/g,(e,t)=>Object.hasOwn(n,t)?String(n[t]):e);return n.lang=xa[e]?e:`en`,n.has=e=>Object.hasOwn(t,e)||Object.hasOwn(xa.en,e),n.count=(e,t,r={})=>n(`${e}_${t===1?`one`:`other`}`,{...r,count:t}),n}var wa=`/config/integrations/integration/wine_inventory`;function Ta(e,t){return JSON.stringify([e?.language,e?.themes?.darkMode,e?.user?.is_admin,e?.dockedSidebar,t])}N(`wine-inventory-panel`,class extends w{static properties={narrow:{type:Boolean},route:{attribute:!1},panel:{attribute:!1},_query:{state:!0},_scope:{state:!0},_wineType:{state:!0},_location:{state:!0},_sort:{state:!0},_dialog:{state:!0},_menu:{state:!0},_view:{state:!0},_periods:{state:!0},_direction:{state:!0},_historyWine:{state:!0}};static styles=[K,q,L,ki];constructor(){if(super(),this.narrow=!1,this._query=``,this._scope=`all`,this._wineType=``,this._location=``,this._places=[],this._sort=Si,this._dialog=null,this._menu=null,this._view=`stock`,this._periods={...Q},this._direction=`out`,this._historyWine=null,this._seen=new Set,this._onOutsidePointer=e=>{let t=this.renderRoot.querySelector(`.menu-host.${this._menu}`);e.composedPath().includes(t)||(this._menu=null)},this._dialogCount=0,this._opener=null,this._hass=void 0,this._viewKey=``,this._t=Ca(`en`),this._store=new Wn(()=>this.requestUpdate()),Object.hasOwn(this,`hass`)){let e=this.hass;delete this.hass,this.hass=e}}get hass(){return this._hass}set hass(e){this._hass=e,this._store.setHass(e),this._updateView()}_updateView(){let e=Ta(this._hass,this.narrow);if(e===this._viewKey)return;this._viewKey=e;let t=Sa(this._hass?.language);t!==this._t.lang&&(this._t=Ca(t)),this.style.colorScheme=this._hass?.themes?.darkMode?`dark`:`light`,this.requestUpdate()}connectedCallback(){super.connectedCallback(),this._readAddress(),this._store.attach(),this._resizeObserver??=new ResizeObserver(()=>this._trackPanelLeft()),this._resizeObserver.observe(this)}_readAddress(){let{view:e,period:t,direction:n}=zi(location.search,j(this._store.timeZone));this._view=e,this._direction=n,e in Q&&(this._periods={...this._periods,[e]:t??Q[e]})}_writeAddress(){let e=new URL(location.href);e.search=Bi(e.search,this._view,this._periods[this._view]??null,this._direction),history.replaceState(history.state,``,e)}_trackPanelLeft(){let e=Math.max(0,Math.round(this.getBoundingClientRect().left));this.style.setProperty(`--wi-panel-left`,`${e}px`);let t=this.renderRoot.querySelector(`.appbar`);t&&this.style.setProperty(`--wi-appbar-height`,`${t.offsetHeight}px`)}disconnectedCallback(){this._resizeObserver?.disconnect(),this._store.detach(),this._dialog=null,this._menu=null,window.removeEventListener(`pointerdown`,this._onOutsidePointer,!0),super.disconnectedCallback()}willUpdate(e){e.has(`narrow`)&&this._updateView(),e.has(`route`)&&e.get(`route`)!==void 0&&this._readAddress(),this._seen.add(this._view),this.lang=this._t.lang,this._places=gn(this._store.data?.wines??[],A(this._t.lang)),this._store.data&&(this._location=wi(this._places,this._location)),this._menu!==`ai`||this._store.writable&&this._aiEntries().length!==0||(this._menu=null),this._menu===`more`&&this._moreEntries().length===0&&(this._menu=null)}firstUpdated(){this._trackPanelLeft()}updated(e){if(e.has(`_menu`)){let e=this._menu?`addEventListener`:`removeEventListener`;window[e](`pointerdown`,this._onOutsidePointer,!0)}}_openDialog(e,t=null,n=null){this._dialog||(this._opener=this.renderRoot.activeElement),this._dialogCount+=1,this._dialog={type:e,wineId:t,payload:n,key:this._dialogCount}}async _closeDialog(){this._dialog=null,await this.updateComplete;let e=this._opener;this._opener=null,e?.isConnected&&(typeof e.restoreFocus==`function`?e.restoreFocus():e.focus())}_setView(e){Ai.includes(e)&&e!==this._view&&(this._view=e,this._writeAddress())}_setDirection(e){(e===`in`||e===`out`)&&e!==this._direction&&(this._direction=e,this._view===`history`&&this._writeAddress())}_setPeriod(e,t){e in Q&&(this._periods={...this._periods,[e]:t},e===this._view&&this._writeAddress())}_showHistory(e,t){this._dialog=null,this._opener=null,this._historyWine={id:e,label:t},this._periods={...this._periods,history:`all`},this._direction=`out`,this._view===`history`?this._writeAddress():this._setView(`history`),window.scrollTo?.({top:0})}_toggleSidebar(){this.dispatchEvent(new Event(`hass-toggle-menu`,{bubbles:!0,composed:!0}))}async _step(e,t){if(!this._store.writable)return;let n=U(e);try{await this._store.adjust(e.id,t,n)}catch(e){this._store.showError(e,n)}}_renderAppBar(){let e=this._t;return y`
       <header class="appbar">
         <div class="appbar-row">
-          ${this.narrow||this._hass?.dockedSidebar===`always_hidden`?x`<button
+          ${this.narrow||this._hass?.dockedSidebar===`always_hidden`?y`<button
                   type="button"
                   class="icon-button menu"
                   aria-label=${e(`open_menu`)}
                   @click=${this._toggleSidebar}
                 >
-                  ${N(M.menu)}
-                </button>`:C}
+                  ${F(P.menu)}
+                </button>`:x}
           <h1>${e(`title`)}</h1>
           <button
             type="button"
@@ -3842,12 +4284,12 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ?disabled=${!this._store.writable}
             @click=${()=>this._openDialog(`add`)}
           >
-            ${N(M.plus)}
+            ${F(P.plus)}
           </button>
           ${this._renderAiMenu()} ${this._renderMoreMenu()}
         </div>
       </header>
-    `}_aiEntries(){let e=this._t,t=this._store,n=zn(t.settings),r=[];return n.text&&r.push({type:`text`,path:M.text,label:e(`capture_text`)}),n.photo&&r.push({type:`photo`,path:M.camera,label:e(`capture_photo`)}),t.data&&wr(t.settings,t.data.wines)&&r.push({type:`pair`,path:M.glass,label:e(`pair_button`)}),r}_renderAiMenu(){let e=this._t;return this._renderMenu(`ai`,{label:e(`ai_menu`),path:M.sparkles,entries:this._aiEntries(),disabled:!this._store.writable,choose:e=>this._openDialog(e)})}_moreEntries(){let e=this._t,t={export:{path:M.download,label:e(`export_button`)},restore:{path:M.upload,label:e(`restore_menu`)},settings:{path:M.settings,label:e(`settings_menu`)}};return qr({hasData:!!this._store.data,isAdmin:!!this._hass?.user?.is_admin}).map(e=>({type:e,...t[e]}))}_renderMoreMenu(){return this._renderMenu(`more`,{label:this._t(`more_menu`),path:M.more,entries:this._moreEntries(),disabled:!1,choose:e=>this._chooseMore(e)})}_chooseMore(e){e===`export`?this._export():e===`restore`?this._openDialog(`restore`):e===`settings`&&this._navigate(ra)}async _export(){try{let{json:e,filename:t}=await this._store.export();ur(t,e),this._store.showMessage({key:`toast_exported`,params:{filename:t}})}catch(e){this._store.showError(e)}}_navigate(e){history.pushState(null,``,e),window.dispatchEvent(new CustomEvent(`location-changed`,{detail:{replace:!1}}))}_renderMenu(e,{label:t,path:n,entries:r,disabled:i,choose:a}){if(r.length===0)return C;let o=this._menu===e;return x`<div class="menu-host ${e}" @keydown=${t=>this._onMenuKey(t,e)}>
+    `}_aiEntries(){let e=this._t,t=this._store,n=rr(t.settings),r=[];return n.text&&r.push({type:`text`,path:P.text,label:e(`capture_text`)}),n.photo&&r.push({type:`photo`,path:P.camera,label:e(`capture_photo`)}),t.data&&Hr(t.settings,t.data.wines)&&r.push({type:`pair`,path:P.glass,label:e(`pair_button`)}),r}_renderAiMenu(){let e=this._t;return this._renderMenu(`ai`,{label:e(`ai_menu`),path:P.sparkles,entries:this._aiEntries(),disabled:!this._store.writable,choose:e=>this._openDialog(e)})}_moreEntries(){let e=this._t,t={export:{path:P.download,label:e(`export_button`)},restore:{path:P.upload,label:e(`restore_menu`)},settings:{path:P.settings,label:e(`settings_menu`)}};return Ei({hasData:!!this._store.data,isAdmin:!!this._hass?.user?.is_admin}).map(e=>({type:e,...t[e]}))}_renderMoreMenu(){return this._renderMenu(`more`,{label:this._t(`more_menu`),path:P.more,entries:this._moreEntries(),disabled:!1,choose:e=>this._chooseMore(e)})}_chooseMore(e){e===`export`?this._export():e===`restore`?this._openDialog(`restore`):e===`settings`&&this._navigate(wa)}async _export(){try{let{json:e,filename:t}=await this._store.export();Or(t,e),this._store.showMessage({key:`toast_exported`,params:{filename:t}})}catch(e){this._store.showError(e)}}_navigate(e){history.pushState(null,``,e),window.dispatchEvent(new CustomEvent(`location-changed`,{detail:{replace:!1}}))}_renderMenu(e,{label:t,path:n,entries:r,disabled:i,choose:a}){if(r.length===0)return x;let o=this._menu===e;return y`<div class="menu-host ${e}" @keydown=${t=>this._onMenuKey(t,e)}>
       <button
         type="button"
         class="icon-button menu-button"
@@ -3859,30 +4301,30 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         ?disabled=${i}
         @click=${()=>this._toggleMenu(e)}
       >
-        ${N(n)}
+        ${F(n)}
       </button>
-      ${o?x`<div class="menu-popup" id="${e}-menu" role="menu" aria-label=${t}>
-              ${r.map(t=>x`<button
+      ${o?y`<div class="menu-popup" id="${e}-menu" role="menu" aria-label=${t}>
+              ${r.map(t=>y`<button
                     type="button"
                     class="menu-item ${t.type}"
                     role="menuitem"
                     tabindex="-1"
                     @click=${()=>{this._closeMenu(e,!0),a(t.type)}}
                   >
-                    ${N(t.path)}<span>${t.label}</span>
+                    ${F(t.path)}<span>${t.label}</span>
                   </button>`)}
-            </div>`:C}
-    </div>`}async _toggleMenu(e,t=`first`){if(this._menu=this._menu===e?null:e,this._menu!==e)return;await this.updateComplete;let n=this._menuItems(e);(t===`last`?n.at(-1):n[0])?.focus()}_menuItems(e){return[...this.renderRoot.querySelectorAll(`.menu-host.${e} .menu-item`)]}_closeMenu(e,t){this._menu===e&&(this._menu=null),t&&this.renderRoot.querySelector(`.menu-host.${e} .menu-button`)?.focus()}_onMenuKey(e,t){let n=this._menu===t;if(e.target.classList.contains(`menu-button`)){e.key===`ArrowDown`||e.key===`ArrowUp`?(e.preventDefault(),n||this._toggleMenu(t,e.key===`ArrowUp`?`last`:`first`)):e.key===`Escape`&&n&&(e.preventDefault(),this._closeMenu(t,!0));return}let r=this._menuItems(t),i=r.indexOf(e.target);if(i<0)return;let a={ArrowDown:(i+1)%r.length,ArrowUp:(i-1+r.length)%r.length,Home:0,End:r.length-1}[e.key];a===void 0?e.key===`Escape`?(e.preventDefault(),this._closeMenu(t,!0)):e.key===`Tab`&&this._closeMenu(t,!1):(e.preventDefault(),r[a].focus())}_renderBanners(){let e=this._t,t=this._store,n=[];return t.connected?t.data&&t.loadError?n.push(x`<div class="notice error banner">
-          <span>${e(`outdated`)} ${W(e,t.loadError)}</span>
+            </div>`:x}
+    </div>`}async _toggleMenu(e,t=`first`){if(this._menu=this._menu===e?null:e,this._menu!==e)return;await this.updateComplete;let n=this._menuItems(e);(t===`last`?n.at(-1):n[0])?.focus()}_menuItems(e){return[...this.renderRoot.querySelectorAll(`.menu-host.${e} .menu-item`)]}_closeMenu(e,t){this._menu===e&&(this._menu=null),t&&this.renderRoot.querySelector(`.menu-host.${e} .menu-button`)?.focus()}_onMenuKey(e,t){let n=this._menu===t;if(e.target.classList.contains(`menu-button`)){e.key===`ArrowDown`||e.key===`ArrowUp`?(e.preventDefault(),n||this._toggleMenu(t,e.key===`ArrowUp`?`last`:`first`)):e.key===`Escape`&&n&&(e.preventDefault(),this._closeMenu(t,!0));return}let r=this._menuItems(t),i=r.indexOf(e.target);if(i<0)return;let a={ArrowDown:(i+1)%r.length,ArrowUp:(i-1+r.length)%r.length,Home:0,End:r.length-1}[e.key];a===void 0?e.key===`Escape`?(e.preventDefault(),this._closeMenu(t,!0)):e.key===`Tab`&&this._closeMenu(t,!1):(e.preventDefault(),r[a].focus())}_renderBanners(){let e=this._t,t=this._store,n=[];return t.connected?t.data&&t.loadError?n.push(y`<div class="notice error banner">
+          <span>${e(`outdated`)} ${H(e,t.loadError)}</span>
           <button type="button" class="btn" @click=${()=>t.retry()}>${e(`retry`)}</button>
-        </div>`):t.data&&t.stale&&n.push(x`<p class="notice">${e(`reloading`)}</p>`):n.push(x`<p class="notice">${e(`connection_lost`)}</p>`),x`<div role="status">${n}</div>`}_renderSummary(){let e=this._t,t=this._store.data.summary,n=t.bottles>0&&t.unvalued_bottles>=t.bottles,r=`–`;n?r=e(`value_unknown`):t.bottles>0&&(r=e(`value_approx`,{amount:nt(t.value_cents,e.lang)}));let i=t.priority_bottles,a=i>0?Kr(this._store.data.wines):0;return x`
+        </div>`):t.data&&t.stale&&n.push(y`<p class="notice">${e(`reloading`)}</p>`):n.push(y`<p class="notice">${e(`connection_lost`)}</p>`),y`<div role="status">${n}</div>`}_renderSummary(){let e=this._t,t=this._store.data.summary,n=t.bottles>0&&t.unvalued_bottles>=t.bottles,r=`–`;n?r=e(`value_unknown`):t.bottles>0&&(r=e(`value_approx`,{amount:dt(t.value_cents,e.lang)}));let i=t.priority_bottles,a=i>0?Ti(this._store.data.wines):0;return y`
       <div class="summary">
         <div class="tile bottles">
           <span class="term">${e(`summary_bottles`)}</span>
           <span class="number">${t.bottles}</span>
-          ${t.reserved_bottles>0?x`<span class="sub"
+          ${t.reserved_bottles>0?y`<span class="sub"
                   >${e(`summary_reserved`,{count:t.reserved_bottles})}</span
-                >`:C}
+                >`:x}
         </div>
         <button
           type="button"
@@ -3892,20 +4334,20 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         >
           <span class="term">${e(`summary_priority`)}</span>
           <span class="number">${i}</span>
-          ${i>0?x`<span class="sub">${e.count(`summary_priority_wines`,a)}</span>`:C}
+          ${i>0?y`<span class="sub">${e.count(`summary_priority_wines`,a)}</span>`:x}
         </button>
         <div class="tile value">
           <span class="term">${e(`summary_value`)}</span>
           <span class="number">${r}</span>
-          ${t.unvalued_bottles>0?x`<span class="sub"
+          ${t.unvalued_bottles>0?y`<span class="sub"
                   >${e(`value_unvalued`,{count:t.unvalued_bottles})}</span
-                >`:C}
+                >`:x}
         </div>
       </div>
-    `}_renderControls(){let e=this._t,t=Wr(this._store.data.wines,{query:this._query,wineType:this._wineType,location:this._location}),n=Jr({wineType:this._wineType,location:this._location,sort:this._sort});return x`
+    `}_renderControls(){let e=this._t,t=Ci(this._store.data.wines,{query:this._query,wineType:this._wineType,location:this._location}),n=Di({wineType:this._wineType,location:this._location,sort:this._sort});return y`
       <div class="search-row">
         <div class="search-field">
-          ${N(M.search)}
+          ${F(P.search)}
           <input
             type="search"
             class="search"
@@ -3925,11 +4367,11 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           aria-haspopup="dialog"
           @click=${()=>this._openDialog(`filter`)}
         >
-          ${N(M.filter)}${n?x`<span class="dot"></span>`:C}
+          ${F(P.filter)}${n?y`<span class="dot"></span>`:x}
         </button>
       </div>
       <div class="chips" role="group" aria-label=${e(`filter_label`)}>
-        ${Vr.map(n=>x`<button
+        ${bi.map(n=>y`<button
               type="button"
               class="chip"
               data-scope=${n}
@@ -3939,17 +4381,17 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
               <span>${e(`filter_${n}`)}</span><span class="chip-count">${t[n]}</span>
             </button>`)}
       </div>
-    `}_renderRow(e){let t=this._t,n=this._store,r=G(e),i=Mn(t,e),a=X(e);return x`
+    `}_renderRow(e){let t=this._t,n=this._store,r=U(e),i=qn(t,e),a=X(e);return y`
       <li class="row ${e.quantity===0?`out-of-stock`:``}" data-id=${e.id}>
         <button type="button" class="info" @click=${()=>this._openDialog(`edit`,e.id)}>
-          ${P(e.wine_type)}
+          ${I(e.wine_type)}
           <span class="text">
             <span class="name">${e.name}</span>
-            <span class="meta">${An(t,e)}</span>
+            <span class="meta">${Gn(t,e)}</span>
             <span class="status-line">
-              ${it(e.status,jn(t,e,n.data.as_of_year))}
-              ${i?x`<span class="window">${i}</span>`:C}
-              ${a>0?this._renderReserved(a,e.reserved_note):C}
+              ${nn(e.status,Kn(t,e,n.data.as_of_year))}
+              ${i?y`<span class="window">${i}</span>`:x}
+              ${a>0?this._renderReserved(a,e.reserved_note):x}
             </span>
           </span>
         </button>
@@ -3983,30 +4425,30 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </button>
         </div>
       </li>
-    `}_renderReserved(e,t){let n=this._t;return x`<span
+    `}_renderReserved(e,t){let n=this._t;return y`<span
       class="reserved-label"
-      title=${t||C}
-      aria-label=${t?n(`reserved_label_note`,{count:e,note:t}):C}
+      title=${t||x}
+      aria-label=${t?n(`reserved_label_note`,{count:e,note:t}):x}
       >${n(`reserved_label`,{count:e})}</span
-    >`}_renderList(){let e=this._t,t=this._store.data.wines,n=yt(vt(t,{query:this._query,scope:this._scope,wineType:this._wineType,location:this._location}),this._sort,j(e.lang));if(n.length===0){let n=this._scope===`all`&&!this._query.trim()&&!this._wineType&&!this._location;return t.length===0?this._renderInvite(`empty`,`empty_invite`):n?this._renderInvite(`empty_stock`):x`<p class="empty secondary">${e(`no_matches`)}</p>`}return x`
+    >`}_renderList(){let e=this._t,t=this._store.data.wines,n=yn(vn(t,{query:this._query,scope:this._scope,wineType:this._wineType,location:this._location}),this._sort,A(e.lang));if(n.length===0){let n=this._scope===`all`&&!this._query.trim()&&!this._wineType&&!this._location;return t.length===0?this._renderInvite(`empty`,`empty_invite`):n?this._renderInvite(`empty_stock`):y`<p class="empty secondary">${e(`no_matches`)}</p>`}return y`
       <p class="count secondary" aria-live="polite">${e.count(`result_count`,n.length)}</p>
       <ul class="card wines">
-        ${$e(n,e=>e.id,e=>this._renderRow(e))}
+        ${tt(n,e=>e.id,e=>this._renderRow(e))}
       </ul>
-    `}_renderInvite(e,t){let n=this._t;return x`<div class="invite">
-      ${P(`red`)}
+    `}_renderInvite(e,t){let n=this._t;return y`<div class="invite">
+      ${I(`red`)}
       <p class="invite-title">${n(e)}</p>
-      ${t?x`<p class="secondary">${n(t)}</p>`:C}
+      ${t?y`<p class="secondary">${n(t)}</p>`:x}
       <button
         type="button"
         class="btn primary invite-add"
         ?disabled=${!this._store.writable}
         @click=${()=>this._openDialog(`add`)}
       >
-        ${N(M.plus)}<span>${n(`add`)}</span>
+        ${F(P.plus)}<span>${n(`add`)}</span>
       </button>
-    </div>`}_renderNoData(){let e=this._t,t=this._store;return t.loadError?x`<div class="stack empty">
-        <p role="alert">${e(`load_failed`)} ${W(e,t.loadError)}</p>
+    </div>`}_renderNoData(){let e=this._t,t=this._store;return t.loadError?y`<div class="stack empty">
+        <p role="alert">${e(`load_failed`)} ${H(e,t.loadError)}</p>
         <div>
           <button
             type="button"
@@ -4017,9 +4459,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
             ${e(`retry`)}
           </button>
         </div>
-      </div>`:x`<p class="empty secondary">${e(`loading`)}</p>`}_messageText(e){let t=this._t,n={...e.params};if(e.error){let r=W(t,e.error);return n.wine?t(`toast_error`,{wine:n.wine,message:r}):r}return n.reason!==void 0&&(n.reason=t(`reason_inline_${n.reason}`)),e.bottles!==void 0&&(n.bottles=t.count(`bottles`,e.bottles)),e.count===void 0?t(e.key,n):t.count(e.key,e.count,n)}_renderMessage(){let e=this._t,t=this._store,n=t.message;return x`
+      </div>`:y`<p class="empty secondary">${e(`loading`)}</p>`}_messageText(e){let t=this._t,n={...e.params};if(e.error){let r=H(t,e.error);return n.wine?t(`toast_error`,{wine:n.wine,message:r}):r}return n.reason!==void 0&&(n.reason=t(`reason_inline_${n.reason}`)),e.bottles!==void 0&&(n.bottles=t.count(`bottles`,e.bottles)),e.count===void 0?t(e.key,n):t.count(e.key,e.count,n)}_renderMessage(){let e=this._t,t=this._store,n=t.message;return y`
       <div class="toast-area" role="status">
-        ${n?x`<div
+        ${n?y`<div
                 class="toast ${n.error?`error`:``}"
                 @pointerenter=${()=>t.holdMessage(!0)}
                 @pointerleave=${()=>t.holdMessage(!1)}
@@ -4027,7 +4469,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                 @focusout=${()=>t.holdMessage(!1)}
               >
                 <span class="text">${this._messageText(n)}</span>
-                ${n.undoRevision===void 0?C:x`<button
+                ${n.undoRevision===void 0?x:y`<button
                         type="button"
                         class="btn undo"
                         ?disabled=${!t.writable}
@@ -4035,14 +4477,22 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                       >
                         ${e(`undo`)}
                       </button>`}
-                ${n.consumption?x`<button
+                ${n.acquisition?y`<button
+                        type="button"
+                        class="btn origin"
+                        ?disabled=${!t.writable}
+                        @click=${()=>this._openDialog(`origin`,n.wineId,{entry:n.acquisition})}
+                      >
+                        ${e(`toast_origin`)}
+                      </button>`:x}
+                ${n.consumption?y`<button
                         type="button"
                         class="btn reason"
                         ?disabled=${!t.writable}
                         @click=${()=>this._openDialog(`reason`,n.wineId,{entry:n.consumption})}
                       >
                         ${e(`toast_reason`)}
-                      </button>`:C}
+                      </button>`:x}
                 <button
                   type="button"
                   class="icon-button dismiss"
@@ -4051,16 +4501,16 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
                 >
                   ×
                 </button>
-              </div>`:C}
+              </div>`:x}
       </div>
-    `}_renderDialog(){if(!this._dialog||!this._store.data)return C;let{type:e,wineId:t,payload:n,key:r}=this._dialog,i=this._store,a=this._t,{data:o,writable:s,connected:c}=i,l={add:()=>x`<wine-inventory-add-dialog
+    `}_renderDialog(){if(!this._dialog||!this._store.data)return x;let{type:e,wineId:t,payload:n,key:r}=this._dialog,i=this._store,a=this._t,{data:o,writable:s,connected:c}=i,l={add:()=>y`<wine-inventory-add-dialog
           .templateWineId=${t}
           .store=${i}
           .t=${a}
           .data=${o}
           .writable=${s}
           .connected=${c}
-        ></wine-inventory-add-dialog>`,edit:()=>x`<wine-inventory-editor-dialog
+        ></wine-inventory-add-dialog>`,edit:()=>y`<wine-inventory-editor-dialog
           .store=${i}
           .t=${a}
           .data=${o}
@@ -4069,14 +4519,14 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .wineId=${t}
           .settings=${i.settings}
           .hass=${this._hass}
-        ></wine-inventory-editor-dialog>`,quantity:()=>x`<wine-inventory-quantity-dialog
+        ></wine-inventory-editor-dialog>`,quantity:()=>y`<wine-inventory-quantity-dialog
           .store=${i}
           .t=${a}
           .data=${o}
           .writable=${s}
           .connected=${c}
           .wineId=${t}
-        ></wine-inventory-quantity-dialog>`,reason:()=>x`<wine-inventory-reason-dialog
+        ></wine-inventory-quantity-dialog>`,reason:()=>y`<wine-inventory-reason-dialog
           .store=${i}
           .t=${a}
           .data=${o}
@@ -4087,7 +4537,18 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .revision=${n?.revision}
           .deletable=${!!n?.deletable}
           .linkable=${!0}
-        ></wine-inventory-reason-dialog>`,pair:()=>x`<wine-inventory-pair-dialog
+        ></wine-inventory-reason-dialog>`,origin:()=>y`<wine-inventory-origin-dialog
+          .store=${i}
+          .t=${a}
+          .data=${o}
+          .writable=${s}
+          .connected=${c}
+          .wineId=${t}
+          .entry=${n?.entry}
+          .revision=${n?.revision}
+          .deletable=${!!n?.deletable}
+          .linkable=${!0}
+        ></wine-inventory-origin-dialog>`,pair:()=>y`<wine-inventory-pair-dialog
           .store=${i}
           .t=${a}
           .data=${o}
@@ -4095,14 +4556,14 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .connected=${c}
           .settings=${i.settings}
           .hass=${this._hass}
-        ></wine-inventory-pair-dialog>`,text:()=>this._renderCapture(`text`),photo:()=>this._renderCapture(`photo`),import:()=>x`<wine-inventory-import-dialog
+        ></wine-inventory-pair-dialog>`,text:()=>this._renderCapture(`text`),photo:()=>this._renderCapture(`photo`),import:()=>y`<wine-inventory-import-dialog
           .store=${i}
           .t=${a}
           .data=${o}
           .writable=${s}
           .connected=${c}
           .result=${n}
-        ></wine-inventory-import-dialog>`,filter:()=>x`<wine-inventory-filter-sheet
+        ></wine-inventory-import-dialog>`,filter:()=>y`<wine-inventory-filter-sheet
           .store=${i}
           .t=${a}
           .data=${o}
@@ -4113,20 +4574,20 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .locations=${this._places}
           .sort=${this._sort}
           @wi-filter=${e=>{this._wineType=e.detail.wineType,this._location=e.detail.location,this._sort=e.detail.sort}}
-        ></wine-inventory-filter-sheet>`,restore:()=>x`<wine-inventory-data-dialog
+        ></wine-inventory-filter-sheet>`,restore:()=>y`<wine-inventory-data-dialog
           .store=${i}
           .t=${a}
           .data=${o}
           .writable=${s}
           .connected=${c}
-        ></wine-inventory-data-dialog>`}[e]();return x`<div
+        ></wine-inventory-data-dialog>`}[e]();return y`<div
       class="dialog-host"
       @wi-close=${this._closeDialog}
       @wi-open=${e=>this._openDialog(e.detail.type,e.detail.wineId,e.detail.payload)}
       @wi-show-history=${e=>this._showHistory(e.detail.wineId,e.detail.label)}
     >
-      ${Ze(r,l)}
-    </div>`}_renderCapture(e){let t=this._store;return x`<wine-inventory-capture-dialog
+      ${$e(r,l)}
+    </div>`}_renderCapture(e){let t=this._store;return y`<wine-inventory-capture-dialog
       .store=${t}
       .t=${this._t}
       .data=${t.data}
@@ -4135,8 +4596,8 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .kind=${e}
       .settings=${t.settings}
       .hass=${this._hass}
-    ></wine-inventory-capture-dialog>`}_renderSwitch(){let e=this._t;return x`<div class="view-switch" role="group" aria-label=${e(`view_label`)}>
-      ${Zr.map(t=>x`<button
+    ></wine-inventory-capture-dialog>`}_renderSwitch(){let e=this._t;return y`<div class="view-switch" role="group" aria-label=${e(`view_label`)}>
+      ${Ai.map(t=>y`<button
             type="button"
             class="segment ${t}"
             aria-pressed=${this._view===t?`true`:`false`}
@@ -4144,7 +4605,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           >
             ${e(`view_${t}`)}
           </button>`)}
-    </div>`}_renderHistory(){if(!this._seen.has(`history`))return C;let e=this._store;return x`<wine-inventory-history-view
+    </div>`}_renderHistory(){if(!this._seen.has(`history`))return x;let e=this._store;return y`<wine-inventory-history-view
       ?hidden=${this._view!==`history`}
       .store=${e}
       .t=${this._t}
@@ -4155,10 +4616,12 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .dark=${!!this._hass?.themes?.darkMode}
       .wine=${this._historyWine}
       .period=${this._periods.history}
+      .direction=${this._direction}
+      @wi-direction=${e=>this._setDirection(e.detail.direction)}
       @wi-period=${e=>this._setPeriod(e.detail.view,e.detail.period)}
       @wi-open=${e=>this._openDialog(e.detail.type,e.detail.wineId,e.detail.payload)}
       @wi-history-wine=${()=>{this._historyWine=null}}
-    ></wine-inventory-history-view>`}_renderInsights(){let e=this._store,t=!!this._hass?.themes?.darkMode;return x`${this._seen.has(`stats`)?x`<wine-inventory-stats-view
+    ></wine-inventory-history-view>`}_renderInsights(){let e=this._store,t=!!this._hass?.themes?.darkMode;return y`${this._seen.has(`stats`)?y`<wine-inventory-stats-view
           ?hidden=${this._view!==`stats`}
           .store=${e}
           .t=${this._t}
@@ -4166,8 +4629,8 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .connected=${e.connected}
           .active=${this._view===`stats`}
           .dark=${t}
-        ></wine-inventory-stats-view>`:C}
-    ${this._seen.has(`review`)?x`<wine-inventory-review-view
+        ></wine-inventory-stats-view>`:x}
+    ${this._seen.has(`review`)?y`<wine-inventory-review-view
           ?hidden=${this._view!==`review`}
           .store=${e}
           .t=${this._t}
@@ -4177,12 +4640,12 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           .dark=${t}
           .period=${this._periods.review}
           @wi-period=${e=>this._setPeriod(e.detail.view,e.detail.period)}
-        ></wine-inventory-review-view>`:C}`}_renderStock(){return this._view===`stock`?x`${this._renderSummary()}
-    ${this._store.data.wines.length>0?this._renderControls():C} ${this._renderList()}`:C}render(){return x`
+        ></wine-inventory-review-view>`:x}`}_renderStock(){return this._view===`stock`?y`${this._renderSummary()}
+    ${this._store.data.wines.length>0?this._renderControls():x} ${this._renderList()}`:x}render(){return y`
       ${this._renderAppBar()}
       <main>
         ${this._renderBanners()}
-        ${this._store.data?x`${this._renderSwitch()} ${this._renderStock()} ${this._renderHistory()}
+        ${this._store.data?y`${this._renderSwitch()} ${this._renderStock()} ${this._renderHistory()}
               ${this._renderInsights()}`:this._renderNoData()}
       </main>
       ${this._renderMessage()} ${this._renderDialog()}

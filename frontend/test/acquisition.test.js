@@ -26,6 +26,7 @@ import {
 import { errorText, toInventoryError } from "../src/errors.js";
 import { formatEuros } from "../src/stats.js";
 import { historyFilters, isFiltered } from "../src/history.js";
+import { buildImport, entryFromItem, importOriginDefaults, itemOrigin } from "../src/importing.js";
 import { STRINGS, translator } from "../src/i18n.js";
 import { readAddress, writeAddress } from "../src/period.js";
 
@@ -315,4 +316,65 @@ test("the new server error keys have texts in both languages", () => {
   for (const field of ["source_type", "source", "price_cents", "count"]) {
     assert.ok(STRINGS.en[`fieldname_${field}`] && STRINGS.de[`fieldname_${field}`], field);
   }
+});
+
+test("the import origin comes from the text; every item adds its own price", () => {
+  const item = (name, value, extra = {}) => ({
+    wine: { name, vintage: 2024, vintage_kind: "known", value_cents: value },
+    quantity: 3,
+    dropped: [],
+    shop: null,
+    order_date: null,
+    ...extra,
+  });
+  const items = [
+    item("A", 1190),
+    item("B", null, { shop: " Weingut Beispiel ", order_date: "2026-12-02" }),
+    item("C", 700, { shop: "Elsewhere", order_date: "2026-11-01" }),
+  ];
+  const { form, read } = importOriginDefaults(items, ZONE, NOW);
+  assert.equal(read, true);
+  assert.deepEqual(form, {
+    type: "bought",
+    source: "Weingut Beispiel",
+    price: "",
+    day: "2026-12-02",
+    note: "",
+  });
+  // A photo names no shop and no date: the fields stay empty and the day is today.
+  const empty = importOriginDefaults([item("A", 1190)], ZONE, NOW);
+  assert.equal(empty.read, false);
+  assert.deepEqual(empty.form, emptyOrigin("2026-12-08"));
+  // An invalid day is ignored.
+  assert.equal(
+    importOriginDefaults([item("A", 1, { order_date: "2026-13-40" })], ZONE, NOW).form.day,
+    "2026-12-08",
+  );
+
+  const entries = items.map((one, index) => entryFromItem(one, index, [], "en"));
+  const shared = parseOrigin(form, { timeZone: ZONE, now: NOW }).origin;
+  const built = buildImport(entries, [], shared);
+  assert.equal(built.problems.size, 0);
+  assert.deepEqual(built.items[0].origin, {
+    source_type: "bought",
+    source: "Weingut Beispiel",
+    price_cents: 1190,
+    at: "2026-12-02T11:00:00.000Z",
+  });
+  assert.equal(built.items[1].origin.price_cents, undefined);
+  assert.equal(built.items[2].origin.price_cents, 700);
+  // A gift never carries the prices.
+  const gift = parseOrigin({ ...form, type: "gift" }, { timeZone: ZONE, now: NOW }).origin;
+  assert.equal(buildImport(entries, [], gift).items[0].origin.price_cents, undefined);
+  // Nothing to say: nothing is sent, as before 0.9.0.
+  const plain = parseOrigin(emptyOrigin("2026-12-08"), { timeZone: ZONE, now: NOW }).origin;
+  const bare = buildImport([entryFromItem(item("A", null), 0, [], "en")], [], plain);
+  assert.equal(bare.items[0].origin, undefined);
+  assert.equal(itemOrigin(null, 100), null);
+  // An addition to an existing wine carries the origin too.
+  const wines = [
+    { id: "w1", name: "A", producer: null, vintage: 2024, bottle_size_ml: 750, quantity: 2 },
+  ];
+  const added = entryFromItem({ ...item("A", 900), match_wine_id: "w1" }, 0, wines, "en");
+  assert.equal(buildImport([added], wines, shared).items[0].origin.price_cents, 900);
 });
