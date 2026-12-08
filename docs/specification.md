@@ -1697,6 +1697,7 @@ LICENSE              MIT
 | Independent review | 2026-12-08: a separate session (Opus) reviewed the whole codebase against the specification and found no blocker but 35 points (9 should-fix, among them photos passing shop and date, the archive across both logs tested only half, a conflict in the origin and reason dialogs overwriting other devices' changes, ambiguous short aliases in the wine knowledge, the card not retrying after a restart). The client decided to fix all before 0.9.0; fixed in parallel by three workers with rulings F-128 to F-168. Afterwards 1062 Python and 275 frontend tests pass, including mutation-checked tests for the archive across both logs and the revision checks of `acquisition_update` and `acquisition_delete` |
 | Review fixes in the dev instance | 2026-12-08 after the merge, phone width: the review offers a year with only additions as period; the origin dialog, saved after the same entry was changed over WebSocket, shows the conflict notice, reloads the other device's source and keeps it when saved again; the price hint of F-158 appears in the quantity dialog ("stays 32,00 €") and in the add dialog ("becomes the reference value") |
 | Open | The AI capture with a real order text (shop and order date) only covered by tests; the card's retry after a restart not watched on a wall tablet; the CSV of the additions not opened in a spreadsheet |
+| Release | 0.9.0 released on 2026-12-08 with the client's yes |
 
 ### B.11 Decisions
 
