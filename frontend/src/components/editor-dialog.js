@@ -3,34 +3,11 @@
 // (B.8.4) only fills the form; nothing is saved before Save.
 
 import { css, html, nothing } from "lit";
-import {
-  applyEnrichment,
-  canEnrich,
-  enrichPayload,
-  enrichRows,
-  hintView,
-  keepsAiWindow,
-  reasonText,
-  withWindowSource,
-} from "../assist.js";
-import { entityName, fallbackOffer } from "../capture.js";
-import { entryLine, lastPaid, originSummary } from "../acquisition.js";
-import { formatEntryDate, summaryText } from "../consumption.js";
+import { keepsAiWindow, withWindowSource } from "../assist.js";
 import { define } from "../define.js";
 import { followOwnBooking, openSession, rebaseOnConflict } from "../editor-session.js";
-import { errorText, toInventoryError } from "../errors.js";
-import { centsToInput, localeFor, parseEuro } from "../format.js";
-import { ICONS, bottle, icon, openedPill, statusLabel } from "../look.js";
-import {
-  daysLabel,
-  keepingHint,
-  openedOf,
-  openedSummary,
-  recordView,
-  stateWord,
-  wineOpenView,
-} from "../opened.js";
-import { formatEuros } from "../stats.js";
+import { ICONS, bottle, icon, statusLabel } from "../look.js";
+import { openedOf } from "../opened.js";
 import { changedFields, findDuplicates, needsWindowQuestion, parseForm } from "../logic.js";
 import {
   clampReserved,
@@ -43,9 +20,21 @@ import {
 } from "../reservation.js";
 import { wineLabel } from "../store.js";
 import { describeVariant, describeWine } from "../text.js";
-import "./open-dialog.js";
-import "./origin-dialog.js";
-import "./reason-dialog.js";
+import {
+  enrichStyles,
+  renderEnrich,
+  renderEnrichButton,
+  renderEnriching,
+  renderEnrichFallback,
+} from "./editor-enrich.js";
+import {
+  renderConsumed,
+  renderEntryDialog,
+  renderLastPaid,
+  renderOrigin,
+  renderOriginDialog,
+} from "./editor-logs.js";
+import { openedStyles, renderOpened, renderOpenedDialog } from "./editor-opened.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryEditorDialog extends WineFormContent {
@@ -80,53 +69,9 @@ class WineInventoryEditorDialog extends WineFormContent {
 
   static styles = [
     ...WineFormContent.styles,
+    enrichStyles,
+    openedStyles,
     css`
-      .suggestions {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .suggestion {
-        display: flex;
-        align-items: flex-start;
-        gap: 12px;
-        min-height: 44px;
-        padding: 10px 12px;
-        border: 1px solid var(--wi-divider);
-        border-radius: 8px;
-        cursor: pointer;
-      }
-
-      .suggestion input {
-        flex: none;
-        width: 24px;
-        height: 24px;
-        margin: 0;
-      }
-
-      .suggestion .about {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-
-      .suggestion .label {
-        font-weight: 500;
-      }
-
-      .rule-of-thumb {
-        margin: 0;
-        padding: 0 12px;
-        color: var(--wi-text-2);
-        overflow-wrap: anywhere;
-      }
-
       .consumed summary .summary-text {
         margin-left: 8px;
         font-weight: 400;
@@ -180,32 +125,6 @@ class WineInventoryEditorDialog extends WineFormContent {
       .consumed .entry .note {
         color: var(--wi-text-2);
         overflow-wrap: anywhere;
-      }
-
-      /* Open bottles (B.8.12): each record with its own Finished button. */
-      .opened-record {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        border-bottom: 1px solid var(--wi-divider);
-      }
-
-      .consumed .opened-record .entry {
-        flex: 1;
-        min-width: 0;
-        border-bottom: 0;
-      }
-
-      .opened-record .when {
-        font-weight: 500;
-      }
-
-      .opened-record .finish {
-        flex: none;
-      }
-
-      .rule-of-thumb.differs {
-        color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
       }
 
       /* Reserved bottles (B.8.9): label and stepper on one line. */
@@ -397,80 +316,6 @@ class WineInventoryEditorDialog extends WineFormContent {
     if (this.showFieldErrors(errors)) return null;
     // A window the AI suggested and the user kept is an AI estimate (B.8.4).
     return { ...withWindowSource(fields, this._aiWindow), ...reservation.fields };
-  }
-
-  // -------------------------------------------------------------------------
-  // Complete with AI (B.8.4)
-
-  _entity(attempt) {
-    const settings = this.settings;
-    const id = attempt === "fallback" ? settings?.ai_fallback_entity : settings?.ai_entity;
-    return id ? entityName(this.hass, id) : "";
-  }
-
-  async _askEnrich(attempt) {
-    if (!this.canWrite) return;
-    const { payload, errors } = enrichPayload(this._form, attempt, this.wineId);
-    if (!payload) {
-      this.showFieldErrors(errors);
-      return;
-    }
-    this._request += 1;
-    const request = this._request;
-    this._enrichAttempt = attempt;
-    this._enrichFailure = null;
-    this._notice = "";
-    this._goTo("enriching", ".stop");
-    let result;
-    try {
-      result = await this.store.enrich({ ...payload, language: this.t.lang });
-    } catch (raw) {
-      if (request !== this._request || !this.isConnected) return;
-      const error = toInventoryError(raw);
-      if (fallbackOffer(this.settings, { kind: "text", attempt, error })) {
-        this._enrichFailure = error;
-        this._goTo("enrich_fallback");
-        return;
-      }
-      this._goTo("form", ".enrich");
-      this._error = error;
-      return;
-    }
-    if (request !== this._request || !this.isConnected) return;
-    const rows = enrichRows(this._form, result?.suggestions);
-    this._enrich = {
-      rows,
-      chosen: new Set(rows.filter((row) => row.checked).map((row) => row.field)),
-      entity: entityName(this.hass, result?.entity_id ?? this._entity(attempt)),
-      reason: reasonText(result),
-      hint: hintView(result),
-    };
-    this._goTo("enrich", rows.length ? ".suggestion input" : "[data-autofocus]");
-  }
-
-  _stopEnrich() {
-    this._request += 1;
-    this._goTo("form", ".enrich");
-  }
-
-  _toggleSuggestion(field, checked) {
-    const chosen = new Set(this._enrich.chosen);
-    if (checked) chosen.add(field);
-    else chosen.delete(field);
-    this._enrich = { ...this._enrich, chosen };
-  }
-
-  _applyEnrich() {
-    const { rows, chosen, reason } = this._enrich;
-    const { form, aiWindow } = applyEnrichment(this._form, rows, chosen);
-    this._form = form;
-    if (aiWindow) {
-      this._aiWindow = aiWindow;
-      this._aiReason = reason;
-    }
-    this._enrich = null;
-    this._goTo("form", ".enrich");
-    this._notice = this.t("enrich_applied");
   }
 
   async _submit(event) {
@@ -694,159 +539,6 @@ class WineInventoryEditorDialog extends WineFormContent {
     );
   }
 
-  async _finishOpened(record) {
-    if (!this.canWrite) return;
-    const done = await this.send(
-      () => this.store.finishOpened(this.store.data.revision, record.id, this._label),
-      (error) => {
-        // The inventory is reloaded: the list shows what is left; try again.
-        if (error.code !== "conflict" && error.key !== "opened_not_found") return false;
-        this._notice = this.t("conflict_notice");
-        return true;
-      },
-    );
-    if (done) this._followOpenedChange();
-  }
-
-  /**
-   * The open bottles of this wine (B.8.12): each record with its day count,
-   * state, hint, note and "Finished", and "Open a bottle". Collapsed, with a
-   * summary; left out for a wine without stock and without a record.
-   */
-  _renderOpened(quantity) {
-    const t = this.t;
-    const wine = this._currentWine ?? this._base.wine;
-    const view = wineOpenView(wine, this.store.timeZone);
-    if (!view && quantity <= 0) return nothing;
-    const locale = localeFor(t.lang);
-    return html`
-      <details class="consumed opened">
-        <summary>
-          ${t("section_opened")}
-          ${view ? html`<span class="summary-text">${openedSummary(t, view)}</span>` : nothing}
-        </summary>
-        ${view
-          ? html`<ul>
-              ${view.records.map(({ record }) => {
-                const item = recordView(record, this.store.timeZone);
-                const date = formatEntryDate(record.opened_at, locale, this.store.timeZone);
-                const hint = keepingHint(t, wine.wine_type, record.preservation, record);
-                const label = [date, daysLabel(t, item.days), stateWord(t, item.state), hint]
-                  .concat(record.note ? [record.note] : [])
-                  .join(", ");
-                return html`<li class="opened-record" data-id=${record.id}>
-                  <button
-                    type="button"
-                    class="entry"
-                    aria-label=${t("opened_record_open", { entry: label })}
-                    ?disabled=${!this.canWrite}
-                    @click=${() => {
-                      this._openedRecord = record;
-                    }}
-                  >
-                    <span class="when">${date} · ${daysLabel(t, item.days)}</span>
-                    ${openedPill(stateWord(t, item.state), item.state)}
-                    ${hint ? html`<span class="note">${hint}</span>` : nothing}
-                    ${record.note ? html`<span class="note">${record.note}</span>` : nothing}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn finish"
-                    aria-label=${t("opened_finish_label", { entry: label })}
-                    ?disabled=${!this.canWrite}
-                    @click=${() => this._finishOpened(record)}
-                  >
-                    ${t("opened_finish")}
-                  </button>
-                </li>`;
-              })}
-            </ul>`
-          : nothing}
-        <div class="history-link">
-          <button
-            type="button"
-            class="btn text add-opened"
-            ?disabled=${!this.canWrite}
-            @click=${() => {
-              this._openedAdd = true;
-            }}
-          >
-            ${icon(ICONS.glass)} ${t("opened_add")}
-          </button>
-        </div>
-      </details>
-    `;
-  }
-
-  _renderOpenedDialog() {
-    if (!this._openedRecord && !this._openedAdd) return nothing;
-    return html`<wine-inventory-open-dialog
-      .store=${this.store}
-      .t=${this.t}
-      .data=${this.data}
-      .writable=${this.writable}
-      .connected=${this.connected}
-      .wineId=${this.wineId}
-      .entry=${this._openedRecord ?? undefined}
-      .today=${this.today}
-      @wi-close=${(event) => {
-        // Only the open dialog closes, not the editor around it.
-        event.stopPropagation();
-        this._openedRecord = null;
-        this._openedAdd = false;
-        // A cancelled dialog booked nothing; following it would hide a change of
-        // another device (B.4).
-        if (event.detail?.changed) this._followOpenedChange();
-      }}
-    ></wine-inventory-open-dialog>`;
-  }
-
-  /** The collapsed list of consumed bottles; only for a wine that has entries. */
-  _renderConsumed() {
-    const t = this.t;
-    const entries = this._log?.entries ?? [];
-    if (entries.length === 0) return nothing;
-    const locale = localeFor(t.lang);
-    return html`
-      <details class="consumed">
-        <summary>
-          ${t("consumption_title")}
-          <span class="summary-text">${summaryText(t, entries)}</span>
-        </summary>
-        <ul>
-          ${entries.map((entry) => {
-            const text = t("consumption_entry", {
-              date: formatEntryDate(entry.at, locale, this.store.timeZone),
-              count: entry.count,
-              reason: t(`reason_${entry.reason}`),
-            });
-            return html`<li>
-              <button
-                type="button"
-                class="entry"
-                aria-label=${t("consumption_entry_open", {
-                  entry: entry.note ? `${text}, ${entry.note}` : text,
-                })}
-                ?disabled=${!this.canWrite}
-                @click=${() => {
-                  this._entry = entry;
-                }}
-              >
-                <span>${text}</span>
-                ${entry.note ? html`<span class="note">${entry.note}</span>` : nothing}
-              </button>
-            </li>`;
-          })}
-        </ul>
-        <div class="history-link">
-          <button type="button" class="btn text show-history" @click=${this._showInHistory}>
-            ${icon(ICONS.search)} ${t("consumption_show_history")}
-          </button>
-        </div>
-      </details>
-    `;
-  }
-
   /**
    * A change of the log moves the revision but not the wine. If the wine is
    * unchanged, the form stays based on it, so Save does not report a conflict.
@@ -865,131 +557,6 @@ class WineInventoryEditorDialog extends WineFormContent {
         revision: data.revision,
       }),
     );
-  }
-
-  /** "Last paid: …" with a button, when the newest priced purchase differs from the field. */
-  _renderLastPaid() {
-    const t = this.t;
-    const paid = lastPaid(this._acquisitions?.entries);
-    if (paid === null) return nothing;
-    const current = parseEuro(this._form.value);
-    if (!current.error && current.cents === paid) return nothing;
-    return html`<div class="last-paid">
-      <span>${t("origin_last_paid", { price: formatEuros(paid, t.lang) })}</span>
-      <button
-        type="button"
-        class="btn text use-paid"
-        ?disabled=${!this.canWrite}
-        @click=${() => this._set("value", centsToInput(paid, t.lang))}
-      >
-        ${t("origin_use_value")}
-      </button>
-    </div>`;
-  }
-
-  /**
-   * The collapsed origin of this wine's bottles (B.8.10): a summary, the
-   * entries newest first and "Add origin" while there is stock.
-   */
-  _renderOrigin(quantity) {
-    const t = this.t;
-    const entries = this._acquisitions?.entries;
-    if (!entries || (entries.length === 0 && quantity <= 0)) return nothing;
-    const locale = localeFor(t.lang);
-    const price = (cents) => formatEuros(cents, t.lang);
-    return html`
-      <details class="consumed origin">
-        <summary>
-          ${t("origin_title")}
-          <span class="summary-text">${originSummary(t, entries)}</span>
-        </summary>
-        ${entries.length
-          ? html`<ul>
-              ${entries.map((entry) => {
-                const text = `${formatEntryDate(entry.at, locale, this.store.timeZone)}: ${entryLine(t, entry, price)}`;
-                const label = [text, entry.stock_neutral ? t("origin_afterwards") : "", entry.note]
-                  .filter(Boolean)
-                  .join(", ");
-                return html`<li>
-                  <button
-                    type="button"
-                    class="entry"
-                    aria-label=${t("origin_entry_open", { entry: label })}
-                    ?disabled=${!this.canWrite}
-                    @click=${() => {
-                      this._originEntry = entry;
-                    }}
-                  >
-                    <span>${text}</span>
-                    ${entry.stock_neutral
-                      ? html`<span class="note">${t("origin_afterwards")}</span>`
-                      : nothing}
-                    ${entry.note ? html`<span class="note">${entry.note}</span>` : nothing}
-                  </button>
-                </li>`;
-              })}
-            </ul>`
-          : nothing}
-        ${quantity > 0
-          ? html`<div class="history-link">
-              <button
-                type="button"
-                class="btn text add-origin"
-                ?disabled=${!this.canWrite}
-                @click=${() => {
-                  this._originAdd = true;
-                }}
-              >
-                ${icon(ICONS.plus)} ${t("origin_add")}
-              </button>
-            </div>`
-          : nothing}
-      </details>
-    `;
-  }
-
-  _renderOriginDialog() {
-    if (!this._originEntry && !this._originAdd) return nothing;
-    return html`<wine-inventory-origin-dialog
-      .store=${this.store}
-      .t=${this.t}
-      .data=${this.data}
-      .writable=${this.writable}
-      .connected=${this.connected}
-      .wineId=${this.wineId}
-      .entry=${this._originEntry}
-      .adding=${this._originAdd}
-      .revision=${this._originAdd ? undefined : this._acquisitions?.revision}
-      .deletable=${true}
-      @wi-close=${(event) => {
-        // Only the origin dialog closes, not the editor around it.
-        event.stopPropagation();
-        this._originEntry = null;
-        this._originAdd = false;
-        this._followLogChange(event.detail?.priceCents);
-      }}
-    ></wine-inventory-origin-dialog>`;
-  }
-
-  _renderEntryDialog() {
-    if (!this._entry) return nothing;
-    return html`<wine-inventory-reason-dialog
-      .store=${this.store}
-      .t=${this.t}
-      .data=${this.data}
-      .writable=${this.writable}
-      .connected=${this.connected}
-      .wineId=${this.wineId}
-      .entry=${this._entry}
-      .revision=${this._log?.revision}
-      .deletable=${true}
-      @wi-close=${(event) => {
-        // Only the entry dialog closes, not the editor around it.
-        event.stopPropagation();
-        this._entry = null;
-        this._followLogChange();
-      }}
-    ></wine-inventory-reason-dialog>`;
   }
 
   /** Leaves the editor for the history view, filtered to this wine (B.8.8). */
@@ -1126,28 +693,17 @@ class WineInventoryEditorDialog extends WineFormContent {
             <div class="columns">
               ${this.renderVintage(this.data.as_of_year)} ${this.renderVintageKind()}
             </div>
-            ${canEnrich(this.settings, this._form)
-              ? html`<div>
-                  <button
-                    type="button"
-                    class="btn tinted enrich"
-                    ?disabled=${!this.canWrite}
-                    @click=${() => this._askEnrich("primary")}
-                  >
-                    ${icon(ICONS.sparkles)} ${t("enrich_button")}
-                  </button>
-                </div>`
-              : nothing}
+            ${renderEnrichButton(this)}
           `,
         )}
         ${this.renderDetails(windowHint, {
           collapsible: false,
           vintageKind: false,
-          valueExtra: this._renderLastPaid(),
+          valueExtra: renderLastPaid(this),
         })}
-        ${this._renderReserved(quantity)} ${this._renderOpened(quantity)}
-        ${this._renderConsumed()}
-        ${this._renderOrigin(quantity)}
+        ${this._renderReserved(quantity)} ${renderOpened(this, quantity)}
+        ${renderConsumed(this)}
+        ${renderOrigin(this, quantity)}
         <div class="quiet">
           <button
             type="button"
@@ -1186,144 +742,6 @@ class WineInventoryEditorDialog extends WineFormContent {
     `;
   }
 
-  _renderEnriching() {
-    const t = this.t;
-    const entity = this._entity(this._enrichAttempt);
-    return html`
-      <div class="stack">
-        <div class="progress" role="status">
-          <span class="spinner" aria-hidden="true"></span>
-          <p>${t("ai_asking", { entity })}</p>
-        </div>
-        <p class="secondary">${t("enrich_send_note", { entity })}</p>
-        <p class="secondary">${t("ai_asking_cancel")}</p>
-        <div class="actions sticky">
-          <button type="button" class="btn stop" @click=${this._stopEnrich}>${t("cancel")}</button>
-        </div>
-      </div>
-    `;
-  }
-
-  _renderEnrichFallback() {
-    const t = this.t;
-    return html`
-      <div class="stack">
-        <p class="notice error" role="alert">${errorText(t, this._enrichFailure)}</p>
-        <p>${t("fallback_question_enrich", { entity: this._entity("fallback") })}</p>
-        <div class="actions sticky">
-          <button
-            type="button"
-            class="btn start"
-            data-autofocus
-            @click=${() => {
-              const failure = this._enrichFailure;
-              this._goTo("form", ".enrich");
-              this._error = failure;
-            }}
-          >
-            ${t("back")}
-          </button>
-          <button
-            type="button"
-            class="btn primary use-fallback"
-            ?disabled=${!this.canWrite}
-            @click=${() => this._askEnrich("fallback")}
-          >
-            ${t("fallback_confirm")}
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  /** How a row shows a value: type and window in words, empty as "empty". */
-  _suggestionText(field, value) {
-    const t = this.t;
-    if (value === null) return t("enrich_empty_value");
-    if (field === "wineType") return t(`type_${value}`);
-    if (field === "window") return `${value.from}–${value.until}`;
-    return value;
-  }
-
-  /** The rule of thumb of the server (B.8.6); plain text, never a row to take over. */
-  _renderHint(hint) {
-    const t = this.t;
-    return html`<p class="rule-of-thumb ${hint.differs ? "differs" : ""}">
-      ${t("enrich_hint", { style: hint.style, from: hint.from, until: hint.until })}
-      ${hint.differs ? t("enrich_hint_differs") : nothing}
-    </p>`;
-  }
-
-  _renderEnrich() {
-    const t = this.t;
-    const { rows, chosen, entity, reason, hint } = this._enrich;
-    const labels = {
-      producer: t("field_producer"),
-      wineType: t("field_type"),
-      window: t("field_window"),
-      region: t("field_region"),
-      grape: t("field_grape"),
-    };
-    return html`
-      <div class="stack">
-        <p class="secondary">${t("enrich_source", { entity })}</p>
-        ${rows.length
-          ? html`<ul class="suggestions">
-              ${rows.map(
-                (row) => html`<li>
-                  <label class="suggestion ${row.field}">
-                    <input
-                      type="checkbox"
-                      .checked=${chosen.has(row.field)}
-                      @change=${(event) =>
-                        this._toggleSuggestion(row.field, event.target.checked)}
-                    />
-                    <span class="about">
-                      <span class="label">${labels[row.field]}</span>
-                      <span>
-                        ${t("enrich_suggested")}: ${this._suggestionText(row.field, row.suggested)}
-                      </span>
-                      <span class="secondary">
-                        ${t("enrich_current")}: ${this._suggestionText(row.field, row.current)}
-                      </span>
-                      ${row.field === "window" && reason
-                        ? html`<span class="secondary reason">${reason}</span>`
-                        : nothing}
-                    </span>
-                  </label>
-                  ${row.field === "window" && hint ? this._renderHint(hint) : nothing}
-                </li>`,
-              )}
-            </ul>`
-          : html`<p>${t("enrich_nothing_new")}</p>`}
-        ${hint && !rows.some((row) => row.field === "window") ? this._renderHint(hint) : nothing}
-        <div class="actions sticky">
-          <button
-            type="button"
-            class="btn"
-            ?data-autofocus=${rows.length === 0}
-            @click=${() => {
-              this._enrich = null;
-              this._goTo("form", ".enrich");
-            }}
-          >
-            ${t(rows.length ? "cancel" : "back")}
-          </button>
-          ${rows.length
-            ? html`<button
-                type="button"
-                class="btn primary apply"
-                ?disabled=${chosen.size === 0}
-                @click=${this._applyEnrich}
-              >
-                ${t("enrich_apply")}
-              </button>`
-            : nothing}
-        </div>
-      </div>
-    `;
-  }
-
   render() {
     const t = this.t;
     if (this._gone || !this._base) {
@@ -1342,11 +760,11 @@ class WineInventoryEditorDialog extends WineFormContent {
       window: () => [t("window_title"), this._renderWindowQuestion()],
       duplicate: () => [t("duplicate_title"), this._renderDuplicate()],
       delete: () => [t("delete_title"), this._renderDeleteQuestion()],
-      enriching: () => [t("enrich_title"), this._renderEnriching()],
-      enrich_fallback: () => [t("fallback_title"), this._renderEnrichFallback()],
-      enrich: () => [t("enrich_title"), this._renderEnrich()],
+      enriching: () => [t("enrich_title"), renderEnriching(this)],
+      enrich_fallback: () => [t("fallback_title"), renderEnrichFallback(this)],
+      enrich: () => [t("enrich_title"), renderEnrich(this)],
     }[this._step]();
-    return html`${this.renderFrame(heading, content)}${this._renderEntryDialog()}${this._renderOriginDialog()}${this._renderOpenedDialog()}`;
+    return html`${this.renderFrame(heading, content)}${renderEntryDialog(this)}${renderOriginDialog(this)}${renderOpenedDialog(this)}`;
   }
 }
 
