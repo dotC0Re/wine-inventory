@@ -653,7 +653,6 @@ async def test_loading_and_restoring_check_the_data_off_the_event_loop(
     assert loop_thread not in threads
 
 
-
 async def test_a_change_while_stopping_is_written_before_it_is_reported(
     hass: HomeAssistant, data_file: Path
 ) -> None:

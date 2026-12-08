@@ -898,9 +898,10 @@ def test_stored_log_is_sorted_and_checked() -> None:
     }
     data = stock.as_dict()
     data["wines"][0]["name"] = None
-    assert rejected("invalid_input", Inventory.from_dict, data).placeholders[
-        "log"
-    ] == "wine"
+    assert (
+        rejected("invalid_input", Inventory.from_dict, data).placeholders["log"]
+        == "wine"
+    )
     missing = {k: v for k, v in data.items() if k != "acquisitions"}
     error = rejected("invalid_input", Inventory.from_dict, missing)
     assert error.key == "stored_state_incomplete"

@@ -683,9 +683,12 @@ class WineInventory:
             self._stock.check_revision(revision)
             # Parsing a full export takes long: not on the event loop. The lock
             # is held, so nothing changes meanwhile (F-132).
-            wines, consumption, archive, acquisitions = (
-                await self.hass.async_add_executor_job(parse_export, text)
-            )
+            (
+                wines,
+                consumption,
+                archive,
+                acquisitions,
+            ) = await self.hass.async_add_executor_job(parse_export, text)
             await self._storage.async_save_pre_restore(self._stock)
             new_revision = await self._async_commit(
                 Inventory(

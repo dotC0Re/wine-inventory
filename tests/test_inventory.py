@@ -807,9 +807,7 @@ def test_format_1_knows_no_location() -> None:
 # --- Format characters (F-134) ------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "char", ["​", "‮", "⁦", "‎", "﻿", "­"]
-)
+@pytest.mark.parametrize("char", ["​", "‮", "⁦", "‎", "﻿", "­"])
 def test_new_text_refuses_format_characters(char: str) -> None:
     """Invisible format characters are refused like control characters."""
     stock = Inventory()
@@ -818,7 +816,9 @@ def test_new_text_refuses_format_characters(char: str) -> None:
         ("note", {"name": "x", "quantity": 1, "note": f"two{char}"}),
         ("location", {"name": "x", "quantity": 1, "location": f"{char}cellar"}),
     ):
-        error = rejected("invalid_input", stock.create, payload, wine_id=str(uuid.uuid4()), now=NOW)
+        error = rejected(
+            "invalid_input", stock.create, payload, wine_id=str(uuid.uuid4()), now=NOW
+        )
         assert (error.key, error.placeholders["field"]) == ("control_characters", field)
 
 
