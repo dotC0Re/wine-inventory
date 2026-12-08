@@ -20,8 +20,9 @@ STORAGE_VERSION: Final = 1
 # 2 adds the storage place to every wine (B.8.5), 3 the consumption log (B.8.7),
 # 4 the archive and the value and rating of every entry (B.8.8), 5 the
 # reservation of every wine and the user of every entry (B.8.9), 6 the
-# acquisition log (B.8.10).
-STORAGE_MINOR_VERSION: Final = 6
+# acquisition log (B.8.10), 7 the tags of every wine and the opened bottles
+# (B.8.12).
+STORAGE_MINOR_VERSION: Final = 7
 
 
 class StorageUnreadableError(Exception):
@@ -112,6 +113,13 @@ class _CheckedStore(Store[dict[str, Any]]):
             }
         if old_minor_version < 6 and isinstance(old_data, dict):
             old_data = {**old_data, "acquisitions": []}
+        if old_minor_version < 7 and isinstance(old_data, dict):
+            old_data = {
+                **old_data,
+                "wines": _with_fields(old_data.get("wines"), {"tags": []}),
+                "archive": _with_fields(old_data.get("archive"), {"tags": []}),
+                "opened": [],
+            }
         await self.hass.async_add_executor_job(Inventory.from_dict, old_data)
         return old_data
 

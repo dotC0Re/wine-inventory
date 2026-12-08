@@ -53,6 +53,12 @@
       },
       "past_window": {
         "name": "Past window"
+      },
+      "open_bottles": {
+        "name": "Open bottles"
+      },
+      "open_overdue": {
+        "name": "Open bottles overdue"
       }
     },
     "calendar": {
@@ -158,6 +164,9 @@
     "duplicate_consumption_id": {
       "message": "Consumption entry {position}: the ID occurs more than once."
     },
+    "duplicate_opened_id": {
+      "message": "Opened bottle {position}: the ID occurs more than once."
+    },
     "duplicate_wine_id": {
       "message": "Wine {position}: the ID occurs more than once."
     },
@@ -218,6 +227,9 @@
     "name_not_found": {
       "message": "No wine found with the name {name}, this vintage and this storage place."
     },
+    "no_open_bottle": {
+      "message": "This wine has no opened bottle."
+    },
     "no_stock": {
       "message": "There are no wines in stock to choose from."
     },
@@ -232,6 +244,18 @@
     },
     "object_required": {
       "message": "{subject}: object required."
+    },
+    "opened_fields_missing": {
+      "message": "Opened bottle: fields are missing."
+    },
+    "opened_list_required": {
+      "message": "Opened bottles: list required."
+    },
+    "opened_not_found": {
+      "message": "The opened bottle was not found."
+    },
+    "opened_wine_unknown": {
+      "message": "Opened bottle {position}: the wine does not exist."
     },
     "origin_needs_addition": {
       "message": "An origin is only possible when adding bottles."
@@ -278,6 +302,15 @@
     "stored_state_incomplete": {
       "message": "Stored state: information is missing."
     },
+    "tag_comma": {
+      "message": "{field}: commas are not allowed."
+    },
+    "tag_not_found": {
+      "message": "No wine has this tag."
+    },
+    "tags_list_required": {
+      "message": "{field}: list required."
+    },
     "text_required": {
       "message": "{field}: text required."
     },
@@ -289,6 +322,12 @@
     },
     "too_many_consumption": {
       "message": "At most {maximum} consumption entries are possible."
+    },
+    "too_many_opened": {
+      "message": "At most {maximum} opened bottles are possible."
+    },
+    "too_many_tags": {
+      "message": "{field}: at most {maximum} tags are possible."
     },
     "too_many_wines": {
       "message": "At most {maximum} wine variants are possible."
@@ -402,6 +441,70 @@
         "location": {
           "name": "Storage place",
           "description": "Only wines in this storage place; empty text for wines without a place. Leave out for all."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Only wines that have all of these tags; empty for all."
+        },
+        "open": {
+          "name": "With an open bottle",
+          "description": "Only wines with at least one opened bottle."
+        }
+      }
+    },
+    "open": {
+      "name": "Open a bottle",
+      "description": "Records an opened bottle of one wine and, by default, takes one bottle out of the stock as drunk. Give either the wine ID or a name that matches exactly one wine.",
+      "fields": {
+        "wine_id": {
+          "name": "Wine ID",
+          "description": "ID of the wine, as found in an export."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the wine, instead of the wine ID."
+        },
+        "vintage": {
+          "name": "Vintage",
+          "description": "Narrows the name down to one vintage."
+        },
+        "location": {
+          "name": "Storage place",
+          "description": "Narrows the name down to one storage place; empty for wines without a place."
+        },
+        "withdraw": {
+          "name": "Take one bottle out of the stock",
+          "description": "Books one bottle off as drunk. Off: only the opened bottle is recorded. Default: on."
+        },
+        "preservation": {
+          "name": "Preservation",
+          "description": "How the bottle is kept: resealed and chilled, or with gas (Coravin). Default: resealed."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Short note on the opened bottle, for example the occasion."
+        }
+      }
+    },
+    "finish": {
+      "name": "Finish an open bottle",
+      "description": "Ends the oldest opened bottle of one wine. The stock does not change. Give either the wine ID or a name that matches exactly one wine.",
+      "fields": {
+        "wine_id": {
+          "name": "Wine ID",
+          "description": "ID of the wine, as found in an export."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the wine, instead of the wine ID."
+        },
+        "vintage": {
+          "name": "Vintage",
+          "description": "Narrows the name down to one vintage."
+        },
+        "location": {
+          "name": "Storage place",
+          "description": "Narrows the name down to one storage place; empty for wines without a place."
         }
       }
     }
@@ -441,6 +544,12 @@
         "bought": "Bought",
         "gift": "Gift",
         "other": "Other"
+      }
+    },
+    "preservation": {
+      "options": {
+        "standard": "Resealed",
+        "gas": "With gas (Coravin)"
       }
     }
   }

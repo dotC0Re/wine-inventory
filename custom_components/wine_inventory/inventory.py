@@ -23,6 +23,8 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any, Final
 
+from .const import OPEN_KEEPING_DAYS
+
 MAX_WINES: Final = 1000
 MAX_QUANTITY: Final = 1000
 MAX_VALUE_CENTS: Final = 10_000_000
@@ -34,6 +36,12 @@ DEFAULT_BOTTLE_ML: Final = 750
 MAX_TEXT: Final = 160
 MAX_NOTE: Final = 500
 MAX_LOCATION: Final = 60
+# Tags of a wine (B.8.12): at most 8, each 1 to 24 characters.
+MAX_TAGS: Final = 8
+MAX_TAG: Final = 24
+# Open bottles are a short-lived list, not a log (B.8.12).
+MAX_OPENED: Final = 50
+MAX_OPENED_NOTE: Final = 160
 MAX_IMPORT_ITEMS: Final = 100
 # The log keeps at most 20,000 entries (B.8.8); from 18,000 on a repair issue warns.
 MAX_CONSUMPTION: Final = 20_000
@@ -54,9 +62,9 @@ DEFAULT_HISTORY_LIMIT: Final = 100
 STATS_TOP: Final = 5
 RUNWAY_DAYS: Final = 365
 
-# Export writes format 6 (the acquisition log); restore also reads 1 to 5
-# (B.8.5, B.8.7, B.8.8, B.8.9, B.8.10).
-EXPORT_FORMAT_VERSION: Final = 6
+# Export writes format 7 (tags and opened bottles); restore also reads 1 to 6
+# (B.8.5, B.8.7, B.8.8, B.8.9, B.8.10, B.8.12).
+EXPORT_FORMAT_VERSION: Final = 7
 # A restore may be sent gzip-compressed; the text is at most 64 MiB (B.8.8, H3).
 MAX_RESTORE_BYTES: Final = 64 * 2**20
 RESTORE_CHUNK: Final = 1 * 2**20
@@ -80,6 +88,10 @@ CONSUMPTION_REASONS: Final = ("drunk", "gifted", "other")
 ACQUISITION_TYPES: Final = ("bought", "gift", "other")
 # The two directions of the history: withdrawals and acquisitions (B.8.10).
 HISTORY_DIRECTIONS: Final = ("out", "in")
+# How an opened bottle is kept (B.8.12): resealed and chilled, or with gas.
+PRESERVATIONS: Final = ("standard", "gas")
+# The state of an opened bottle for its keeping time (B.8.12).
+OPEN_STATES: Final = ("fresh", "last_day", "past")
 
 # Drinking status, listed in priority order (B.5.3).
 STATUSES: Final = ("past_window", "due_soon", "ready", "too_early", "unknown")
@@ -100,7 +112,10 @@ EDITABLE_FIELDS: Final = (
     "grape",
     "note",
     "location",
+    "tags",
 )
+# What an import may carry: never the tags (B.8.12, F-74).
+IMPORT_FIELDS: Final = tuple(name for name in EDITABLE_FIELDS if name != "tags")
 # Set by ``save`` only: a new wine starts without a reservation (B.8.9).
 RESERVATION_FIELDS: Final = ("reserved", "reserved_note")
 SAVE_FIELDS: Final = (*EDITABLE_FIELDS, *RESERVATION_FIELDS)
@@ -122,15 +137,18 @@ STORED_FIELDS: Final = (
     "grape",
     "note",
     "location",
+    "tags",
     "reserved",
     "reserved_note",
     "added_at",
     "updated_at",
 )
-# Wine fields of export formats 2 to 4, written before reservations existed, and
-# of format 1, written before the storage place existed.
+# Wine fields of export formats 5 and 6, written before the tags existed, of
+# formats 2 to 4, written before reservations existed, and of format 1, written
+# before the storage place existed.
+FORMAT_6_FIELDS: Final = tuple(name for name in STORED_FIELDS if name != "tags")
 FORMAT_4_FIELDS: Final = tuple(
-    name for name in STORED_FIELDS if name not in RESERVATION_FIELDS
+    name for name in FORMAT_6_FIELDS if name not in RESERVATION_FIELDS
 )
 FORMAT_1_FIELDS: Final = tuple(name for name in FORMAT_4_FIELDS if name != "location")
 
@@ -161,6 +179,15 @@ ACQUISITION_FIELDS: Final = (
     "price_cents",
     "note",
     "stock_neutral",
+    "user_id",
+)
+# Fields of an opened-bottle record in storage and export (B.8.12).
+OPENED_FIELDS: Final = (
+    "id",
+    "wine_id",
+    "opened_at",
+    "preservation",
+    "note",
     "user_id",
 )
 # What an origin object may carry (B.8.10); ``note`` is ``origin_note`` in
@@ -196,6 +223,9 @@ _LABELS: Final = {
     "grape": "Grape",
     "note": "Note",
     "location": "Storage place",
+    "tags": "Tags",
+    "opened_at": "Opened at",
+    "preservation": "Preservation",
     "reserved": "Reserved",
     "reserved_note": "Reservation note",
     "user_id": "User ID",
@@ -227,6 +257,7 @@ ANY_LOCATION: Final = object()
 Wine = dict[str, Any]
 ConsumptionEntry = dict[str, Any]
 AcquisitionEntry = dict[str, Any]
+OpenedRecord = dict[str, Any]
 # Marks an optional value that was not sent, as opposed to ``None`` (clear).
 KEEP: Final = object()
 
@@ -437,6 +468,49 @@ def _choice(value: Any, choices: tuple[str, ...], name: str) -> str:
     return value
 
 
+def validate_tag(value: Any) -> str:
+    """Check one tag and return it trimmed, with inner whitespace collapsed (B.8.12).
+
+    One line of 1 to 24 characters without control or format characters and
+    without a comma; the case is kept.
+    """
+    if not isinstance(value, str):
+        raise _field_invalid("text_required", "text required.", "tags")
+    # The limit is checked after the whitespace is collapsed.
+    text = " ".join((_text(value, "tags", 10_000) or "").split())
+    if not text:
+        raise _field_invalid("field_required", "required.", "tags")
+    if "," in text:
+        raise _field_invalid("tag_comma", "commas are not allowed.", "tags")
+    if len(text) > MAX_TAG:
+        raise _field_invalid(
+            "text_too_long", f"at most {MAX_TAG} characters.", "tags", max=MAX_TAG
+        )
+    return text
+
+
+def _tags(value: Any) -> list[str]:
+    """Check the tags of a wine: normalized, without repeats, sorted (B.8.12).
+
+    Two tags that compare equal (B.5.2) are one; the first spelling wins. The
+    result is sorted by the comparison key, so that the export is stable.
+    """
+    if not isinstance(value, list):
+        raise _field_invalid("tags_list_required", "list required.", "tags")
+    unique: dict[str, str] = {}
+    for item in value:
+        tag = validate_tag(item)
+        unique.setdefault(normalize_text(tag), tag)
+    if len(unique) > MAX_TAGS:
+        raise _field_invalid(
+            "too_many_tags",
+            f"at most {MAX_TAGS} tags are possible.",
+            "tags",
+            maximum=MAX_TAGS,
+        )
+    return [unique[key] for key in sorted(unique)]
+
+
 _FIELD_VALIDATORS: Final[dict[str, Callable[[Any], Any]]] = {
     "name": _name,
     "producer": lambda v: _text(v, "producer", MAX_TEXT),
@@ -454,6 +528,7 @@ _FIELD_VALIDATORS: Final[dict[str, Callable[[Any], Any]]] = {
     "grape": lambda v: _text(v, "grape", MAX_TEXT),
     "note": lambda v: _text(v, "note", MAX_NOTE, multiline=True),
     "location": lambda v: _text(v, "location", MAX_LOCATION),
+    "tags": _tags,
 }
 
 
@@ -522,6 +597,7 @@ _SUBJECTS: Final = {
     "consumption": "Consumption entry",
     "acquisition": "Acquisition entry",
     "origin": "Origin",
+    "opened": "Opened bottle",
 }
 
 
@@ -545,6 +621,8 @@ def new_wine_fields(payload: Any) -> tuple[Wine, int]:
     quantity = validate_quantity(payload["quantity"], minimum=1)
 
     record: Wine = {name: payload.get(name) for name in EDITABLE_FIELDS}
+    if record["tags"] is None:
+        record["tags"] = []
     if record["bottle_size_ml"] is None:
         record["bottle_size_ml"] = DEFAULT_BOTTLE_ML
     if record["wine_type"] is None:
@@ -646,8 +724,39 @@ def validate_acquisition_entry(data: Any) -> AcquisitionEntry:
     }
 
 
+def _opened_note(value: Any) -> str | None:
+    """Trim the note of an opened bottle; empty becomes None (B.8.12)."""
+    return _text(value, "note", MAX_OPENED_NOTE)
+
+
+def _preservation(value: Any) -> str:
+    return _choice(value, PRESERVATIONS, "preservation")
+
+
+@_loading
+def validate_opened_record(data: Any) -> OpenedRecord:
+    """Validate a complete opened-bottle record as found in storage or an export."""
+    require_known_keys(data, OPENED_FIELDS, "opened")
+    if set(OPENED_FIELDS) - set(data):
+        raise _invalid("opened_fields_missing", "Opened bottle: fields are missing.")
+    opened_at = _timestamp(data["opened_at"], "opened_at")
+    if datetime.fromisoformat(opened_at).year < MIN_AT_YEAR:
+        raise _field_invalid(
+            "at_too_old", f"not before {MIN_AT_YEAR}.", "opened_at", year=MIN_AT_YEAR
+        )
+    return {
+        "id": _wine_id(data["id"]),
+        "wine_id": _wine_id(data["wine_id"]),
+        "opened_at": opened_at,
+        "preservation": _preservation(data["preservation"]),
+        "note": _opened_note(data["note"]),
+        "user_id": _user_id(data["user_id"]),
+    }
+
+
 def _parsed_at(entry: Mapping[str, Any]) -> datetime:
-    return datetime.fromisoformat(entry["at"])
+    """Return the time of a log entry or of an opened-bottle record."""
+    return datetime.fromisoformat(entry["at"] if "at" in entry else entry["opened_at"])
 
 
 def _sorted_by_time(entries: list[Any]) -> list[Any]:
@@ -806,6 +915,53 @@ def _validate_acquisition_list(
     return _sorted_by_time(entries)
 
 
+def _validate_opened_list(items: Any, wine_ids: Collection[str]) -> list[OpenedRecord]:
+    """Validate stored opened-bottle records, ordered by ``opened_at`` (B.8.12).
+
+    Every record must name a wine of the catalog of the same document.
+    """
+    if not isinstance(items, list):
+        raise _invalid("opened_list_required", "Opened bottles: list required.")
+    if len(items) > MAX_OPENED:
+        raise _invalid(
+            "too_many_opened",
+            f"At most {MAX_OPENED} opened bottles are possible.",
+            maximum=MAX_OPENED,
+        )
+    records: list[OpenedRecord] = []
+    seen: set[str] = set()
+    for position, item in enumerate(items, start=1):
+        try:
+            record = validate_opened_record(item)
+        except InventoryError as err:
+            raise _invalid(
+                err.key,
+                f"Opened bottle {position}: {err.message}",
+                **{
+                    **(err.placeholders or {}),
+                    "position": position,
+                    "log": "opened",
+                },
+            ) from err
+        if record["id"] in seen:
+            raise _invalid(
+                "duplicate_opened_id",
+                f"Opened bottle {position}: the ID occurs more than once.",
+                position=position,
+                log="opened",
+            )
+        if record["wine_id"] not in wine_ids:
+            raise _invalid(
+                "opened_wine_unknown",
+                f"Opened bottle {position}: the wine does not exist.",
+                position=position,
+                log="opened",
+            )
+        seen.add(record["id"])
+        records.append(record)
+    return _sorted_by_time(records)
+
+
 def _check_archive_used(
     archive: Mapping[str, Wine],
     entries: list[ConsumptionEntry],
@@ -827,14 +983,20 @@ def validate_log(
     consumption: Any,
     archive: Any,
     acquisitions: Any = (),
+    opened: Any = (),
     *,
     version: int = EXPORT_FORMAT_VERSION,
-) -> tuple[list[ConsumptionEntry], dict[str, Wine], list[AcquisitionEntry]]:
-    """Validate both logs and the archive against the wines of the same document.
+) -> tuple[
+    list[ConsumptionEntry],
+    dict[str, Wine],
+    list[AcquisitionEntry],
+    list[OpenedRecord],
+]:
+    """Validate both logs, the archive and the opened bottles of one document.
 
     ``version`` is the export format the document has; the stored state has the
-    current one. Formats before 6 have no acquisition log, so ``acquisitions``
-    is the empty list there.
+    current one. Formats before 6 have no acquisition log and formats before 7
+    no opened bottles, so both are the empty list there.
     """
     archived = _validate_archive(archive, wines, version)
     wine_ids = {*wines, *archived}
@@ -843,7 +1005,8 @@ def validate_log(
         _validate_acquisition_list(acquisitions, wine_ids) if version >= 6 else []
     )
     _check_archive_used(archived, entries, received)
-    return entries, archived, received
+    records = _validate_opened_list(opened, wines) if version >= 7 else []
+    return entries, archived, received, records
 
 
 def _too_many_wines() -> InventoryError:
@@ -855,11 +1018,18 @@ def _too_many_wines() -> InventoryError:
 
 
 def _older_wine(item: Any, version: int) -> Wine:
-    """Give a wine of export format 1 to 4 the fields added since."""
-    require_known_keys(
-        item, FORMAT_1_FIELDS if version == 1 else FORMAT_4_FIELDS, "wine"
+    """Give a wine of export format 1 to 6 the fields added since."""
+    allowed = (
+        FORMAT_1_FIELDS
+        if version == 1
+        else FORMAT_4_FIELDS
+        if version < 5
+        else FORMAT_6_FIELDS
     )
-    added: Wine = {"reserved": 0, "reserved_note": None}
+    require_known_keys(item, allowed, "wine")
+    added: Wine = {"tags": []}
+    if version < 5:
+        added.update(reserved=0, reserved_note=None)
     if version == 1:
         added["location"] = None
     return {**item, **added}
@@ -884,7 +1054,7 @@ def _validate_wine_list(
     wines: dict[str, Wine] = {}
     for position, item in enumerate(items, start=1):
         try:
-            if version < 5:
+            if version < 7:
                 item = _older_wine(item, version)
             wine = validate_stored_wine(item)
         except InventoryError as err:
@@ -964,26 +1134,26 @@ def fold_search(value: str | None) -> str:
     return normalize_text(stripped)
 
 
-def _validated_at(value: Any, now: str | None) -> str:
+def _validated_at(value: Any, now: str | None, name: str = "at") -> str:
     """Check a new time of an entry; return it as a UTC timestamp (B.8.8)."""
     if not isinstance(value, str):
-        raise _field_invalid("at_invalid", "ISO 8601 time with offset required.", "at")
+        raise _field_invalid("at_invalid", "ISO 8601 time with offset required.", name)
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         parsed = None
     if parsed is None or parsed.utcoffset() is None:
-        raise _field_invalid("at_invalid", "ISO 8601 time with offset required.", "at")
+        raise _field_invalid("at_invalid", "ISO 8601 time with offset required.", name)
     try:
         utc = parsed.astimezone(UTC)
     except OverflowError:
         utc = datetime.min.replace(tzinfo=UTC)
     if utc.year < MIN_AT_YEAR:
         raise _field_invalid(
-            "at_too_old", f"not before {MIN_AT_YEAR}.", "at", year=MIN_AT_YEAR
+            "at_too_old", f"not before {MIN_AT_YEAR}.", name, year=MIN_AT_YEAR
         )
     if now is not None and utc > datetime.fromisoformat(now):
-        raise _field_invalid("at_in_future", "not in the future.", "at")
+        raise _field_invalid("at_in_future", "not in the future.", name)
     return utc.isoformat()
 
 
@@ -1237,6 +1407,37 @@ def drinking_events(
 # --- Stock -------------------------------------------------------------------
 
 
+# --- Opened bottles: keeping time and state (B.8.12) -------------------------
+
+OPEN_LISTED_MAX: Final = 10
+
+
+def keeping_days(wine_type: str, preservation: str) -> tuple[int | None, int]:
+    """Return the usual keeping time of an opened bottle in days.
+
+    The lower end is ``None`` where the table says "up to" (B.8.12).
+    """
+    return OPEN_KEEPING_DAYS[wine_type][preservation]
+
+
+def open_days(opened_at: str, today: date, tz: tzinfo) -> int:
+    """Count the whole local calendar days since a bottle was opened (F-155)."""
+    opened = datetime.fromisoformat(opened_at).astimezone(tz).date()
+    return max(0, (today - opened).days)
+
+
+def open_state(wine_type: str, preservation: str, days: int) -> str:
+    """Return ``fresh``, ``last_day`` or ``past`` for a record open for ``days``."""
+    longest = keeping_days(wine_type, preservation)[1]
+    if days < longest:
+        return "fresh"
+    return "last_day" if days == longest else "past"
+
+
+def _tag_not_found() -> InventoryError:
+    return InventoryError("not_found", "No wine has this tag.", key="tag_not_found")
+
+
 @dataclass
 class Inventory:
     """The whole stock: a revision and the wines by ID.
@@ -1254,6 +1455,8 @@ class Inventory:
     archive: dict[str, Wine] = field(default_factory=dict)
     # The acquisition log, ordered by ``at``, oldest entry first (B.8.10).
     acquisitions: list[AcquisitionEntry] = field(default_factory=list)
+    # The opened bottles, ordered by ``opened_at``, oldest first (B.8.12).
+    opened: list[OpenedRecord] = field(default_factory=list)
 
     def copy(self) -> Inventory:
         """Return an independent copy to apply a change to."""
@@ -1263,6 +1466,7 @@ class Inventory:
             [dict(entry) for entry in self.consumption],
             {key: dict(wine) for key, wine in self.archive.items()},
             [dict(entry) for entry in self.acquisitions],
+            [dict(record) for record in self.opened],
         )
 
     def as_dict(self) -> dict[str, Any]:
@@ -1273,23 +1477,40 @@ class Inventory:
             "consumption": [dict(entry) for entry in self.consumption],
             "archive": [dict(wine) for wine in self.archive.values()],
             "acquisitions": [dict(entry) for entry in self.acquisitions],
+            "opened": [dict(record) for record in self.opened],
         }
 
     @classmethod
     def from_dict(cls, data: Any) -> Inventory:
         """Read a stored object, rejecting anything that is not fully valid."""
-        keys = ("revision", "wines", "consumption", "archive", "acquisitions")
+        keys = (
+            "revision",
+            "wines",
+            "consumption",
+            "archive",
+            "acquisitions",
+            "opened",
+        )
         require_known_keys(data, keys, "stored_state")
         if set(data) != set(keys):
             raise _invalid(
                 "stored_state_incomplete", "Stored state: information is missing."
             )
         wines = _validate_wine_list(data["wines"])
-        entries, archive, received = validate_log(
-            wines, data["consumption"], data["archive"], data["acquisitions"]
+        entries, archive, received, records = validate_log(
+            wines,
+            data["consumption"],
+            data["archive"],
+            data["acquisitions"],
+            data["opened"],
         )
         return cls(
-            validate_revision(data["revision"]), wines, entries, archive, received
+            validate_revision(data["revision"]),
+            wines,
+            entries,
+            archive,
+            received,
+            records,
         )
 
     def check_revision(self, revision: Any) -> None:
@@ -1587,6 +1808,8 @@ class Inventory:
                 "delete_needs_empty", "A wine can only be deleted at quantity 0."
             )
         wine = self.wines.pop(wine_id)
+        # Open bottles are a state, not history: they go with the wine (B.8.12).
+        self.opened = [r for r in self.opened if r["wine_id"] != wine_id]
         has_entries = any(
             e["wine_id"] == wine_id for e in (*self.consumption, *self.acquisitions)
         )
@@ -1792,6 +2015,205 @@ class Inventory:
                 seen[kind].add(key)
                 sources[kind].append(name)
         return sources
+
+    # --- Tags (B.8.12) ---
+
+    def _tag_holders(self) -> Iterable[Wine]:
+        """Return every wine that can carry tags: the catalog and the archive."""
+        return (*self.wines.values(), *self.archive.values())
+
+    def _holders_of(self, tag: Any) -> tuple[str, list[Wine]]:
+        """Return the comparison key of a tag and the wines that have it."""
+        wanted = normalize_text(validate_tag(tag))
+        holders = [
+            wine
+            for wine in self._tag_holders()
+            if any(normalize_text(t) == wanted for t in wine["tags"])
+        ]
+        if not holders:
+            raise _tag_not_found()
+        return wanted, holders
+
+    def rename_tag(self, old: Any, new: Any, *, now: str) -> int:
+        """Rename a tag on every wine; return the number of wines changed.
+
+        A wine that already has the new tag keeps one (they merge). A tag that
+        nobody has is ``tag_not_found``.
+        """
+        target = validate_tag(new)
+        wanted, holders = self._holders_of(old)
+        changed = 0
+        for wine in holders:
+            kept = [t for t in wine["tags"] if normalize_text(t) != wanted]
+            if normalize_text(target) not in {normalize_text(t) for t in kept}:
+                kept.append(target)
+            tags = _tags(kept)
+            if tags != wine["tags"]:
+                wine.update(tags=tags, updated_at=now)
+                changed += 1
+        return changed
+
+    def delete_tag(self, tag: Any, *, now: str) -> int:
+        """Remove a tag from every wine; return the number of wines changed."""
+        wanted, holders = self._holders_of(tag)
+        for wine in holders:
+            wine.update(
+                tags=[t for t in wine["tags"] if normalize_text(t) != wanted],
+                updated_at=now,
+            )
+        return len(holders)
+
+    # --- Opened bottles (B.8.12) ---
+
+    def _opened_record(self, entry_id: Any) -> OpenedRecord:
+        if not isinstance(entry_id, str):
+            raise _field_invalid("text_required", "text required.", "entry_id")
+        for record in self.opened:
+            if record["id"] == entry_id:
+                return record
+        raise InventoryError(
+            "not_found", "The opened bottle was not found.", key="opened_not_found"
+        )
+
+    def open_bottle(
+        self,
+        wine_id: Any,
+        *,
+        now: str,
+        withdraw: bool = True,
+        preservation: Any = None,
+        note: Any = None,
+        opened_at: Any = None,
+        opened_id: str | None = None,
+        entry_id: str | None = None,
+        booked_by: str | None = None,
+    ) -> tuple[int, int]:
+        """Record an opened bottle; return the old and the new quantity.
+
+        With ``withdraw`` one bottle leaves the stock like a withdrawal of -1
+        with the reason *drunk*, under ``entry_id`` (B.8.12). Without it only the
+        record is written and the stock stays.
+        """
+        withdraw = _boolean(withdraw, "withdraw")
+        preservation = (
+            PRESERVATIONS[0] if preservation is None else _preservation(preservation)
+        )
+        note = _opened_note(note)
+        at = now if opened_at is None else _validated_at(opened_at, now, "opened_at")
+        booked_by = _user_id(booked_by)
+        wine = self.get(wine_id)
+        if len(self.opened) >= MAX_OPENED:
+            raise _invalid(
+                "too_many_opened",
+                f"At most {MAX_OPENED} opened bottles are possible.",
+                maximum=MAX_OPENED,
+            )
+        if withdraw:
+            previous, quantity = self.adjust(
+                wine["id"], -1, now=now, entry_id=entry_id, booked_by=booked_by
+            )
+        else:
+            previous = quantity = wine["quantity"]
+        self.opened = _insert_by_time(
+            self.opened,
+            {
+                "id": opened_id or str(uuid.uuid4()),
+                "wine_id": wine["id"],
+                "opened_at": at,
+                "preservation": preservation,
+                "note": note,
+                "user_id": booked_by,
+            },
+        )
+        return previous, quantity
+
+    def update_opened(
+        self,
+        entry_id: Any,
+        preservation: Any,
+        note: Any,
+        *,
+        opened_at: Any = None,
+        now: str,
+    ) -> None:
+        """Change the way of keeping, the note and the time of a record.
+
+        Without ``opened_at`` the time stays; a missing note clears it.
+        """
+        record = self._opened_record(entry_id)
+        preservation = _preservation(preservation)
+        note = _opened_note(note)
+        at = (
+            record["opened_at"]
+            if opened_at is None
+            else _validated_at(opened_at, now, "opened_at")
+        )
+        record.update(preservation=preservation, note=note)
+        if at != record["opened_at"]:
+            record["opened_at"] = at
+            self.opened = _sorted_by_time(self.opened)
+
+    def finish_opened(self, entry_id: Any) -> None:
+        """End a record without changing the stock."""
+        self.remove_opened(self._opened_record(entry_id)["id"])
+
+    def remove_opened(self, entry_id: str) -> None:
+        """Remove a record if it exists, for example on undo."""
+        self.opened = [r for r in self.opened if r["id"] != entry_id]
+
+    def oldest_opened(self, wine_id: Any) -> str:
+        """Return the ID of the oldest record of a wine (the *finish* action)."""
+        wine = self.get(wine_id)
+        for record in self.opened:
+            if record["wine_id"] == wine["id"]:
+                return record["id"]
+        raise InventoryError(
+            "not_found", "This wine has no opened bottle.", key="no_open_bottle"
+        )
+
+    def open_overview(self, today: date, tz: tzinfo) -> dict[str, Any]:
+        """Count the records and those past their time, for the sensors (B.8.12).
+
+        ``bottles`` lists at most 10 records, the longest open first.
+        """
+        listed = []
+        for record in self.opened:
+            days = open_days(record["opened_at"], today, tz)
+            wine = self.wines[record["wine_id"]]
+            listed.append(
+                {
+                    "wine": _one_line(wine["name"]),
+                    "days": days,
+                    "state": open_state(
+                        wine["wine_type"], record["preservation"], days
+                    ),
+                }
+            )
+        listed.sort(key=lambda item: -item["days"])
+        return {
+            "count": len(listed),
+            "overdue": sum(1 for item in listed if item["state"] == "past"),
+            "bottles": listed[:OPEN_LISTED_MAX],
+        }
+
+    def _opened_view(self, wine: Wine) -> list[dict[str, Any]]:
+        """Return the records of a wine as ``list`` shows them, oldest first."""
+        result = []
+        for record in self.opened:
+            if record["wine_id"] != wine["id"]:
+                continue
+            low, high = keeping_days(wine["wine_type"], record["preservation"])
+            result.append(
+                {
+                    "id": record["id"],
+                    "opened_at": record["opened_at"],
+                    "preservation": record["preservation"],
+                    "note": record["note"],
+                    "keeps_min_days": low,
+                    "keeps_max_days": high,
+                }
+            )
+        return result
 
     def _filtered(
         self,
@@ -2245,6 +2667,8 @@ class Inventory:
             and set(item) <= {"wine", "origin"}
         ):
             wine_id = new_id()
+            # An import never carries tags (B.8.12, F-74).
+            require_known_keys(item["wine"], (*IMPORT_FIELDS, "quantity"), "wine")
             self.create(
                 item["wine"],
                 wine_id=wine_id,
@@ -2273,7 +2697,7 @@ class Inventory:
             seen[wine_id] = dict(wine)
         if item.get("fields") is not None:
             # An import never touches the reservation (B.8.9).
-            require_known_keys(item["fields"], EDITABLE_FIELDS, "change")
+            require_known_keys(item["fields"], IMPORT_FIELDS, "change")
             self.save(wine_id, item["fields"], now=now)
         self.adjust(
             wine_id,
@@ -2346,14 +2770,28 @@ class Inventory:
         wines.sort(key=priority_sort_key)
         return wines
 
-    def view(self, year: int) -> dict[str, Any]:
-        """Return the result of the ``list`` command."""
+    def view(
+        self, year: int, today: date | None = None, tz: tzinfo = UTC
+    ) -> dict[str, Any]:
+        """Return the result of the ``list`` command.
+
+        Every wine carries its opened bottles (B.8.12); ``today`` is the local
+        day in the time zone ``tz`` (the default is today in UTC).
+        """
         wines = self.wines_with_status(year)
+        today = today or datetime.now(tz).date()
+        for wine in wines:
+            wine["open_bottles"] = self._opened_view(wine)
+        overview = self.open_overview(today, tz)
         return {
             "revision": self.revision,
             "as_of_year": year,
             "wines": wines,
-            "summary": summarize(wines),
+            "summary": {
+                **summarize(wines),
+                "open_bottles": overview["count"],
+                "open_overdue": overview["overdue"],
+            },
         }
 
     def summary(self, year: int) -> dict[str, int]:
@@ -2622,7 +3060,7 @@ def _csv_text(cell: str | None) -> str:
 
 
 def export_json(inventory: Inventory) -> str:
-    """Return the stock in export format 6 (B.8.10)."""
+    """Return the stock in export format 7 (B.8.12)."""
     return json.dumps(
         {
             "format_version": EXPORT_FORMAT_VERSION,
@@ -2630,6 +3068,7 @@ def export_json(inventory: Inventory) -> str:
             "consumption": inventory.consumption,
             "archive": list(inventory.archive.values()),
             "acquisitions": inventory.acquisitions,
+            "opened": inventory.opened,
         },
         ensure_ascii=False,
         indent=2,
@@ -2680,15 +3119,22 @@ def _reject_constant(value: str) -> None:
 def parse_export(
     text: Any,
 ) -> tuple[
-    dict[str, Wine], list[ConsumptionEntry], dict[str, Wine], list[AcquisitionEntry]
+    dict[str, Wine],
+    list[ConsumptionEntry],
+    dict[str, Wine],
+    list[AcquisitionEntry],
+    list[OpenedRecord],
 ]:
-    """Validate a whole export document; return wines, log, archive and acquisitions.
+    """Validate a whole export document.
+
+    Return wines, log, archive, acquisitions and opened bottles.
 
     Formats 1 and 2 have no log and no archive, format 3 no archive and no
     entry values: the log and the archive come back empty, or the values are
     filled from the wines like in the migration (B.8.8). Formats before 5 have
     no reservations and no users (B.8.9), formats before 6 no acquisition log
-    (B.8.10): it comes back empty.
+    (B.8.10), formats before 7 no tags and no opened bottles (B.8.12): the
+    tags come back empty, the opened bottles as an empty list.
     """
     if not isinstance(text, str):
         raise _invalid("backup_not_text", "Backup: JSON text required.")
@@ -2699,7 +3145,14 @@ def parse_export(
     if not isinstance(document, dict) or not (
         {"format_version", "wines"}
         <= set(document)
-        <= {"format_version", "wines", "consumption", "archive", "acquisitions"}
+        <= {
+            "format_version",
+            "wines",
+            "consumption",
+            "archive",
+            "acquisitions",
+            "opened",
+        }
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
@@ -2712,22 +3165,24 @@ def parse_export(
         ("consumption" in document) != (version >= 3)
         or ("archive" in document) != (version >= 4)
         or ("acquisitions" in document) != (version >= 6)
+        or ("opened" in document) != (version >= 7)
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     wines = _validate_wine_list(document["wines"], version=version)
     if version < 3:
-        return wines, [], {}, []
+        return wines, [], {}, [], []
     log = document["consumption"]
     if version == 3:
         log = fill_entry_values(log, {i: w["value_cents"] for i, w in wines.items()})
-    entries, archive, acquisitions = validate_log(
+    entries, archive, acquisitions, opened = validate_log(
         wines,
         log,
         document.get("archive", []),
         document.get("acquisitions", []),
+        document.get("opened", []),
         version=version,
     )
-    return wines, entries, archive, acquisitions
+    return wines, entries, archive, acquisitions, opened
 
 
 # --- Undo --------------------------------------------------------------------
@@ -2749,6 +3204,8 @@ class UndoEntry:
     # The reference value before an addition, brought back with its undo: the
     # entry's price may have become the value (B.8.10).
     value_cents: int | None = None
+    # The opened-bottle record of an opening, removed again by the undo (B.8.12).
+    opened_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -2795,7 +3252,11 @@ class UndoBook:
         """Tell whether the booking wrote this log entry."""
         if isinstance(entry, ImportUndoEntry):
             return entry_id in entry.acquisition_ids
-        return entry_id in (entry.consumption_id, entry.acquisition_id)
+        return entry_id in (
+            entry.consumption_id,
+            entry.acquisition_id,
+            entry.opened_id,
+        )
 
     def carry_forward(
         self, user_id: str, entry_id: str, current: int, new: int

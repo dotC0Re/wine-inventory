@@ -238,10 +238,10 @@ def test_restore_of_every_format(version: int) -> None:
     stock.adjust(wine_id, -1, now=LATER, booked_by="anna")
     document = downgrade(json.loads(export_json(stock)), version)
 
-    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 
     assert archive == {}
-    assert (len(acquisitions) == 1) == (version == 6)
+    assert (len(acquisitions) == 1) == (version >= 6)
     assert wines[wine_id]["quantity"] == 4
     assert (wines[wine_id]["reserved"], wines[wine_id]["reserved_note"]) == (
         (3, "for Christmas") if version >= 5 else (0, None)

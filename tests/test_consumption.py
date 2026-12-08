@@ -332,24 +332,28 @@ def test_export_and_restore_of_older_formats() -> None:
     stock.adjust(wine_id, -1, now=LATER, reason="gifted", note="for Anna")
     document = json.loads(export_json(stock))
 
-    assert document["format_version"] == 6
+    assert document["format_version"] == 7
     assert list(document) == [
         "format_version",
         "wines",
         "consumption",
         "archive",
         "acquisitions",
+        "opened",
     ]
-    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
-    assert (wines, consumption, archive, acquisitions) == (
+    wines, consumption, archive, acquisitions, opened = parse_export(
+        json.dumps(document)
+    )
+    assert (wines, consumption, archive, acquisitions, opened) == (
         stock.wines,
         stock.consumption,
         {},
         stock.acquisitions,
+        stock.opened,
     )
 
     format_2 = downgrade(json.loads(export_json(stock)), 2)
-    assert parse_export(json.dumps(format_2)) == (stock.wines, [], {}, [])
+    assert parse_export(json.dumps(format_2)) == (stock.wines, [], {}, [], [])
 
     format_1 = downgrade(json.loads(export_json(stock)), 1)
     assert parse_export(json.dumps(format_1))[1] == []
@@ -383,7 +387,7 @@ def test_restore_rejects_a_bad_log() -> None:
         ({"consumption": ...}, "backup_unknown_format"),
         ({"format_version": 2}, "backup_unknown_format"),
         ({"format_version": 1}, "backup_unknown_format"),
-        ({"format_version": 7}, "backup_unsupported_version"),
+        ({"format_version": 8}, "backup_unsupported_version"),
     ):
         error = rejected("invalid_input", parse_export, _changed(document, changes))
         assert error.key == key, changes
@@ -692,7 +696,7 @@ async def test_export_and_restore_round_trip(entry, connect) -> None:
     await panel.ok("adjust", wine_id=wine_id, delta=-1, reason="gifted", note="Anna")
     exported = await panel.ok("export")
     document = json.loads(exported["json"])
-    assert document["format_version"] == 6
+    assert document["format_version"] == 7
     log = (await panel.ok("consumption"))["entries"]
 
     await panel.ok("adjust", wine_id=wine_id, delta=-2)

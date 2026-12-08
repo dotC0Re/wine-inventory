@@ -118,3 +118,82 @@ list:
       example: "Cellar"
       selector:
         text:
+    tags:
+      required: false
+      example: ["for guests"]
+      selector:
+        text:
+          multiple: true
+    open:
+      required: false
+      selector:
+        boolean:
+open:
+  fields:
+    wine_id:
+      required: false
+      example: "3f2b8c1e-5a4d-4f0e-9b7a-2c6d1e8f4a90"
+      selector:
+        text:
+    name:
+      required: false
+      example: "Example Red"
+      selector:
+        text:
+    vintage:
+      required: false
+      example: 2020
+      selector:
+        number:
+          min: 1900
+          max: 2200
+          mode: box
+    location:
+      required: false
+      example: "Cellar"
+      selector:
+        text:
+    withdraw:
+      required: false
+      default: true
+      selector:
+        boolean:
+    preservation:
+      required: false
+      example: "standard"
+      selector:
+        select:
+          translation_key: preservation
+          options:
+            - standard
+            - gas
+    note:
+      required: false
+      example: "Anna's birthday"
+      selector:
+        text:
+finish:
+  fields:
+    wine_id:
+      required: false
+      example: "3f2b8c1e-5a4d-4f0e-9b7a-2c6d1e8f4a90"
+      selector:
+        text:
+    name:
+      required: false
+      example: "Example Red"
+      selector:
+        text:
+    vintage:
+      required: false
+      example: 2020
+      selector:
+        number:
+          min: 1900
+          max: 2200
+          mode: box
+    location:
+      required: false
+      example: "Cellar"
+      selector:
+        text:
