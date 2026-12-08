@@ -9,7 +9,9 @@ language of the user.
 from __future__ import annotations
 
 import base64
+import contextvars
 import csv
+import functools
 import io
 import json
 import re
@@ -290,6 +292,27 @@ def _optional_int(value: Any, low: int, high: int, name: str) -> int | None:
     return None if value is None else _int_in_range(value, low, high, name)
 
 
+# Zero width (non-)joiner: part of emoji sequences and of some scripts.
+JOINERS: Final = "‌‍"
+_LOADING: Final[contextvars.ContextVar[bool]] = contextvars.ContextVar(
+    "wine_inventory_loading", default=False
+)
+
+
+def _loading[**P, R](check: Callable[P, R]) -> Callable[P, R]:
+    """Run a check of stored or restored data, which keeps format characters."""
+
+    @functools.wraps(check)
+    def checked(*args: P.args, **kwargs: P.kwargs) -> R:
+        token = _LOADING.set(True)
+        try:
+            return check(*args, **kwargs)
+        finally:
+            _LOADING.reset(token)
+
+    return checked
+
+
 def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str | None:
     """Trim optional text; empty becomes None."""
     if value is None:
@@ -300,9 +323,14 @@ def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str 
         value = value.replace("\r\n", "\n")
     value = value.strip()
     allowed = "\n\t" if multiline else ""
-    # Cs (lone surrogates) cannot be written to disk.
+    # Cs (lone surrogates) cannot be written to disk. Cf (format characters such
+    # as U+200B and the bidi controls) are invisible and can disguise a text;
+    # they are refused in new input, but accepted in stored data (F-134).
+    refused = ("Cc", "Cs") if _LOADING.get() else ("Cc", "Cs", "Cf")
     if any(
-        unicodedata.category(char) in ("Cc", "Cs") and char not in allowed
+        unicodedata.category(char) in refused
+        and char not in allowed
+        and char not in JOINERS
         for char in value
     ):
         raise _field_invalid(
@@ -557,6 +585,7 @@ def _wine_id(value: Any) -> str:
     raise _invalid("invalid_wine_id", "ID: UUID version 4 required.")
 
 
+@_loading
 def validate_stored_wine(data: Any) -> Wine:
     """Validate a complete wine as found in storage or in an export."""
     require_known_keys(data, STORED_FIELDS, "wine")
@@ -573,6 +602,7 @@ def validate_stored_wine(data: Any) -> Wine:
     return {name: checked[name] for name in STORED_FIELDS}
 
 
+@_loading
 def validate_consumption_entry(data: Any) -> ConsumptionEntry:
     """Validate a complete consumption entry as found in storage or an export."""
     require_known_keys(data, CONSUMPTION_FIELDS, "consumption")
@@ -593,6 +623,7 @@ def validate_consumption_entry(data: Any) -> ConsumptionEntry:
     }
 
 
+@_loading
 def validate_acquisition_entry(data: Any) -> AcquisitionEntry:
     """Validate a complete acquisition entry as found in storage or an export."""
     require_known_keys(data, ACQUISITION_FIELDS, "acquisition")

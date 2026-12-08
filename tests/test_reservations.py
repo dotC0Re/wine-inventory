@@ -203,7 +203,7 @@ def test_stored_and_restored_data_are_checked() -> None:
     document["wines"][0]["reserved"] = 6
     error = rejected("invalid_input", parse_export, json.dumps(document))
     assert error.key == "reserved_above_quantity"
-    assert error.placeholders == {"quantity": 5, "position": 1}
+    assert error.placeholders == {"quantity": 5, "position": 1, "log": "wine"}
     data = stock.as_dict()
     data["wines"][0]["reserved"] = 6
     rejected("invalid_input", Inventory.from_dict, data)

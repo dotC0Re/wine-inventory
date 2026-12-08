@@ -802,3 +802,48 @@ def test_format_1_knows_no_location() -> None:
     error = rejected("invalid_input", parse_export, json.dumps(document))
     assert error.key == "unknown_fields"
     assert error.placeholders["position"] == 2
+
+
+# --- Format characters (F-134) ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "char", ["​", "‮", "⁦", "‎", "﻿", "­"]
+)
+def test_new_text_refuses_format_characters(char: str) -> None:
+    """Invisible format characters are refused like control characters."""
+    stock = Inventory()
+    for field, payload in (
+        ("name", {"name": f"Bar{char}olo", "quantity": 1}),
+        ("note", {"name": "x", "quantity": 1, "note": f"two{char}"}),
+        ("location", {"name": "x", "quantity": 1, "location": f"{char}cellar"}),
+    ):
+        error = rejected("invalid_input", stock.create, payload, wine_id=str(uuid.uuid4()), now=NOW)
+        assert (error.key, error.placeholders["field"]) == ("control_characters", field)
+
+
+def test_joiners_stay_possible_in_new_text() -> None:
+    """The zero width joiner belongs to emoji, the non-joiner to some scripts."""
+    stock = Inventory()
+    wine_id = add(stock, name="Family 👨‍👩 می‌خواه")
+
+    assert "‍" in stock.get(wine_id)["name"]
+
+
+def test_stored_text_with_format_characters_still_loads() -> None:
+    """A file or export written earlier stays readable and round-trips."""
+    stock = Inventory()
+    wine_id = add(stock, name="Plain")
+    data = stock.as_dict()
+    data["wines"][0]["name"] = "Bar​olo‮"
+    data["wines"][0]["note"] = "x﻿"
+    data["acquisitions"][0]["source"] = "Shop​"
+
+    loaded = Inventory.from_dict(data)
+
+    assert loaded.get(wine_id)["name"] == "Bar​olo‮"
+    assert loaded.acquisitions[0]["source"] == "Shop​"
+    assert Inventory.from_dict(loaded.as_dict()) == loaded
+    # Control characters stay refused in stored data.
+    data["wines"][0]["name"] = "Bar\x00olo"
+    rejected("invalid_input", Inventory.from_dict, data)
