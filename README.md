@@ -78,6 +78,75 @@ Assistant's AI Task.
   status of your wines changes (see below).
 - Blueprints for a monthly drinking reminder and for a reminder on the day a
   drinking window changes, both on your phone.
+- Tags: free words per wine (for example *Christmas* or *gift idea*) to filter
+  the stock by; they are never sent to the AI (see *Tags*).
+- Opened bottles: record that a bottle is open and since when, see for how many
+  days, and get a reminder when it is past its usual time (see *Opened
+  bottles*). Sensors and a blueprint for it.
+
+## Tags
+
+A wine can carry up to 8 tags: free words of up to 24 characters, without a
+comma. Add them in the editor or in the add dialog under *More details*
+(Enter or a comma ends a tag; tags already in use are suggested). Two tags that
+differ only in case or spacing are one tag.
+
+- The filter sheet has a section *Tags*. Choosing several narrows the list:
+  a wine must have all of them. Chosen tags show as chips under the search
+  field, and the search also matches tags.
+- *Manage tags* in the ⋮ menu renames a tag (into an existing name, it merges)
+  or deletes it everywhere, in the catalogue and in the archive.
+- *Add as new vintage* copies the tags. Tags are never sent to the AI and are
+  never set by it.
+
+## Opened bottles
+
+An opened bottle is a short-lived record, not a state of the stock: it says
+that a bottle is open and since when, so you see how long it has been open.
+
+- **Open a bottle** takes one bottle out of the stock as *Drunk* and records
+  since when it is open. Switch off *Take one bottle out of the stock* to
+  record only, for example for a bottle kept with a Coravin. At stock 0 the
+  switch is off and disabled. Opening can be undone like a removal.
+- **Mark as open** in the message after − records the bottle you just took out.
+- **Finished** ends the record and books nothing. Several bottles of a wine may
+  be open at once; the editor lists them under *Open bottles*, and the scope
+  *Open* shows only wines with an open bottle, longest open first.
+- Deleting a wine removes its records. A wine with an open bottle stays in the
+  list at stock 0 until the record is finished.
+
+The panel shows "open for n days" in whole local days, with a state in words
+and colour:
+
+| State | When | Shown as |
+|:--|:--|:--|
+| `fresh` | below the usual time | open for 2 days |
+| `last_day` | on the last day of the usual time | drink today |
+| `past` | beyond the usual time | past its usual time |
+
+The usual keeping time is a rule of thumb for the wine type; taste before
+serving.
+
+| Wine type | Resealed and chilled | With gas (Coravin, inert gas) |
+|:--|:--|:--|
+| Sparkling | 1–3 days | up to 28 days |
+| White, rosé, red, orange (and other) | 3–5 days | up to 28 days |
+| Dessert | 5–7 days | up to 28 days |
+| Fortified | 7–28 days | up to 28 days |
+
+At most 50 records are kept.
+
+### Sensors for opened bottles
+
+| Entity | State | Attributes |
+|:--|:--|:--|
+| `sensor.wine_inventory_open_bottles` | Number of open bottles | `bottles` |
+| `sensor.wine_inventory_open_overdue` | Open bottles in state `past` | none |
+
+`bottles` lists up to 10 open bottles, each with `wine`, `days` and `state`
+(`fresh`, `last_day` or `past`). It is not recorded in the history. Both
+sensors refresh on every change and daily at 00:00:01; without records they
+are 0.
 
 ## AI capture (stage 2)
 
@@ -191,14 +260,16 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Exports use format 6, which includes the storage place, the reservations, the
-consumption log (with the value per bottle, the rating and the user ID of every
-entry), the acquisition log (where bottles came from: shop or winery, giver,
-price per bottle) and the archive of wines removed from the catalog. Older
-exports can still be restored: format 5 (0.8.x) without an acquisition log,
+Exports use format 7, which includes the storage place, the tags, the
+reservations, the consumption log (with the value per bottle, the rating and
+the user ID of every entry), the acquisition log (where bottles came from: shop
+or winery, giver, price per bottle), the opened bottles and the archive of
+wines removed from the catalog. Older
+exports can still be restored: format 6 (0.9.x and 0.10.x) without tags and
+opened bottles, format 5 (0.8.x) without an acquisition log,
 format 4 (0.7.x) also without reservations and users, format 3 (0.6.x) also
 without an archive, format 2 (0.5.x) without a log, format 1 (0.4.x) also
-without storage places. Versions 0.5.0, 0.6.0, 0.7.0, 0.8.0 and 0.9.0 update
+without storage places. Versions 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0 and 0.11.0 update
 the stored data on their first start, and going back to an older version
 afterwards is not supported: it does not start with the updated data. Make an
 export before updating.
@@ -230,6 +301,29 @@ out). Without them they cover everything.
 `history` and `history_csv` list the additions instead of the removals with
 `direction: in`; they then filter by `source_type` (`bought`, `gift`, `other`)
 instead of `reason`, and the search also looks at the shop or giver.
+
+## WebSocket commands for tags and opened bottles
+
+Reading needs a signed-in user; writing follows the booking permission. Changes
+that replace stored data check the `revision` of the last `list`; `open` is a
+relative booking and needs none.
+
+- `wine_inventory/tag_rename` (`revision`, `from`, `to`): renames a tag in the
+  catalogue and the archive; an existing `to` merges. Result: `revision`,
+  `changed`. `tag_not_found` when nobody has `from`.
+- `wine_inventory/tag_delete` (`revision`, `tag`): removes a tag everywhere.
+- `wine_inventory/open` (`wine_id`, optional `withdraw` (default `true`),
+  `preservation` (`standard` or `gas`), `note`, `opened_at`): records an opened
+  bottle and, with `withdraw`, books one bottle as *drunk*. Result: `revision`,
+  `opened_id`, `consumption_id` (`null` without a withdrawal), `previous`,
+  `quantity`. Refused with `quantity_below_zero` when it withdraws at stock 0.
+- `wine_inventory/opened_update` (`revision`, `entry_id`, `preservation`,
+  `note`, optional `opened_at`): changes a record.
+- `wine_inventory/opened_finish` (`revision`, `entry_id`): ends a record; the
+  stock is not changed.
+
+`list` also returns `tags` and `open_bottles` per wine, and `create` and `save`
+take `tags`.
 
 Without AI capture, nothing leaves Home Assistant. With AI capture, the
 pasted text or the photos go to the chosen AI Task entity, and only after you
@@ -274,12 +368,46 @@ data:
   status: [due_soon, past_window]
   wine_type: [red]
   location: Cellar # an empty text lists the wines without a storage place
+  tags: [Christmas] # all of the tags must match
+  open: false # true lists only wines with an open bottle
 response_variable: cellar
 ```
 
 The response has `as_of_year`, `bottles` (sum over the listed wines) and
-`wines`, each with all stored fields (including `reserved` and
-`reserved_note`) plus `status`.
+`wines`, each with all stored fields (including `reserved`, `reserved_note`,
+`tags` and `open_bottles`) plus `status`.
+
+## Action `wine_inventory.open`
+
+Records an opened bottle and, by default, takes one bottle out of the stock as
+*drunk*. The wine is selected like in `adjust` (`wine_id`, or `name` with
+`vintage` and `location`).
+
+```yaml
+action: wine_inventory.open
+data:
+  name: Example Red
+  vintage: 2020
+  preservation: gas # standard (default) or gas
+  withdraw: false # only record it, leave the stock alone
+  note: Coravin, glass 2
+```
+
+`withdraw` defaults to `true`; it is refused at stock 0. `note` is optional.
+The booking is recorded for the user who runs the action, if there is one.
+
+## Action `wine_inventory.finish`
+
+Ends the oldest open record of a wine and books nothing. The wine is selected
+like in `adjust`; a wine without an open bottle gives the error
+`no_open_bottle`.
+
+```yaml
+action: wine_inventory.finish
+data:
+  name: Example Red
+  vintage: 2020
+```
 
 ## Drinking sensors
 
@@ -361,6 +489,22 @@ separately:
 Or in Home Assistant: Settings → Automations & scenes → Blueprints → *Import
 blueprint*, with
 `https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/drinking_reminder.yaml`.
+
+## Blueprint: open bottle reminder
+
+Needs Wine Inventory 0.11.0 or newer. Once a day (18:00 by default), sends a
+notification to a phone with the Companion app naming the open bottles that are
+past their usual time, for example "Bottle open for 31 days: Tawny Port 10 Jahre
+– past its usual time". With *Notify on the last day too* it also names the
+bottles that should be drunk today. Nothing is sent when there are none. It
+reads `sensor.wine_inventory_open_overdue` and the `bottles` attribute of
+`sensor.wine_inventory_open_bottles`. Import it separately:
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FdotC0Re%2Fwine-inventory%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwine_inventory%2Fopen_bottle_reminder.yaml)
+
+Or in Home Assistant: Settings → Automations & scenes → Blueprints → *Import
+blueprint*, with
+`https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/open_bottle_reminder.yaml`.
 
 ## Development
 
