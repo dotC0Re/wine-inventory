@@ -6,6 +6,7 @@
 import { css, html, nothing } from "lit";
 import { DEFAULT_REASON, formatEntryDate, isReason, parseNote } from "../consumption.js";
 import { define } from "../define.js";
+import { toInventoryError } from "../errors.js";
 import { localeFor } from "../format.js";
 import {
   MAX_RATING,

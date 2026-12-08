@@ -66,8 +66,12 @@ class WineInventoryCard extends LitElement {
       onData: (data) => {
         this._data = data;
         this._error = null;
-        // An error reading the climate is retried with the next data.
-        if (!this._climate) this._loadClimate();
+        // Read on the first data, after an error, and when asked to read again
+        // (a reconnect, the page visible again): the setup may have changed.
+        if (!this._climate || this._climateStale) this._loadClimate();
+      },
+      onReady: () => {
+        this._climateStale = true;
       },
       onError: (key) => {
         this._error = key;
@@ -76,7 +80,10 @@ class WineInventoryCard extends LitElement {
     });
     this._onVisibility = () => {
       // A new year changes the status without a new revision.
-      if (document.visibilityState === "visible") this._feed.reload();
+      if (document.visibilityState === "visible") {
+        this._climateStale = true;
+        this._feed.reload();
+      }
     };
   }
 
@@ -116,6 +123,7 @@ class WineInventoryCard extends LitElement {
     const connection = this._feed.connection;
     if (!connection || this._climateLoading) return;
     this._climateLoading = true;
+    this._climateStale = false;
     try {
       const climate = await connection.sendMessagePromise({ type: "wine_inventory/climate" });
       if (connection === this._feed.connection) {
@@ -123,7 +131,8 @@ class WineInventoryCard extends LitElement {
         this._updateClimateStates();
       }
     } catch {
-      // The line is left out; the card works without it.
+      // The line is left out; the card works without it. The next data reads again.
+      this._climateStale = true;
     } finally {
       this._climateLoading = false;
     }
@@ -148,6 +157,7 @@ class WineInventoryCard extends LitElement {
 
   _start() {
     this._climate = null;
+    this._climateStale = false;
     this._climateStates = {};
     this._feed.start(this._hass?.connection);
     document.removeEventListener("visibilitychange", this._onVisibility);

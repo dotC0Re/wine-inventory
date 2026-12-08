@@ -587,3 +587,17 @@ export function needsWindowQuestion(wine, fields) {
   }
   return identityKey(fields) !== identityKey(wine) || fields.wine_type !== wine.wine_type;
 }
+
+/**
+ * Runs `task` unless one with the same key is still running, so that a double
+ * tap sends one request. `pending` is a Set the caller keeps.
+ */
+export async function runOnce(pending, key, task) {
+  if (pending.has(key)) return;
+  pending.add(key);
+  try {
+    await task();
+  } finally {
+    pending.delete(key);
+  }
+}

@@ -212,6 +212,11 @@ export function buildImport(entries, wines, origin = null) {
         problem(entry.key, errors);
         return;
       }
+      // The price is also the purchase price of the addition (B.8.10).
+      if (origin?.source_type === "bought" && errors.value) {
+        problem(entry.key, { ...quantityError, value: errors.value });
+        return;
+      }
       if (errors.quantity) {
         problem(entry.key, quantityError);
         return;

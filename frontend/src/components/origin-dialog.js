@@ -121,8 +121,8 @@ class WineInventoryOriginDialog extends DialogContent {
    */
   async _onError(error) {
     if (error.code !== "conflict") return false;
-    this._revision = this.store.data.revision;
     if (this.adding) {
+      this._revision = this.store.data.revision;
       this._notice = this.t("conflict_notice");
       return true;
     }
