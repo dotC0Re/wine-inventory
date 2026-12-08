@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Kellerklima</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #212121; --text-2: #5f6368;
+    --primary: #03a9f4; --primary-ink: #01579b; --primary-soft: #dcf0fb;
+    --divider: rgba(0,0,0,.12); --radius: 12px;
+    --red: #a8323e; --blue: #3f6fd1; --ochre: #a8841a; --green: #2e7d32;
+    --bought: #2f7d6d; --gift: #b0447a; --other: #a8841a;
+    font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9ebef; color: var(--text); }
+  header.page { max-width: 1240px; margin: 0 auto; padding: 28px 20px 8px; }
+  header.page h1 { font-size: 22px; margin: 0 0 6px; font-weight: 500; }
+  header.page p { margin: 4px 0; color: var(--text-2); font-size: 14px; line-height: 1.5; max-width: 860px; }
+  .grid { max-width: 1240px; margin: 0 auto; padding: 16px 20px 48px; display: flex; flex-wrap: wrap; gap: 28px 24px; }
+  figure { margin: 0; width: 375px; }
+  figcaption { font-size: 13px; color: var(--text-2); line-height: 1.45; margin-bottom: 10px; min-height: 56px; }
+  figcaption b { color: var(--text); font-weight: 500; display: block; font-size: 14px; margin-bottom: 2px; }
+  .phone { width: 375px; height: 760px; background: var(--bg); border-radius: 28px; border: 1px solid #c9ccd2;
+    box-shadow: 0 8px 28px rgba(0,0,0,.10); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .bar { height: 56px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: var(--card);
+    border-bottom: 1px solid var(--divider); font-size: 20px; }
+  .bar .sp { flex: 1; }
+  .icon { width: 24px; height: 24px; display: inline-grid; place-items: center; font-size: 20px; color: var(--text); }
+  .scroll { flex: 1; overflow: auto; padding: 12px; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--divider); border-radius: 999px; padding: 4px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 999px; padding: 9px 0; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+  .seg button.on { background: var(--primary-soft); color: var(--primary-ink); }
+  .seg.small button { font-size: 13px; padding: 7px 0; }
+  .card { background: var(--card); border: 1px solid var(--divider); border-radius: var(--radius); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--divider); }
+  .row:first-child { border-top: 0; }
+  .bottle { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #f6e3e5; color: var(--red); font-size: 16px; }
+  .bottle.rose { background: #fbe9ee; color: #c25a78; }
+  .bottle.white { background: #f7f1dc; color: #a08a2c; }
+  .name { font-weight: 500; font-size: 15px; }
+  .sub { font-size: 12.5px; color: var(--text-2); line-height: 1.4; }
+  .pill { display: inline-block; font-size: 11.5px; border-radius: 999px; padding: 1px 8px; margin-top: 3px; }
+  .pill.ready { background: #e3f1e4; color: var(--green); }
+  .pill.unk { background: #eceff1; color: #546e7a; }
+  .pill.res { border: 1px solid #9ec9e6; color: var(--primary-ink); }
+  .stepper { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .round { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--divider); background: var(--card); display: grid; place-items: center; font-size: 20px; cursor: pointer; }
+  .round.hit { box-shadow: 0 0 0 3px var(--primary-soft); border-color: var(--primary); }
+  .qty { min-width: 18px; text-align: center; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 16px; background: #323232; color: #fff; border-radius: 10px;
+    padding: 12px 14px; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  .toast .acts { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+  .toast button { background: none; border: 0; color: #81d4fa; font: inherit; font-weight: 500; font-size: 14px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .toast button.new { outline: 2px dashed #ffd54f; outline-offset: 1px; }
+  .dim::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.38); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 56px; z-index: 2; background: var(--card); border-radius: 20px 20px 0 0;
+    display: flex; flex-direction: column; }
+  .sheet.full { top: 0; border-radius: 0; }
+  .sheet h2 { font-size: 18px; font-weight: 500; margin: 0; flex: 1; }
+  .sheet .head { display: flex; align-items: center; padding: 16px 16px 8px; gap: 8px; }
+  .sheet .body { flex: 1; overflow: auto; padding: 4px 16px 16px; }
+  .sheet .foot { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 16px 16px; border-top: 1px solid var(--divider); }
+  .btn { white-space: nowrap; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid var(--divider); background: var(--card); color: var(--primary-ink); }
+  .btn.fill { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.text { border-color: transparent; }
+  .btn.danger { border-color: transparent; color: #c62828; }
+  .label { font-size: 12px; color: var(--text-2); margin: 14px 0 6px; }
+  .section { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 18px 0 8px; font-weight: 500; }
+  .field { border: 1px solid #c4c7cc; border-radius: 8px; padding: 11px 12px; font-size: 15px; background: var(--card); min-height: 44px; }
+  .field.ph { color: #9aa0a6; }
+  input.field { width: 100%; font: inherit; font-size: 15px; outline: none; }
+  input.field:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--divider); border-radius: 999px; padding: 7px 12px; font-size: 14px; background: var(--card); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; color: var(--text); }
+  .chip.on { background: var(--primary-soft); border-color: #9ec9e6; color: var(--primary-ink); }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .chip .n { background: #eceff1; border-radius: 999px; padding: 0 7px; font-size: 12px; color: var(--text-2); }
+  .sugg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .sugg span { font-size: 12.5px; border-radius: 999px; background: #f1f3f4; padding: 4px 10px; color: var(--text-2); cursor: pointer; }
+  .hint { font-size: 12px; color: var(--text-2); margin-top: 6px; line-height: 1.4; }
+  .stars { color: #f2a900; letter-spacing: 1px; font-size: 12px; }
+  details { border-top: 1px solid var(--divider); }
+  details > summary { list-style: none; cursor: pointer; padding: 14px 0; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; color: var(--text-2); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details > summary .muted { color: var(--text-2); }
+  .entry { display: grid; grid-template-columns: 54px 1fr; gap: 2px 8px; padding: 10px 0; border-top: 1px solid var(--divider); font-size: 13.5px; cursor: pointer; }
+  .entry:first-child { border-top: 0; }
+  .entry .d { color: var(--text-2); }
+  .tag { display: inline-flex; align-items: center; gap: 5px; }
+  .tag .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .tl { padding: 10px 12px; display: grid; grid-template-columns: 48px 34px 1fr; gap: 10px; align-items: start; border-top: 1px solid var(--divider); }
+  .tl:first-child { border-top: 0; }
+  .tl .d { font-size: 13px; color: var(--text-2); padding-top: 2px; }
+  .month { font-size: 13px; color: var(--text-2); margin: 14px 2px 6px; font-weight: 500; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .tile { padding: 10px; }
+  .tile .k { font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+  .tile .v { font-size: 22px; margin-top: 4px; }
+  .sq { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .bars { display: flex; flex-direction: column; gap: 8px; }
+  .hbar { display: grid; grid-template-columns: 1fr auto; font-size: 13.5px; gap: 2px 8px; }
+  .hbar .track { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #eceff1; overflow: hidden; }
+  .hbar .track i { display: block; height: 100%; border-radius: 3px; }
+  .new-badge { font-size: 10.5px; font-weight: 600; background: #ffe082; color: #5d4300; border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+  .newbox { outline: 2px dashed #f2b600; outline-offset: 3px; border-radius: 10px; }
+  .import-item { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+  .legend { display: flex; gap: 12px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; margin: 6px 0 2px; }
+  select.field { width: 100%; font: inherit; font-size: 15px; appearance: auto; }
+  .note-box { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+  .note-box div { background: #fff8e1; border: 1px solid #ffe082; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #5d4300; line-height: 1.5; }
+  .tiles4 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .tiles4 .tile .v { font-size: 20px; }
+  .tile.prio { background: #fff4e0; border-color: #f2c27a; }
+  .tile .v small { font-size: 12px; color: var(--text-2); display: block; font-weight: 400; margin-top: 1px; }
+  .scope { display: flex; gap: 8px; overflow: hidden; margin: 10px 0 8px; }
+  .scope .chip { padding: 6px 12px; flex: none; }
+  .searchrow { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .searchrow .field { flex: 1; border-radius: 999px; }
+  .filterbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--divider); background: var(--card); display: grid; place-items: center; position: relative; flex: none; }
+  .filterbtn.dot::after { content: ""; position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+  .active-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 2px; }
+  .tagchip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 6px 4px 10px; font-size: 13px; background: var(--primary-soft); color: var(--primary-ink); border: 1px solid #9ec9e6; }
+  .tagchip .x { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: rgba(1,87,155,.12); cursor: pointer; }
+  .tagchip.plain { background: #f1f3f4; color: var(--text); border-color: transparent; }
+  .tagchip.plain .x { background: rgba(0,0,0,.08); }
+  .pill.soon { background: #fff4e0; color: #8a5a00; }
+  .pill.open { display: inline-flex; align-items: center; gap: 4px; }
+  .pill.open.fresh { background: #e8eaf6; color: #3949ab; }
+  .pill.open.last { background: #fff4e0; color: #8a5a00; border: 1px solid #f2c27a; }
+  .pill.open.past { background: #fdecea; color: #b3261e; border: 1px solid #f1aaa4; }
+  .row.zero .name, .row.zero .sub { opacity: .75; }
+  .qty.zero { color: var(--text-2); }
+  .opened { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; margin-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+  .opened .when { font-size: 14px; font-weight: 500; }
+  .opened .btn { padding: 6px 12px; font-size: 13px; }
+  .switch { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; cursor: pointer; }
+  .switch .track { width: 40px; height: 22px; border-radius: 999px; background: #c4c7cc; position: relative; flex: none; transition: background .15s; }
+  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .switch.on .track { background: var(--primary); }
+  .switch.on .track::after { left: 21px; }
+  .switch .txt { flex: 1; line-height: 1.35; }
+  .tagfield { border: 1px solid var(--primary); box-shadow: 0 0 0 1px var(--primary); border-radius: 8px; padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 44px; background: var(--card); }
+  .tagfield .typing { font-size: 15px; padding: 3px 2px; }
+  .tagfield .caret { display: inline-block; width: 1px; height: 18px; background: var(--text); vertical-align: -3px; margin-left: 1px; }
+  .dropdown { border: 1px solid var(--divider); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.12); background: var(--card); margin-top: 4px; }
+  .dropdown div { padding: 10px 12px; font-size: 14px; display: flex; justify-content: space-between; border-top: 1px solid var(--divider); }
+  .dropdown div:first-child { border-top: 0; background: #f5f9fc; }
+  .dropdown span.c { color: var(--text-2); font-size: 12.5px; }
+  .mrow { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--divider); font-size: 15px; }
+  .mrow:first-child { border-top: 0; }
+  .mrow .c { color: var(--text-2); font-size: 13px; }
+  .mrow .sp { flex: 1; }
+  .mrow .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); font-size: 17px; cursor: pointer; }
+  .confirm { position: absolute; left: 24px; right: 24px; top: 38%; z-index: 3; background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+  .confirm h3 { margin: 0 0 8px; font-size: 17px; font-weight: 500; }
+  .confirm p { margin: 0 0 16px; font-size: 14px; color: var(--text-2); line-height: 1.45; }
+  .confirm .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  .dim2::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.30); z-index: 2; }
+  .lock { background: #1b1f24; color: #fff; }
+  .lock .time { font-size: 64px; font-weight: 300; text-align: center; margin-top: 70px; letter-spacing: -1px; }
+  .lock .date { text-align: center; font-size: 15px; opacity: .8; }
+  .notif { margin: 40px 12px 0; background: rgba(255,255,255,.92); color: var(--text); border-radius: 18px; padding: 12px 14px; font-size: 14px; }
+  .notif .app { font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .notif b { font-weight: 500; }
+  .ha-card { background: var(--card); border: 1px solid var(--divider); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .ha-card .hd { font-size: 13px; color: var(--text-2); margin-bottom: 8px; }
+  .ent { display: flex; align-items: center; gap: 12px; padding: 7px 0; font-size: 14px; }
+  .ent .ic { width: 32px; height: 32px; border-radius: 50%; background: #eef3f8; display: grid; place-items: center; font-size: 15px; }
+  .ent .sp { flex: 1; }
+  .ent .v { font-weight: 500; }
+  .hl { background: #fff8e1; border-radius: 4px; padding: 0 3px; }
+  .clim-head { display: flex; align-items: center; gap: 8px; margin: 4px 2px 8px; }
+  .clim-head h3 { font-size: 15px; font-weight: 500; margin: 0; flex: 1; }
+  .clim-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ctile { padding: 10px 12px; }
+  .ctile .k { font-size: 12px; color: var(--text-2); }
+  .ctile .v { font-size: 26px; margin: 2px 0 2px; }
+  .ctile .r { font-size: 12px; color: var(--text-2); }
+  .ctile .st { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; border-radius: 999px; padding: 1px 8px; margin-top: 6px; }
+  .st.ok { background: #e3f1e4; color: var(--green); }
+  .st.warm { background: #fdecea; color: #b3261e; border: 1px solid #f1aaa4; }
+  .st.nodata { background: #eceff1; color: #546e7a; }
+  .ctile.alert { background: #fff6f5; border-color: #f1aaa4; }
+  .since { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: #b3261e; background: #fdecea; border-radius: 8px; padding: 8px 10px; margin-top: 8px; line-height: 1.4; }
+  .since.off { color: var(--text-2); background: #f1f3f4; }
+  .chartbox { padding: 10px 12px 8px; margin-top: 8px; }
+  .chartbox .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .chartbox .top .t { flex: 1; font-size: 13px; color: var(--text-2); }
+  .seg.mini { margin: 0; padding: 3px; width: 168px; }
+  .seg.mini button { padding: 5px 0; font-size: 12.5px; }
+  .chartbox svg { display: block; width: 100%; height: auto; }
+  .minmax { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-2); margin-top: 4px; }
+  .banner { display: flex; align-items: center; gap: 8px; background: #fdecea; color: #b3261e; border: 1px solid #f1aaa4; border-radius: 10px; padding: 8px 12px; font-size: 13.5px; margin-bottom: 10px; cursor: pointer; }
+  .banner .sp { flex: 1; }
+  .banner .go { font-size: 16px; }
+  .ha-dialog { position: absolute; left: 14px; right: 14px; top: 70px; z-index: 3; background: var(--card); border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.3); padding: 18px 18px 14px; }
+  .ha-dialog h3 { margin: 0 0 6px; font-size: 18px; font-weight: 500; }
+  .ha-dialog p { margin: 0 0 10px; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+  .menu-item { display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-top: 1px solid var(--divider); font-size: 15px; }
+  .menu-item .sp { flex: 1; }
+  .menu-item .ic { width: 32px; height: 32px; border-radius: 50%; background: #eef3f8; display: grid; place-items: center; font-size: 15px; }
+  .ent-pick { border: 1px solid #c4c7cc; border-radius: 8px; padding: 6px 12px; min-height: 48px; display: flex; flex-direction: column; justify-content: center; }
+  .ent-pick .lb { font-size: 11.5px; color: var(--text-2); }
+  .ent-pick .val { font-size: 14.5px; }
+  .warnline { color: #8a5a00; background: #fff4e0; border-radius: 8px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; margin-top: 10px; }
+  .cardline { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 8px 0 2px; border-top: 1px solid var(--divider); margin-top: 8px; }
+  .cardline.alert { color: #b3261e; font-weight: 500; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Mockup: Kellerklima (0.12.0)</h1>
+  <p>So würden der Vertrag B.8.13 (Entscheidung E-19) und das Konzept in <code>docs/climate-diagnostics-concept.md</code> im Panel aussehen, auf einem Handy mit 375 px Breite. Alle Daten sind erfunden; „heute“ ist der 8. Dezember 2026. <span class="new-badge">NEU</span> und gestrichelte Rahmen markieren, was gegenüber 0.11.0 dazukommt.</p>
+  <p>Klickbar: in Bild 1 und 2 der Umschalter <i>24 Stunden / 7 Tage</i> und der Schalter <i>Klimawarnung</i>, in Bild 4 die Karte im Normal- und im Warnzustand.</p>
+</header>
+<div class="note-box"><div><b>Grundsatz:</b> Die Integration misst nichts selbst und speichert nichts. Sie liest einen vorhandenen Temperatursensor (Pflicht) und einen Feuchtesensor (optional), zeigt die Werte und warnt über eine eigene Problem-Entität. Die Warnung lässt sich ein- und ausschalten, im Panel und als Schalter-Entität. Ohne Einrichtung bleibt alles wie in 0.11.0: kein Block, keine Entitäten.</div></div>
+
+<div class="grid">
+
+<!-- 1 Statistics, in range -->
+<figure>
+  <figcaption><b>1 · Statistik: Kellerklima im Bereich</b>Der Block steht oben in <i>Statistik</i>, nur wenn das Klima eingerichtet ist. Jede Kachel zeigt den Wert, den Zielbereich und den Zustand, immer auch als Wort. Das Diagramm zeigt den Zielbereich als grünes Band.</figcaption>
+  <div class="phone">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span><span class="icon">＋</span><span class="icon">✦</span><span class="icon">⋮</span></div>
+    <div class="scroll">
+      <div class="seg"><button>Bestand</button><button>Historie</button><button class="on">Statistik</button><button>Rückblick</button></div>
+      <div class="newbox" style="padding:2px">
+        <div class="clim-head"><h3>Kellerklima <span class="new-badge">NEU</span></h3></div>
+        <div class="clim-tiles">
+          <div class="card ctile"><div class="k">Temperatur</div><div class="v">12,8 °C</div><div class="r">Ziel 10–15 °C</div><span class="st ok">✓ Im Bereich</span></div>
+          <div class="card ctile"><div class="k">Luftfeuchte</div><div class="v">64 %</div><div class="r">Ziel 50–80 %</div><span class="st ok">✓ Im Bereich</span></div>
+        </div>
+        <div class="card chartbox" data-chart="ok">
+          <div class="top"><span class="t">Temperatur</span><div class="seg mini"><button class="on" data-r="24">24 Stunden</button><button data-r="7">7 Tage</button></div></div>
+          <svg viewBox="0 0 330 130"></svg>
+          <div class="minmax"><span class="mm">Min. 12,1 °C · Max. 13,4 °C</span><span class="from">seit gestern 15:00</span></div>
+          <div class="minmax"><span>Luftfeuchte: Min. 61 % · Max. 67 %</span></div>
+        </div>
+        <div class="card" style="padding:0 12px;margin-top:8px">
+          <div class="switch on" data-warn="1"><span class="txt">Klimawarnung<br><span class="sub">Meldet Werte, die länger als 30 Minuten außerhalb liegen.</span></span><span class="track"></span></div>
+        </div>
+        <div class="since off" data-warnoff="1" style="display:none">🔕 Warnung aus: Die Problem-Entität bleibt aus, es gibt kein Banner und keine Benachrichtigung. Werte und Diagramm bleiben sichtbar.</div>
+      </div>
+      <div class="section">Bestand</div>
+      <div class="tiles">
+        <div class="card tile"><div class="k">Flaschen</div><div class="v">23</div></div>
+        <div class="card tile"><div class="k">Weine</div><div class="v">9</div></div>
+        <div class="card tile"><div class="k">Wert</div><div class="v">399 €</div></div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- 2 Statistics, too warm -->
+<figure>
+  <figcaption><b>2 · Statistik: zu warm</b>Die Temperatur liegt seit 14:20 über 15 °C, also länger als die Verzögerung von 30 Minuten. Die Kachel ist rot hinterlegt, darunter steht „Außerhalb seit 14:20“. Die 7-Tage-Ansicht zeigt das stündliche Minimum und Maximum als Band.</figcaption>
+  <div class="phone">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span><span class="icon">＋</span><span class="icon">✦</span><span class="icon">⋮</span></div>
+    <div class="scroll">
+      <div class="seg"><button>Bestand</button><button>Historie</button><button class="on">Statistik</button><button>Rückblick</button></div>
+      <div class="clim-head"><h3>Kellerklima</h3></div>
+      <div class="clim-tiles">
+        <div class="card ctile alert"><div class="k">Temperatur</div><div class="v">16,9 °C</div><div class="r">Ziel 10–15 °C</div><span class="st warm">▲ Zu warm</span></div>
+        <div class="card ctile"><div class="k">Luftfeuchte</div><div class="v">58 %</div><div class="r">Ziel 50–80 %</div><span class="st ok">✓ Im Bereich</span></div>
+      </div>
+      <div class="since">⚠ Außerhalb des Bereichs seit 14:20 (zu warm). Die Warnung endet, wenn die Temperatur wieder unter 14,5 °C liegt.</div>
+      <div class="card chartbox" data-chart="warm">
+        <div class="top"><span class="t">Temperatur</span><div class="seg mini"><button data-r="24">24 Stunden</button><button class="on" data-r="7">7 Tage</button></div></div>
+        <svg viewBox="0 0 330 130"></svg>
+        <div class="minmax"><span class="mm"></span><span class="from"></span></div>
+        <div class="minmax"><span>Luftfeuchte: Min. 55 % · Max. 66 %</span></div>
+      </div>
+      <div class="card" style="padding:0 12px;margin-top:8px">
+        <div class="switch on" data-warn="1"><span class="txt">Klimawarnung<br><span class="sub">Meldet Werte, die länger als 30 Minuten außerhalb liegen.</span></span><span class="track"></span></div>
+      </div>
+      <div class="since off" data-warnoff="1" style="display:none">🔕 Warnung aus: Die Problem-Entität bleibt aus, es gibt kein Banner und keine Benachrichtigung. Werte und Diagramm bleiben sichtbar.</div>
+      <div class="hint" style="margin-top:10px">Den Schalter etwa beim Lüften ausschalten. Beim Wiedereinschalten beginnt die Verzögerung neu.</div>
+    </div>
+  </div>
+</figure>
+
+<!-- 3 Stock banner -->
+<figure>
+  <figcaption><b>3 · Bestand mit Klima-Banner</b>Eine schmale Zeile über der Liste, nur solange das Problem besteht und die Warnung an ist. Ein Tipp öffnet <i>Statistik</i>. Sonst ändert sich am Bestand nichts.</figcaption>
+  <div class="phone">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Weinkeller</span><span class="icon">＋</span><span class="icon">✦</span><span class="icon">⋮</span></div>
+    <div class="scroll">
+      <div class="seg"><button class="on">Bestand</button><button>Historie</button><button>Statistik</button><button>Rückblick</button></div>
+      <div class="banner newbox"><span>🌡</span><span class="sp">Kellerklima: zu warm seit 14:20 (16,9 °C)</span><span class="go">›</span></div>
+      <div class="tiles4">
+        <div class="card tile"><div class="k">Flaschen</div><div class="v">23<small>1 offen</small></div></div>
+        <div class="card tile prio"><div class="k">Priorität</div><div class="v">8<small>in 1 Wein</small></div></div>
+        <div class="card tile"><div class="k">Wert</div><div class="v">399 €<small>(4 ohne Wert)</small></div></div>
+      </div>
+      <div class="searchrow"><div class="field ph">🔍  Name, Erzeuger, Jahrgang, Tag</div><span class="filterbtn">☰</span></div>
+      <div class="scope">
+        <span class="chip on">Alle <span class="n">7</span></span>
+        <span class="chip">Priorität <span class="n">1</span></span>
+        <span class="chip">Geöffnet <span class="n">1</span></span>
+        <span class="chip">Trinkreif <span class="n">2</span></span>
+      </div>
+      <div class="card">
+        <div class="row"><div class="bottle">🍷</div><div><div class="name">Barolo Riserva</div><div class="sub">2016 · Cantina Esempio · Keller</div><span class="pill ready">Trinkreif</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">2</span><span class="round">+</span></div></div>
+        <div class="row"><div class="bottle white">🍷</div><div><div class="name">Riesling Kabinett</div><div class="sub">2024 · Weingut Beispiel · Kühlschrank</div><span class="pill unk">Unbekannt</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">6</span><span class="round">+</span></div></div>
+        <div class="row"><div class="bottle">🍷</div><div><div class="name">Spätburgunder</div><div class="sub">2022 · Keller</div><span class="pill soon">Bald trinken</span></div>
+          <div class="stepper"><span class="round">−</span><span class="qty">8</span><span class="round">+</span></div></div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- 4 Dashboard card -->
+<figure>
+  <figcaption><b>4 · Dashboard-Karte und Entitäten</b>Die Karte bekommt eine optionale Zeile „Keller 12,8 °C · 64 %“ (<code>show_climate</code>, Standard an). Im Warnzustand ist sie rot. Darunter die zwei neuen Entitäten am Gerät <i>Wine Inventory</i>.</figcaption>
+  <div class="phone">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Übersicht</span></div>
+    <div class="scroll">
+      <div class="chips" id="cardDemo" style="margin-bottom:10px"><button class="chip on" data-c="ok">Im Bereich</button><button class="chip" data-c="warm">Zu warm</button></div>
+      <div class="ha-card">
+        <div class="hd">Weinkeller</div>
+        <div style="display:flex;gap:18px;font-size:14px"><div><div style="font-size:24px">23</div><div class="sub">Flaschen</div></div><div><div style="font-size:24px">8</div><div class="sub">Priorität</div></div><div><div style="font-size:24px">1</div><div class="sub">offen</div></div></div>
+        <div class="cardline newbox" id="cardLine">🌡 Keller 12,8 °C · 64 %</div>
+      </div>
+      <div class="ha-card newbox">
+        <div class="hd">Wine Inventory – Steuerelemente</div>
+        <div class="ent"><span class="ic">🔔</span><span class="sp">Klimawarnung</span><span class="switch on" style="padding:0"><span class="track"></span></span></div>
+      </div>
+      <div class="ha-card newbox">
+        <div class="hd">Wine Inventory – Sensoren</div>
+        <div class="ent"><span class="ic">🌡</span><span class="sp">Klima außerhalb des Bereichs</span><span class="v" id="probState">OK</span></div>
+        <div class="sub" id="probAttr" style="margin-left:44px">reason: –, temperature: 12,8, humidity: 64, warning: an</div>
+      </div>
+      <div class="hint">Der Schalter <i>Klimawarnung</i> lässt sich auch in Automationen nutzen, etwa „beim Lüften für 2 Stunden aus“. Ist er aus, bleibt die Problem-Entität aus; so löst auch der Blueprint nicht aus.</div>
+    </div>
+  </div>
+</figure>
+
+<!-- 5 Options flow -->
+<figure>
+  <figcaption><b>5 · Einrichtung in den Optionen</b><i>Konfigurieren</i> öffnet jetzt ein Menü mit <i>KI-Erfassung</i> und <i>Kellerklima</i>. Das Formular wählt die Sensoren und legt Bereiche und Verzögerung fest. Die Werte erscheinen in der Einheit von Home Assistant.</figcaption>
+  <div class="phone dim2">
+    <div class="bar"><span class="icon">☰</span><span class="sp">Geräte & Dienste</span></div>
+    <div class="ha-dialog" style="top:64px">
+      <h3>Kellerklima <span class="new-badge">NEU</span></h3>
+      <p>Liest vorhandene Sensoren und warnt, wenn ein Wert länger als die Verzögerung außerhalb des Bereichs liegt.</p>
+      <div class="ent-pick"><span class="lb">Temperatursensor *</span><span class="val">Keller Temperatur</span></div>
+      <div class="ent-pick" style="margin-top:8px"><span class="lb">Feuchtesensor (optional)</span><span class="val">Keller Luftfeuchte</span></div>
+      <div class="two" style="margin-top:8px">
+        <div class="ent-pick"><span class="lb">Temperatur min. (°C)</span><span class="val">10</span></div>
+        <div class="ent-pick"><span class="lb">Temperatur max. (°C)</span><span class="val">15</span></div>
+        <div class="ent-pick"><span class="lb">Luftfeuchte min. (%)</span><span class="val">50</span></div>
+        <div class="ent-pick"><span class="lb">Luftfeuchte max. (%)</span><span class="val">80</span></div>
+      </div>
+      <div class="ent-pick" style="margin-top:8px"><span class="lb">Verzögerung (Minuten)</span><span class="val">30</span></div>
+      <div class="warnline">Beim Ein- oder Ausschalten des Kellerklimas lädt die Integration neu; die Rückgängig-Einträge gehen dabei einmal verloren. Mehrere Fühler fasst ein <i>Min/Max</i>-Helfer zusammen.</div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><span class="btn text">Absenden</span></div>
+    </div>
+  </div>
+</figure>
+
+<!-- 6 Notification + no data -->
+<figure>
+  <figcaption><b>6 · Benachrichtigung und „Keine Daten“</b>Der Blueprint <i>Kellerklima-Alarm</i> meldet Beginn und Ende, auf Wunsch alle N Stunden erneut. Liefert der Sensor 60 Minuten lang keinen Wert, zählt das als Problem mit dem Grund <code>no_data</code>.</figcaption>
+  <div class="phone lock">
+    <div class="time">14:51</div>
+    <div class="date">Dienstag, 8. Dezember</div>
+    <div class="notif newbox"><div class="app"><span>HOME ASSISTANT</span><span>jetzt</span></div><b>Kellerklima</b><br>Zu warm (16,9 °C, 58 %) seit 14:20.</div>
+    <div class="notif" style="margin-top:10px"><div class="app"><span>HOME ASSISTANT</span><span>gestern</span></div><b>Kellerklima</b><br>Wieder im Bereich (13,9 °C, 61 %).</div>
+    <div style="margin:26px 12px 0;background:var(--bg);color:var(--text);border-radius:14px;padding:10px 12px">
+      <div class="sub" style="margin-bottom:6px">Statistik, wenn der Sensor ausfällt:</div>
+      <div class="clim-tiles">
+        <div class="card ctile alert"><div class="k">Temperatur</div><div class="v">–</div><div class="r">zuletzt 12,6 °C um 13:02</div><span class="st nodata">? Keine Daten</span></div>
+        <div class="card ctile"><div class="k">Luftfeuchte</div><div class="v">63 %</div><div class="r">Ziel 50–80 %</div><span class="st ok">✓ Im Bereich</span></div>
+      </div>
+      <div class="hint">Ohne Verlauf im Recorder zeigt der Block nur die aktuellen Werte und „Kein Verlauf verfügbar“.</div>
+    </div>
+  </div>
+</figure>
+
+</div>
+
+<script>
+// deterministic fake data
+function rnd(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
+function series(kind, range) {
+  const r = rnd(kind === 'warm' ? 7 : 3), pts = [];
+  const n = range === '24' ? 96 : 168;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    let base = 12.6 + 0.6 * Math.sin(t * Math.PI * (range === '24' ? 2 : 14));
+    if (kind === 'warm' && t > (range === '24' ? 0.62 : 0.94)) base += (range === '24' ? 4.2 : 4.3) * Math.min(1, (t - (range === '24' ? 0.62 : 0.94)) * (range === '24' ? 6 : 30));
+    const lo = base - 0.15 - r() * 0.3, hi = base + 0.15 + r() * 0.3;
+    pts.push({ v: base + (r() - 0.5) * 0.2, lo, hi });
+  }
+  return pts;
+}
+const fmt = v => v.toFixed(1).replace('.', ',');
+function draw(box, range) {
+  const kind = box.dataset.chart, svg = box.querySelector('svg'), pts = series(kind, range);
+  const W = 330, H = 130, L = 30, R = 6, T = 8, B = 20, ymin = 8, ymax = 18;
+  const x = i => L + (W - L - R) * i / (pts.length - 1), y = v => T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin));
+  let s = `<rect x="${L}" y="${y(15)}" width="${W - L - R}" height="${y(10) - y(15)}" fill="#e3f1e4"/>`;
+  [10, 15].forEach(v => s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#81c784" stroke-dasharray="3 3"/><text x="${L - 4}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#5f6368">${v}°</text>`);
+  if (range === '7') {
+    const up = pts.map((p, i) => `${x(i)},${y(p.hi)}`).join(' '), dn = pts.map((p, i) => `${x(i)},${y(p.lo)}`).reverse().join(' ');
+    s += `<polygon points="${up} ${dn}" fill="${kind === 'warm' ? '#f4b4ae' : '#9ec9e6'}" opacity=".85"/>`;
+    ['Mi', 'Do', 'Fr', 'Sa', 'So', 'Mo', 'Di'].forEach((d, i) => s += `<text x="${L + (W - L - R) * (i + 0.5) / 7}" y="${H - 5}" font-size="10" text-anchor="middle" fill="#5f6368">${d}</text>`);
+  } else {
+    s += `<polyline points="${pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')}" fill="none" stroke="${kind === 'warm' ? '#b3261e' : '#0288d1'}" stroke-width="1.8"/>`;
+    ['15', '21', '3', '9', '15'].forEach((h, i) => s += `<text x="${L + (W - L - R) * i / 4}" y="${H - 5}" font-size="10" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" fill="#5f6368">${h}:00</text>`);
+  }
+  svg.innerHTML = s;
+  const lo = Math.min(...pts.map(p => range === '7' ? p.lo : p.v)), hi = Math.max(...pts.map(p => range === '7' ? p.hi : p.v));
+  box.querySelector('.mm').textContent = `Min. ${fmt(lo)} °C · Max. ${fmt(hi)} °C`;
+  box.querySelector('.from').textContent = range === '7' ? 'stündlich, seit 1. Dez.' : 'seit gestern 15:00';
+}
+document.querySelectorAll('.chartbox').forEach(box => {
+  const btns = box.querySelectorAll('.seg.mini button');
+  btns.forEach(b => b.addEventListener('click', () => { btns.forEach(o => o.classList.toggle('on', o === b)); draw(box, b.dataset.r); }));
+  draw(box, box.querySelector('.seg.mini button.on').dataset.r);
+});
+document.querySelectorAll('[data-warn]').forEach(sw => sw.addEventListener('click', () => {
+  sw.classList.toggle('on');
+  const fig = sw.closest('.scroll');
+  const off = !sw.classList.contains('on');
+  fig.querySelector('[data-warnoff]').style.display = off ? '' : 'none';
+  fig.querySelectorAll('.since:not(.off)').forEach(e => e.style.display = off ? 'none' : '');
+  fig.querySelectorAll('.ctile.alert').forEach(e => e.style.background = off ? 'var(--card)' : '');
+}));
+document.querySelectorAll('#cardDemo button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#cardDemo button').forEach(o => o.classList.toggle('on', o === b));
+  const warm = b.dataset.c === 'warm', line = document.getElementById('cardLine');
+  line.classList.toggle('alert', warm);
+  line.textContent = warm ? '⚠ Keller 16,9 °C · 58 % – zu warm seit 14:20' : '🌡 Keller 12,8 °C · 64 %';
+  document.getElementById('probState').textContent = warm ? 'Problem' : 'OK';
+  document.getElementById('probAttr').textContent = warm ? 'reason: temperature_high, since: 14:20, temperature: 16,9, humidity: 58, warning: an' : 'reason: –, temperature: 12,8, humidity: 64, warning: an';
+}));
+</script>
+</body>
+</html>
