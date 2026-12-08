@@ -314,6 +314,8 @@ def test_climate_blueprint_logic_structure() -> None:
     data = load_yaml(CLIMATE_PATH)
     alert, recovery = data["actions"][0]["choose"]
     assert recovery["conditions"][1]["value_template"] == "{{ notify_recovery }}"
+    # Switching the warning off is no recovery.
+    assert "'warning'" in recovery["conditions"][2]["value_template"]
     loop = alert["sequence"][0]["repeat"]
     assert loop["until"][0]["conditions"][0]["state"] == "on"
     assert loop["sequence"][1]["then"] == [{"stop": "No repeat wanted"}]

@@ -121,6 +121,10 @@ actions:
             id: recovery
           - condition: template
             value_template: "{{ notify_recovery }}"
+          # Turning the climate warning switch off also turns the problem
+          # entity off; that is not a recovery and sends nothing.
+          - condition: template
+            value_template: "{{ trigger.to_state.attributes.get('warning', true) }}"
         sequence:
           - domain: mobile_app
             type: notify
