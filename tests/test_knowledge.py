@@ -14,6 +14,7 @@ from custom_components.wine_inventory import advice, knowledge
 from custom_components.wine_inventory.knowledge import (
     LOCAL_DB_SCHEMA,
     Knowledge,
+    NameItem,
     fold_text,
     guard_script,
     load_knowledge,
@@ -184,15 +185,18 @@ def test_style_matches_whole_words_over_all_texts(know: Knowledge) -> None:
 @pytest.mark.parametrize(
     ("kind", "value", "language", "expected"),
     [
-        ("grape", "Rheinriesling", "en", "Riesling"),
-        ("grape", "white riesling / pinot nero", "en", "Riesling / Pinot Noir"),
+        # An alias is not renamed (F-143): the user's word stays.
+        ("grape", "Rheinriesling", "en", "Rheinriesling"),
+        ("grape", "white riesling / pinot nero", "en", "white riesling / pinot nero"),
+        ("grape", "riesling / pinot-noir", "en", "Riesling / Pinot Noir"),
         ("grape", "Pinot Noir, Riesling", "de", "Spätburgunder, Riesling"),
         ("grape", "Pinot Noir, Unbekannt", "en", "Pinot Noir, Unbekannt"),
         ("grape", "Gruener Veltliner", "de", "Grüner Veltliner"),
-        ("grape", "Pinot nero, Pinot Noir, Riesling", "en", "Pinot Noir, Riesling"),
+        ("grape", "Pinot-Noir, Pinot Noir, Riesling", "en", "Pinot Noir, Riesling"),
         ("region", "Germany, Mosel", "de", "Deutschland, Mosel"),
         ("region", "Germany, Mosel", "en", "Germany, Moselle"),
-        ("region", "Bourgogne", "de", "Burgund"),
+        ("region", "Bourgogne", "de", "Bourgogne"),
+        ("region", "burgund", "en", "Burgundy"),
         ("region", "Nowhere", "en", "Nowhere"),
     ],
 )
@@ -570,7 +574,7 @@ async def test_enrich_hint_canonical_names_and_script_guard(
         language="de",
     )
 
-    assert result["suggestions"]["grape"] == "Riesling, Tempranillo"
+    assert result["suggestions"]["grape"] == "Rheinriesling, Tempranillo"
     assert result["suggestions"]["region"] == "Deutschland, Mosel"
     assert result["dropped"] == []
     assert result["hint"] == {
@@ -1082,3 +1086,72 @@ def test_records_need_most_identifying_words(
 ) -> None:
     """More than half of the identifying words must occur in the record."""
     assert knowledge.is_relevant(record, words) is kept
+
+
+# --- Review findings: aliases, canonical names (F-140, F-142, F-143) -------------
+
+
+def _item(id_: str, kind: str, en: str, de: str | None = None, *aliases: str):
+    return NameItem(
+        id=id_,
+        kind=kind,
+        names={"en": en, "de": de or en},
+        aliases=tuple(aliases),
+    )
+
+
+def test_loading_guard_ignores_short_and_ambiguous_aliases() -> None:
+    """F-140: files that were not cleaned cannot map "CA" or "Alicante"."""
+    knowledge = Knowledge(
+        grapes=[
+            _item("Q1", "grape", "Merlot", None, "Alicante"),
+            _item("Q2", "grape", "Grenache", None, "Alicante", "Gr"),
+        ],
+        regions=[
+            _item("Q3", "country", "Canada", "Kanada", "CA", "Dominion"),
+            _item("Q4", "region", "Napa Valley"),
+        ],
+    )
+    knowledge.index()
+
+    assert knowledge._grape_names.get("alicante") is None
+    assert knowledge._grape_names.get("gr") is None
+    assert knowledge._region_names.get("ca") is None
+    assert knowledge._region_names["dominion"].id == "Q3"
+    assert knowledge.country("Napa Valley, CA") is None
+    assert knowledge.country("Dominion") == "Canada"
+
+
+def test_an_alias_never_renames_but_a_spelling_does() -> None:
+    """F-143: Primitivo stays Primitivo; spelling variants of a name are fixed."""
+    knowledge = Knowledge(
+        grapes=[_item("Q1", "grape", "Zinfandel", None, "Primitivo")],
+        regions=[_item("Q2", "region", "Palatinate", "Pfalz")],
+    )
+    knowledge.index()
+
+    assert knowledge.canonical("grape", "Primitivo", "en") == "Primitivo"
+    assert knowledge.canonical("grape", "zinfandel", "de") == "Zinfandel"
+    assert knowledge.canonical("region", "Pfalz", "de") == "Pfalz"
+    assert knowledge.canonical("region", "PFALZ", "en") == "Palatinate"
+
+
+def test_a_canonical_name_that_breaks_b3_is_not_suggested() -> None:
+    """F-142: a name longer than 160 characters leaves the checked value."""
+    knowledge = Knowledge(
+        grapes=[_item("Q1", "grape", "Gamay", "G" * 170)],
+        regions=[_item("Q2", "region", "Big " + "x" * 200, "Bigland")],
+    )
+    knowledge.index()
+
+    result = advice.sanitize_enrichment(
+        completion(grape="gamay", region="Bigland"), wine(), knowledge, "en"
+    )
+    assert result["suggestions"]["grape"] == "Gamay"
+    assert result["suggestions"]["region"] == "Bigland"  # 200+ characters in "en"
+
+    result = advice.sanitize_enrichment(
+        completion(grape="Gamay"), wine(), knowledge, "de"
+    )
+    assert result["suggestions"]["grape"] == "Gamay"
+    assert result["dropped"] == []

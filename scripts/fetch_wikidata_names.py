@@ -6,6 +6,11 @@ Writes ``grapes.json``, ``regions.json`` and ``wineries.json`` into
 Run by hand, standard library only:
 
     python scripts/fetch_wikidata_names.py [--out DIR] [--date YYYY-MM-DD]
+    python scripts/fetch_wikidata_names.py --clean-only [--out DIR]
+
+``--clean-only`` applies the cleaning rules below to the files that are
+already there, without network access (used when a new fetch is not possible;
+the fetch applies the same rules before it writes).
 
 The queries are split (one per class, wineries per country when a class-wide
 query fails) and retried politely to stay clear of the query service timeouts.
@@ -19,6 +24,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -41,6 +47,41 @@ MAX_WINERIES = 20000
 MAX_ALIASES = 8
 MAX_GRAPES_REGIONS_BYTES = 400 * 1024
 MAX_WINERIES_BYTES = 3 * 1024 * 1024
+
+# Cleaning rules (F-140, F-143, F-150, F-151).
+MIN_ALIAS_LENGTH = 4
+# Wikidata labels that are not the name a person writes: "Bordeaux wine region".
+LABEL_SUFFIXES = re.compile(
+    r"\s*(?:\((?:wine region|wine district|DOC|DO|IPR|DOCa|AOC|IGP|PDO|PGI|"
+    r"Weinbaugebiet|Weinregion|Wein)\)"
+    r"|\s(?:wine region|wine district|wine|AOC|AVA|PDO|PGI|DOC|Weinanbaugebiet|"
+    r"Weinbaugebiet|Weinregion))\s*$",
+    re.IGNORECASE,
+)
+LABEL_PREFIXES = re.compile(
+    r"^(?:Weinbau|Weinanbau) (?:in|auf) (?:der |dem |den )?", re.IGNORECASE
+)
+# Items that are not a wine region or winery at all.
+JUNK_LABEL = re.compile(
+    r"^Category:|Landscape|Landschaft|Baudenkmal|^Winery (?:at|\()|potatoes|Kartoffeln"
+    r"|Weintraubenlandschaften|Weinbaukulturlandschaft|Hügel des Prosecco",
+    re.IGNORECASE,
+)
+# Names that the English label gets in place of Wikidata's (F-150).
+PREFERRED = {"Q185439": {"en": "Pfalz"}}
+# Words that every winery has; alone they are no producer.
+GENERIC_WINERY_WORDS = {
+    "weingut", "weinbau", "kellerei", "winery", "wines", "wine", "vineyard",
+    "vineyards", "domaine", "chateau", "cantina", "bodega", "bodegas", "tenuta",
+    "estate", "winzer", "winzerhof", "weinhaus", "weinkellerei", "the", "and",
+    "und", "de", "di", "la", "le", "von", "am", "der", "die", "das",
+}  # fmt: skip
+STREET = re.compile(
+    r"(?:stra(?:ß|ss)e|gasse|weg|platz|allee|ring|ufer|pfad)\s*\d*[a-z]?$"
+    r"|\b(?:stra(?:ß|ss)e|gasse|weg|platz|allee)\b.*\d"
+    r"|\bin [A-Z][a-z]+ \d",
+    re.IGNORECASE,
+)
 
 QID = re.compile(r"^[PQ]\d+$")
 SEP = "␟"  # unit separator symbol, never part of a label
@@ -124,6 +165,102 @@ def build_item(qid: str, kind: str, row: dict) -> dict | None:
         "de": de,
         "aliases": sorted(aliases, key=str.casefold)[:MAX_ALIASES],
     }
+
+
+def fold(text: str) -> str:
+    """Casefold and drop accents, as the integration compares names."""
+    text = unicodedata.normalize("NFKD", text.replace("ß", "ss").casefold())
+    return "".join(c for c in text if not unicodedata.combining(c)).strip()
+
+
+def clean_label(label: str) -> str:
+    """Return the common name of a Wikidata label ("Bordeaux wine region")."""
+    cleaned = label.strip()
+    for _ in range(3):
+        before = cleaned
+        cleaned = LABEL_PREFIXES.sub("", cleaned)
+        cleaned = LABEL_SUFFIXES.sub("", cleaned).strip()
+        if cleaned == before:
+            break
+    if not cleaned or fold(cleaned) in GENERIC_WINERY_WORDS:
+        return label.strip()
+    return cleaned[0].upper() + cleaned[1:]
+
+
+def is_producer(item: dict) -> bool:
+    """Return whether a winery item names a producer (not "Weingut", an address)."""
+    for key in ("en", "de"):
+        label = item[key]
+        words = [w for w in re.findall(r"\w+", fold(label)) if w]
+        if (
+            len(fold(label)) < 3
+            or JUNK_LABEL.search(label)
+            or all(w in GENERIC_WINERY_WORDS or w.isdigit() for w in words)
+            or STREET.search(label.strip())
+        ):
+            return False
+    return True
+
+
+def clean_items(items: list[dict], kind: str) -> list[dict]:
+    """Apply the cleaning rules; the order of the items stays.
+
+    * Labels lose Wikidata decoration, ``PREFERRED`` names win; a changed label
+      is kept as an alias.
+    * Items that are no region or producer are dropped (F-151).
+    * An item whose name is already taken by an earlier item is dropped.
+    * Aliases shorter than ``MIN_ALIAS_LENGTH`` ("CA", "SA") and aliases that
+      are a name of another item or an alias of more than one are removed.
+    """
+    kept: list[dict] = []
+    for original in items:
+        item = dict(original)
+        if kind != "grape" and item["kind"] != "country":
+            if JUNK_LABEL.search(item["en"]) or JUNK_LABEL.search(item["de"]):
+                continue
+            if kind == "winery" and not is_producer(item):
+                continue
+        aliases = list(item["aliases"])
+        for key in ("en", "de"):
+            old = item[key]
+            new = PREFERRED.get(item["id"], {}).get(key)
+            if new is None and item["kind"] == "region":
+                new = clean_label(old)
+            if new and new != old:
+                item[key] = new
+                aliases.append(old)
+        item["aliases"] = aliases
+        kept.append(item)
+
+    claimed: dict[str, str] = {}
+    result: list[dict] = []
+    for item in kept:
+        keys = {fold(item["en"]), fold(item["de"])}
+        if any(claimed.get(key, item["id"]) != item["id"] for key in keys):
+            continue
+        claimed.update({key: item["id"] for key in keys})
+        result.append(item)
+
+    owners: dict[str, set[str]] = {}
+    for item in result:
+        for alias in item["aliases"]:
+            owners.setdefault(fold(alias), set()).add(item["id"])
+    for item in result:
+        cleaned: list[str] = []
+        seen = {fold(item["en"]), fold(item["de"])}
+        for alias in item["aliases"]:
+            key = fold(alias)
+            if (
+                len(key) < MIN_ALIAS_LENGTH
+                or key in claimed
+                or len(owners[key]) > 1
+                or key in seen
+            ):
+                continue
+            seen.add(key)
+            cleaned.append(alias)
+        item["aliases"] = sorted(cleaned, key=str.casefold)[:MAX_ALIASES]
+    return result
 
 
 def fetch_class_items(
@@ -257,6 +394,19 @@ def write(path: Path, retrieved: str, items: list[dict]) -> int:
     return len(text.encode("utf-8"))
 
 
+def clean_files(out: Path) -> None:
+    """Clean the files in ``out`` in place, without network access."""
+    for name, kind in (
+        ("grapes.json", "grape"),
+        ("regions.json", "region"),
+        ("wineries.json", "winery"),
+    ):
+        data = json.loads((out / name).read_text(encoding="utf-8"))
+        cleaned = clean_items(data["items"], kind)
+        write(out / name, data["retrieved"], cleaned)
+        print(f"{name}: {len(data['items'])} -> {len(cleaned)} items")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     default_out = (
@@ -267,8 +417,12 @@ def main() -> int:
     )
     parser.add_argument("--out", type=Path, default=default_out)
     parser.add_argument("--date", default=datetime.date.today().isoformat())
+    parser.add_argument("--clean-only", action="store_true")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.clean_only:
+        clean_files(args.out)
+        return 0
 
     grapes = fetch_grapes()
     regions, region_countries = fetch_regions()
@@ -276,7 +430,11 @@ def main() -> int:
 
     country_ids = sorted(set(region_countries) | set(winery_countries))
     countries = fetch_country_items(country_ids)
-    region_items = countries + regions
+    region_items = clean_items(countries + regions, "region")
+    regions = [item for item in region_items if item["kind"] == "region"]
+    countries = [item for item in region_items if item["kind"] == "country"]
+    grapes = clean_items(grapes, "grape")
+    wineries = clean_items(wineries, "winery")
 
     # Trim from the least known end until the size caps hold.
     while True:

@@ -32,6 +32,8 @@ LOCAL_DB_MAX_WINES: Final = 5
 LOCAL_DB_CANDIDATES: Final = 25
 LOCAL_DB_MAX_APPELLATIONS: Final = 5
 MAX_RULES: Final = 3
+# Shorter aliases are ambiguous: country codes, abbreviations (F-140).
+MIN_ALIAS_LENGTH: Final = 4
 LANGUAGES: Final = ("en", "de")
 
 # Schema of the private SQLite file (B.8.6 part 4). The builder script
@@ -185,15 +187,45 @@ class NameItem:
         return self.names.get(language) or self.names["en"]
 
 
+def squash(value: str | None) -> str:
+    """Fold a text and drop everything but letters and digits ("Pinot-Noir")."""
+    return "".join(char for char in fold_text(value) if char.isalnum())
+
+
 def _lookup(items: list[NameItem]) -> dict[str, NameItem]:
-    """Map folded names first, then aliases, to their items (first wins)."""
+    """Map folded names first, then aliases, to their items (first wins).
+
+    An alias is left out when it is shorter than ``MIN_ALIAS_LENGTH`` ("CA",
+    "SA") or when it belongs to more than one item ("Alicante"); the data
+    files are cleaned the same way, this guards against files that are not
+    (F-140).
+    """
+    result: dict[str, NameItem] = {}
+    names: set[str] = set()
+    for item in items:
+        for name in item.names.values():
+            key = fold_text(name)
+            names.add(key)
+            result.setdefault(key, item)
+    owners: dict[str, set[str]] = {}
+    for item in items:
+        for alias in item.aliases:
+            owners.setdefault(fold_text(alias), set()).add(item.id)
+    for item in items:
+        for alias in item.aliases:
+            key = fold_text(alias)
+            if len(key) < MIN_ALIAS_LENGTH or key in names or len(owners[key]) > 1:
+                continue
+            result.setdefault(key, item)
+    return result
+
+
+def _label_lookup(items: list[NameItem]) -> dict[str, NameItem]:
+    """Map the squashed names (not the aliases) of the items to them."""
     result: dict[str, NameItem] = {}
     for item in items:
         for name in item.names.values():
-            result.setdefault(fold_text(name), item)
-    for item in items:
-        for alias in item.aliases:
-            result.setdefault(fold_text(alias), item)
+            result.setdefault(squash(name), item)
     return result
 
 
@@ -209,6 +241,8 @@ class Knowledge:
     _grape_names: dict[str, NameItem] = field(default_factory=dict, repr=False)
     _region_names: dict[str, NameItem] = field(default_factory=dict, repr=False)
     _winery_names: dict[str, NameItem] = field(default_factory=dict, repr=False)
+    _grape_labels: dict[str, NameItem] = field(default_factory=dict, repr=False)
+    _region_labels: dict[str, NameItem] = field(default_factory=dict, repr=False)
     _vocabulary: dict[str, dict[str, list[str]]] = field(
         default_factory=dict, repr=False
     )
@@ -222,6 +256,8 @@ class Knowledge:
         self._grape_names = _lookup(self.grapes)
         self._region_names = _lookup(self.regions)
         self._winery_names = _lookup(self.wineries)
+        self._grape_labels = _label_lookup(self.grapes)
+        self._region_labels = _label_lookup(self.regions)
         self._vocabulary = {}
         generic = set(_GENERIC_NAME_WORDS) | _GENERIC_PRODUCER_WORDS
         for item in (*self.grapes, *self.regions):
@@ -258,16 +294,18 @@ class Knowledge:
     def canonical(self, kind: str, value: str, language: str) -> str:
         """Return a grape or region in canonical spelling.
 
-        Each part between commas or slashes that equals a known name or alias
-        becomes the item's name in the language; other parts stay as they are.
+        Each part between commas or slashes that equals a known name of an item
+        (ignoring case, accents, spaces and hyphens) becomes the item's name in
+        the language; an alias does not rename (F-143), so "Primitivo" stays
+        Primitivo. Other parts stay as they are.
         """
-        names = self._grape_names if kind == "grape" else self._region_names
+        names = self._grape_labels if kind == "grape" else self._region_labels
         if not names:
             return value
         pieces = _SEPARATORS.split(value)
         for position in range(0, len(pieces), 2):
             part = pieces[position].strip()
-            item = names.get(fold_text(part)) if part else None
+            item = names.get(squash(part)) if part else None
             if item is not None:
                 lead = pieces[position][
                     : len(pieces[position]) - len(pieces[position].lstrip())
