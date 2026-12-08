@@ -4,7 +4,6 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import { CardFeed } from "../src/card/card-feed.js";
 import {
@@ -17,10 +16,15 @@ import {
 import { referencePriceHint } from "../src/components/origin-fields.js";
 import { translator } from "../src/i18n.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
 
-const settle = () => sleep(40);
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
+
+const settle = () => wait(40);
 
 /** A connection that answers each command by `answers[type]` and records the calls. */
 class ScriptedConnection extends EventTarget {
@@ -260,16 +264,16 @@ test("the card loads again after the integration was not ready", async () => {
   });
   connection.subscribeFails = 1;
   const { instance, seen } = feed(connection);
-  await sleep(30);
+  await wait(30);
   assert.ok(seen.errors.length >= 1);
   assert.equal(seen.errors[0], "not_loaded");
   assert.deepEqual(seen.data, []);
   ready = true;
-  await sleep(60);
+  await wait(60);
   assert.equal(seen.data.length >= 1, true);
   const loads = connection.count("list");
   // Subscribed now: no further loads.
-  await sleep(40);
+  await wait(40);
   assert.equal(connection.count("list"), loads);
   assert.equal(connection.subscribeCalls, 2);
   instance.stop();
@@ -279,7 +283,7 @@ test("a card whose subscription failed subscribes again", async () => {
   const connection = new ScriptedConnection({ list: LIST });
   connection.subscribeFails = 2;
   const { instance, seen } = feed(connection);
-  await sleep(80);
+  await wait(80);
   assert.equal(connection.subscribeCalls, 3);
   assert.ok(seen.data.length >= 1);
   instance.stop();
@@ -288,18 +292,18 @@ test("a card whose subscription failed subscribes again", async () => {
 test("after a lost connection the card subscribes and loads again", async () => {
   const connection = new ScriptedConnection({ list: LIST });
   const { instance } = feed(connection);
-  await sleep(20);
+  await wait(20);
   assert.equal(connection.subscribeCalls, 1);
   const loads = connection.count("list");
   connection.dispatchEvent(new Event("disconnected"));
   connection.dispatchEvent(new Event("ready"));
-  await sleep(20);
+  await wait(20);
   assert.equal(connection.subscribeCalls, 2);
   assert.equal(connection.count("list"), loads + 1);
   instance.stop();
   // Stopped: events are ignored.
   connection.dispatchEvent(new Event("ready"));
-  await sleep(20);
+  await wait(20);
   assert.equal(connection.subscribeCalls, 2);
 });
 
@@ -310,10 +314,10 @@ test("the feed tells when the connection is ready again", async () => {
   let ready = 0;
   const instance = new CardFeed({ onData: () => {}, onError: () => {}, onReady: () => (ready += 1) });
   instance.start(connection);
-  await sleep(20);
+  await wait(20);
   assert.equal(ready, 0);
   connection.dispatchEvent(new Event("ready"));
-  await sleep(20);
+  await wait(20);
   assert.equal(ready, 1);
   instance.stop();
 });

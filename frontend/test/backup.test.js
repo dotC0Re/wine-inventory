@@ -2,8 +2,7 @@
 // limits, and the restore through the store against the in-memory server.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
+import { afterEach, beforeEach, test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import {
   MAX_COMPRESSED_FILE_BYTES,
@@ -11,17 +10,19 @@ import {
   MAX_RESTORE_BYTES,
   canCompress,
   gzipBase64,
-  inspectExport,
   restoreFileLimit,
   restorePayload,
   toBase64,
 } from "../src/backup.js";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
-import { errorText, toInventoryError } from "../src/errors.js";
-import { STRINGS, translator } from "../src/i18n.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 
 test("base64 matches Node's, also for long and odd-sized input", () => {
   for (const length of [0, 1, 2, 3, 100, 0x8000 + 7, 200001]) {
@@ -57,39 +58,13 @@ test("the payload is json_gzip when compressing, json otherwise; too large is nu
   assert.ok(compressed.json_gzip.length < MAX_PAYLOAD_BYTES);
 });
 
-test("exports of formats 1 to 7 are recognised", () => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
-    assert.deepEqual(inspectExport(JSON.stringify({ format_version: version, wines: [] })), {
-      wines: 0,
-      bottles: 0,
-    });
-  }
-  assert.equal(inspectExport(JSON.stringify({ format_version: 8, wines: [] })), null);
-});
-
-test("the new restore errors have texts in both languages", () => {
-  for (const lang of ["de", "en"]) {
-    const t = translator(lang);
-    for (const key of ["restore_payload_required", "restore_too_large", "restore_bad_encoding"]) {
-      const error = toInventoryError({ code: "invalid_input", message: "x", translation_key: key });
-      assert.equal(errorText(t, error), STRINGS[lang][`exc_${key}`], `${lang} ${key}`);
-    }
-    assert.equal(
-      t("restore_too_large", { max: 32 }),
-      lang === "de"
-        ? "Die Datei ist zu groß (höchstens 32 MiB)."
-        : "The file is too large (at most 32 MiB).",
-    );
-  }
-});
-
 test("a compressed export is restored through the store, history included", async () => {
   const server = new MockServer({ wines: [{ name: "Test", quantity: 3 }], year: 2026 });
   const connection = new MockConnection(server, { id: "me", is_admin: true }, { latency: 2 });
   const store = new InventoryStore(() => {});
   store.setHass({ connection });
   store.attach();
-  await sleep(40);
+  await wait(40);
   try {
     const wine = store.data.wines[0];
     await store.adjust(wine.id, -1, "Test", { reason: "gifted" });

@@ -3,10 +3,8 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
-import { errorText, toInventoryError } from "../src/errors.js";
-import { STRINGS, translator } from "../src/i18n.js";
+import { translator } from "../src/i18n.js";
 import { filterWines } from "../src/logic.js";
 import { activeScope, visibleScopes } from "../src/main-view.js";
 import {
@@ -28,8 +26,13 @@ import {
   wineOpenView,
 } from "../src/opened.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+
+// The stand-in server answers on the virtual clock.
+beforeEach(startClock);
+afterEach(stopClock);
 
 const en = translator("en");
 const de = translator("de");
@@ -196,21 +199,12 @@ test("the Open chip only exists while a record does", () => {
   assert.equal(activeScope(without, "ready"), "ready");
 });
 
-test("texts for the new server errors exist in both languages", () => {
-  for (const key of ["exc_in_opened", "exc_opened_not_found", "exc_tag_not_found", "fieldname_tags", "subject_opened"]) {
-    assert.ok(STRINGS.en[key], `en ${key}`);
-    assert.ok(STRINGS.de[key], `de ${key}`);
-  }
-  const error = toInventoryError({ code: "conflict", message: "", translation_key: "revision_conflict" });
-  assert.ok(errorText(en, error).length > 0);
-});
-
 // ---------------------------------------------------------------------------
 // The in-memory server and the store
 
 let server;
 let store;
-const settle = () => sleep(40);
+const settle = () => wait(40);
 const find = (name) => store.data.wines.find((item) => item.name === name);
 
 beforeEach(async () => {

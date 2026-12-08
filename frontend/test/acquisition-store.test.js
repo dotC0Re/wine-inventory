@@ -2,25 +2,26 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
 import { parseOrigin, emptyOrigin } from "../src/acquisition.js";
 import { toInventoryError } from "../src/errors.js";
 import { historyFilters } from "../src/history.js";
 import { InventoryStore } from "../src/store.js";
+import { startClock, stopClock, wait } from "./clock.js";
 
 globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
 
 let server;
 let store;
 
-const settle = () => sleep(40);
+const settle = () => wait(40);
 const ZONE = "Europe/Berlin";
 const origin = (fields = {}, now = new Date()) =>
   parseOrigin({ ...emptyOrigin(), ...fields }, { timeZone: ZONE, now }).origin;
 const wine = (name = "Test") => store.data.wines.find((item) => item.name === name);
 
 beforeEach(async () => {
+  startClock();
   server = new MockServer({
     wines: [
       { name: "Test", quantity: 6 },
@@ -35,7 +36,10 @@ beforeEach(async () => {
   await settle();
 });
 
-afterEach(() => store.detach());
+afterEach(() => {
+  store.detach();
+  stopClock();
+});
 
 test("an addition without origin books bought without source, price or note", async () => {
   const sent = server.log.length;
