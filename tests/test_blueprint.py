@@ -139,3 +139,115 @@ async def test_calendar_blueprint_kind_filter(
         "trigger": {"calendar_event": {"uid": uid}},
     }
     assert Template(condition, hass).async_render(variables) is expected
+
+
+OPEN_PATH = PATH.with_name("open_bottle_reminder.yaml")
+
+OPEN_BOTTLES = [
+    {"wine": "Tawny Port 10 Jahre", "days": 31, "state": "past"},
+    {"wine": "Riesling", "days": 5, "state": "last_day"},
+    {"wine": "Frisch", "days": 1, "state": "fresh"},
+]
+
+
+def test_open_blueprint_is_valid() -> None:
+    blueprint = Blueprint(
+        load_yaml(OPEN_PATH),
+        expected_domain="automation",
+        schema=AUTOMATION_BLUEPRINT_SCHEMA,
+    )
+    assert set(blueprint.inputs) == {
+        "notify_device",
+        "time",
+        "notify_last_day",
+        "language",
+    }
+
+
+def test_open_blueprint_trigger_and_defaults() -> None:
+    data = load_yaml(OPEN_PATH)
+    assert data["triggers"][0]["trigger"] == "time"
+    assert data["triggers"][0]["at"].name == "time"
+    inputs = data["blueprint"]["input"]
+    assert inputs["time"]["default"] == "18:00:00"
+    assert inputs["notify_last_day"]["default"] is False
+    assert inputs["language"]["default"] == "en"
+    options = inputs["language"]["selector"]["select"]["options"]
+    assert [option["value"] for option in options] == ["en", "de"]
+    condition = data["conditions"][0]["value_template"]
+    assert "sensor.wine_inventory_open_overdue" in condition
+    assert "sensor.wine_inventory_open_bottles" in condition
+    assert "0.11.0" in data["blueprint"]["description"]
+
+
+def test_open_blueprint_source_url() -> None:
+    url = load_yaml(OPEN_PATH)["blueprint"]["source_url"]
+    assert url == (
+        "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/"
+        "automation/wine_inventory/open_bottle_reminder.yaml"
+    )
+
+
+@pytest.mark.parametrize(
+    ("overdue", "last_day", "bottles", "expected"),
+    [
+        ("1", False, OPEN_BOTTLES, True),
+        ("0", False, OPEN_BOTTLES, False),
+        ("0", True, OPEN_BOTTLES, True),
+        ("0", True, OPEN_BOTTLES[2:], False),
+        ("0", True, [], False),
+    ],
+)
+async def test_open_blueprint_condition(
+    hass: HomeAssistant,
+    overdue: str,
+    last_day: bool,
+    bottles: list[dict[str, Any]],
+    expected: bool,
+) -> None:
+    hass.states.async_set("sensor.wine_inventory_open_overdue", overdue)
+    hass.states.async_set(
+        "sensor.wine_inventory_open_bottles", str(len(bottles)), {"bottles": bottles}
+    )
+    condition = load_yaml(OPEN_PATH)["conditions"][0]["value_template"]
+    rendered = Template(condition, hass).async_render({"notify_last_day": last_day})
+    assert rendered is expected
+
+
+@pytest.mark.parametrize(
+    ("language", "last_day", "message"),
+    [
+        (
+            "en",
+            False,
+            "Bottle open for 31 days: Tawny Port 10 Jahre – past its usual time",
+        ),
+        (
+            "de",
+            False,
+            "Flasche seit 31 Tagen offen: Tawny Port 10 Jahre – über die übliche Zeit",
+        ),
+        (
+            "en",
+            True,
+            "Bottle open for 31 days: Tawny Port 10 Jahre – past its usual time; "
+            "Bottle open for 5 days: Riesling – drink today",
+        ),
+        (
+            "de",
+            True,
+            "Flasche seit 31 Tagen offen: Tawny Port 10 Jahre – über die übliche Zeit; "
+            "Flasche seit 5 Tagen offen: Riesling – heute austrinken",
+        ),
+    ],
+)
+async def test_open_blueprint_message(
+    hass: HomeAssistant, language: str, last_day: bool, message: str
+) -> None:
+    hass.states.async_set(
+        "sensor.wine_inventory_open_bottles", "3", {"bottles": OPEN_BOTTLES}
+    )
+    notify = load_yaml(OPEN_PATH)["actions"][0]
+    variables = {"language": language, "notify_last_day": last_day}
+    rendered = Template(notify["message"], hass).async_render(variables)
+    assert " ".join(rendered.split()) == message

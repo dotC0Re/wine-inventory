@@ -1,0 +1,83 @@
+blueprint:
+  name: Wine Inventory – open bottle reminder
+  description: >-
+    Once a day, sends a notification to a phone naming the opened bottles that
+    are past their usual keeping time, and optionally those on their last day.
+    Nothing is sent when there are none. Needs Wine Inventory 0.11.0 or newer.
+  domain: automation
+  source_url: https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/open_bottle_reminder.yaml
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    notify_device:
+      name: Phone
+      description: Device of the Home Assistant Companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    time:
+      name: Time
+      default: "18:00:00"
+      selector:
+        time:
+    notify_last_day:
+      name: Notify on the last day too
+      description: >-
+        Also remind about bottles that should be drunk today, not only about
+        those past their usual time.
+      default: false
+      selector:
+        boolean:
+    language:
+      name: Language of the notification
+      default: en
+      selector:
+        select:
+          options:
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+
+variables:
+  notify_last_day: !input notify_last_day
+  language: !input language
+
+triggers:
+  - trigger: time
+    at: !input time
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set bottles = state_attr('sensor.wine_inventory_open_bottles', 'bottles') or [] %}
+      {{ states('sensor.wine_inventory_open_overdue') | int(0) > 0
+         or (notify_last_day
+             and bottles | selectattr('state', 'eq', 'last_day') | list | count > 0) }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: >-
+      {{ 'Offene Flasche' if language == 'de' else 'Open bottle' }}
+    message: >-
+      {% set de = language == 'de' %}
+      {%- set wanted = ['past', 'last_day'] if notify_last_day else ['past'] -%}
+      {%- set due = (state_attr('sensor.wine_inventory_open_bottles', 'bottles') or [])
+          | selectattr('state', 'in', wanted) | list -%}
+      {%- for bottle in due -%}
+      {%- if de -%}
+      Flasche seit {{ bottle.days }} {{ 'Tag' if bottle.days == 1 else 'Tagen' }} offen:
+      {{ bottle.wine }} –
+      {{ 'über die übliche Zeit' if bottle.state == 'past' else 'heute austrinken' }}
+      {%- else -%}
+      Bottle open for {{ bottle.days }} {{ 'day' if bottle.days == 1 else 'days' }}:
+      {{ bottle.wine }} –
+      {{ 'past its usual time' if bottle.state == 'past' else 'drink today' }}
+      {%- endif -%}
+      {%- if not loop.last %}; {% endif %}
+      {%- endfor %}
+
+mode: single
