@@ -674,11 +674,11 @@ class WineInventoryHistoryView extends LitElement {
       html`<button
         type="button"
         class="chip"
-        data-type=${type || nothing}
+        data-origin=${type || nothing}
         aria-pressed=${this._type === type ? "true" : "false"}
         @click=${() => this._setType(type)}
       >
-        <span>${label}</span><span class="chip-count">${number}</span>
+        ${type ? html`<span class="swatch"></span>` : nothing}<span>${label}</span><span class="chip-count">${number}</span>
       </button>`;
     return html`<div class="chips" role="group" aria-label=${t("history_in_types")}>
       ${this.wine

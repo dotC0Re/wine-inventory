@@ -2762,6 +2762,10 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     --wi-reason-drunk: #c0354d;
     --wi-reason-gifted: #257de0;
     --wi-reason-other: #b37a00;
+    /* Origin colours of the additions (B.8.10); "other" shares the reason's ochre. */
+    --wi-origin-bought: #23806e;
+    --wi-origin-gift: #b23f7d;
+    --wi-origin-other: var(--wi-reason-other);
   }
 
   :host([hidden]) {
@@ -2772,6 +2776,8 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     --wi-reason-drunk: #d9485f;
     --wi-reason-gifted: #338ced;
     --wi-reason-other: #d28e05;
+    --wi-origin-bought: #3aa38e;
+    --wi-origin-gift: #d45e9e;
   }
 
   .period-row {
@@ -3051,6 +3057,22 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     background: var(--wi-reason-drunk);
   }
 
+  .ranking.bought .meter {
+    background: color-mix(in srgb, var(--wi-origin-bought) 14%, transparent);
+  }
+
+  .ranking.bought .meter span {
+    background: var(--wi-origin-bought);
+  }
+
+  .ranking.gift .meter {
+    background: color-mix(in srgb, var(--wi-origin-gift) 14%, transparent);
+  }
+
+  .ranking.gift .meter span {
+    background: var(--wi-origin-gift);
+  }
+
   .ranking.people .meter {
     background: color-mix(in srgb, var(--wi-primary) 14%, transparent);
   }
@@ -3140,6 +3162,15 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
   }
   [data-reason="other"] {
     --wi-reason: var(--wi-reason-other);
+  }
+  [data-origin="bought"] {
+    --wi-reason: var(--wi-origin-bought);
+  }
+  [data-origin="gift"] {
+    --wi-reason: var(--wi-origin-gift);
+  }
+  [data-origin="other"] {
+    --wi-reason: var(--wi-origin-other);
   }
 
   .tile .term {
@@ -3317,7 +3348,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     <h2 id="additions-title">${e(`additions_title`)}</h2>
     <div class="tiles" role="group" aria-label=${e(`additions_tiles`)}>
       ${O.map(t=>y`<div class="tile" data-origin=${t}>
-          <span class="term">${e(`origin_type_${t}`)}</span>
+          <span class="term"><span class="swatch"></span>${e(`origin_type_${t}`)}</span>
           <span class="number">${r[t]??0}</span>
         </div>`)}
       <div class="tile value">
@@ -3330,8 +3361,8 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       </div>
     </div>
     <div class="cards">
-      ${$(e,{id:`additions-shops`,title:e(`additions_shops`),items:t.top_shops})}
-      ${$(e,{id:`additions-givers`,title:e(`additions_givers`),items:t.givers})}
+      ${$(e,{id:`additions-shops`,title:e(`additions_shops`),items:t.top_shops,tone:`bought`})}
+      ${$(e,{id:`additions-givers`,title:e(`additions_givers`),items:t.givers,tone:`gift`})}
     </div>
   </section>`}function ta(e,t){let n=t?.by_user??[],r=n.map(e=>e.user_id).filter(e=>typeof e==`string`);return new Set(r).size<2?x:$(e,{id:`who`,title:e(`stats_who`),items:n.map(e=>({name:e.user_id??``,bottles:e.bottles})),label:n=>hi(e,n,t.users),tone:`people`})}N(`wine-inventory-history-view`,class extends w{static properties={store:{attribute:!1},t:{attribute:!1},data:{attribute:!1},writable:{type:Boolean},connected:{type:Boolean},active:{type:Boolean},dark:{type:Boolean,reflect:!0},wine:{attribute:!1},direction:{attribute:!1},_reason:{state:!0},_type:{state:!0},_query:{state:!0},_result:{state:!0},_loading:{state:!0},_loadingMore:{state:!0},_error:{state:!0},_exporting:{state:!0},period:{attribute:!1},_person:{state:!0},_people:{state:!0}};static styles=[K,q,L,ki,Gi,o`
       .entry .person {
@@ -3569,11 +3600,11 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     </div>`}_renderTypeChips(e){let t=this.t,n=e?.by_type??{},r=e=>n[e]??0,i=O.reduce((e,t)=>e+r(t),0),a=(e,t,n)=>y`<button
         type="button"
         class="chip"
-        data-type=${e||x}
+        data-origin=${e||x}
         aria-pressed=${this._type===e?`true`:`false`}
         @click=${()=>this._setType(e)}
       >
-        <span>${t}</span><span class="chip-count">${n}</span>
+        ${e?y`<span class="swatch"></span>`:x}<span>${t}</span><span class="chip-count">${n}</span>
       </button>`;return y`<div class="chips" role="group" aria-label=${t(`history_in_types`)}>
       ${this.wine?y`<button
             type="button"

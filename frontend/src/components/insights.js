@@ -37,6 +37,10 @@ export const insightStyles = css`
     --wi-reason-drunk: #c0354d;
     --wi-reason-gifted: #257de0;
     --wi-reason-other: #b37a00;
+    /* Origin colours of the additions (B.8.10); "other" shares the reason's ochre. */
+    --wi-origin-bought: #23806e;
+    --wi-origin-gift: #b23f7d;
+    --wi-origin-other: var(--wi-reason-other);
   }
 
   :host([hidden]) {
@@ -47,6 +51,8 @@ export const insightStyles = css`
     --wi-reason-drunk: #d9485f;
     --wi-reason-gifted: #338ced;
     --wi-reason-other: #d28e05;
+    --wi-origin-bought: #3aa38e;
+    --wi-origin-gift: #d45e9e;
   }
 
   .period-row {
@@ -326,6 +332,22 @@ export const insightStyles = css`
     background: var(--wi-reason-drunk);
   }
 
+  .ranking.bought .meter {
+    background: color-mix(in srgb, var(--wi-origin-bought) 14%, transparent);
+  }
+
+  .ranking.bought .meter span {
+    background: var(--wi-origin-bought);
+  }
+
+  .ranking.gift .meter {
+    background: color-mix(in srgb, var(--wi-origin-gift) 14%, transparent);
+  }
+
+  .ranking.gift .meter span {
+    background: var(--wi-origin-gift);
+  }
+
   .ranking.people .meter {
     background: color-mix(in srgb, var(--wi-primary) 14%, transparent);
   }
@@ -415,6 +437,15 @@ export const insightStyles = css`
   }
   [data-reason="other"] {
     --wi-reason: var(--wi-reason-other);
+  }
+  [data-origin="bought"] {
+    --wi-reason: var(--wi-origin-bought);
+  }
+  [data-origin="gift"] {
+    --wi-reason: var(--wi-origin-gift);
+  }
+  [data-origin="other"] {
+    --wi-reason: var(--wi-origin-other);
   }
 
   .tile .term {
@@ -734,7 +765,7 @@ export function renderAdditions(t, additions) {
     <div class="tiles" role="group" aria-label=${t("additions_tiles")}>
       ${ORIGIN_TYPES.map(
         (type) => html`<div class="tile" data-origin=${type}>
-          <span class="term">${t(`origin_type_${type}`)}</span>
+          <span class="term"><span class="swatch"></span>${t(`origin_type_${type}`)}</span>
           <span class="number">${byType[type] ?? 0}</span>
         </div>`,
       )}
@@ -756,11 +787,13 @@ export function renderAdditions(t, additions) {
         id: "additions-shops",
         title: t("additions_shops"),
         items: additions.top_shops,
+        tone: "bought",
       })}
       ${renderRanking(t, {
         id: "additions-givers",
         title: t("additions_givers"),
         items: additions.givers,
+        tone: "gift",
       })}
     </div>
   </section>`;
