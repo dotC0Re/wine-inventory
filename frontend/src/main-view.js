@@ -1,6 +1,7 @@
 // Filter and sort choices of the panel's main view (spec B.6, "Visual design").
 
-import { NO_LOCATION, filterWines, normalizeIdentity } from "./logic.js";
+import { normalizeIdentity } from "./identity.js";
+import { NO_LOCATION, filterWines } from "./logic.js";
 import { openedWines } from "./opened.js";
 
 export const SCOPES = ["all", "priority", "open", "ready", "catalog"];

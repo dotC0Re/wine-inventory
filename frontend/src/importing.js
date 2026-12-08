@@ -4,7 +4,8 @@
 
 import { emptyOrigin, originObject } from "./acquisition.js";
 import { isDay, today } from "./dates.js";
-import { emptyForm, findDuplicates, findSimilar, formFromWine, identityKey, parseForm } from "./logic.js";
+import { findDuplicates, findSimilar, identityKey } from "./identity.js";
+import { emptyForm, formFromWine, parseForm } from "./wine-form.js";
 
 export const MAX_IMPORT_ITEMS = 100;
 const MAX_QUANTITY = 1000;

@@ -9,7 +9,7 @@
 // Functions return a new session or null; none changes its input.
 
 import { takesBookedValue } from "./acquisition.js";
-import { formFromWine, rebaseForm } from "./logic.js";
+import { formFromWine, rebaseForm } from "./wine-form.js";
 import { differsOnlyInStock } from "./opened.js";
 import { rebaseReservation, reservationForm } from "./reservation.js";
 

@@ -1,25 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { findDuplicates, findSimilar, matchesSearch } from "../src/identity.js";
 import {
   NO_LOCATION,
   atLocation,
+  filterWines,
+  mergeSuggestions,
+  sortWines,
+  usedLocations,
+  usedValues,
+} from "../src/logic.js";
+import {
   changedFields,
   emptyForm,
-  filterWines,
-  findDuplicates,
-  findSimilar,
   formFromWine,
-  matchesSearch,
   needsWindowQuestion,
   newVintageForm,
   parseForm,
   rebaseForm,
-  sortWines,
   updateForm,
-  mergeSuggestions,
-  usedLocations,
-  usedValues,
-} from "../src/logic.js";
+} from "../src/wine-form.js";
 
 const wine = (overrides = {}) => ({
   id: "1",

@@ -1,7 +1,8 @@
 // The Statistics view (spec B.8.9, revision): figures of the current stock,
 // computed from the wines of `list`. Only bottles in stock count. No DOM access.
 
-import { WINE_TYPES, normalizeIdentity } from "./logic.js";
+import { normalizeIdentity } from "./identity.js";
+import { WINE_TYPES } from "./logic.js";
 import { reservedOf } from "./reservation.js";
 
 /** Maturity in the order of the bar (B.8.9 revision). */

@@ -8,20 +8,17 @@ import {
   ALL_YEARS,
   HISTORY_PAGE,
   MAX_YEAR_SPAN,
-  atForDay,
   chartData,
-  currentYear,
   dayLabel,
-  entryDay,
   groupByMonth,
   historyFilters,
-  isDay,
   isFiltered,
   monthLabel,
   ratingStars,
   reloadLimits,
   shortMonthLabel,
 } from "../src/history.js";
+import { atForDay, currentYear, entryDay, isDay } from "../src/dates.js";
 import { InventoryStore } from "../src/store.js";
 import { startClock, stopClock, wait } from "./clock.js";
 

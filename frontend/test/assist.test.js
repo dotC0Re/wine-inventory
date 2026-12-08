@@ -16,7 +16,7 @@ import {
   reasonText,
   withWindowSource,
 } from "../src/assist.js";
-import { emptyForm, formFromWine, parseForm } from "../src/logic.js";
+import { emptyForm, formFromWine, parseForm } from "../src/wine-form.js";
 
 const AI = { ai_entity: "ai_task.local", ai_fallback_entity: null };
 

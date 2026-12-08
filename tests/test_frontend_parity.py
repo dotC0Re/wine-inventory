@@ -50,9 +50,9 @@ def js_constants(name: str) -> dict[str, Any]:
 # (64 MiB, the inflated text). They share a name but mean different things.
 # Likewise `STATUSES` in climate.js are climate states, not drinking statuses.
 LIMITS = {
-    ("logic.js", "MAX_TAGS"): "MAX_TAGS",
-    ("logic.js", "MAX_TAG_CHARS"): "MAX_TAG",
-    ("logic.js", "MAX_LOCATION_CHARS"): "MAX_LOCATION",
+    ("tags.js", "MAX_TAGS"): "MAX_TAGS",
+    ("tags.js", "MAX_TAG_CHARS"): "MAX_TAG",
+    ("wine-form.js", "MAX_LOCATION_CHARS"): "MAX_LOCATION",
     ("format.js", "MAX_VALUE_CENTS"): "MAX_VALUE_CENTS",
     ("consumption.js", "MAX_NOTE_LENGTH"): "MAX_CONSUMPTION_NOTE",
     ("acquisition.js", "MAX_SOURCE_LENGTH"): "MAX_SOURCE",

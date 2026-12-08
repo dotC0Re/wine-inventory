@@ -1,9 +1,92 @@
-// Tags in lists and filters (spec B.8.12, concept 4.1 and 4.6): the tags in
-// use with their counts, suggestions for the field, the chosen filter tags and
-// the text for tooltips. The primitives (normalising, adding, matching) are in
-// logic.js. No DOM access.
+// Tags (spec B.8.12, concept 4.1 and 4.6): the primitives (normalising,
+// adding, matching), the tags in use with their counts, suggestions for the
+// field, the chosen filter tags and the text for tooltips. No DOM access.
 
-import { MAX_TAGS, normalizeIdentity, sortTags, tagKey } from "./logic.js";
+import { normalizeIdentity } from "./identity.js";
+
+export const MAX_TAGS = 8;
+export const MAX_TAG_CHARS = 24;
+
+const TAG_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\p{Cf}]/u;
+
+/** A tag as typed: trimmed, inner whitespace collapsed to one space, case kept. */
+export function normalizeTag(text) {
+  return String(text ?? "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+/** What two tags are compared by (B.5.2). */
+export function tagKey(tag) {
+  return normalizeIdentity(tag);
+}
+
+/** The order the server stores tags in: by comparison key. */
+export function sortTags(tags) {
+  const keyed = tags.map((tag) => [tagKey(tag), tag]);
+  return keyed.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, tag]) => tag);
+}
+
+/** Whether two lists hold the same tags (compared like names, order ignored). */
+export function sameTags(a, b) {
+  const keys = (tags) => sortTags(tags ?? []).map(tagKey);
+  return JSON.stringify(keys(a)) === JSON.stringify(keys(b));
+}
+
+/**
+ * Checks one typed tag. Returns {tag, error}: `tag` is "" for nothing typed,
+ * `error` a message key for a comma, more than 24 characters or a control or
+ * format character.
+ */
+export function parseTag(text) {
+  const tag = normalizeTag(text);
+  if (tag === "") return { tag: "", error: "" };
+  if (tag.includes(",")) return { tag, error: "error_tag_comma" };
+  if ([...tag].length > MAX_TAG_CHARS) return { tag, error: "error_tag_too_long" };
+  if (TAG_FORBIDDEN.test(tag)) return { tag, error: "error_control_chars" };
+  return { tag, error: "" };
+}
+
+/**
+ * Adds a typed tag to the list. Returns {tags, error}; a tag the list has
+ * already (compared like names) changes nothing, the first spelling wins; the
+ * ninth is refused with `error_tags_max`.
+ */
+export function addTag(tags, text) {
+  const { tag, error } = parseTag(text);
+  if (error) return { tags, error };
+  if (tag === "" || tags.some((have) => tagKey(have) === tagKey(tag))) return { tags, error: "" };
+  if (tags.length >= MAX_TAGS) return { tags, error: "error_tags_max" };
+  return { tags: sortTags([...tags, tag]), error: "" };
+}
+
+/** The list without a tag (compared like names). */
+export function removeTag(tags, tag) {
+  return tags.filter((have) => tagKey(have) !== tagKey(tag));
+}
+
+/**
+ * Text typed into the tag field: every part before a comma becomes a tag, the
+ * rest stays in the field. Returns {tags, rest, error}; on an error the field
+ * keeps the text from the part that failed.
+ */
+export function takeTags(tags, text) {
+  const parts = String(text ?? "").split(",");
+  let next = tags;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    const result = addTag(next, parts[index]);
+    if (result.error) return { tags: next, rest: parts.slice(index).join(","), error: result.error };
+    next = result.tags;
+  }
+  return { tags: next, rest: parts.at(-1), error: "" };
+}
+
+/** Whether a wine has every chosen tag (a narrowing filter, B.8.12). */
+export function matchesTags(wine, chosen) {
+  if (!chosen || chosen.length === 0) return true;
+  const have = new Set((wine.tags ?? []).map(tagKey));
+  return chosen.every((tag) => have.has(tagKey(tag)));
+}
 
 /** Most suggestions shown below the field. */
 export const MAX_SUGGESTIONS = 8;
