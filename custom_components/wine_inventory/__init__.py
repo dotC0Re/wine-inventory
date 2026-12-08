@@ -77,6 +77,8 @@ from .inventory import (
     InventoryError,
     UndoBook,
     UndoEntry,
+    drinking_events,
+    drinking_overview,
     export_json,
     normalize_text,
     parse_export,
@@ -88,7 +90,7 @@ from .storage import InventoryStorage, StorageUnreadableError
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS: Final = [Platform.SENSOR]
+PLATFORMS: Final = [Platform.SENSOR, Platform.CALENDAR]
 BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{PANEL_COMPONENT}.js"
 CARD_BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{CARD_COMPONENT}.js"
 
@@ -145,6 +147,14 @@ class WineInventory:
     def summary(self) -> dict[str, int]:
         """Return the totals for the current local year."""
         return self._stock.summary(_local_year())
+
+    def drinking_overview(self) -> dict[str, Any]:
+        """Return the counts per drinking status for the sensors (B.8.11)."""
+        return drinking_overview(self._stock.wines.values(), _local_year())
+
+    def drinking_events(self) -> list[dict[str, Any]]:
+        """Return the status changes of the drinking windows (B.8.11)."""
+        return drinking_events(self._stock.wines.values(), self._hass.config.language)
 
     def export(self) -> dict[str, str]:
         """Return the stock in export format 6 and a file name for it."""

@@ -69,7 +69,7 @@ async def test_sensors(hass: HomeAssistant, language: str) -> None:
         attributes = hass.states.get(entity_id).attributes
         assert set(attributes) == {"friendly_name", "icon", "state_class"}
     registry = er.async_get(hass)
-    assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 3
+    assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 7
 
 
 async def test_new_year_updates_status_and_sensor(hass: HomeAssistant, freezer) -> None:

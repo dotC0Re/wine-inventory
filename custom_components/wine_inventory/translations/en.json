@@ -44,6 +44,20 @@
       },
       "consumed_this_year": {
         "name": "Consumed this year"
+      },
+      "ready": {
+        "name": "Ready to drink"
+      },
+      "due_soon": {
+        "name": "Drink soon"
+      },
+      "past_window": {
+        "name": "Past window"
+      }
+    },
+    "calendar": {
+      "drinking_windows": {
+        "name": "Drinking windows"
       }
     }
   },

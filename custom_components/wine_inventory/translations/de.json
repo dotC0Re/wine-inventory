@@ -44,6 +44,20 @@
       },
       "consumed_this_year": {
         "name": "Verbraucht dieses Jahr"
+      },
+      "ready": {
+        "name": "Trinkreif"
+      },
+      "due_soon": {
+        "name": "Bald trinken"
+      },
+      "past_window": {
+        "name": "Fenster überschritten"
+      }
+    },
+    "calendar": {
+      "drinking_windows": {
+        "name": "Trinkfenster"
       }
     }
   },
