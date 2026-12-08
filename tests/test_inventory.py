@@ -274,15 +274,17 @@ def test_empty_wine_stays_in_the_catalogue() -> None:
     assert stock.wines[wine_id]["quantity"] == 2
 
 
-def test_vintage_and_size_make_separate_variants() -> None:
-    """T-08: another vintage or bottle size is another wine."""
+def test_vintage_size_and_producer_make_separate_variants() -> None:
+    """T-08: another vintage, bottle size or producer is another wine."""
     stock = Inventory()
     add(stock, vintage=2019)
     add(stock, vintage=2020)
     add(stock, vintage=2020, bottle_size_ml=1500)
     add(stock)
+    add(stock, producer="Nord")
+    add(stock, producer="Süd")
 
-    assert len(stock.wines) == 4
+    assert len(stock.wines) == 6
 
 
 def test_duplicate_needs_confirmation() -> None:
@@ -309,16 +311,6 @@ def test_normalization() -> None:
     assert normalize_text(" Straße \t Nr ") == normalize_text("STRASSE NR")
     assert normalize_text("Rosé") == normalize_text("rosé")
     assert normalize_text(None) == ""
-
-
-def test_different_producer_is_no_duplicate() -> None:
-    """The producer is part of the identity."""
-    stock = Inventory()
-    add(stock, producer="Nord")
-    add(stock, producer="Süd")
-    add(stock)
-
-    assert len(stock.wines) == 3
 
 
 def test_save_checks_duplicates_only_on_identity_changes() -> None:
@@ -551,7 +543,7 @@ def sample_stock() -> Inventory:
 
 
 def test_export_round_trip() -> None:
-    """T-15: export format 6 restores the same stock, empty wines included."""
+    """T-15: the export restores the same stock, empty wines included."""
     stock = sample_stock()
 
     text = export_json(stock)

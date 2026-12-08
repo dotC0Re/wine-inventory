@@ -135,52 +135,48 @@ async def test_action_targets(hass: HomeAssistant, entry) -> None:
     assert quantities == {old: 3, new: 1, plain: 7}
 
 
-@pytest.mark.parametrize(
-    ("data", "key"),
-    [
-        ({"name": "Twin", "delta": -1}, "name_ambiguous"),
-        ({"name": "Nobody", "delta": -1}, "name_not_found"),
-        ({"name": "Twin", "vintage": 2001, "delta": -1}, "name_not_found"),
-        ({"name": "  ", "delta": -1}, "invalid_target"),
-        ({"wine_id": "unknown", "delta": -1}, "wine_not_found"),
-        ({"name": "Single", "delta": -9}, "quantity_below_zero"),
-        ({"name": "Single", "delta": 999}, "quantity_above_maximum"),
-        ({"name": "Single", "delta": 0}, "invalid_delta"),
-        ({"name": "Single", "delta": 1001}, "invalid_delta"),
-    ],
-)
-async def test_action_rejections(
-    hass: HomeAssistant, entry, data: dict[str, Any], key: str
-) -> None:
-    """The action fails with a translatable message and books nothing."""
+REJECTIONS = [
+    ({"name": "Twin", "delta": -1}, "name_ambiguous"),
+    ({"name": "Nobody", "delta": -1}, "name_not_found"),
+    ({"name": "Twin", "vintage": 2001, "delta": -1}, "name_not_found"),
+    ({"name": "  ", "delta": -1}, "invalid_target"),
+    ({"wine_id": "unknown", "delta": -1}, "wine_not_found"),
+    ({"name": "Single", "delta": -9}, "quantity_below_zero"),
+    ({"name": "Single", "delta": 999}, "quantity_above_maximum"),
+    ({"name": "Single", "delta": 0}, "invalid_delta"),
+    ({"name": "Single", "delta": 1001}, "invalid_delta"),
+]
+
+MALFORMED = [
+    {"delta": -1},
+    {"wine_id": "a", "name": "b", "delta": -1},
+    {"wine_id": "a", "vintage": 2020, "delta": -1},
+    {"name": "b"},
+    {"name": "b", "delta": 1.5},
+    {"name": "b", "delta": "1"},
+    {"name": "b", "delta": True},
+    {"name": "b", "delta": -1, "extra": 1},
+]
+
+
+async def test_action_rejections(hass: HomeAssistant, entry) -> None:
+    """The action fails with a translatable message and books nothing.
+
+    Malformed calls are refused by the schema before anything happens.
+    """
     await add(entry, name="Twin", vintage=2019, quantity=2)
     await add(entry, name="Twin", vintage=2020, quantity=2)
     await add(entry, name="Single", quantity=2)
 
-    with pytest.raises(ServiceValidationError) as caught:
-        await act(hass, **data)
+    for data, key in REJECTIONS:
+        with pytest.raises(ServiceValidationError) as caught:
+            await act(hass, **data)
+        assert caught.value.translation_key == key, data
+    for data in MALFORMED:
+        with pytest.raises(vol.Invalid):
+            await act(hass, **data)
 
-    assert caught.value.translation_key == key
     assert entry.runtime_data.view()["revision"] == 3
-
-
-@pytest.mark.parametrize(
-    "data",
-    [
-        {"delta": -1},
-        {"wine_id": "a", "name": "b", "delta": -1},
-        {"wine_id": "a", "vintage": 2020, "delta": -1},
-        {"name": "b"},
-        {"name": "b", "delta": 1.5},
-        {"name": "b", "delta": "1"},
-        {"name": "b", "delta": True},
-        {"name": "b", "delta": -1, "extra": 1},
-    ],
-)
-async def test_action_schema(hass: HomeAssistant, entry, data) -> None:
-    """Malformed calls are refused before anything happens."""
-    with pytest.raises(vol.Invalid):
-        await act(hass, **data)
 
 
 async def test_action_storage_failure(hass: HomeAssistant, entry) -> None:

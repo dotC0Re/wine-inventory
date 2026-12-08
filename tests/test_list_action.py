@@ -82,13 +82,10 @@ async def test_filters(hass: HomeAssistant, entry, cellar) -> None:
     assert names(await call_list(hass, status="ready", wine_type="white")) == []
 
 
-@pytest.mark.parametrize(
-    "data",
-    [{"status": ["soon"]}, {"wine_type": "beer"}, {"in_stock": "maybe"}],
-)
-async def test_rejects_unknown_values(hass: HomeAssistant, entry, data) -> None:
-    with pytest.raises(vol.Invalid):
-        await call_list(hass, **data)
+async def test_rejects_unknown_values(hass: HomeAssistant, entry) -> None:
+    for data in ({"status": ["soon"]}, {"wine_type": "beer"}, {"in_stock": "maybe"}):
+        with pytest.raises(vol.Invalid):
+            await call_list(hass, **data)
 
 
 async def test_read_only_users_may_read(

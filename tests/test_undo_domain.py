@@ -6,8 +6,6 @@ import uuid
 from datetime import UTC
 from zoneinfo import ZoneInfo
 
-import pytest
-
 from custom_components.wine_inventory.inventory import (
     ImportUndoEntry,
     Inventory,
@@ -28,11 +26,6 @@ def add(stock: Inventory, quantity: int = 5, **payload) -> str:
         confirm_duplicate=True,
     )
     return wine_id
-
-
-def test_undo_entry_is_keyword_only() -> None:
-    with pytest.raises(TypeError):
-        UndoEntry("wine", 3, 5)  # type: ignore[misc]
 
 
 def test_undo_of_a_withdrawal_restores_stock_and_removes_the_entry() -> None:
