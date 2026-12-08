@@ -28,8 +28,8 @@ beforeEach(async () => {
 
 afterEach(() => store.detach());
 
-test("subscribes before the first list, then loads the AI settings", () => {
-  assert.deepEqual(commands(0), ["subscribe", "list", "settings"]);
+test("subscribes before the first list, then loads the AI settings and the climate", () => {
+  assert.deepEqual(commands(0), ["subscribe", "list", "settings", "climate"]);
   assert.equal(store.settings.ai_entity, "ai_task.local_ai");
   assert.ok(store.writable);
   assert.equal(store.data.wines[0].quantity, 6);
@@ -70,7 +70,7 @@ test("nothing is sent or queued while the connection is down", async () => {
   connection.reconnect();
   assert.ok(!store.writable, "still outdated until the list is back");
   await settle();
-  assert.deepEqual(commands(from), ["subscribe", "list", "settings"]);
+  assert.deepEqual(commands(from), ["subscribe", "list", "settings", "climate"]);
   assert.ok(store.writable);
   assert.equal(connection.subscriptionCount, 1);
 });
