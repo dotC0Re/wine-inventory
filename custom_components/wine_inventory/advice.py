@@ -38,7 +38,7 @@ from .model import WINE_TYPES
 from .validation import require_known_keys, validate_field
 
 if TYPE_CHECKING:
-    from . import WineInventory
+    from .runtime import WineInventory
 
 ENRICH_TASK_NAME: Final = "Wine Inventory completion"
 PAIR_TASK_NAME: Final = "Wine Inventory pairing"

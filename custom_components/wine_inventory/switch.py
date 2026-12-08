@@ -11,7 +11,6 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from . import WineInventoryConfigEntry
 from .climate import climate_configured
 from .const import (
     CLIMATE_WARNING_DATA,
@@ -20,6 +19,7 @@ from .const import (
     NAME,
     SIGNAL_CLIMATE_WARNING,
 )
+from .runtime import WineInventoryConfigEntry
 
 
 async def async_setup_entry(

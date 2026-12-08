@@ -43,7 +43,7 @@ from .inventory import (
 )
 
 if TYPE_CHECKING:
-    from . import WineInventory
+    from .runtime import WineInventory
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -12,8 +12,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from . import WineInventory, WineInventoryConfigEntry
 from .const import DOMAIN, NAME, SIGNAL_CHANGED
+from .runtime import WineInventory, WineInventoryConfigEntry
 
 
 async def async_setup_entry(

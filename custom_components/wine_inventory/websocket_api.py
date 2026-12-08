@@ -32,7 +32,7 @@ from .inventory import KEEP, InventoryError
 from .knowledge import language_code
 
 if TYPE_CHECKING:
-    from . import WineInventory
+    from .runtime import WineInventory
 
 type Handler = Callable[
     [WineInventory, User, dict[str, Any]], Awaitable[dict[str, Any]]
