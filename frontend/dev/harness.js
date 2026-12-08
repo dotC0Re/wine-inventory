@@ -39,6 +39,74 @@ const states = {
   "ai_task.cloud_ai": { attributes: { friendly_name: "Cloud AI" } },
 };
 
+// The cellar climate (B.8.13): fake sensors, problem entity and warning switch.
+const CLIMATE = server.climate;
+const sinceFor = () => new Date(Date.now() - 100 * 60_000).toISOString();
+const CLIMATE_SCENARIOS = {
+  ok: { temperature: "12.8", humidity: "64" },
+  warm: { temperature: "16.9", humidity: "58", reason: "temperature_high" },
+  "cold-dry": { temperature: "8.4", humidity: "41", reason: "temperature_low" },
+  "no-data": { temperature: "unavailable", humidity: "63", reason: "no_data" },
+  "warning-off": { temperature: "16.9", humidity: "58", warningOff: true },
+  "no-history": { temperature: "12.8", humidity: "64", noHistory: true },
+  none: null,
+};
+
+function setClimate(name) {
+  const scenario = CLIMATE_SCENARIOS[name];
+  for (const id of [
+    CLIMATE.temperature_entity,
+    CLIMATE.humidity_entity,
+    CLIMATE.problem_entity,
+    CLIMATE.warning_entity,
+  ]) {
+    delete states[id];
+  }
+  CLIMATE.configured = scenario !== null;
+  server.climateTrend = scenario?.reason === "temperature_high" ? "warm" : "calm";
+  server.climateHistoryDays = scenario?.noHistory ? null : 10;
+  if (scenario) {
+    states[CLIMATE.temperature_entity] = {
+      state: scenario.temperature,
+      attributes: { unit_of_measurement: "°C", device_class: "temperature" },
+      last_changed: new Date(Date.now() - 100 * 60_000).toISOString(),
+    };
+    states[CLIMATE.humidity_entity] = {
+      state: scenario.humidity,
+      attributes: { unit_of_measurement: "%", device_class: "humidity" },
+    };
+    const warningOn = !scenario.warningOff;
+    states[CLIMATE.warning_entity] = { state: warningOn ? "on" : "off", attributes: {} };
+    states[CLIMATE.problem_entity] = {
+      state: scenario.reason ? "on" : "off",
+      attributes: scenario.reason
+        ? {
+            reason: scenario.reason,
+            since: sinceFor(),
+            temperature: scenario.reason === "no_data" ? 12.6 : Number(scenario.temperature),
+            humidity: Number(scenario.humidity),
+            warning: true,
+          }
+        : { temperature: 12.8, humidity: 64, warning: warningOn },
+    };
+  }
+  // The panel reads the configuration on load and when the tab returns.
+  panel._store?.loadClimate();
+  update();
+}
+
+// What the integration does with the switch: the problem entity follows it.
+server.onClimateWarning = (on) => {
+  states[CLIMATE.warning_entity] = { state: on ? "on" : "off", attributes: {} };
+  const problem = states[CLIMATE.problem_entity];
+  if (problem) {
+    const reason = problem.attributes.reason;
+    problem.state = on && reason ? "on" : "off";
+    problem.attributes = { ...problem.attributes, warning: on };
+  }
+  update();
+};
+
 function makeHass() {
   return {
     states,
@@ -67,6 +135,9 @@ document.getElementById("panel").append(panel);
 panel.addEventListener("hass-toggle-menu", () => console.log("harness: toggle sidebar"));
 
 const control = (id) => document.getElementById(id);
+control("climate").value = params.get("climate") ?? "ok";
+control("climate").addEventListener("change", (event) => setClimate(event.target.value));
+setClimate(control("climate").value);
 control("dark").checked = settings.darkMode;
 control("dark").addEventListener("change", (event) => {
   settings.darkMode = event.target.checked;

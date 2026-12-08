@@ -4,6 +4,7 @@
 // There is no offline queue: while the connection is down, nothing is sent.
 
 import { adjustFields, entryFields, originObject, plainSources } from "./acquisition.js";
+import { plainClimate } from "./climate.js";
 import { DEFAULT_REASON, sortEntries } from "./consumption.js";
 import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
 import { today } from "./history.js";
@@ -37,6 +38,8 @@ export class InventoryStore {
     this.settings = null;
     /** Names for grape and region suggestions (B.8.6), or null until loaded. */
     this.vocabulary = null;
+    /** The cellar climate's configuration (B.8.13), or null until it is loaded. */
+    this.climate = null;
 
     this._hass = null;
     this._connection = null;
@@ -75,7 +78,7 @@ export class InventoryStore {
       // Also picks up a new year, which changes the status but no revision.
       // The settings may have been changed in the options meanwhile.
       if (document.visibilityState === "visible" && this.connected) {
-        this.refresh().then(() => this.loadSettings());
+        this.refresh().then(() => Promise.all([this.loadSettings(), this.loadClimate()]));
       }
     };
   }
@@ -192,7 +195,56 @@ export class InventoryStore {
     await this._subscribe();
     if (session !== this._session) return;
     await this.refresh();
-    if (session === this._session) await this.loadSettings();
+    // Side by side: neither waits for the other.
+    if (session === this._session) await Promise.all([this.loadSettings(), this.loadClimate()]);
+  }
+
+  /**
+   * Loads the cellar climate's configuration (B.8.13): the entity IDs and
+   * ranges; the live values come from `hass.states`. A failure, or a server
+   * that does not know the command, means no climate block.
+   */
+  async loadClimate() {
+    const session = this._session;
+    let climate;
+    try {
+      climate = plainClimate(await this._send("climate"));
+    } catch {
+      climate = { configured: false };
+    }
+    if (session !== this._session) return;
+    if (JSON.stringify(climate) === JSON.stringify(this.climate)) return;
+    this.climate = climate;
+    this._onChange();
+  }
+
+  /** Switches the climate warning on or off (needs booking permission); returns `on`. */
+  async setClimateWarning(on) {
+    const result = await this._send("climate_warning", { on: Boolean(on) });
+    return result?.on === true;
+  }
+
+  /**
+   * The recorder's history of the entities since `startMs`, as Home Assistant
+   * answers: `{entity_id: [{lu, s}]}` (`minimal_response`, no attributes, every
+   * change). The history integration is Home Assistant's own, so the command
+   * has no prefix and a failure only means "no history".
+   */
+  async climateHistory(entityIds, startMs) {
+    if (!this.connected) throw new InventoryError("offline");
+    try {
+      const result = await this._connection.sendMessagePromise({
+        type: "history/history_during_period",
+        start_time: new Date(startMs).toISOString(),
+        entity_ids: entityIds,
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false,
+      });
+      return result && typeof result === "object" ? result : {};
+    } catch (error) {
+      throw toInventoryError(error);
+    }
   }
 
   /**
