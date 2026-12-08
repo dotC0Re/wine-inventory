@@ -540,7 +540,7 @@ Each item in `items` is a suggestion, never stored:
 - `price_per_bottle` (euros) becomes `value_cents`.
 - A window found in the text or on a label gets `maturity_source` `source_text`.
 - `match_wine_id` is the existing wine (including zero stock) with the same duplicate key
-  (B.5.2), otherwise `null`. Since 2026-12-08 (after 0.12.1) a tolerant match fills it too, and
+  (B.5.2), otherwise `null`. Since 0.12.2 a tolerant match fills it too, and
   `match_kind` says which one found it: `exact`, `similar` or `null`.
 - `similar`: no exact match, and exactly one wine of the same bottle size has the same
   words in name and producer taken together. Case, accents, punctuation and word order
@@ -1794,7 +1794,7 @@ record error codes of commands outside the change lock (for example AI errors an
 `forbidden`), each error once. The climate alert repeats from a time pattern and the
 automation's last run, so a repetition survives a restart.
 
-**Changed after the structure review of 2026-12-08 (unreleased):** a command that fails with
+**Changed in 0.12.2 after the structure review of 2026-12-08:** a command that fails with
 an unexpected exception still answers `unknown_error`, and the diagnostics record its type.
 When the switch of the climate warning cannot be turned, the command
 `wine_inventory/climate_warning` answers `climate_warning_failed` instead of `unknown_error`.
@@ -2042,6 +2042,8 @@ LICENSE              MIT
 | Release | 0.12.0 released on 2026-12-08 with the client's yes |
 | 0.12.1 fixes | After the independent review of 2026-12-08: 1301 Python and 358 frontend tests pass. Development instance: a temperature range of 12–12.5 °C is refused with `climate_range_too_narrow`; while the problem was on (`temperature_high`), removing the humidity sensor in the options kept the problem on with the same `since`; `active` lists the reason with its start; all four blueprints load. A real notification of the reworked climate alert and its repetition after a restart not watched |
 | Release | 0.12.1 released on 2026-12-08 with the client's yes |
+| 0.12.2 structure and match | After the structure review of 2026-12-08: the server split into domain modules (`model`, `errors`, `validation`, `drinking`, `history`, `backup`, `undo`) and `runtime`/`services`, the editor's conflict rules in `editor-session.js`; 1463 Python and 370 frontend tests pass. Development instance: list, booking with undo, switching the climate warning and the diagnostics work after a restart; with the real AI Task, three differently read labels of one wine (upper case without accents, "Weingut" before the producer, no vintage) are matched as `similar`, another vintage is not, and the preview preselects the addition with its hint and shows the stock going from 1 to 2 |
+| Release | 0.12.2 released on 2026-12-08 with the client's yes |
 
 
 ### B.11 Decisions
