@@ -15,14 +15,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: home-assistant/actions/hassfest@master
+      # Pinned to a commit (review finding 34); update the SHA deliberately.
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master of 2026-11-23
 
   hacs:
     runs-on: ubuntu-latest
     steps:
-      - uses: hacs/action@main
+      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
         with:
           category: integration
+
+  version:
+    # A release tag must carry the version of manifest.json (AGENTS.md, B.9).
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Manifest version matches the tag
+        run: |
+          manifest=$(python3 -c 'import json; print(json.load(open("custom_components/wine_inventory/manifest.json"))["version"])')
+          if [ "$manifest" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::manifest.json has version $manifest, the tag is $GITHUB_REF_NAME."
+            exit 1
+          fi
 
   frontend:
     runs-on: ubuntu-latest
