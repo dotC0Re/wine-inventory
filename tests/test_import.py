@@ -216,8 +216,13 @@ async def test_import_adds_and_creates(entry, connect, hass_storage) -> None:
         ],
     )
 
-    assert set(result) == {"revision", "wine_ids", "undo"}
+    assert set(result) == {"revision", "wine_ids", "acquisition_ids", "undo"}
     assert result["revision"] == 2
+    # One acquisition entry per item, in the order of the items (M-8).
+    entries = {entry["id"]: entry for entry in stored(hass_storage)["acquisitions"]}
+    assert [entries[entry_id]["wine_id"] for entry_id in result["acquisition_ids"]] == (
+        result["wine_ids"]
+    )
     assert result["undo"] is True
     new, added, window = result["wine_ids"]
     assert added == known

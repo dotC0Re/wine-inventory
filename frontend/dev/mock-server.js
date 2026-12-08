@@ -806,7 +806,7 @@ export class MockServer {
     const revision = this.revision + 1;
     this.lastBooking.set(user.id, { revision, before, acquisitionIds });
     this._changed();
-    return { revision, wine_ids: ids, undo: true };
+    return { revision, wine_ids: ids, acquisition_ids: acquisitionIds, undo: true };
   }
 
   _cmd_create({ wine, origin: originFields, confirm_duplicate: confirmed }, user) {

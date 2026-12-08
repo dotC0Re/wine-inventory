@@ -763,7 +763,12 @@ class WineInventory:
                 user_id,
                 ImportUndoEntry(previous, new_revision, tuple(acquisition_ids)),
             )
-            return {"revision": new_revision, "wine_ids": wine_ids, "undo": True}
+            return {
+                "revision": new_revision,
+                "wine_ids": wine_ids,
+                "acquisition_ids": acquisition_ids,
+                "undo": True,
+            }
 
         return await self._async_run_locked(change)
 

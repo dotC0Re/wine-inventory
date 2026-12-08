@@ -189,9 +189,17 @@ describe("the toast of an import", () => {
     return entry;
   };
 
-  test("changing an imported entry ends the Undo of the import (M-8)", async () => {
-    // `import` does not return the entry IDs, so a foreign entry cannot be told apart.
+  test("changing an imported entry keeps the Undo of the import (F-108)", async () => {
     const entry = await importOne();
+    const origin = parseOrigin({ ...emptyOrigin(), source: "Shop" }, { timeZone: "UTC" }).origin;
+    const result = await store.updateAcquisition(store.data.revision, entry.id, origin);
+    assert.equal(store.message.key, "toast_imported");
+    assert.equal(store.message.undoRevision, result.revision);
+  });
+
+  test("an older server without entry IDs ends the Undo on any edit", async () => {
+    const entry = await importOne();
+    store.message = { ...store.message, acquisitionIds: null };
     const origin = parseOrigin({ ...emptyOrigin(), source: "Shop" }, { timeZone: "UTC" }).origin;
     await store.updateAcquisition(store.data.revision, entry.id, origin);
     assert.equal(store.message, null);

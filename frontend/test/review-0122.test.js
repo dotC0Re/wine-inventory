@@ -133,7 +133,7 @@ describe("M-3 a new year loads the statuses again", () => {
 
 // --- M-8: no dead Undo in the toast of an import ---------------------------------
 
-describe("M-8 the import toast loses its Undo when an entry is edited", () => {
+describe("M-8 the import toast loses its Undo when a foreign entry is edited", () => {
   let server;
   let store;
 

@@ -637,6 +637,7 @@ export class InventoryStore {
    * keeps its Undo, which the server moves to the new revision.
    */
   async updateAcquisition(revision, entryId, origin) {
+    const before = this.data?.revision;
     const result = await this._change("acquisition_update", {
       revision,
       entry_id: entryId,
@@ -650,10 +651,18 @@ export class InventoryStore {
         acquisition: { ...message.acquisition, ...entryFields(origin) },
       };
       this._onChange();
+    } else if (
+      isImportMessage(message) &&
+      message.undoRevision === before &&
+      message.acquisitionIds?.includes(entryId)
+    ) {
+      // The server moves the undo of an import along for an entry of the
+      // import itself (F-108).
+      this.message = { ...message, undoRevision: result.revision };
+      this._onChange();
     } else if (isImportMessage(message)) {
-      // The server moves the undo of an import along only for an entry of the
-      // import itself (F-108), and `import` does not return their IDs. Any
-      // edit could be a foreign one, which would leave a dead Undo: end it.
+      // Any other entry leaves the Undo out of date at once (F-162, review
+      // 0122 M-8); an older server sends no IDs, so the Undo ends as well.
       this.clearMessage();
     }
     return result;
@@ -826,6 +835,9 @@ export class InventoryStore {
     const result = await this._change("import", { items });
     this._showBooking({ key: "toast_imported", count: items.length }, result, undefined, {
       bottles,
+      // The entries the import wrote: only an edit of one of them keeps its
+      // Undo (F-108). A server before 0.12.3 does not send them.
+      acquisitionIds: Array.isArray(result?.acquisition_ids) ? result.acquisition_ids : null,
     });
     return result;
   }
