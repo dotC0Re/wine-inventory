@@ -2070,6 +2070,8 @@ LICENSE              MIT
 | Release | 0.12.1 released on 2026-12-08 with the client's yes |
 | 0.12.2 structure and match | After the structure review of 2026-12-08: the server split into domain modules (`model`, `errors`, `validation`, `drinking`, `history`, `backup`, `undo`) and `runtime`/`services`, the editor's conflict rules in `editor-session.js`; 1463 Python and 370 frontend tests pass. Development instance: list, booking with undo, switching the climate warning and the diagnostics work after a restart; with the real AI Task, three differently read labels of one wine (upper case without accents, "Weingut" before the producer, no vintage) are matched as `similar`, another vintage is not, and the preview preselects the addition with its hint and shows the stock going from 1 to 2 |
 | Release | 0.12.2 released on 2026-12-08 with the client's yes |
+| 0.12.3 fixes | After the review of 2026-12-08 (function and reliability) and the test optimization (1463 → 1254 Python tests, 44 → 19 s, frontend 6.2 → 0.9 s, no line or branch of coverage lost): 1259 Python and 364 frontend tests pass. Development instance: renaming the temperature sensor while `temperature_high` was on moved the options to the new ID and kept the problem with the same `since`, without an `off` in the history and without a repair issue; switching the climate off and on through the options flow with 14.8 °C (inside the hysteresis band of 15 °C) gave `off`; all four blueprints load. A real notification of the reworked climate alert not watched |
+| Release | 0.12.3 released on 2026-12-08 with the client's yes |
 
 
 ### B.11 Decisions
