@@ -21,7 +21,7 @@ export const STRINGS = {
     value_unknown: "unknown",
 
     search: "Search",
-    search_placeholder: "Name, producer, vintage or tag",
+    search_placeholder: "Name, producer, vintage, tag",
     filter_label: "Filter",
     filter_all: "All",
     filter_priority: "Priority",
@@ -690,6 +690,7 @@ export const STRINGS = {
     filter_tags_result_one: "1 wine with {tags}.",
     filter_tags_result_other: "{count} wines with {tags}.",
     filter_tags_and: "and",
+    tag_quoted: "“{tag}”",
     filter_tags_group: "Tag filter",
     filter_tag_remove: "Remove tag filter “{tag}”",
     result_tags: "Tags: {tags}",
@@ -712,6 +713,10 @@ export const STRINGS = {
     toast_tag_deleted: "Removed tag “{tag}”.",
 
     filter_open: "Open",
+    result_count_open_one: "1 wine with an open bottle",
+    result_count_open_other: "{count} wines with an open bottle",
+    opened_scope_hint:
+      "With several open bottles of one wine, Finished ends the oldest; the editor lets you choose.",
     summary_open: "{count} open",
     section_opened: "Open bottles",
     opened_summary: "{count} open · {age}",
@@ -811,7 +816,7 @@ export const STRINGS = {
     value_unknown: "unbekannt",
 
     search: "Suche",
-    search_placeholder: "Name, Erzeuger, Jahrgang oder Tag",
+    search_placeholder: "Name, Erzeuger, Jahrgang, Tag",
     filter_label: "Filter",
     filter_all: "Alle",
     filter_priority: "Priorität",
@@ -1494,6 +1499,7 @@ export const STRINGS = {
     filter_tags_result_one: "1 Wein mit {tags}.",
     filter_tags_result_other: "{count} Weine mit {tags}.",
     filter_tags_and: "und",
+    tag_quoted: "„{tag}“",
     filter_tags_group: "Tag-Filter",
     filter_tag_remove: "Tag-Filter „{tag}“ entfernen",
     result_tags: "Tags: {tags}",
@@ -1516,6 +1522,10 @@ export const STRINGS = {
     toast_tag_deleted: "Tag „{tag}“ entfernt.",
 
     filter_open: "Geöffnet",
+    result_count_open_one: "1 Wein mit offener Flasche",
+    result_count_open_other: "{count} Weine mit offener Flasche",
+    opened_scope_hint:
+      "Bei mehreren offenen Flaschen eines Weins beendet Ausgetrunken die älteste; im Editor wählt man selbst.",
     summary_open: "{count} offen",
     section_opened: "Geöffnete Flaschen",
     opened_summary: "{count} geöffnet · {age}",

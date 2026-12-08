@@ -18,6 +18,11 @@ const server = new MockServer({ wines: sampleWines(year), year, timeZone });
 server.seedHistory(sampleHistory(server.wines));
 // A reservation of a wine that is due soon (B.8.9).
 server.seedReservation("Château Exemple", 2, "for Christmas");
+// Tags and open bottles (B.8.12), for trying the panel by hand.
+server.seedTags("Château Exemple", ["for guests", "gift"]);
+server.seedTags("Beispielberg Riesling trocken", ["for guests", "barbecue"]);
+server.seedOpened("Château Exemple", { days: 5, note: "Dinner with friends" });
+server.seedOpened("Beispielberg Riesling trocken", { days: 2 });
 const user = { id: "dev", is_admin: true, readOnly: false };
 const connection = new MockConnection(server, user);
 
