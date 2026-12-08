@@ -223,7 +223,7 @@ class WineInventoryOpenDialog extends DialogContent {
           : this.store.updateOpened(this._revision, this._record.id, fields),
       (failure) => this._onError(failure),
     );
-    if (done) this.close();
+    if (done) this.close({ changed: true });
   }
 
   async _finish() {
@@ -233,7 +233,7 @@ class WineInventoryOpenDialog extends DialogContent {
       () => this.store.finishOpened(this._revision, this._record.id, wineLabel(wine)),
       (failure) => this._onError(failure),
     );
-    if (done) this.close();
+    if (done) this.close({ changed: true });
   }
 
   _renderSwitch(wine) {

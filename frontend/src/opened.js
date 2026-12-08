@@ -249,20 +249,37 @@ export function parseOpenedForm(form, { timeZone, unchangedDay = null, now = new
 }
 
 /** What an open bottle changes of a wine besides its own record (B.8.12). */
-const STOCK_FIELDS = ["quantity", "reserved", "reserved_note", "open_bottles", "updated_at"];
+const STOCK_FIELDS = ["quantity", "open_bottles", "updated_at"];
+const RESERVATION_FIELDS = ["reserved", "reserved_note"];
+
+/**
+ * The reservation the server leaves after a change of the stock (`_set_stock`):
+ * never above the new quantity, and no note without a reserved bottle.
+ */
+function clampedReservation(before, now) {
+  const kept = Number.isInteger(before.reserved) && before.reserved > 0 ? before.reserved : 0;
+  const quantity = Number.isInteger(now.quantity) && now.quantity > 0 ? now.quantity : 0;
+  const reserved = Math.min(kept, quantity);
+  return { reserved, note: reserved > 0 ? (before.reserved_note ?? null) : null };
+}
 
 /**
  * Whether the wine now differs from the editor's base only in what opening or
  * finishing a bottle changes. Only then may the editor take over the new
- * revision; any other change is a conflict at the next Save (B.4).
+ * revision; any other change is a conflict at the next Save (B.4). The
+ * reservation counts as stock-driven only when it is what the server's clamp
+ * makes of the new quantity; any other reservation is another device's change.
  */
 export function differsOnlyInStock(before, now) {
   const strip = (wine) => {
     const rest = { ...wine };
-    for (const field of STOCK_FIELDS) delete rest[field];
+    for (const field of [...STOCK_FIELDS, ...RESERVATION_FIELDS]) delete rest[field];
     return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
   };
-  return strip(before) === strip(now);
+  if (strip(before) !== strip(now)) return false;
+  const expected = clampedReservation(before, now);
+  const reserved = Number.isInteger(now.reserved) && now.reserved > 0 ? now.reserved : 0;
+  return reserved === expected.reserved && (now.reserved_note ?? null) === expected.note;
 }
 
 // ---------------------------------------------------------------------------

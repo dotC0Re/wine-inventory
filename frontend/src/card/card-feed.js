@@ -2,6 +2,8 @@
 // result, a subscription for changes and a retry like the panel's store
 // (F-161). No DOM access, so it can be tested without a browser.
 
+import { today } from "../history.js";
+import { nextDayDelay } from "../opened.js";
 import { loadErrorKey } from "./card-logic.js";
 
 const PREFIX = "wine_inventory/";
@@ -14,10 +16,21 @@ export class CardFeed {
    *   onError: (key: string) => void,
    *   onReady?: () => void,
    *   retryDelays?: number[],
+   *   getTimeZone?: () => (string | undefined),
    * }} handlers `onError` gets "not_loaded" or "load_failed"; `onReady` is
-   *   called when the connection is back, before the data is loaded again
+   *   called when the connection is back, before the data is loaded again;
+   *   `getTimeZone` gives Home Assistant's time zone for the midnight timer
    */
-  constructor({ onData, onError, onReady = () => {}, retryDelays = DEFAULT_RETRY_DELAYS_MS }) {
+  constructor({
+    onData,
+    onError,
+    onReady = () => {},
+    retryDelays = DEFAULT_RETRY_DELAYS_MS,
+    getTimeZone = () => undefined,
+  }) {
+    this._getTimeZone = getTimeZone;
+    this._day = "";
+    this._dayTimer = null;
     this._onData = onData;
     this._onConnectionReady = onReady;
     this._onError = onError;
@@ -52,9 +65,32 @@ export class CardFeed {
     connection.addEventListener("ready", this._onReady);
     connection.addEventListener("disconnected", this._onDisconnected);
     this._connect(this._session);
+    this._day = today(this._getTimeZone());
+    this._armDayTimer();
+  }
+
+  /**
+   * The server computes the statuses per local year and a new year sends no
+   * event: at midnight the card loads again.
+   */
+  _armDayTimer() {
+    clearTimeout(this._dayTimer);
+    const session = this._session;
+    this._dayTimer = setTimeout(() => {
+      if (session !== this._session) return;
+      const day = today(this._getTimeZone());
+      if (day !== this._day) {
+        this._day = day;
+        this._load(session);
+      }
+      this._armDayTimer();
+    }, nextDayDelay(this._getTimeZone()));
+    this._dayTimer.unref?.();
   }
 
   stop() {
+    clearTimeout(this._dayTimer);
+    this._dayTimer = null;
     this._session += 1;
     if (this._unsubscribe) this._release(this._unsubscribe);
     this._unsubscribe = null;
