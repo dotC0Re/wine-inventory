@@ -1,0 +1,65 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Please do **not** post wine data (names,
+        producers, notes, places, prices), tokens, addresses or debug logs of
+        `homeassistant.components.websocket_api` (they contain purchase texts).
+        The diagnostics file below holds no wine data.
+  - type: input
+    id: version
+    attributes:
+      label: Wine Inventory version
+      description: Settings → Devices & services → Wine Inventory, or the diagnostics file.
+      placeholder: "0.12.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.10.4"
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the panel
+        2. ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Settings → Devices & services → Wine Inventory → ⋮ → Download
+        diagnostics. Drag the file into this form. If the integration does not
+        load, the download is not offered: say so below and paste the repair
+        text.
+      options:
+        - label: I attached the diagnostics file, or I explain below why I cannot.
+          required: true
+  - type: textarea
+    id: no_diagnostics
+    attributes:
+      label: Why no diagnostics file (only if not attached)
+    validations:
+      required: false
