@@ -1,0 +1,85 @@
+blueprint:
+  name: Wine Inventory – drinking window reminder (calendar)
+  description: >-
+    Sends a notification to a phone on the day a drinking window changes, based
+    on the calendar "Drinking windows" of Wine Inventory. The title is the
+    event's summary (for example "Drink soon: 3 wines (7 bottles)") and the
+    message lists the wines. Needs Wine Inventory 0.10.0 or newer.
+
+
+    The offset is added to the start of the all-day event (1 January). The
+    default +18:00:00 fires at 18:00 on 1 January; a negative offset such as
+    -168:00:00 fires one week before. Home Assistant reads calendars up to 15
+    minutes late, so the notification can be that late.
+  domain: automation
+  source_url: https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/drinking_window_calendar.yaml
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    notify_device:
+      name: Phone
+      description: Device of the Home Assistant Companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    calendar:
+      name: Calendar
+      default: calendar.wine_inventory_drinking_windows
+      selector:
+        entity:
+          filter:
+            - integration: wine_inventory
+              domain: calendar
+    kinds:
+      name: Notify for
+      description: Which changes of the drinking window send a notification.
+      default:
+        - due_soon
+        - past_window
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Ready to drink
+              value: ready
+            - label: Drink soon
+              value: due_soon
+            - label: Past the window
+              value: past_window
+    offset:
+      name: Offset
+      description: >-
+        Added to the start of the event. +18:00:00 fires at 18:00 on the day;
+        -168:00:00 fires one week before.
+      default: "+18:00:00"
+      selector:
+        text:
+
+variables:
+  kinds: !input kinds
+
+triggers:
+  - trigger: calendar
+    event: start
+    entity_id: !input calendar
+    offset: !input offset
+
+conditions:
+  # The uid of the grouped events is "<kind>-<year>", for example
+  # "due_soon-2027". A match on the summary is not possible because it is
+  # translated. To be verified in the development instance: that
+  # trigger.calendar_event.uid is filled for this calendar.
+  - condition: template
+    value_template: >-
+      {% set uid = trigger.calendar_event.uid | default('', true) | string %}
+      {{ uid.rsplit('-', 1)[0] in kinds }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "{{ trigger.calendar_event.summary }}"
+    message: "{{ trigger.calendar_event.description }}"
+
+mode: queued

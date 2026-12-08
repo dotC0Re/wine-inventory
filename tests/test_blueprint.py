@@ -85,3 +85,57 @@ async def test_notification_text(
 
     assert render(notify["title"]) == title
     assert render(notify["message"]) == message
+
+
+CALENDAR_PATH = PATH.with_name("drinking_window_calendar.yaml")
+
+
+def test_calendar_blueprint_is_valid() -> None:
+    blueprint = Blueprint(
+        load_yaml(CALENDAR_PATH),
+        expected_domain="automation",
+        schema=AUTOMATION_BLUEPRINT_SCHEMA,
+    )
+    assert set(blueprint.inputs) == {"notify_device", "calendar", "kinds", "offset"}
+
+
+def test_calendar_blueprint_trigger_and_mode() -> None:
+    data = load_yaml(CALENDAR_PATH)
+    trigger = data["triggers"][0]
+    assert trigger["trigger"] == "calendar"
+    assert trigger["event"] == "start"
+    assert trigger["offset"].name == "offset"
+    assert data["mode"] == "queued"
+    inputs = data["blueprint"]["input"]
+    assert inputs["calendar"]["default"] == "calendar.wine_inventory_drinking_windows"
+    assert inputs["offset"]["default"] == "+18:00:00"
+    assert inputs["kinds"]["default"] == ["due_soon", "past_window"]
+    assert "wine_inventory.list" not in CALENDAR_PATH.read_text(encoding="utf-8")
+
+
+def test_calendar_blueprint_source_url() -> None:
+    url = load_yaml(CALENDAR_PATH)["blueprint"]["source_url"]
+    assert url == (
+        "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/"
+        "automation/wine_inventory/drinking_window_calendar.yaml"
+    )
+
+
+@pytest.mark.parametrize(
+    ("uid", "expected"),
+    [
+        ("due_soon-2027", True),
+        ("past_window-2027", True),
+        ("ready-2027", False),
+        ("", False),
+    ],
+)
+async def test_calendar_blueprint_kind_filter(
+    hass: HomeAssistant, uid: str, expected: bool
+) -> None:
+    condition = load_yaml(CALENDAR_PATH)["conditions"][0]["value_template"]
+    variables = {
+        "kinds": ["due_soon", "past_window"],
+        "trigger": {"calendar_event": {"uid": uid}},
+    }
+    assert Template(condition, hass).async_render(variables) is expected
