@@ -34,7 +34,7 @@ def test_undo_of_a_withdrawal_restores_stock_and_removes_the_entry() -> None:
     stock.save(wine_id, {"reserved": 2, "reserved_note": "Sunday"}, now=NOW)
     reservation = stock.reservation(wine_id)
     draft = stock.copy()
-    draft.adjust(wine_id, -2, now=LATER, entry_id="drink")
+    draft.adjust(wine_id, -4, now=LATER, entry_id="drink")
     entry = UndoEntry(
         wine_id=wine_id,
         previous_quantity=5,
@@ -42,7 +42,8 @@ def test_undo_of_a_withdrawal_restores_stock_and_removes_the_entry() -> None:
         consumption_id="drink",
         reservation=reservation,
     )
-    assert draft.get(wine_id)["quantity"] == 3
+    assert draft.get(wine_id)["quantity"] == 1
+    assert draft.reservation(wine_id) != reservation
     assert [item["id"] for item in draft.consumption] == ["drink"]
 
     result = apply_undo(draft, entry, now=LATER)
