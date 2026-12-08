@@ -60,7 +60,8 @@ async def assert_lingers_then_gone(
     """After an abnormal end the in-memory files stay open for a while (F-149)."""
     await assert_unreachable(hass, listed)
     assert all(still_held(path) for path in paths)
-    await asyncio.sleep(0.3)
+    # Twice the linger time: a timer due at the same moment may run first.
+    await asyncio.sleep(2 * attachments.LINGER_SECONDS)
     assert not any(still_held(path) for path in paths)
 
 
@@ -80,10 +81,13 @@ def served_paths(hass: HomeAssistant) -> list[Path]:
     return [served.path for served in hass.data[DATA_SERVED_IMAGES].values()]
 
 
-async def test_images_are_reachable_inside_the_block(
+async def test_images_are_reachable_inside_the_block_only(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
-    """Front and back label resolve to their bytes and type."""
+    """Front and back label resolve to their bytes and type, then are gone.
+
+    Afterwards the identifiers no longer resolve and the files are closed.
+    """
     async with image_attachments(hass, [FRONT, BACK]) as listed:
         assert [a["media_content_type"] for a in listed] == ["image/jpeg", "image/png"]
         assert all(a["media_content_id"].startswith(PREFIX) for a in listed)
@@ -91,13 +95,6 @@ async def test_images_are_reachable_inside_the_block(
         assert await read(hass, listed[1]) == BACK.data
         # Read twice, as a provider may check and then read.
         assert await read(hass, listed[0]) == FRONT.data
-
-
-async def test_images_are_gone_after_the_block(
-    hass: HomeAssistant, entry: MockConfigEntry
-) -> None:
-    """Afterwards the identifiers no longer resolve and the files are closed."""
-    async with image_attachments(hass, [FRONT, BACK]) as listed:
         paths = served_paths(hass)
     await assert_gone(hass, listed, paths)
 
@@ -106,7 +103,7 @@ async def test_images_are_gone_after_an_error(
     hass: HomeAssistant, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An error inside the block passes through and still discards the images."""
-    monkeypatch.setattr(attachments, "LINGER_SECONDS", 0.1)
+    monkeypatch.setattr(attachments, "LINGER_SECONDS", 0.05)
     with pytest.raises(RuntimeError, match="AI failed"):
         async with image_attachments(hass, [FRONT, BACK]) as listed:
             paths = served_paths(hass)
@@ -125,7 +122,7 @@ async def test_images_are_gone_after_a_cancellation(
     The descriptor numbers stay taken for a while, because a provider thread
     may still read them (F-149).
     """
-    monkeypatch.setattr(attachments, "LINGER_SECONDS", 0.1)
+    monkeypatch.setattr(attachments, "LINGER_SECONDS", 0.05)
     entered = asyncio.Event()
     seen: dict[str, object] = {}
 

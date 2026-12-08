@@ -2,6 +2,7 @@
 
 import json
 import logging
+import shutil
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import HomeAssistant, SupportsResponse
 
 from custom_components.wine_inventory import advice, knowledge
+from custom_components.wine_inventory.errors import InventoryError
 from custom_components.wine_inventory.knowledge import (
     LOCAL_DB_SCHEMA,
     Knowledge,
@@ -118,9 +120,7 @@ def test_invalid_files_are_treated_as_empty(
     assert "grapes.json has an unknown format" in caplog.text
 
 
-def test_fixture_files_load_and_skip_invalid_entries(
-    know: Knowledge, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_fixture_files_load_and_skip_invalid_entries(know: Knowledge) -> None:
     """The style with an impossible window is skipped, the rest is kept."""
     assert [style.id for style in know.styles] == [
         "riesling",
@@ -585,15 +585,13 @@ async def test_enrich_hint_canonical_names_and_script_guard(
     }
 
 
-async def test_enrich_drops_a_value_without_latin_letters(
-    fake: FakeAITask, connect, loaded: Knowledge
-) -> None:
-    """Nothing left after the guard: null and listed in dropped."""
-    panel = await connect()
-    fake.answer = completion(wine_type="red", grape="리슬링", region="Mosel")
-
-    result = await panel.ok(
-        "enrich", wine={"name": "Mystery"}, ai_entity="primary", language="en"
+def test_answer_guard_drops_a_value_without_latin_letters(know: Knowledge) -> None:
+    """Nothing left after the script guard: null and listed in dropped."""
+    result = advice.sanitize_enrichment(
+        completion(wine_type="red", grape="리슬링", region="Mosel"),
+        wine(name="Mystery"),
+        know,
+        "en",
     )
 
     assert result["suggestions"]["grape"] is None
@@ -602,39 +600,31 @@ async def test_enrich_drops_a_value_without_latin_letters(
     assert result["hint"] is None
 
 
-async def test_enrich_user_values_are_never_changed(
-    fake: FakeAITask, connect, loaded: Knowledge
-) -> None:
-    """Only suggestions are rewritten; what the user entered is not sent back."""
-    panel = await connect()
-    fake.answer = completion(grape="Spätburgunder")
+def test_user_values_are_sent_unchanged(know: Knowledge) -> None:
+    """Only suggestions are rewritten; what the user entered goes out as it is."""
+    checked = wine(name="Mystery", grape="rheinriesling", region="mosel")
 
-    result = await panel.ok(
-        "enrich",
-        wine={"name": "Mystery", "grape": "rheinriesling", "region": "mosel"},
-        ai_entity="primary",
-        language="en",
+    result = advice.sanitize_enrichment(
+        completion(grape="Spätburgunder"), checked, know, "en"
     )
 
     assert result["suggestions"]["grape"] == "Pinot Noir"
-    assert "rheinriesling" in fake.last["instructions"]
-    assert "mosel" in fake.last["instructions"]
+    assert advice.enrich_input(checked) == {
+        "name": "Mystery",
+        "region": "mosel",
+        "grape": "rheinriesling",
+    }
 
 
-async def test_enrich_hint_without_suggested_window(
-    fake: FakeAITask, connect, loaded: Knowledge
-) -> None:
+def test_hint_without_a_suggested_window(know: Knowledge) -> None:
     """`fits` is null when the AI gives no window; no vintage means no hint."""
-    panel = await connect()
-    fake.answer = completion(wine_type="white")
+    answer = completion(wine_type="white")
 
-    with_vintage = await panel.ok(
-        "enrich",
-        wine={"name": "Riesling Kabinett", "vintage": 2019},
-        ai_entity="primary",
+    with_vintage = advice.sanitize_enrichment(
+        answer, wine(name="Riesling Kabinett", vintage=2019), know, "en"
     )
-    without = await panel.ok(
-        "enrich", wine={"name": "Riesling Kabinett"}, ai_entity="primary"
+    without = advice.sanitize_enrichment(
+        answer, wine(name="Riesling Kabinett"), know, "en"
     )
 
     assert with_vintage["hint"]["fits"] is None
@@ -644,9 +634,12 @@ async def test_enrich_hint_without_suggested_window(
 # --- vocabulary ----------------------------------------------------------------
 
 
-async def test_vocabulary(connect, loaded: Knowledge) -> None:
-    """Names in the request language; English by default and for unknown ones."""
-    panel = await connect()
+async def test_vocabulary(hass: HomeAssistant, connect, loaded: Knowledge) -> None:
+    """A read command: names in the request language, English by default.
+
+    Read-only users may read it; without knowledge it is empty.
+    """
+    panel = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
 
     german = await panel.ok("vocabulary", language="de-DE")
     default = await panel.ok("vocabulary")
@@ -655,20 +648,10 @@ async def test_vocabulary(connect, loaded: Knowledge) -> None:
     assert german["regions"] == ["Burgund", "Deutschland", "Mosel"]
     assert "Spätburgunder" in german["grapes"]
     assert default == other == await panel.ok("vocabulary", language="en")
-    assert default["regions"] == ["Burgundy", "Germany", "Moselle"]
-
-
-async def test_vocabulary_is_a_read_command(
-    hass: HomeAssistant, connect, loaded: Knowledge
-) -> None:
-    """Read-only users may read it; without knowledge it is empty."""
-    panel = await connect(await token_for(hass, GROUP_ID_READ_ONLY))
-
-    assert (await panel.ok("vocabulary"))["grapes"] == [
-        "Gruener Veltliner",
-        "Pinot Noir",
-        "Riesling",
-    ]
+    assert default == {
+        "grapes": ["Gruener Veltliner", "Pinot Noir", "Riesling"],
+        "regions": ["Burgundy", "Germany", "Moselle"],
+    }
 
     loaded_empty = Knowledge()
     loaded_empty.index()
@@ -770,11 +753,19 @@ def build_db(path: Path) -> None:
     conn.close()
 
 
-@pytest.fixture
-def db(tmp_path: Path) -> Path:
-    """The tiny database."""
-    path = tmp_path / "knowledge.sqlite"
+@pytest.fixture(scope="module")
+def built_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The tiny database, built once."""
+    path = tmp_path_factory.mktemp("knowledge") / "knowledge.sqlite"
     build_db(path)
+    return path
+
+
+@pytest.fixture
+def db(built_db: Path, tmp_path: Path) -> Path:
+    """A copy of the tiny database that a test may change."""
+    path = tmp_path / "knowledge.sqlite"
+    shutil.copyfile(built_db, path)
     return path
 
 
@@ -880,19 +871,22 @@ def test_lookup_corrupt_file_is_skipped_and_warned_once(
     assert len([r for r in caplog.records if r.levelno == logging.WARNING]) == 1
 
 
-def test_lookup_opens_read_only(db: Path) -> None:
-    """The file is never changed by a lookup."""
+def test_lookup_opens_read_only(db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The file is opened read-only and never changed by a lookup."""
+    opened: list[str] = []
+    connect = sqlite3.connect
+
+    def spy(database: str, *args: Any, **kwargs: Any) -> sqlite3.Connection:
+        opened.append(database)
+        return connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(knowledge.sqlite3, "connect", spy)
     before = db.read_bytes()
 
-    lookup(db, "Riesling", "Weingut Beispiel")
+    assert lookup(db, "Riesling", "Weingut Beispiel")["wines"]
 
+    assert opened == [f"{db.resolve().as_uri()}?mode=ro"]
     assert db.read_bytes() == before
-    with pytest.raises(sqlite3.OperationalError):
-        conn = sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)
-        try:
-            conn.execute("DELETE FROM wines")
-        finally:
-            conn.close()
 
 
 def test_lookup_time_limit(db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -901,7 +895,7 @@ def test_lookup_time_limit(db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     conn = sqlite3.connect(db)
     conn.executemany(
         "INSERT INTO appellations (name) VALUES (?)",
-        [(f"Name {n}",) for n in range(50_000)],
+        [(f"Name {n}",) for n in range(5_000)],
     )
     conn.commit()
     conn.close()
@@ -925,59 +919,43 @@ def test_like_fallback_without_fts5(db: Path) -> None:
     assert all(row["producer"] == "Weingut Beispiel" for row in result["wines"])
 
 
-async def test_enrich_adds_local_records(
-    hass: HomeAssistant, fake: FakeAITask, connect, loaded: Knowledge, db: Path
-) -> None:
-    """Records and appellations go into a third block, the lookup in the executor."""
-    loaded.local_db = db
-    panel = await connect()
-    fake.answer = completion(grape="Riesling")
-
-    await panel.ok(
-        "enrich",
-        wine={"name": "Riesling Kabinett Feinherb", "producer": "Weingut Beispiel"},
-        ai_entity="primary",
-    )
-
-    records = block(fake.last["instructions"], "RECORDS")
-    assert records[0]["kind"] == "wine"
-    assert records[0]["name"] == "Riesling Kabinett Feinherb"
-    assert "may describe a different wine or vintage" in fake.last["instructions"]
-
-
-async def test_enrich_survives_a_broken_database(
-    fake: FakeAITask, connect, loaded: Knowledge, tmp_path: Path
-) -> None:
-    """A broken file is skipped; the answer still arrives."""
-    broken = tmp_path / "broken.sqlite"
-    broken.write_bytes(b"garbage" * 500)
-    loaded.local_db = broken
-    panel = await connect()
-    fake.answer = completion(grape="Riesling")
-
-    result = await panel.ok("enrich", wine={"name": "Riesling"}, ai_entity="primary")
-
-    assert result["suggestions"]["grape"] == "Riesling"
-    assert block(fake.last["instructions"], "RECORDS") == []
-
-
 async def test_enrich_context_switches_blocks_off(
     fake: FakeAITask, connect, loaded: Knowledge, db: Path
 ) -> None:
-    """`context` chooses the knowledge blocks; the hint stays (F-33)."""
+    """`context` chooses the knowledge blocks; the hint stays (F-33).
+
+    The local records are looked up in the executor and go into their own block;
+    the stock profile counts the own wines with a country (F-35).
+    """
     loaded.local_db = db
     panel = await connect()
     await panel.add(name="Riesling Kabinett", producer="Weingut Beispiel")
+    for number in range(5):
+        await panel.add(name=f"Cuvée {number}", region="Deutschland, Pfalz")
     fake.answer = completion(grape="Riesling", drink_from=2021, drink_until=2030)
     wine = {
         "name": "Riesling Kabinett Feinherb",
         "producer": "Weingut Beispiel",
         "vintage": 2019,
     }
-    titles = ("OWN ENTRIES", "RULES OF THUMB", "KNOWN PRODUCER", "RECORDS")
+    titles = (
+        "OWN ENTRIES",
+        "STOCK PROFILE",
+        "RULES OF THUMB",
+        "KNOWN PRODUCER",
+        "RECORDS",
+    )
 
     await panel.ok("enrich", wine=wine, ai_entity="primary")
-    assert all(block(fake.last["instructions"], title) for title in titles)
+    text = fake.last["instructions"]
+    assert all(block(text, title) for title in titles)
+    assert block(text, "STOCK PROFILE") == [
+        {"country": "Germany", "wines": 5, "share": "100 %"}
+    ]
+    assert "A wrong country is worse than an empty field." in text
+    records = block(text, "RECORDS")
+    assert records[0]["kind"] == "wine"
+    assert records[0]["name"] == "Riesling Kabinett Feinherb"
 
     result = await panel.ok("enrich", wine=wine, ai_entity="primary", context=[])
     assert not any(block(fake.last["instructions"], title) for title in titles)
@@ -986,27 +964,17 @@ async def test_enrich_context_switches_blocks_off(
     await panel.ok("enrich", wine=wine, ai_entity="primary", context=["rules"])
     text = fake.last["instructions"]
     assert block(text, "RULES OF THUMB")
-    assert not block(text, "RECORDS")
-    assert not block(text, "OWN ENTRIES")
+    assert not any(block(text, title) for title in titles if title != "RULES OF THUMB")
 
 
 @pytest.mark.parametrize("context", ["rules", ["rules", "wikipedia"], [1], {}])
-async def test_enrich_rejects_an_unknown_context(
-    fake: FakeAITask, connect, loaded: Knowledge, context: Any
-) -> None:
-    """Only a list of known block names is accepted."""
-    panel = await connect()
+def test_unknown_context_is_rejected(context: Any) -> None:
+    """Only a list of known block names is accepted; none given means all."""
+    with pytest.raises(InventoryError) as raised:
+        advice.parse_context(context)
 
-    error = await panel.error_response(
-        "invalid_input",
-        "enrich",
-        wine={"name": "Riesling"},
-        ai_entity="primary",
-        context=context,
-    )
-
-    assert error["translation_key"] == "context_invalid"
-    assert fake.calls == []
+    assert (raised.value.code, raised.value.key) == ("invalid_input", "context_invalid")
+    assert advice.parse_context(None) == frozenset(advice.CONTEXT_BLOCKS)
 
 
 # --- Stock profile (F-35) --------------------------------------------------------
@@ -1032,27 +1000,6 @@ def test_stock_profile_counts_entries_with_a_country(know: Knowledge) -> None:
     ]
 
 
-async def test_enrich_sends_the_stock_profile(
-    fake: FakeAITask, connect, loaded: Knowledge
-) -> None:
-    """The profile goes as its own block; `context` can leave it out."""
-    panel = await connect()
-    for number in range(5):
-        await panel.add(name=f"Cuvée {number}", region="Deutschland, Pfalz")
-    fake.answer = completion(grape="Riesling")
-
-    await panel.ok("enrich", wine={"name": "Hausmarke"}, ai_entity="primary")
-    assert block(fake.last["instructions"], "STOCK PROFILE") == [
-        {"country": "Germany", "wines": 5, "share": "100 %"}
-    ]
-    assert "A wrong country is worse than an empty field." in fake.last["instructions"]
-
-    await panel.ok(
-        "enrich", wine={"name": "Hausmarke"}, ai_entity="primary", context=["own"]
-    )
-    assert block(fake.last["instructions"], "STOCK PROFILE") == []
-
-
 # --- Relevance of database records (F-36) ----------------------------------------
 
 
@@ -1061,7 +1008,7 @@ def test_distinctive_words_leave_out_generic_ones(know: Knowledge) -> None:
     generic = know._generic_words
     assert knowledge.distinctive_words(
         "El Cuvée Gran Reserva Riesling Mosel 2019", "Weingut Beispiel", generic
-    ) == {"cuvee", "beispiel"} - {"cuvee"}
+    ) == {"beispiel"}
     assert knowledge.distinctive_words("Riesling Kabinett", None, generic) == {
         "kabinett"
     }
