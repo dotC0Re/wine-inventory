@@ -191,9 +191,9 @@ def test_every_stored_field_is_classified() -> None:
 # --- Shape --------------------------------------------------------------------------
 
 
-async def test_the_shape_is_fixed(hass: HomeAssistant) -> None:
+async def test_a_fresh_entry(hass: HomeAssistant, tmp_path: Path) -> None:
+    """Fixed shape, only numbers and fixed words, nothing configured or counted."""
     entry = await set_up_first_entry(hass)
-    await add_wine(entry, name=f"{SENTINEL} wine")
 
     data = await diagnostics(hass, entry)
 
@@ -201,27 +201,15 @@ async def test_the_shape_is_fixed(hass: HomeAssistant) -> None:
     for group, names in KEY_TREE.items():
         assert set(data[group]) == names, group
     assert set(data["config"]["options_set"]) == set(diag.OPTION_KEYS)
-    assert set(data["ai"]["primary"]) == {
-        "configured",
-        "platform",
-        "state",
-        "supports_photo",
-    }
     for leaf in leaves(data):
         assert leaf is None or isinstance(leaf, (bool, int, float, str)), leaf
-
-
-async def test_the_content_is_numbers_and_fixed_words(hass: HomeAssistant) -> None:
-    entry = await set_up_first_entry(hass)
-
-    data = await diagnostics(hass, entry)
-
     assert data["integration"]["loaded"] is True
     assert data["integration"]["export_format"] == EXPORT_FORMAT_VERSION
     assert data["integration"]["store_minor_version_expected"] == STORAGE_MINOR_VERSION
     assert data["integration"]["version"].count(".") == 2
     assert data["config"]["data"] == {"create_empty": False}
     assert set(data["config"]["options_set"].values()) == {False}
+    assert set(data["counts"].values()) == {0}
     assert data["knowledge"] == {
         "grapes": 0,
         "regions": 0,
@@ -232,14 +220,41 @@ async def test_the_content_is_numbers_and_fixed_words(hass: HomeAssistant) -> No
     assert data["issues"] == []
     assert data["recent_errors"] == {"codes": [], "total_since_start": 0}
     assert data["limits"]["wines"] == 1000
+    for name in ("primary", "fallback"):
+        assert data["ai"][name] == {
+            "configured": False,
+            "platform": None,
+            "state": "missing",
+            "supports_photo": False,
+        }
+    assert data["climate"] == {
+        "configured": False,
+        "humidity_configured": False,
+        "temperature_min": None,
+        "temperature_max": None,
+        "humidity_min": None,
+        "humidity_max": None,
+        "delay_minutes": None,
+        "problem": "missing",
+        "warning": "missing",
+        "reason": None,
+        "temperature_sensor": None,
+        "humidity_sensor": None,
+    }
+
+    # The local database counts only once its file exists.
+    database = tmp_path / "wines.sqlite"
+    entry.runtime_data.knowledge.local_db = database
+    assert (await diagnostics(hass, entry))["knowledge"]["local_database_present"] is (
+        False
+    )
+    database.write_bytes(b"")
+    assert (await diagnostics(hass, entry))["knowledge"]["local_database_present"] is (
+        True
+    )
 
 
 # --- Counts -------------------------------------------------------------------------
-
-
-def test_the_counts_are_numbers_only() -> None:
-    stock = Inventory()
-    assert set(stock.diagnostic_counts().values()) == {0}
 
 
 async def test_the_counts_follow_the_stock(hass: HomeAssistant) -> None:
@@ -377,15 +392,16 @@ async def test_nothing_private_appears(hass: HomeAssistant) -> None:
     )
     with pytest.raises(InventoryError):
         await inventory.async_adjust(-1, name=f"{SENTINEL} typed name")
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        "consumption_log_nearly_full",
-        is_fixable=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key="consumption_log_nearly_full",
-        translation_placeholders={"count": f"{SENTINEL} 1", "maximum": "2"},
-    )
+    for domain in (DOMAIN, "other"):
+        ir.async_create_issue(
+            hass,
+            domain,
+            "consumption_log_nearly_full",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="consumption_log_nearly_full",
+            translation_placeholders={"count": f"{SENTINEL} 1", "maximum": "2"},
+        )
 
     data = await diagnostics(hass, entry)
     text = json.dumps(data)
@@ -397,7 +413,9 @@ async def test_nothing_private_appears(hass: HomeAssistant) -> None:
     for value in strings_of(stored):
         if len(value) > 6:
             assert value not in text, value
-    assert "consumption_log_nearly_full" in data["issues"]
+    # Only the issue IDs of this integration are listed; the climate sensors
+    # chosen above do not exist.
+    assert data["issues"] == ["climate_entity_missing", "consumption_log_nearly_full"]
     # The facts a report needs survive.
     assert data["ai"]["primary"]["configured"] is True
     assert data["ai"]["primary"]["platform"] == "ollama"
@@ -443,36 +461,26 @@ async def test_entity_ids_are_redacted(hass: HomeAssistant) -> None:
 
 
 async def test_the_error_buffer_keeps_ten_codes_and_no_text(
-    hass: HomeAssistant,
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """An unexpected error is kept as its class name, never with its text."""
     entry = await set_up_first_entry(hass)
     inventory = entry.runtime_data
     for number in range(12):
         with pytest.raises(InventoryError):
             await inventory.async_adjust(-1, name=f"{SENTINEL} {number}")
 
-    data = await diagnostics(hass, entry)
-
-    assert data["recent_errors"]["codes"] == ["not_found"] * 10
-    assert data["recent_errors"]["total_since_start"] == 12
-    assert SENTINEL not in json.dumps(data)
-
-
-async def test_an_unexpected_error_is_kept_as_its_class_name(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    entry = await set_up_first_entry(hass)
-
     async def broken(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError(f"{SENTINEL} secret text")
 
-    monkeypatch.setattr(entry.runtime_data._storage, "async_save", broken)
+    monkeypatch.setattr(inventory._storage, "async_save", broken)
     with pytest.raises(RuntimeError):
         await add_wine(entry)
 
     data = await diagnostics(hass, entry)
 
-    assert data["recent_errors"]["codes"] == ["RuntimeError"]
+    assert data["recent_errors"]["codes"] == ["not_found"] * 9 + ["RuntimeError"]
+    assert data["recent_errors"]["total_since_start"] == 13
     assert SENTINEL not in json.dumps(data)
 
 
@@ -493,29 +501,6 @@ async def test_the_timings_are_measured(hass: HomeAssistant) -> None:
     assert timings["save_median"] >= 0
     assert timings["save_max"] >= timings["save_median"]
     assert timings["knowledge_load"] >= 0
-
-
-# --- Issues -------------------------------------------------------------------------
-
-
-async def test_only_the_issue_ids_of_this_integration_are_listed(
-    hass: HomeAssistant,
-) -> None:
-    entry = await set_up_first_entry(hass)
-    for domain, issue in ((DOMAIN, "acquisition_log_nearly_full"), ("other", "x")):
-        ir.async_create_issue(
-            hass,
-            domain,
-            issue,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key=issue,
-            translation_placeholders={"count": "1", "maximum": "2"},
-        )
-
-    data = await diagnostics(hass, entry)
-
-    assert data["issues"] == ["acquisition_log_nearly_full"]
 
 
 # --- Stored file --------------------------------------------------------------------
@@ -580,44 +565,7 @@ async def test_ai_entities_show_platform_state_and_photo_support(
     assert cloud.entity_id not in json.dumps(data)
 
 
-async def test_no_ai_entity_means_nothing_configured(hass: HomeAssistant) -> None:
-    entry = await set_up_first_entry(hass)
-
-    data = await diagnostics(hass, entry)
-
-    for name in ("primary", "fallback"):
-        assert data["ai"][name] == {
-            "configured": False,
-            "platform": None,
-            "state": "missing",
-            "supports_photo": False,
-        }
-
-
 # --- Climate ------------------------------------------------------------------------
-
-
-async def test_without_climate_options_the_block_is_empty(
-    hass: HomeAssistant,
-) -> None:
-    entry = await set_up_first_entry(hass)
-
-    data = await diagnostics(hass, entry)
-
-    assert data["climate"] == {
-        "configured": False,
-        "humidity_configured": False,
-        "temperature_min": None,
-        "temperature_max": None,
-        "humidity_min": None,
-        "humidity_max": None,
-        "delay_minutes": None,
-        "problem": "missing",
-        "warning": "missing",
-        "reason": None,
-        "temperature_sensor": None,
-        "humidity_sensor": None,
-    }
 
 
 async def test_the_climate_is_reported_without_entity_ids(
@@ -665,47 +613,33 @@ async def test_the_climate_is_reported_without_entity_ids(
     assert data["config"]["options_set"]["climate_temperature_entity"] is True
 
 
-@pytest.mark.parametrize(
-    ("state", "unit", "kind", "reported_unit"),
-    [
-        ("unknown", None, "unknown", None),
-        ("warm", "mood", "unknown", "other"),
-        ("3", "K", "numeric", "K"),
-    ],
-)
-async def test_sensor_states_are_reduced_to_words(
-    hass: HomeAssistant, state: str, unit: str | None, kind: str, reported_unit: Any
-) -> None:
+async def test_sensor_states_are_reduced_to_words(hass: HomeAssistant) -> None:
+    """Kind and unit only; a missing sensor is no problem before an hour."""
     entry = await set_up_first_entry(hass)
-    attributes = {"unit_of_measurement": unit} if unit else {}
-    hass.states.async_set("sensor.cellar_t", state, attributes)
+    hass.states.async_set("sensor.cellar_t", "3", {"unit_of_measurement": "K"})
     hass.config_entries.async_update_entry(
         entry, options={"climate_temperature_entity": "sensor.cellar_t"}
     )
     await hass.async_block_till_done()
     entry = hass.config_entries.async_get_entry(entry.entry_id)
 
-    data = await diagnostics(hass, entry)
+    for state, unit, kind, reported_unit in (
+        ("3", "K", "numeric", "K"),
+        ("unknown", None, "unknown", None),
+        ("warm", "mood", "unknown", "other"),
+    ):
+        attributes = {"unit_of_measurement": unit} if unit else {}
+        hass.states.async_set("sensor.cellar_t", state, attributes)
+        climate = (await diagnostics(hass, entry))["climate"]
+        assert climate["temperature_sensor"] == {
+            "state_kind": kind,
+            "unit": reported_unit,
+        }
+        assert climate["humidity_sensor"] is None
 
-    assert data["climate"]["temperature_sensor"] == {
-        "state_kind": kind,
-        "unit": reported_unit,
-    }
-    assert data["climate"]["humidity_sensor"] is None
-
-
-async def test_a_missing_sensor_is_no_problem_before_an_hour(
-    hass: HomeAssistant,
-) -> None:
-    entry = await set_up_first_entry(hass)
-    hass.config_entries.async_update_entry(
-        entry, options={"climate_temperature_entity": "sensor.gone"}
-    )
+    hass.states.async_remove("sensor.cellar_t")
     await hass.async_block_till_done()
-    entry = hass.config_entries.async_get_entry(entry.entry_id)
-
     climate = (await diagnostics(hass, entry))["climate"]
-
     assert climate["temperature_sensor"] == {"state_kind": "missing", "unit": None}
     assert climate["problem"] == "off"
     assert climate["warning"] == "on"
@@ -758,19 +692,3 @@ async def test_an_unloaded_entry_still_reports_what_it_can(
     assert data["timings_ms"] is None
     assert data["recent_errors"] == {"codes": [], "total_since_start": 0}
     assert data["integration"]["export_format"] == EXPORT_FORMAT_VERSION
-
-
-async def test_the_local_database_is_reported_only_when_the_file_exists(
-    hass: HomeAssistant, tmp_path: Path
-) -> None:
-    entry = await set_up_first_entry(hass)
-    database = tmp_path / "wines.sqlite"
-    entry.runtime_data.knowledge.local_db = database
-
-    assert (await diagnostics(hass, entry))["knowledge"]["local_database_present"] is (
-        False
-    )
-    database.write_bytes(b"")
-    assert (await diagnostics(hass, entry))["knowledge"]["local_database_present"] is (
-        True
-    )

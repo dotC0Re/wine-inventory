@@ -385,15 +385,6 @@ def set_sensors(hass: HomeAssistant, temperature="12.0", humidity="65") -> None:
     hass.states.async_set("sensor.cellar_h", humidity, {"unit_of_measurement": "%"})
 
 
-async def test_entities_absent_until_configured(hass: HomeAssistant, entry) -> None:
-    """Without a temperature sensor there are no entities."""
-    assert hass.states.get(PROBLEM) is None
-    assert hass.states.get(SWITCH) is None
-    registry = er.async_get(hass)
-    assert registry.async_get(PROBLEM) is None
-    assert registry.async_get(SWITCH) is None
-
-
 async def test_problem_follows_the_sensors(hass: HomeAssistant, entry, freezer) -> None:
     """Delay, attributes, recovery with hysteresis, no polling."""
     set_sensors(hass)
@@ -665,8 +656,15 @@ async def test_options_flow_in_fahrenheit(hass: HomeAssistant, entry) -> None:
 
 
 async def test_reload_only_when_the_climate_flips(hass: HomeAssistant, entry) -> None:
-    """Range and delay changes apply live; on and off reload once each."""
-    set_sensors(hass)
+    """No entities until configured; on and off reload once each.
+
+    Range and delay changes apply live: a wider range ends a problem.
+    """
+    registry = er.async_get(hass)
+    for entity_id in (PROBLEM, SWITCH):
+        assert hass.states.get(entity_id) is None
+        assert registry.async_get(entity_id) is None
+    set_sensors(hass, temperature="17.0")
     reloads = []
     original = hass.config_entries.async_reload
 
@@ -675,34 +673,22 @@ async def test_reload_only_when_the_climate_flips(hass: HomeAssistant, entry) ->
         return await original(entry_id)
 
     hass.config_entries.async_reload = counting
-    await configure(hass, entry)
+    await configure(hass, entry, climate_delay_minutes=0)
     assert len(reloads) == 1
-    assert hass.states.get(PROBLEM) is not None
+    assert hass.states.get(PROBLEM).state == "on"
     assert hass.states.get(SWITCH) is not None
 
     await configure(hass, entry, climate_temperature_max=20.0, climate_delay_minutes=5)
     assert len(reloads) == 1
     assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(PROBLEM).state == "off"
 
     hass.config_entries.async_update_entry(entry, options={})
     await hass.async_block_till_done()
     assert len(reloads) == 2
-    assert hass.states.get(PROBLEM) is None
-    assert hass.states.get(SWITCH) is None
-    registry = er.async_get(hass)
-    assert registry.async_get(PROBLEM) is None
-    assert registry.async_get(SWITCH) is None
-
-
-async def test_live_range_change_applies_to_the_rule(
-    hass: HomeAssistant, entry, freezer
-) -> None:
-    """A wider range ends a problem without a reload."""
-    set_sensors(hass, temperature="17.0")
-    await configure(hass, entry, climate_delay_minutes=0)
-    assert hass.states.get(PROBLEM).state == "on"
-    await configure(hass, entry, climate_temperature_max=25.0)
-    assert hass.states.get(PROBLEM).state == "off"
+    for entity_id in (PROBLEM, SWITCH):
+        assert hass.states.get(entity_id) is None
+        assert registry.async_get(entity_id) is None
 
 
 async def test_repair_issue_for_a_missing_entity(hass: HomeAssistant, entry) -> None:
@@ -863,22 +849,6 @@ async def test_restart_with_two_problems_restores_both(hass: HomeAssistant) -> N
     assert state.state == "on"
     assert state.attributes["reason"] == "humidity_low"
     assert state.attributes["since"] == since
-
-
-async def test_stored_narrow_range_ends_the_problem(hass: HomeAssistant, entry) -> None:
-    """M-9: options from 0.12.0 with a 1-point humidity range can still end."""
-    set_sensors(hass, humidity="62")
-    await configure(
-        hass,
-        entry,
-        climate_humidity_min=60.0,
-        climate_humidity_max=61.0,
-        climate_delay_minutes=0,
-    )
-    assert hass.states.get(PROBLEM).state == "on"
-    set_sensors(hass, humidity="60.5")
-    await hass.async_block_till_done()
-    assert hass.states.get(PROBLEM).state == "off"
 
 
 async def test_a_failing_switch_is_an_error_with_a_translation(

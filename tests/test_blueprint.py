@@ -1,4 +1,8 @@
-"""The blueprint drinking_reminder.yaml (B.12, V-04)."""
+"""The blueprints (B.12, V-04).
+
+The templates are rendered with Home Assistant's own engine. Each table of
+cases is compared as one list, so a failure shows every wrong case at once.
+"""
 
 from datetime import timedelta
 from pathlib import Path
@@ -12,13 +16,13 @@ from homeassistant.helpers.template import Template
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml
 
-PATH = (
-    Path(__file__).parent.parent
-    / "blueprints"
-    / "automation"
-    / "wine_inventory"
-    / "drinking_reminder.yaml"
-)
+FOLDER = Path(__file__).parent.parent / "blueprints" / "automation" / "wine_inventory"
+PATH = FOLDER / "drinking_reminder.yaml"
+CALENDAR_PATH = FOLDER / "drinking_window_calendar.yaml"
+OPEN_PATH = FOLDER / "open_bottle_reminder.yaml"
+CLIMATE_PATH = FOLDER / "climate_alert.yaml"
+SOURCE = "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/"
+PROBLEM = "binary_sensor.wine_inventory_climate_problem"
 
 CELLAR = {
     "as_of_year": 2026,
@@ -47,11 +51,41 @@ def load() -> dict[str, Any]:
     return load_yaml(PATH)
 
 
-def test_valid_blueprint() -> None:
+def flat(text: str) -> str:
+    """Join the lines of a rendered text, as a notification shows it."""
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize(
+    ("path", "inputs"),
+    [
+        (PATH, {"notify_device", "day", "time", "language"}),
+        (CALENDAR_PATH, {"notify_device", "calendar", "kinds", "offset"}),
+        (OPEN_PATH, {"notify_device", "time", "notify_last_day", "language"}),
+        (
+            CLIMATE_PATH,
+            {
+                "problem_entity",
+                "notify_device",
+                "notify_recovery",
+                "repeat_hours",
+                "language",
+            },
+        ),
+    ],
+    ids=lambda value: value.stem if isinstance(value, Path) else None,
+)
+def test_valid_blueprint(path: Path, inputs: set[str]) -> None:
+    """Valid for automations, with its inputs and its own URL in the repository."""
+    data = load_yaml(path)
     blueprint = Blueprint(
-        load(), expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA
+        data, expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA
     )
-    assert set(blueprint.inputs) == {"notify_device", "day", "time", "language"}
+    assert set(blueprint.inputs) == inputs
+    assert data["blueprint"]["source_url"] == f"{SOURCE}wine_inventory/{path.name}"
+
+
+# --- Drinking reminder ----------------------------------------------------------------
 
 
 def test_english_is_the_default_language() -> None:
@@ -68,34 +102,6 @@ def test_asks_only_for_priority_wines() -> None:
     assert set(query["data"]["status"]) == {"past_window", "due_soon"}
 
 
-@pytest.mark.parametrize(
-    ("language", "title", "message"),
-    [
-        (
-            "de",
-            "Weinkeller: 3 Flaschen jetzt trinken",
-            "Alt 2012 (2×): Trinkfenster überschritten; Bald (1×): bis 2027",
-        ),
-        (
-            "en",
-            "Wine cellar: 3 bottles to drink now",
-            "Alt 2012 (2×): past the window; Bald (1×): until 2027",
-        ),
-    ],
-)
-async def test_notification_text(
-    hass: HomeAssistant, language: str, title: str, message: str
-) -> None:
-    variables = reminder_variables(hass, language, CELLAR)
-    notify = load()["actions"][3]
-
-    def render(text: str) -> str:
-        return " ".join(Template(text, hass).async_render(variables).split())
-
-    assert render(notify["title"]) == title
-    assert render(notify["message"]) == message
-
-
 def reminder_variables(
     hass: HomeAssistant, language: str, cellar: dict[str, Any]
 ) -> dict[str, Any]:
@@ -105,6 +111,28 @@ def reminder_variables(
     for key, text in step.items():
         variables[key] = Template(text, hass).async_render(variables)
     return variables
+
+
+async def test_notification_text(hass: HomeAssistant) -> None:
+    notify = load()["actions"][3]
+
+    def rendered(language: str) -> tuple[str, str]:
+        variables = reminder_variables(hass, language, CELLAR)
+        return tuple(
+            flat(Template(notify[key], hass).async_render(variables))
+            for key in ("title", "message")
+        )
+
+    assert [rendered("de"), rendered("en")] == [
+        (
+            "Weinkeller: 3 Flaschen jetzt trinken",
+            "Alt 2012 (2×): Trinkfenster überschritten; Bald (1×): bis 2027",
+        ),
+        (
+            "Wine cellar: 3 bottles to drink now",
+            "Alt 2012 (2×): past the window; Bald (1×): until 2027",
+        ),
+    ]
 
 
 async def test_reserved_bottles_do_not_count(hass: HomeAssistant) -> None:
@@ -135,31 +163,18 @@ async def test_reserved_bottles_do_not_count(hass: HomeAssistant) -> None:
     actions = load()["actions"]
     notify = actions[3]
     title = Template(notify["title"], hass).async_render(variables)
-    assert " ".join(title.split()) == "Wine cellar: 5 bottles to drink now"
+    assert flat(title) == "Wine cellar: 5 bottles to drink now"
     message = Template(notify["message"], hass).async_render(variables)
-    assert " ".join(message.split()) == (
-        "Halb 2015 (3×): past the window; Frei (2×): until 2027"
-    )
-    assert Template(actions[2]["value_template"], hass).async_render(variables) is True
+    assert flat(message) == "Halb 2015 (3×): past the window; Frei (2×): until 2027"
+    condition = Template(actions[2]["value_template"], hass)
+    assert condition.async_render(variables) is True
 
-
-async def test_only_reserved_wines_send_nothing(hass: HomeAssistant) -> None:
+    # Only reserved wines send nothing.
     cellar = {"wines": [{"name": "Alt", "quantity": 6, "reserved": 6}]}
-    variables = reminder_variables(hass, "en", cellar)
-    condition = load()["actions"][2]["value_template"]
-    assert Template(condition, hass).async_render(variables) is False
+    assert condition.async_render(reminder_variables(hass, "en", cellar)) is False
 
 
-CALENDAR_PATH = PATH.with_name("drinking_window_calendar.yaml")
-
-
-def test_calendar_blueprint_is_valid() -> None:
-    blueprint = Blueprint(
-        load_yaml(CALENDAR_PATH),
-        expected_domain="automation",
-        schema=AUTOMATION_BLUEPRINT_SCHEMA,
-    )
-    assert set(blueprint.inputs) == {"notify_device", "calendar", "kinds", "offset"}
+# --- Drinking window calendar ---------------------------------------------------------
 
 
 def test_calendar_blueprint_trigger_and_mode() -> None:
@@ -176,55 +191,30 @@ def test_calendar_blueprint_trigger_and_mode() -> None:
     assert "wine_inventory.list" not in CALENDAR_PATH.read_text(encoding="utf-8")
 
 
-def test_calendar_blueprint_source_url() -> None:
-    url = load_yaml(CALENDAR_PATH)["blueprint"]["source_url"]
-    assert url == (
-        "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/"
-        "automation/wine_inventory/drinking_window_calendar.yaml"
+async def test_calendar_blueprint_kind_filter(hass: HomeAssistant) -> None:
+    condition = Template(
+        load_yaml(CALENDAR_PATH)["conditions"][0]["value_template"], hass
     )
+    uids = ["due_soon-2027", "past_window-2027", "ready-2027", ""]
+
+    assert [
+        condition.async_render(
+            {
+                "kinds": ["due_soon", "past_window"],
+                "trigger": {"calendar_event": {"uid": uid}},
+            }
+        )
+        for uid in uids
+    ] == [True, True, False, False]
 
 
-@pytest.mark.parametrize(
-    ("uid", "expected"),
-    [
-        ("due_soon-2027", True),
-        ("past_window-2027", True),
-        ("ready-2027", False),
-        ("", False),
-    ],
-)
-async def test_calendar_blueprint_kind_filter(
-    hass: HomeAssistant, uid: str, expected: bool
-) -> None:
-    condition = load_yaml(CALENDAR_PATH)["conditions"][0]["value_template"]
-    variables = {
-        "kinds": ["due_soon", "past_window"],
-        "trigger": {"calendar_event": {"uid": uid}},
-    }
-    assert Template(condition, hass).async_render(variables) is expected
-
-
-OPEN_PATH = PATH.with_name("open_bottle_reminder.yaml")
+# --- Open bottle reminder -------------------------------------------------------------
 
 OPEN_BOTTLES = [
     {"wine": "Tawny Port 10 Jahre", "days": 31, "state": "past"},
     {"wine": "Riesling", "days": 5, "state": "last_day"},
     {"wine": "Frisch", "days": 1, "state": "fresh"},
 ]
-
-
-def test_open_blueprint_is_valid() -> None:
-    blueprint = Blueprint(
-        load_yaml(OPEN_PATH),
-        expected_domain="automation",
-        schema=AUTOMATION_BLUEPRINT_SCHEMA,
-    )
-    assert set(blueprint.inputs) == {
-        "notify_device",
-        "time",
-        "notify_last_day",
-        "language",
-    }
 
 
 def test_open_blueprint_trigger_and_defaults() -> None:
@@ -243,101 +233,53 @@ def test_open_blueprint_trigger_and_defaults() -> None:
     assert "0.11.0" in data["blueprint"]["description"]
 
 
-def test_open_blueprint_source_url() -> None:
-    url = load_yaml(OPEN_PATH)["blueprint"]["source_url"]
-    assert url == (
-        "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/"
-        "automation/wine_inventory/open_bottle_reminder.yaml"
-    )
+async def test_open_blueprint_condition(hass: HomeAssistant) -> None:
+    condition = Template(load_yaml(OPEN_PATH)["conditions"][0]["value_template"], hass)
+
+    def sends(overdue: str, last_day: bool, bottles: list[dict[str, Any]]) -> bool:
+        hass.states.async_set("sensor.wine_inventory_open_overdue", overdue)
+        hass.states.async_set(
+            "sensor.wine_inventory_open_bottles",
+            str(len(bottles)),
+            {"bottles": bottles},
+        )
+        return condition.async_render({"notify_last_day": last_day})
+
+    assert [
+        sends("1", False, OPEN_BOTTLES),
+        sends("0", False, OPEN_BOTTLES),
+        sends("0", True, OPEN_BOTTLES),
+        sends("0", True, OPEN_BOTTLES[2:]),
+        sends("0", True, []),
+    ] == [True, False, True, False, False]
 
 
-@pytest.mark.parametrize(
-    ("overdue", "last_day", "bottles", "expected"),
-    [
-        ("1", False, OPEN_BOTTLES, True),
-        ("0", False, OPEN_BOTTLES, False),
-        ("0", True, OPEN_BOTTLES, True),
-        ("0", True, OPEN_BOTTLES[2:], False),
-        ("0", True, [], False),
-    ],
-)
-async def test_open_blueprint_condition(
-    hass: HomeAssistant,
-    overdue: str,
-    last_day: bool,
-    bottles: list[dict[str, Any]],
-    expected: bool,
-) -> None:
-    hass.states.async_set("sensor.wine_inventory_open_overdue", overdue)
-    hass.states.async_set(
-        "sensor.wine_inventory_open_bottles", str(len(bottles)), {"bottles": bottles}
-    )
-    condition = load_yaml(OPEN_PATH)["conditions"][0]["value_template"]
-    rendered = Template(condition, hass).async_render({"notify_last_day": last_day})
-    assert rendered is expected
-
-
-@pytest.mark.parametrize(
-    ("language", "last_day", "message"),
-    [
-        (
-            "en",
-            False,
-            "Bottle open for 31 days: Tawny Port 10 Jahre – past its usual time",
-        ),
-        (
-            "de",
-            False,
-            "Flasche seit 31 Tagen offen: Tawny Port 10 Jahre – über die übliche Zeit",
-        ),
-        (
-            "en",
-            True,
-            "Bottle open for 31 days: Tawny Port 10 Jahre – past its usual time; "
-            "Bottle open for 5 days: Riesling – drink today",
-        ),
-        (
-            "de",
-            True,
-            "Flasche seit 31 Tagen offen: Tawny Port 10 Jahre – über die übliche Zeit; "
-            "Flasche seit 5 Tagen offen: Riesling – heute austrinken",
-        ),
-    ],
-)
-async def test_open_blueprint_message(
-    hass: HomeAssistant, language: str, last_day: bool, message: str
-) -> None:
+async def test_open_blueprint_message(hass: HomeAssistant) -> None:
     hass.states.async_set(
         "sensor.wine_inventory_open_bottles", "3", {"bottles": OPEN_BOTTLES}
     )
-    notify = load_yaml(OPEN_PATH)["actions"][0]
-    variables = {"language": language, "notify_last_day": last_day}
-    rendered = Template(notify["message"], hass).async_render(variables)
-    assert " ".join(rendered.split()) == message
+    message = Template(load_yaml(OPEN_PATH)["actions"][0]["message"], hass)
+    cases = [("en", False), ("de", False), ("en", True), ("de", True)]
+
+    assert [
+        flat(message.async_render({"language": language, "notify_last_day": last}))
+        for language, last in cases
+    ] == [
+        "Bottle open for 31 days: Tawny Port 10 Jahre – past its usual time",
+        "Flasche seit 31 Tagen offen: Tawny Port 10 Jahre – über die übliche Zeit",
+        "Bottle open for 31 days: Tawny Port 10 Jahre – past its usual time; "
+        "Bottle open for 5 days: Riesling – drink today",
+        "Flasche seit 31 Tagen offen: Tawny Port 10 Jahre – über die übliche Zeit; "
+        "Flasche seit 5 Tagen offen: Riesling – heute austrinken",
+    ]
 
 
-CLIMATE_PATH = PATH.with_name("climate_alert.yaml")
-PROBLEM = "binary_sensor.wine_inventory_climate_problem"
+# --- Climate alert --------------------------------------------------------------------
 
 
 def climate_notify() -> dict[str, Any]:
     actions = load_yaml(CLIMATE_PATH)["actions"]
     return actions[0]["choose"][0]["sequence"][0]
-
-
-def test_climate_blueprint_is_valid() -> None:
-    blueprint = Blueprint(
-        load_yaml(CLIMATE_PATH),
-        expected_domain="automation",
-        schema=AUTOMATION_BLUEPRINT_SCHEMA,
-    )
-    assert set(blueprint.inputs) == {
-        "problem_entity",
-        "notify_device",
-        "notify_recovery",
-        "repeat_hours",
-        "language",
-    }
 
 
 def test_climate_blueprint_defaults_and_triggers() -> None:
@@ -368,14 +310,6 @@ def test_climate_blueprint_defaults_and_triggers() -> None:
     )
 
 
-def test_climate_blueprint_source_url() -> None:
-    url = load_yaml(CLIMATE_PATH)["blueprint"]["source_url"]
-    assert url == (
-        "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/"
-        "automation/wine_inventory/climate_alert.yaml"
-    )
-
-
 def test_climate_blueprint_logic_structure() -> None:
     # Unavailable and unknown never match from off / to on or from on / to off.
     # The conditions gate the whole run (so last_triggered only moves when a
@@ -399,70 +333,64 @@ def test_climate_blueprint_logic_structure() -> None:
     assert recovery_branch["conditions"][0]["id"] == "recovery"
 
 
-def repeat_condition() -> str:
-    conditions = load_yaml(CLIMATE_PATH)["conditions"][0]["conditions"][2]
-    return conditions["conditions"][3]["value_template"]
-
-
-@pytest.mark.parametrize(
-    ("last", "expected"),
-    [
-        (timedelta(hours=2), True),
-        (timedelta(hours=1, seconds=-30), True),
-        (timedelta(minutes=50), False),
-        (timedelta(minutes=1), False),
-        (None, True),
-    ],
-)
-async def test_climate_blueprint_repeat_interval(
-    hass: HomeAssistant, last: timedelta | None, expected: bool
-) -> None:
+async def test_climate_blueprint_repeat_interval(hass: HomeAssistant) -> None:
     """The repeat counts from the automation's last run, not from a loop."""
-    attributes = {"last_triggered": dt_util.utcnow() - last if last else None}
-    hass.states.async_set("automation.climate", "on", attributes)
-    variables = {"this": hass.states.get("automation.climate"), "repeat_hours": 1}
-    rendered = Template(repeat_condition(), hass).async_render(variables)
-    assert rendered is expected
+    conditions = load_yaml(CLIMATE_PATH)["conditions"][0]["conditions"][2]
+    condition = Template(conditions["conditions"][3]["value_template"], hass)
+
+    def repeats(last: timedelta | None) -> bool:
+        attributes = {"last_triggered": dt_util.utcnow() - last if last else None}
+        hass.states.async_set("automation.climate", "on", attributes)
+        variables = {"this": hass.states.get("automation.climate"), "repeat_hours": 1}
+        return condition.async_render(variables)
+
+    assert [
+        repeats(timedelta(hours=2)),
+        repeats(timedelta(hours=1, seconds=-30)),
+        repeats(timedelta(minutes=50)),
+        repeats(timedelta(minutes=1)),
+        repeats(None),
+    ] == [True, True, False, False, True]
 
 
-@pytest.mark.parametrize(
-    ("language", "reason", "message"),
-    [
-        ("en", "temperature_high", "Too warm (18.2 °C, 61 %) since 14:20"),
-        ("de", "temperature_high", "Zu warm (18.2 °C, 61 %) seit 14:20"),
-        ("en", "temperature_low", "Too cold (18.2 °C, 61 %) since 14:20"),
-        ("de", "temperature_low", "Zu kalt (18.2 °C, 61 %) seit 14:20"),
-        ("en", "humidity_high", "Too humid (18.2 °C, 61 %) since 14:20"),
-        ("de", "humidity_high", "Zu feucht (18.2 °C, 61 %) seit 14:20"),
-        ("en", "humidity_low", "Too dry (18.2 °C, 61 %) since 14:20"),
-        ("de", "humidity_low", "Zu trocken (18.2 °C, 61 %) seit 14:20"),
-        ("en", "no_data", "No data since 14:20"),
-        ("de", "no_data", "Keine Daten seit 14:20"),
-    ],
-)
-async def test_climate_blueprint_message(
-    hass: HomeAssistant, language: str, reason: str, message: str
-) -> None:
+async def test_climate_blueprint_message(hass: HomeAssistant) -> None:
     await hass.config.async_set_time_zone("UTC")
-    hass.states.async_set(
-        PROBLEM,
-        "on",
-        {
-            "reason": reason,
-            "temperature": 18.2,
-            "humidity": 61,
-            "since": "2026-12-08T14:20:00+00:00",
-        },
-    )
-    variables = {"language": language, "problem_entity": PROBLEM}
-    rendered = Template(climate_notify()["message"], hass).async_render(variables)
-    assert " ".join(rendered.split()) == message
+    message = Template(climate_notify()["message"], hass)
+    variables = {"problem_entity": PROBLEM}
 
+    def rendered(language: str, attributes: dict[str, Any]) -> str:
+        hass.states.async_set(PROBLEM, "on", attributes)
+        return flat(message.async_render({**variables, "language": language}))
 
-async def test_climate_blueprint_message_without_humidity(hass: HomeAssistant) -> None:
-    hass.states.async_set(
-        PROBLEM, "on", {"reason": "temperature_high", "temperature": 17.0}
+    reasons = [
+        "temperature_high",
+        "temperature_low",
+        "humidity_high",
+        "humidity_low",
+        "no_data",
+    ]
+    reading = {
+        "temperature": 18.2,
+        "humidity": 61,
+        "since": "2026-12-08T14:20:00+00:00",
+    }
+    assert [
+        rendered(language, {**reading, "reason": reason})
+        for reason in reasons
+        for language in ("en", "de")
+    ] == [
+        "Too warm (18.2 °C, 61 %) since 14:20",
+        "Zu warm (18.2 °C, 61 %) seit 14:20",
+        "Too cold (18.2 °C, 61 %) since 14:20",
+        "Zu kalt (18.2 °C, 61 %) seit 14:20",
+        "Too humid (18.2 °C, 61 %) since 14:20",
+        "Zu feucht (18.2 °C, 61 %) seit 14:20",
+        "Too dry (18.2 °C, 61 %) since 14:20",
+        "Zu trocken (18.2 °C, 61 %) seit 14:20",
+        "No data since 14:20",
+        "Keine Daten seit 14:20",
+    ]
+    # Without a humidity sensor and without a start.
+    assert rendered("en", {"reason": "temperature_high", "temperature": 17.0}) == (
+        "Too warm (17.0 °C)"
     )
-    variables = {"language": "en", "problem_entity": PROBLEM}
-    rendered = Template(climate_notify()["message"], hass).async_render(variables)
-    assert " ".join(rendered.split()) == "Too warm (17.0 °C)"
