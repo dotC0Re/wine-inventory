@@ -301,7 +301,8 @@ test("a changed date and a rating are sent; the toast's entry follows along", as
   assert.equal(store.message.consumption.rating, 4);
   assert.ok(store.message.undoRevision !== undefined);
   const { entries } = await store.history({});
-  assert.equal(entries[0].at, at);
+  // The server writes a time as UTC with "+00:00": the same instant, other text.
+  assert.equal(Date.parse(entries[0].at), Date.parse(at));
   assert.equal(entries[0].rating, 4);
   // Without `at` and `rating` both stay; null clears the rating.
   await store.updateConsumption(store.data.revision, id, "gifted", null);
@@ -309,7 +310,7 @@ test("a changed date and a rating are sent; the toast's entry follows along", as
   assert.ok(!("rating" in sent("consumption_update").at(-1)));
   await store.updateConsumption(store.data.revision, id, "gifted", null, { rating: null });
   const after = (await store.history({})).entries[0];
-  assert.equal(after.at, at);
+  assert.equal(Date.parse(after.at), Date.parse(at));
   assert.equal(after.rating, null);
 });
 

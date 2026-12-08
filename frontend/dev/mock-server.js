@@ -165,37 +165,85 @@ function fail(code, message, key = code, placeholders = null) {
 
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
-function validateWine(wine) {
-  const bad = (what) =>
-    fail("invalid_input", `${what}: invalid value.`, "unknown_value", { field: what });
-  if (typeof wine.name !== "string" || !wine.name || wine.name.length > 160) bad("name");
-  for (const [field, limit] of Object.entries(OPTIONAL_TEXT)) {
-    const value = wine[field];
-    if (value !== null && (typeof value !== "string" || value.length > limit)) bad(field);
+/** A time as the server writes it: UTC with "+00:00", the fraction only if there is one. */
+function utcText(date) {
+  const text = date.toISOString();
+  const milliseconds = date.getUTCMilliseconds();
+  const whole = text.slice(0, 19);
+  return `${whole}${milliseconds ? `.${String(milliseconds).padStart(3, "0")}000` : ""}+00:00`;
+}
+
+/** A whole number of a field as the server checks it; `optional` allows null. */
+function checkInt(value, min, max, field, optional = false) {
+  if ((optional && value === null) || isInt(value, min, max)) return;
+  fail(
+    "invalid_input",
+    `${field}: whole number from ${min} to ${max} required.`,
+    "invalid_integer",
+    { field, min, max },
+  );
+}
+
+/** One of a list of choices. */
+function checkChoice(value, choices, field) {
+  if (!choices.includes(value)) {
+    fail("invalid_input", `${field}: unknown value.`, "unknown_value", { field });
   }
-  if (wine.vintage !== null && !isInt(wine.vintage, 1900, 2200)) bad("vintage");
-  if (!["known", "non_vintage", "unknown"].includes(wine.vintage_kind)) bad("vintage_kind");
-  if ((wine.vintage_kind === "known") !== (wine.vintage !== null)) bad("vintage_kind");
-  if (!WINE_TYPES.includes(wine.wine_type)) bad("wine_type");
-  if (!isInt(wine.bottle_size_ml, 50, 30000)) bad("bottle_size_ml");
-  if (!isInt(wine.quantity, 0, 1000)) bad("quantity");
-  if (wine.value_cents !== null && !isInt(wine.value_cents, 0, 10_000_000)) bad("value_cents");
-  const { drink_from: from, drink_until: until } = wine;
-  if ((from === null) !== (until === null)) bad("drink_from");
-  if (from !== null && (!isInt(from, 1900, 2200) || !isInt(until, 1900, 2200) || from > until)) {
-    bad("drink_until");
+}
+
+/** Text of a field, trimmed already: text, one line, not too long. */
+function checkText(value, field, limit, { required = false } = {}) {
+  if (value === undefined || value === null || (required && value === "")) {
+    if (required) fail("invalid_input", `${field}: required.`, "field_required", { field });
+    return;
   }
-  if (!SOURCES.includes(wine.maturity_source)) bad("maturity_source");
-  if ((wine.maturity_source === "unknown") !== (from === null)) bad("maturity_source");
-  validateTags(wine.tags ?? []);
-  const reserved = wine.reserved ?? 0;
-  if (!isInt(reserved, 0, 1000)) {
-    fail("invalid_input", "Reserved: whole number required.", "invalid_integer", {
-      field: "reserved",
-      min: 0,
-      max: wine.quantity,
+  if (typeof value !== "string") {
+    fail("invalid_input", `${field}: text required.`, "text_required", { field });
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(value)) {
+    fail("invalid_input", `${field}: control characters.`, "control_characters", { field });
+  }
+  if ([...value].length > limit) {
+    fail("invalid_input", `${field}: at most ${limit} characters.`, "text_too_long", {
+      field,
+      max: limit,
     });
   }
+}
+
+/** The checks of the server, in its order and with its error keys (B.3, B.8.1). */
+function validateWine(wine) {
+  const mismatch = (key, message) => fail("invalid_input", message, key);
+  checkText(wine.name, "name", 160, { required: true });
+  checkText(wine.producer, "producer", OPTIONAL_TEXT.producer);
+  checkInt(wine.vintage, 1900, 2200, "vintage", true);
+  checkChoice(wine.vintage_kind, ["known", "non_vintage", "unknown"], "vintage_kind");
+  checkChoice(wine.wine_type, WINE_TYPES, "wine_type");
+  checkInt(wine.bottle_size_ml, 50, 30000, "bottle_size_ml");
+  checkInt(wine.value_cents, 0, 10_000_000, "value_cents", true);
+  checkInt(wine.drink_from, 1900, 2200, "drink_from", true);
+  checkInt(wine.drink_until, 1900, 2200, "drink_until", true);
+  checkChoice(wine.maturity_source, SOURCES, "maturity_source");
+  for (const field of ["region", "grape", "note", "location"]) {
+    checkText(wine[field], field, OPTIONAL_TEXT[field]);
+  }
+  validateTags(wine.tags ?? []);
+  if ((wine.vintage_kind === "known") !== (wine.vintage !== null)) {
+    mismatch("vintage_mismatch", "Vintage: give it exactly when the vintage kind is known.");
+  }
+  const { drink_from: from, drink_until: until } = wine;
+  if ((from === null) !== (until === null)) {
+    mismatch("window_incomplete", "Drinking window: give start and end together or not at all.");
+  }
+  if (from !== null && from > until) {
+    mismatch("window_order", "Drinking window: the start is after the end.");
+  }
+  if ((from === null) !== (wine.maturity_source === "unknown")) {
+    mismatch("window_source_mismatch", "Drinking window source does not fit the window.");
+  }
+  const reserved = wine.reserved ?? 0;
+  checkInt(reserved, 0, 1000, "reserved");
   if (reserved > wine.quantity) {
     fail("invalid_input", "More bottles reserved than in stock.", "reserved_above_quantity", {
       quantity: wine.quantity,
@@ -504,6 +552,11 @@ export class MockServer {
   }
 
   _checkRevision(revision) {
+    if (!isInt(revision, 0, Number.MAX_SAFE_INTEGER)) {
+      fail("invalid_input", "revision: whole number from 0 required.", "invalid_revision", {
+        field: "revision",
+      });
+    }
     if (revision !== this.revision) fail("conflict", "The inventory has changed in the meantime.");
   }
 
@@ -550,6 +603,11 @@ export class MockServer {
       fail(code, `Simulated error: ${code}`);
     }
     if (WRITES.includes(command) && user.readOnly) fail("forbidden", "Read-only access.");
+    if ("confirm_duplicate" in payload && typeof payload.confirm_duplicate !== "boolean") {
+      fail("invalid_input", "confirm_duplicate: boolean required.", "flag_required", {
+        field: "confirm_duplicate",
+      });
+    }
     if (command === "restore" && !user.is_admin) fail("forbidden", "Administrators only.");
     return this[`_cmd_${command}`](payload, user);
   }
@@ -727,7 +785,7 @@ export class MockServer {
 
   _cmd_import({ items }, user) {
     if (!Array.isArray(items) || items.length < 1 || items.length > 100) {
-      fail("invalid_input", "Items: 1 to 100 required.", "list_required");
+      fail("invalid_input", "Import: 1 to 100 items required.", "import_items", { maximum: 100 });
     }
     const before = structuredClone(this.wines);
     const wines = structuredClone(this.wines);
@@ -750,9 +808,12 @@ export class MockServer {
             }
           }
           const record = withDefaults(entry.wine);
-          if (!isInt(record.quantity, 1, 1000)) {
-            fail("invalid_input", "Quantity.", "invalid_integer", { field: "quantity", min: 1, max: 1000 });
+          for (const field of ["name", "quantity"]) {
+            if (!(field in entry.wine)) {
+              fail("invalid_input", `${field}: required.`, "field_required", { field });
+            }
           }
+          checkInt(record.quantity, 1, 1000, "quantity");
           validateWine(record);
           if (wines.some((wine) => identityKey(wine) === identityKey(record))) {
             fail("duplicate", "This wine variant already exists.");
@@ -813,11 +874,12 @@ export class MockServer {
     for (const key of Object.keys(wine)) {
       if (!WINE_FIELDS.includes(key)) fail("invalid_input", `Unknown field: ${key}`, "unknown_fields", { subject: "wine" });
     }
-    if (!isInt(wine.quantity, 1, 1000)) fail("invalid_input", "Quantity: whole number from 1 to 1000 required.", "invalid_integer", {
-      field: "quantity",
-      min: 1,
-      max: 1000,
-    });
+    for (const field of ["name", "quantity"]) {
+      if (!(field in wine)) {
+        fail("invalid_input", `${field}: required.`, "field_required", { field });
+      }
+    }
+    checkInt(wine.quantity, 1, 1000, "quantity");
     const record = withDefaults(wine);
     validateWine(record);
     const origin = this._origin(originFields ?? {});
@@ -1105,20 +1167,20 @@ export class MockServer {
   }
 
   /** `at` of consumption_update (B.8.8, F-42): ISO 8601 with offset, 1900 to now. */
-  _at(at) {
+  _at(at, field = "at") {
     const invalid = () =>
-      fail("invalid_input", "Time: ISO 8601 with offset required.", "at_invalid", { field: "at" });
+      fail("invalid_input", "Time: ISO 8601 with offset required.", "at_invalid", { field });
     if (typeof at !== "string") invalid();
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(at)) invalid();
     const date = new Date(at);
     if (Number.isNaN(date.getTime())) invalid();
     if (date.getUTCFullYear() < 1900) {
-      fail("invalid_input", "Time: not before 1900.", "at_too_old", { field: "at", year: 1900 });
+      fail("invalid_input", "Time: not before 1900.", "at_too_old", { field, year: 1900 });
     }
     if (date.getTime() > this.now().getTime()) {
-      fail("invalid_input", "Time: not in the future.", "at_in_future", { field: "at" });
+      fail("invalid_input", "Time: not in the future.", "at_in_future", { field });
     }
-    return date.toISOString();
+    return utcText(date);
   }
 
   _cmd_consumption_update({ revision, entry_id: id, reason, note, at, rating }, user) {
@@ -1697,7 +1759,7 @@ export class MockServer {
     }
     this._preservation(preservation);
     const text = this._openedNote(note);
-    const openedAt = at === undefined ? this.now().toISOString() : this._at(at);
+    const openedAt = at === undefined ? this.now().toISOString() : this._at(at, "opened_at");
     if (this.opened.length >= MAX_OPENED) {
       fail("invalid_input", "Too many open bottles.", "too_many_opened", { maximum: MAX_OPENED });
     }
@@ -1730,6 +1792,7 @@ export class MockServer {
       consumption_id: result.consumption_id ?? null,
       previous,
       quantity: wine.quantity,
+      undo: true,
     };
   }
 
@@ -1739,7 +1802,7 @@ export class MockServer {
     record.preservation = this._preservation(preservation);
     record.note = this._openedNote(note);
     if (at !== undefined) {
-      record.opened_at = this._at(at);
+      record.opened_at = this._at(at, "opened_at");
       this.opened.sort((a, b) => (a.opened_at < b.opened_at ? -1 : a.opened_at > b.opened_at ? 1 : 0));
     }
     // The undo of the opening stays possible, one revision further.
