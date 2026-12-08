@@ -9,6 +9,7 @@ import unicodedata
 import uuid
 from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from typing import Any, Final
 
 from .drinking import normalize_text
@@ -933,3 +934,28 @@ def _origin(origin: Any, now: str) -> dict[str, Any]:
     return _origin_values(
         *(origin.get(name) for name in ORIGIN_FIELDS[:4]), origin.get("at"), now
     )
+
+
+def euros_to_cents(value: Any) -> int:
+    """Read a price in euros, 0 to 100,000 with at most two decimals, as cents.
+
+    Raises ``ValueError`` with the reason. The action turns it into a schema error.
+    """
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        raise ValueError("expected a price in euros")
+    try:
+        euros = Decimal(str(value).strip())
+        # Signalling NaN and huge exponents raise here, not at the parse.
+        cents = euros * 100
+        # A tiny value underflows to zero and would pass as a free bottle.
+        if (
+            not cents.is_finite()
+            or cents != cents.to_integral_value()
+            or (cents == 0 and euros != 0)
+        ):
+            raise ValueError("at most two decimals")
+    except ArithmeticError as err:
+        raise ValueError("expected a price in euros") from err
+    if not 0 <= cents <= MAX_VALUE_CENTS:
+        raise ValueError("price from 0 to 100000 euros")
+    return int(cents)
