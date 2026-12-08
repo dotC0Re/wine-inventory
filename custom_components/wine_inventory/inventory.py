@@ -1144,7 +1144,7 @@ def drinking_overview(wines: Iterable[Mapping[str, Any]], year: int) -> dict[str
         overview[kind]["most_urgent"] = [
             {
                 "name": _one_line(wine["name"]),
-                "producer": _one_line(wine["producer"]),
+                "producer": _one_line(wine["producer"]) or None,
                 "vintage": wine["vintage"],
                 "bottles": wine["_bottles"],
                 "drink_until": wine["drink_until"],

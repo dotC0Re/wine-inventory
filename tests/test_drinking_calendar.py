@@ -295,6 +295,34 @@ async def test_calendar_entity(hass: HomeAssistant, freezer) -> None:
     assert [e["summary"] for e in listed] == ["Drink soon: 1 wine (3 bottles)"]
     assert listed[0]["start"] == "2028-01-01"
 
+    # The calendar trigger asks for short windows around the start of a day.
+    for start, end in (
+        ("2027-12-31T23:50:00+01:00", "2028-01-01T00:05:00+01:00"),
+        ("2028-01-01T17:55:00+01:00", "2028-01-01T18:10:00+01:00"),
+    ):
+        result = await hass.services.async_call(
+            "calendar",
+            "get_events",
+            {"entity_id": CALENDAR, "start_date_time": start, "end_date_time": end},
+            blocking=True,
+            return_response=True,
+        )
+        assert [e["summary"] for e in result[CALENDAR]["events"]] == [
+            "Drink soon: 1 wine (3 bottles)"
+        ]
+    result = await hass.services.async_call(
+        "calendar",
+        "get_events",
+        {
+            "entity_id": CALENDAR,
+            "start_date_time": "2027-12-31T12:00:00+01:00",
+            "end_date_time": "2027-12-31T23:59:00+01:00",
+        },
+        blocking=True,
+        return_response=True,
+    )
+    assert result[CALENDAR]["events"] == []
+
 
 async def test_calendar_state_follows_new_day(hass: HomeAssistant, freezer) -> None:
     await hass.config.async_set_time_zone("Europe/Berlin")

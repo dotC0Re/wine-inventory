@@ -72,10 +72,17 @@ class WineInventoryCalendar(CalendarEntity):
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
-        """Return the events whose day lies in the range."""
-        first = dt_util.as_local(start_date).date()
-        last = dt_util.as_local(end_date).date()
-        return [e for e in self._events() if first <= e.start < last]
+        """Return the events whose day overlaps the range.
+
+        The calendar trigger asks for short windows such as 23:50 to 00:05, so
+        an all-day event counts from local midnight to the next midnight.
+        """
+        return [
+            event
+            for event in self._events()
+            if event.start_datetime_local < end_date
+            and event.end_datetime_local > start_date
+        ]
 
     async def async_added_to_hass(self) -> None:
         """Follow changes of the stock and of the date."""

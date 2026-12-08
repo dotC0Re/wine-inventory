@@ -73,7 +73,11 @@ Assistant's AI Task.
   `sensor.wine_inventory_consumed_this_year` (bottles consumed this year, with the
   attributes `drunk`, `gifted` and `other`), and the actions `wine_inventory.adjust` and `wine_inventory.list` for
   automations, scripts and notifications.
-- A blueprint for a monthly drinking reminder on your phone.
+- Drinking sensors per status (*ready*, *drink soon*, *past window*) and a
+  calendar `calendar.wine_inventory_drinking_windows` with the days the drinking
+  status of your wines changes (see below).
+- Blueprints for a monthly drinking reminder and for a reminder on the day a
+  drinking window changes, both on your phone.
 
 ## AI capture (stage 2)
 
