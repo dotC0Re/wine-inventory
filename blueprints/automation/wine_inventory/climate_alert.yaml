@@ -1,0 +1,133 @@
+blueprint:
+  name: Wine Inventory – cellar climate alert
+  description: >-
+    Sends a notification to a phone when the cellar climate leaves its range
+    (too warm, too cold, too humid, too dry, or no data from the sensors), and
+    optionally when it is back in range. Can repeat while the problem lasts.
+    Needs Wine Inventory 0.12.0 or newer.
+  domain: automation
+  source_url: https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/climate_alert.yaml
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    problem_entity:
+      name: Climate problem entity
+      description: The problem sensor of the cellar climate.
+      default: binary_sensor.wine_inventory_climate_problem
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    notify_device:
+      name: Phone
+      description: Device of the Home Assistant Companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    notify_recovery:
+      name: Notify when back in range
+      default: true
+      selector:
+        boolean:
+    repeat_hours:
+      name: Repeat every N hours while the problem lasts
+      description: 0 sends one notification only.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 48
+          step: 1
+          mode: box
+          unit_of_measurement: h
+    language:
+      name: Language of the notification
+      default: en
+      selector:
+        select:
+          options:
+            - label: English
+              value: en
+            - label: Deutsch
+              value: de
+
+variables:
+  problem_entity: !input problem_entity
+  notify_recovery: !input notify_recovery
+  repeat_hours: !input repeat_hours
+  language: !input language
+
+# Only the transitions off -> on and on -> off count, so unavailable and
+# unknown never notify. mode "restart" makes the repeat loop robust: when the
+# problem ends, the recovery run replaces the running loop and stops it at once.
+triggers:
+  - trigger: state
+    entity_id: !input problem_entity
+    from: "off"
+    to: "on"
+    id: problem
+  - trigger: state
+    entity_id: !input problem_entity
+    from: "on"
+    to: "off"
+    id: recovery
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: problem
+        sequence:
+          - repeat:
+              sequence:
+                - domain: mobile_app
+                  type: notify
+                  device_id: !input notify_device
+                  title: >-
+                    {{ 'Kellerklima' if language == 'de' else 'Cellar climate' }}
+                  message: >-
+                    {% set de = language == 'de' %}
+                    {%- set reason = state_attr(problem_entity, 'reason') -%}
+                    {%- set t = state_attr(problem_entity, 'temperature') -%}
+                    {%- set h = state_attr(problem_entity, 'humidity') -%}
+                    {%- set since = state_attr(problem_entity, 'since') -%}
+                    {%- set ts = as_timestamp(since, none) if since else none -%}
+                    {%- set texts = {
+                      'temperature_high': 'Zu warm' if de else 'Too warm',
+                      'temperature_low': 'Zu kalt' if de else 'Too cold',
+                      'humidity_high': 'Zu feucht' if de else 'Too humid',
+                      'humidity_low': 'Zu trocken' if de else 'Too dry',
+                      'no_data': 'Keine Daten' if de else 'No data'} -%}
+                    {{ texts.get(reason, 'Klima außerhalb des Bereichs' if de else 'Climate out of range') }}
+                    {%- if reason != 'no_data' and t is not none %} ({{ t }} °C
+                    {%- if h is not none %}, {{ h }} %{% endif %}){% endif %}
+                    {%- if ts is not none %} {{ 'seit' if de else 'since' }} {{ ts | timestamp_custom('%H:%M') }}{% endif %}
+                - if:
+                    - condition: template
+                      value_template: "{{ repeat_hours | int(0) <= 0 }}"
+                  then:
+                    - stop: No repeat wanted
+                - delay:
+                    hours: "{{ repeat_hours | int(0) }}"
+              until:
+                - condition: not
+                  conditions:
+                    - condition: state
+                      entity_id: !input problem_entity
+                      state: "on"
+      - conditions:
+          - condition: trigger
+            id: recovery
+          - condition: template
+            value_template: "{{ notify_recovery }}"
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input notify_device
+            title: >-
+              {{ 'Kellerklima' if language == 'de' else 'Cellar climate' }}
+            message: >-
+              {{ 'Klima wieder im Bereich' if language == 'de' else 'Climate back in range' }}
+
+mode: restart

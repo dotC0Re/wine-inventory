@@ -251,3 +251,113 @@ async def test_open_blueprint_message(
     variables = {"language": language, "notify_last_day": last_day}
     rendered = Template(notify["message"], hass).async_render(variables)
     assert " ".join(rendered.split()) == message
+
+
+CLIMATE_PATH = PATH.with_name("climate_alert.yaml")
+PROBLEM = "binary_sensor.wine_inventory_climate_problem"
+
+
+def climate_notify() -> dict[str, Any]:
+    actions = load_yaml(CLIMATE_PATH)["actions"]
+    return actions[0]["choose"][0]["sequence"][0]["repeat"]["sequence"][0]
+
+
+def test_climate_blueprint_is_valid() -> None:
+    blueprint = Blueprint(
+        load_yaml(CLIMATE_PATH),
+        expected_domain="automation",
+        schema=AUTOMATION_BLUEPRINT_SCHEMA,
+    )
+    assert set(blueprint.inputs) == {
+        "problem_entity",
+        "notify_device",
+        "notify_recovery",
+        "repeat_hours",
+        "language",
+    }
+
+
+def test_climate_blueprint_defaults_and_triggers() -> None:
+    data = load_yaml(CLIMATE_PATH)
+    inputs = data["blueprint"]["input"]
+    assert inputs["problem_entity"]["default"] == PROBLEM
+    assert inputs["problem_entity"]["selector"]["entity"]["filter"] == [
+        {"domain": "binary_sensor"}
+    ]
+    assert inputs["notify_recovery"]["default"] is True
+    assert inputs["repeat_hours"]["default"] == 0
+    assert inputs["language"]["default"] == "en"
+    options = inputs["language"]["selector"]["select"]["options"]
+    assert [option["value"] for option in options] == ["en", "de"]
+    assert "0.12.0" in data["blueprint"]["description"]
+    assert data["mode"] == "restart"
+    problem, recovery = data["triggers"]
+    assert (problem["from"], problem["to"], problem["id"]) == ("off", "on", "problem")
+    assert (recovery["from"], recovery["to"], recovery["id"]) == (
+        "on",
+        "off",
+        "recovery",
+    )
+
+
+def test_climate_blueprint_source_url() -> None:
+    url = load_yaml(CLIMATE_PATH)["blueprint"]["source_url"]
+    assert url == (
+        "https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/"
+        "automation/wine_inventory/climate_alert.yaml"
+    )
+
+
+def test_climate_blueprint_logic_structure() -> None:
+    # Unavailable and unknown never match from off / to on or from on / to off,
+    # recovery is gated by its input, and the repeat ends when the entity is off.
+    data = load_yaml(CLIMATE_PATH)
+    alert, recovery = data["actions"][0]["choose"]
+    assert recovery["conditions"][1]["value_template"] == "{{ notify_recovery }}"
+    loop = alert["sequence"][0]["repeat"]
+    assert loop["until"][0]["conditions"][0]["state"] == "on"
+    assert loop["sequence"][1]["then"] == [{"stop": "No repeat wanted"}]
+    assert "repeat_hours" in loop["sequence"][2]["delay"]["hours"]
+
+
+@pytest.mark.parametrize(
+    ("language", "reason", "message"),
+    [
+        ("en", "temperature_high", "Too warm (18.2 °C, 61 %) since 14:20"),
+        ("de", "temperature_high", "Zu warm (18.2 °C, 61 %) seit 14:20"),
+        ("en", "temperature_low", "Too cold (18.2 °C, 61 %) since 14:20"),
+        ("de", "temperature_low", "Zu kalt (18.2 °C, 61 %) seit 14:20"),
+        ("en", "humidity_high", "Too humid (18.2 °C, 61 %) since 14:20"),
+        ("de", "humidity_high", "Zu feucht (18.2 °C, 61 %) seit 14:20"),
+        ("en", "humidity_low", "Too dry (18.2 °C, 61 %) since 14:20"),
+        ("de", "humidity_low", "Zu trocken (18.2 °C, 61 %) seit 14:20"),
+        ("en", "no_data", "No data since 14:20"),
+        ("de", "no_data", "Keine Daten seit 14:20"),
+    ],
+)
+async def test_climate_blueprint_message(
+    hass: HomeAssistant, language: str, reason: str, message: str
+) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    hass.states.async_set(
+        PROBLEM,
+        "on",
+        {
+            "reason": reason,
+            "temperature": 18.2,
+            "humidity": 61,
+            "since": "2026-12-08T14:20:00+00:00",
+        },
+    )
+    variables = {"language": language, "problem_entity": PROBLEM}
+    rendered = Template(climate_notify()["message"], hass).async_render(variables)
+    assert " ".join(rendered.split()) == message
+
+
+async def test_climate_blueprint_message_without_humidity(hass: HomeAssistant) -> None:
+    hass.states.async_set(
+        PROBLEM, "on", {"reason": "temperature_high", "temperature": 17.0}
+    )
+    variables = {"language": "en", "problem_entity": PROBLEM}
+    rendered = Template(climate_notify()["message"], hass).async_render(variables)
+    assert " ".join(rendered.split()) == "Too warm (17.0 °C)"
