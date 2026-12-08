@@ -856,3 +856,39 @@ def test_stored_text_with_format_characters_still_loads() -> None:
     # Control characters stay refused in stored data.
     data["wines"][0]["name"] = "Bar\x00olo"
     rejected("invalid_input", Inventory.from_dict, data)
+
+
+def test_a_legacy_format_character_does_not_block_saving_other_fields() -> None:
+    """F-134: a stored text fails on the next save of that field only."""
+    stock = Inventory()
+    wine_id = add(stock, name="Bar-olo")
+    stock.wines[wine_id]["name"] = "Bar­olo"  # stored before F-134
+
+    stock.save(wine_id, {"note": "Good"}, now=LATER)
+    assert stock.wines[wine_id]["note"] == "Good"
+    assert stock.wines[wine_id]["name"] == "Bar­olo"
+
+    # The same value sent again is not a change.
+    stock.save(wine_id, {"name": "Bar­olo", "note": "Better"}, now=LATER)
+    assert stock.wines[wine_id]["note"] == "Better"
+
+    # Changing the name itself is checked strictly.
+    error = rejected(
+        "invalid_input", stock.save, wine_id, {"name": "Bar​olo"}, now=LATER
+    )
+    assert (error.key, error.placeholders["field"]) == ("control_characters", "name")
+    # A new field with a format character fails as well.
+    error = rejected("invalid_input", stock.save, wine_id, {"note": "x​"}, now=LATER)
+    assert error.placeholders["field"] == "note"
+    assert stock.wines[wine_id]["note"] == "Better"
+
+
+def test_an_import_addition_with_fields_keeps_a_legacy_name() -> None:
+    """The import with ``fields`` saves like a change (F-134)."""
+    stock = Inventory()
+    wine_id = add(stock, name="Bar-olo")
+    stock.wines[wine_id]["name"] = "Bar­olo"
+
+    stock.save(wine_id, {"location": "Cellar"}, now=LATER)
+
+    assert stock.wines[wine_id]["location"] == "Cellar"

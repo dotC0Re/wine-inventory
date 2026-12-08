@@ -343,7 +343,10 @@ def test_view_carries_the_records_and_the_summary() -> None:
     assert view["summary"]["open_overdue"] == 0
     later = stock.view(YEAR, date(2026, 12, 4), BERLIN)
     assert later["summary"]["open_overdue"] == 1
-    assert stock.open_overview(date(2026, 12, 4), BERLIN)["bottles"][0]["days"] == 14
+    listed = stock.open_overview(date(2026, 12, 4), BERLIN)["bottles"]
+    # The overdue sparkling wine comes before the bottle that is open longer.
+    assert (listed[0]["wine"], listed[0]["state"]) == ("Fizz", "past")
+    assert listed[1]["days"] == 14
 
 
 def test_overview_lists_at_most_ten_longest_open_first() -> None:
@@ -963,3 +966,50 @@ async def test_sensors_follow_the_time_zone(hass: HomeAssistant, freezer) -> Non
     await hass.async_block_till_done()
 
     assert hass.states.get(OPEN_BOTTLES).attributes["bottles"][0]["days"] == 1
+
+
+def test_overview_lists_the_most_urgent_first() -> None:
+    """M-8: ten gas-preserved bottles do not hide an overdue white."""
+    stock, red = opened_stock()
+    white = add(stock, name="Test White", wine_type="white")
+    for _ in range(10):
+        stock.open_bottle(
+            red,
+            now=LATER,
+            withdraw=False,
+            opened_at="2026-11-14T10:00:00+00:00",
+            preservation="gas",
+        )
+    stock.open_bottle(
+        white, now=LATER, withdraw=False, opened_at="2026-11-25T10:00:00+00:00"
+    )
+
+    overview = stock.open_overview(date(2026, 12, 2), BERLIN)
+
+    assert overview["count"] == 11
+    assert overview["overdue"] == 1
+    assert len(overview["bottles"]) == 10
+    assert overview["bottles"][0] == {"wine": "Test White", "days": 7, "state": "past"}
+    assert {b["state"] for b in overview["bottles"][1:]} == {"fresh"}
+
+
+def test_overview_sorts_by_state_then_days() -> None:
+    stock, red = opened_stock()
+    sparkling = add(stock, name="Fizz", wine_type="sparkling")
+    for wine_id, day in ((red, 1), (sparkling, 9), (sparkling, 8), (red, 28)):
+        stock.open_bottle(
+            wine_id,
+            now=LATER,
+            withdraw=False,
+            opened_at=f"2026-11-{day:02d}T10:00:00+00:00",
+        )
+
+    states = [
+        (b["state"], b["days"])
+        for b in stock.open_overview(date(2026, 12, 2), BERLIN)["bottles"]
+    ]
+
+    assert states == sorted(
+        states, key=lambda s: ({"past": 0, "last_day": 1, "fresh": 2}[s[0]], -s[1])
+    )
+    assert states[0][0] == "past"
