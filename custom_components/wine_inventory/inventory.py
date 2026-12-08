@@ -23,8 +23,6 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any, Final
 
-from .const import OPEN_KEEPING_DAYS
-
 MAX_WINES: Final = 1000
 MAX_QUANTITY: Final = 1000
 MAX_VALUE_CENTS: Final = 10_000_000
@@ -1420,6 +1418,21 @@ def drinking_events(
 
 
 # --- Opened bottles: keeping time and state (B.8.12) -------------------------
+
+# How long an opened bottle usually keeps, in whole days (B.8.12): the lower and
+# the upper end per wine type and way of keeping it. ``None`` as the lower end
+# means "up to". Rules of thumb, never a promise.
+OPEN_KEEPING_DAYS: Final[dict[str, dict[str, tuple[int | None, int]]]] = {
+    "sparkling": {"standard": (1, 3), "gas": (None, 28)},
+    "white": {"standard": (3, 5), "gas": (None, 28)},
+    "rose": {"standard": (3, 5), "gas": (None, 28)},
+    "red": {"standard": (3, 5), "gas": (None, 28)},
+    "orange": {"standard": (3, 5), "gas": (None, 28)},
+    "other": {"standard": (3, 5), "gas": (None, 28)},
+    "unknown": {"standard": (3, 5), "gas": (None, 28)},
+    "dessert": {"standard": (5, 7), "gas": (None, 28)},
+    "fortified": {"standard": (7, 28), "gas": (None, 28)},
+}
 
 OPEN_LISTED_MAX: Final = 10
 

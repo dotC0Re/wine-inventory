@@ -2,6 +2,9 @@
 
 from typing import Final
 
+# The table of keeping days is domain data; kept importable from here.
+from .inventory import OPEN_KEEPING_DAYS as OPEN_KEEPING_DAYS
+
 DOMAIN: Final = "wine_inventory"
 NAME: Final = "Wine Inventory"
 
@@ -19,21 +22,6 @@ SERVICE_ADJUST: Final = "adjust"
 SERVICE_LIST: Final = "list"
 SERVICE_OPEN: Final = "open"
 SERVICE_FINISH: Final = "finish"
-
-# How long an opened bottle usually keeps, in whole days (B.8.12): the lower and
-# the upper end per wine type and way of keeping it. ``None`` as the lower end
-# means "up to". Rules of thumb, never a promise.
-OPEN_KEEPING_DAYS: Final[dict[str, dict[str, tuple[int | None, int]]]] = {
-    "sparkling": {"standard": (1, 3), "gas": (None, 28)},
-    "white": {"standard": (3, 5), "gas": (None, 28)},
-    "rose": {"standard": (3, 5), "gas": (None, 28)},
-    "red": {"standard": (3, 5), "gas": (None, 28)},
-    "orange": {"standard": (3, 5), "gas": (None, 28)},
-    "other": {"standard": (3, 5), "gas": (None, 28)},
-    "unknown": {"standard": (3, 5), "gas": (None, 28)},
-    "dessert": {"standard": (5, 7), "gas": (None, 28)},
-    "fortified": {"standard": (7, 28), "gas": (None, 28)},
-}
 
 # Panel contract, see docs/specification.md B.8.1.
 PANEL_URL_PATH: Final = "wine-inventory"
