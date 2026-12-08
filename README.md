@@ -518,8 +518,8 @@ off while no temperature sensor is chosen.
 
 | Option | Default |
 |:--|:--|
-| Temperature range | 10–15 °C (in Home Assistant's unit, stored in °C) |
-| Humidity range | 50–80 % |
+| Temperature range | 10–15 °C (in Home Assistant's unit, stored in °C; at least 1 K wide) |
+| Humidity range | 50–80 % (at least 4 points wide) |
 | Delay before the problem starts | 30 minutes (0–240) |
 | Hysteresis (fixed) | 0.5 K and 2 percentage points back inside |
 | No data | after 60 minutes (fixed) |
@@ -536,7 +536,9 @@ probes, combine them in a `min_max` helper and choose that helper.
 - `binary_sensor.wine_inventory_climate_problem`, device class `problem`.
   Attributes: `reason` (`temperature_high`, `temperature_low`,
   `humidity_high`, `humidity_low`, `no_data`), `since`, `temperature`,
-  `humidity` (last valid values in °C and %) and `warning`.
+  `humidity` (last valid values in °C and %), `warning`, and `active` (every
+  active reason with its own `since`, for example when it is both too warm and
+  too humid).
 - `switch.wine_inventory_climate_warning`, on by default. When it is off, the
   problem entity stays off (so no automation and no blueprint fires) and the
   Stock banner is hidden; values, ranges and the chart stay visible, marked
