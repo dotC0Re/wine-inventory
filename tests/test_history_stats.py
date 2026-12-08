@@ -243,6 +243,7 @@ def test_statistics_of_a_year() -> None:
         "by_user",
         "users",
         "runway",
+        "additions",
     }
     assert (result["start"], result["end"]) == (None, None)
     assert result["months"] == stock.history(BERLIN, year=2027)["months"]

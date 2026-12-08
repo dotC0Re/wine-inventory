@@ -114,6 +114,8 @@ def model(**fields: Any) -> dict[str, Any]:
         "grape": "",
         "drink_from": "",
         "drink_until": "",
+        "shop": "",
+        "order_date": "",
         **fields,
     }
 
@@ -236,6 +238,8 @@ async def test_purchase_text_with_several_items(
                 price_per_bottle="12,90 €",
                 drink_from="2024",
                 drink_until="2030",
+                shop="  Weinhandel \n Test ",
+                order_date="2026-11-30",
             ),
             {
                 "name": "Test Red",
@@ -268,6 +272,8 @@ async def test_purchase_text_with_several_items(
                 ),
                 "quantity": 6,
                 "match_wine_id": existing,
+                "shop": "Weinhandel Test",
+                "order_date": "2026-11-30",
                 "dropped": [],
             },
             {
@@ -279,6 +285,8 @@ async def test_purchase_text_with_several_items(
                 ),
                 "quantity": 2,
                 "match_wine_id": None,
+                "shop": None,
+                "order_date": None,
                 # Not stated: unknown, and marked as not recognized.
                 "dropped": ["drink_from", "drink_until", "price_per_bottle"],
             },
@@ -304,6 +312,8 @@ async def test_purchase_text_with_several_items(
         "grape",
         "drink_from",
         "drink_until",
+        "shop",
+        "order_date",
     ]
     # Numbers are asked for as text; booleans and the type stay as they are.
     assert {name for name, field in fields.items() if "text" in field["selector"]} == {
@@ -317,6 +327,8 @@ async def test_purchase_text_with_several_items(
         "grape",
         "drink_from",
         "drink_until",
+        "shop",
+        "order_date",
     }
     assert "unknown" in fields["wine_type"]["selector"]["select"]["options"]
     assert (

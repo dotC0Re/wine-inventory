@@ -48,6 +48,21 @@
     }
   },
   "exceptions": {
+    "acquisition_above_stock": {
+      "message": "Anzahl: nicht mehr Flaschen als im Bestand ({quantity})."
+    },
+    "acquisition_fields_missing": {
+      "message": "Zugangseintrag: Felder fehlen."
+    },
+    "acquisition_list_required": {
+      "message": "Zugangsprotokoll: Liste erforderlich."
+    },
+    "acquisition_not_found": {
+      "message": "Der Zugangseintrag wurde nicht gefunden."
+    },
+    "acquisition_wine_unknown": {
+      "message": "Zugangseintrag {position}: Der Wein existiert nicht."
+    },
     "ai_answer_unusable": {
       "message": "Die Antwort der KI war nicht verwendbar. Bitte den Wein von Hand erfassen."
     },
@@ -67,7 +82,7 @@
       "message": "Archivierter Wein {position}: Die Menge muss 0 sein."
     },
     "archive_wine_unused": {
-      "message": "Archivierter Wein {position}: Er hat keinen Verbrauchseintrag."
+      "message": "Archivierter Wein {position}: Er hat in keinem Protokoll einen Eintrag."
     },
     "at_in_future": {
       "message": "{field}: nicht in der Zukunft."
@@ -123,6 +138,9 @@
     "duplicate": {
       "message": "Diese Weinvariante ist bereits vorhanden."
     },
+    "duplicate_acquisition_id": {
+      "message": "Zugangseintrag {position}: Die ID kommt mehrfach vor."
+    },
     "duplicate_consumption_id": {
       "message": "Verbrauchseintrag {position}: Die ID kommt mehrfach vor."
     },
@@ -137,6 +155,9 @@
     },
     "fields_missing": {
       "message": "Wein: Es fehlen Felder."
+    },
+    "filter_wrong_direction": {
+      "message": "{field}: Diesen Filter gibt es für diese Richtung nicht."
     },
     "flag_required": {
       "message": "{field}: Wahrheitswert erforderlich."
@@ -198,6 +219,9 @@
     "object_required": {
       "message": "{subject}: Objekt erforderlich."
     },
+    "origin_needs_addition": {
+      "message": "Eine Herkunft ist nur beim Zubuchen von Flaschen möglich."
+    },
     "period_conflict": {
       "message": "Entweder ein Jahr oder Start- und Endtag angeben, nicht beides."
     },
@@ -206,6 +230,9 @@
     },
     "photo_not_supported": {
       "message": "Diese KI-Aufgaben-Entität kann keine Fotos lesen."
+    },
+    "price_needs_purchase": {
+      "message": "Ein Preis ist nur für gekaufte Flaschen möglich."
     },
     "quantity_above_maximum": {
       "message": "Höchstens {maximum} Flaschen je Wein sind möglich."
@@ -242,6 +269,9 @@
     },
     "text_too_long": {
       "message": "{field}: höchstens {max} Zeichen."
+    },
+    "too_many_acquisitions": {
+      "message": "Höchstens {maximum} Zugangseinträge sind möglich."
     },
     "too_many_consumption": {
       "message": "Höchstens {maximum} Verbrauchseinträge sind möglich."
@@ -282,6 +312,10 @@
     "consumption_log_nearly_full": {
       "title": "Verbrauchshistorie ist fast voll",
       "description": "Die Verbrauchshistorie enthält {count} Einträge; es werden höchstens {maximum} aufbewahrt. Ist sie voll, fällt bei jeder neuen Entnahme der älteste Eintrag weg. Um die alten Einträge zu behalten, lade vorher im Panel einen Export herunter. Gelöschte Einträge schaffen wieder Platz."
+    },
+    "acquisition_log_nearly_full": {
+      "title": "Zugangshistorie ist fast voll",
+      "description": "Die Zugangshistorie enthält {count} Einträge; es werden höchstens {maximum} aufbewahrt. Ist sie voll, fällt bei jedem neuen Zugang der älteste Eintrag weg. Um die alten Einträge zu behalten, lade vorher im Panel einen Export herunter. Gelöschte Einträge schaffen wieder Platz."
     }
   },
   "services": {
@@ -316,6 +350,22 @@
         "note": {
           "name": "Notiz",
           "description": "Kurze Notiz zur Entnahme, zum Beispiel wer die Flasche bekam; nur beim Entnehmen."
+        },
+        "source_type": {
+          "name": "Herkunft",
+          "description": "Woher die Flaschen kommen: gekauft, geschenkt oder anderweitig; nur beim Zubuchen. Standard: gekauft."
+        },
+        "source": {
+          "name": "Quelle",
+          "description": "Das Geschäft oder Weingut, wer sie geschenkt hat, oder ein Wort wie geerbt; nur beim Zubuchen."
+        },
+        "price": {
+          "name": "Preis pro Flasche",
+          "description": "Bezahlter Preis je Flasche in Euro, 0 bis 100.000; nur für gekaufte Flaschen."
+        },
+        "origin_note": {
+          "name": "Notiz zur Herkunft",
+          "description": "Kurze Notiz zum Zugang, zum Beispiel der Anlass; nur beim Zubuchen."
         }
       }
     },
@@ -369,6 +419,13 @@
       "options": {
         "drunk": "Getrunken",
         "gifted": "Verschenkt",
+        "other": "Anderweitig"
+      }
+    },
+    "source_type": {
+      "options": {
+        "bought": "Gekauft",
+        "gift": "Geschenkt",
         "other": "Anderweitig"
       }
     }

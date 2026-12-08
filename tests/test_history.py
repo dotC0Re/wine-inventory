@@ -47,6 +47,8 @@ def archived_stock() -> tuple[Inventory, str, str]:
     book(stock, kept, LATER)
     stock.adjust(gone, -1, now=LATER)
     stock.set_quantity(gone, 0, now=LATER)
+    # A stock from before the acquisition log: only withdrawals keep the wine.
+    stock.acquisitions.clear()
     assert stock.delete(gone) is True
     return stock, kept, gone
 
@@ -70,6 +72,7 @@ def test_delete_without_entries_removes_the_wine() -> None:
     """Nothing to keep: the wine is simply gone."""
     stock = Inventory()
     wine_id = add(stock, quantity=1)
+    stock.acquisitions.clear()
     stock.set_quantity(wine_id, 0, now=LATER)
 
     assert stock.delete(wine_id) is False
@@ -148,6 +151,7 @@ def test_the_cap_drops_the_oldest_entry_and_its_archived_wine() -> None:
     """A withdrawal never fails; an archived wine without entries goes (B.8.8)."""
     stock = Inventory()
     old = add(stock, name="Old", quantity=1)
+    stock.acquisitions.clear()
     book(stock, old, "2020-01-01T10:00:00+00:00")
     stock.set_quantity(old, 0, now=NOW)
     stock.delete(old)
@@ -559,15 +563,16 @@ def test_export_format_4_round_trip_with_the_archive() -> None:
     stock, kept, gone = archived_stock()
 
     document = json.loads(export_json(stock))
-    wines, consumption, archive = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
 
-    assert document["format_version"] == 5
+    assert document["format_version"] == 6
     assert [w["id"] for w in document["archive"]] == [gone]
     assert all("value_cents" in e for e in document["consumption"])
-    assert (wines, consumption, archive) == (
+    assert (wines, consumption, archive, acquisitions) == (
         stock.wines,
         stock.consumption,
         stock.archive,
+        [],
     )
 
 
@@ -578,7 +583,7 @@ def test_restore_of_format_3_fills_the_values() -> None:
     stock.wines.update({gone: {**stock.archive.pop(gone), "quantity": 0}})
     document = downgrade(json.loads(export_json(stock)), 3)
 
-    wines, consumption, archive = parse_export(json.dumps(document))
+    wines, consumption, archive, _ = parse_export(json.dumps(document))
 
     assert archive == {}
     assert {e["wine_id"]: e["value_cents"] for e in consumption} == {
@@ -625,7 +630,7 @@ def _document() -> dict[str, Any]:
             "invalid_integer",
         ),
         (lambda d: d.__setitem__("format_version", 3), "backup_unknown_format"),
-        (lambda d: d.__setitem__("format_version", 6), "backup_unsupported_version"),
+        (lambda d: d.__setitem__("format_version", 7), "backup_unsupported_version"),
     ],
 )
 def test_restore_rejects_a_bad_archive(mutate: Any, key: str) -> None:
@@ -642,7 +647,7 @@ def test_restore_of_older_formats_has_no_archive() -> None:
     """Formats 1 and 2 give an empty log and archive."""
     document = {"format_version": 2, "wines": []}
 
-    assert parse_export(json.dumps(document)) == ({}, [], {})
+    assert parse_export(json.dumps(document)) == ({}, [], {}, [])
     document["archive"] = []
     rejected("invalid_input", parse_export, json.dumps(document))
 
@@ -661,6 +666,13 @@ async def test_delete_archives_and_with_history_removes(entry, connect) -> None:
     await panel.ok(
         "set_quantity", revision=await panel.revision(), wine_id=plain, quantity=0
     )
+    # The bottles of a new wine are an acquisition; take its entry away.
+    for item in (await panel.ok("acquisitions", wine_id=plain))["entries"]:
+        await panel.ok(
+            "acquisition_delete",
+            revision=await panel.revision(),
+            entry_id=item["id"],
+        )
 
     result = await panel.ok(
         "delete", revision=await panel.revision(), wine_id=plain, with_history=False
@@ -856,7 +868,13 @@ async def test_consumption_delete_removes_the_archived_wine(
     panel = await connect()
     wine_id = await panel.add(quantity=1)
     booked = await panel.ok("adjust", wine_id=wine_id, delta=-1)
-    await panel.ok("delete", revision=booked["revision"], wine_id=wine_id)
+    for item in (await panel.ok("acquisitions", wine_id=wine_id))["entries"]:
+        await panel.ok(
+            "acquisition_delete",
+            revision=await panel.revision(),
+            entry_id=item["id"],
+        )
+    await panel.ok("delete", revision=await panel.revision(), wine_id=wine_id)
     assert len(stored(hass_storage)["archive"]) == 1
 
     await panel.ok(

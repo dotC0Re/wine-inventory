@@ -17,12 +17,14 @@ import logging
 import math
 import re
 from collections.abc import Mapping
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.const import ATTR_SUPPORTED_FEATURES, STATE_UNAVAILABLE
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 
 from .attachments import Image, image_attachments
 from .const import CONF_AI_ENTITY, CONF_AI_FALLBACK_ENTITY, DOMAIN
@@ -31,10 +33,12 @@ from .inventory import (
     MAX_IMPORT_ITEMS,
     MAX_QUANTITY,
     MAX_VALUE_CENTS,
+    MIN_AT_YEAR,
     WINE_TYPES,
     InventoryError,
     validate_field,
     validate_fields,
+    validate_source,
 )
 
 if TYPE_CHECKING:
@@ -76,6 +80,8 @@ ITEM_FIELDS: Final = {
     "grape": _TEXT,
     "drink_from": _TEXT,
     "drink_until": _TEXT,
+    "shop": _TEXT,
+    "order_date": _TEXT,
 }
 NUMBER_FIELDS: Final = frozenset(
     {
@@ -89,6 +95,7 @@ NUMBER_FIELDS: Final = frozenset(
 )
 _DIGITS: Final = re.compile(r"(\d{1,9})")
 _BOTTLE_SIZE: Final = re.compile(r"(\d{1,9})\s*(?:ml)?", re.IGNORECASE)
+_DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 _PRICE: Final = re.compile(r"(\d{1,9})(?:[.,](\d{1,2}))?")
 _CURRENCY: Final = re.compile(r"€|\beur\b", re.IGNORECASE)
 
@@ -126,6 +133,10 @@ currency.
 - drink_from, drink_until: the years of the drinking window, only when the \
 input states a drinking window or recommendation, for example "2024" and \
 "2030". Never estimate one.
+- shop: the shop or winery that sold the wine, as named on the order or \
+invoice; not the producer, unless the producer sold the wine itself.
+- order_date: the date of the order or invoice as YYYY-MM-DD, for example \
+"2026-11-30". Never use a delivery date or the date of a drinking window.
 """
 
 _TEXT_INPUT: Final = """
@@ -138,7 +149,8 @@ The input is the text between the two marker lines.
 _IMAGE_INPUT: Final = """
 The input is the attached photo or photos of one wine: the first shows the \
 front label, a second one the back label of the same bottle. Return at most \
-one entry. Set is_wine_label to false when no photo shows a wine label.
+one entry. Set is_wine_label to false when no photo shows a wine label. A \
+label names no shop and no order date: answer "" for shop and order_date.
 """
 
 _MAGIC: Final = {
@@ -386,12 +398,30 @@ def _price_cents(value: Any) -> int | None:
     return cents if 0 < cents <= MAX_VALUE_CENTS else None
 
 
+def _order_date(value: Any, today: date) -> str | None:
+    """Read the day of an order as ``YYYY-MM-DD``; None if it is not a valid one.
+
+    A day in the future or before 1900 is not a purchase date (B.8.10).
+    """
+    if not isinstance(value, str) or _DAY.fullmatch(value.strip()) is None:
+        return None
+    try:
+        day = date.fromisoformat(value.strip())
+    except ValueError:
+        return None
+    return day.isoformat() if day.year >= MIN_AT_YEAR and day <= today else None
+
+
 def _empty(value: Any) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def sanitize_item(raw: Any) -> dict[str, Any] | None:
+def sanitize_item(raw: Any, today: date | None = None) -> dict[str, Any] | None:
     """Turn one answered item into a suggestion, or None without a name.
+
+    ``shop`` becomes a valid source or is dropped; ``order_date`` is kept only
+    as a valid day that is not after ``today`` (default: today in Home
+    Assistant's zone) and not before 1900 (B.8.10).
 
     ``dropped`` lists the fields of B.7 whose answer failed the rules of B.3.
     Number fields are also listed when they came back empty, because every
@@ -480,11 +510,29 @@ def sanitize_item(raw: Any) -> dict[str, Any] | None:
         quantity = 1
         dropped.append("quantity")
 
+    shop = None
+    if given["shop"] is not None:
+        try:
+            shop = validate_source(single_line(given["shop"]))
+        except InventoryError:
+            dropped.append("shop")
+    order_date = None
+    if given["order_date"] is not None:
+        order_date = _order_date(given["order_date"], today or dt_util.now().date())
+        if order_date is None:
+            dropped.append("order_date")
+
     try:
         validate_fields({**wine, "note": None, "location": None})
     except InventoryError:  # pragma: no cover - every field was checked above
         return None
-    return {"wine": wine, "quantity": quantity, "dropped": dropped}
+    return {
+        "wine": wine,
+        "quantity": quantity,
+        "shop": shop,
+        "order_date": order_date,
+        "dropped": dropped,
+    }
 
 
 def answer_data(response: Any) -> Mapping[str, Any]:
@@ -604,6 +652,8 @@ async def async_analyze(
                 "wine": item["wine"],
                 "quantity": item["quantity"],
                 "match_wine_id": inventory.match_wine_id(item["wine"]),
+                "shop": item["shop"],
+                "order_date": item["order_date"],
                 "dropped": item["dropped"],
             }
         )
