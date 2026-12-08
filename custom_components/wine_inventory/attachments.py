@@ -31,20 +31,13 @@ from pathlib import Path
 from homeassistant.core import HomeAssistant
 from homeassistant.util.hass_dict import HassKey
 
+from .capture import Image
 from .const import DOMAIN
 
 _PROC_FD = Path("/proc/self/fd")
 # How long in-memory files outlive a block that ended abnormally (F-149); more
 # than the longest wait for a provider, so that its thread is done.
 LINGER_SECONDS = 180.0
-
-
-@dataclass(frozen=True)
-class Image:
-    """One decoded photo from the panel, held in memory only."""
-
-    mime_type: str
-    data: bytes
 
 
 @dataclass(frozen=True)

@@ -11,7 +11,7 @@ import pytest
 from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import HomeAssistant, SupportsResponse
 
-from custom_components.wine_inventory import advice, knowledge
+from custom_components.wine_inventory import advice_rules, knowledge
 from custom_components.wine_inventory.errors import InventoryError
 from custom_components.wine_inventory.knowledge import (
     LOCAL_DB_SCHEMA,
@@ -55,7 +55,7 @@ def completion(**fields: Any) -> dict[str, Any]:
 
 def wine(**fields: Any) -> dict[str, Any]:
     """A validated wine as ``parse_wine`` returns it."""
-    return advice.parse_wine({"name": "Test", **fields})
+    return advice_rules.parse_wine({"name": "Test", **fields})
 
 
 @pytest.fixture(scope="module")
@@ -250,12 +250,12 @@ def test_winery_lookup(know: Knowledge) -> None:
     assert know.winery("Beispiel Estate") is item
     assert know.winery("Unknown Estate") is None
     assert know.winery(None) is None
-    assert advice.known_producer(know, wine(producer="Beispiel Estate")) == {
+    assert advice_rules.known_producer(know, wine(producer="Beispiel Estate")) == {
         "name": "Weingut Beispiel",
         "country": "Germany",
         "region": "Mosel",
     }
-    assert advice.known_producer(know, wine(producer="Domaine Ohne")) == {
+    assert advice_rules.known_producer(know, wine(producer="Domaine Ohne")) == {
         "name": "Domaine Ohne"
     }
 
@@ -300,7 +300,7 @@ def test_related_entries_selection_and_order() -> None:
         entry_of("dup", "Riesling", "Estate A", vintage=2020, vintage_kind="known"),
     ]
 
-    chosen = advice.related_entries(stock, checked, "self")
+    chosen = advice_rules.related_entries(stock, checked, "self")
 
     assert [entry["name"] for entry in chosen] == [
         "RIESLING",  # same name, 2018
@@ -331,7 +331,7 @@ def test_related_entries_exclude_the_private_fields() -> None:
         entry_of("b", "Riesling", "Estate B", vintage_kind="non_vintage"),
     ]
 
-    first, second = advice.related_entries(stock, wine(name="Riesling"), None)
+    first, second = advice_rules.related_entries(stock, wine(name="Riesling"), None)
 
     assert first == {
         "name": "Riesling",
@@ -359,7 +359,7 @@ def test_related_entries_without_producer_match_only_the_name() -> None:
     ]
     stock.append(entry_of("x", "Other", "Estate"))
 
-    chosen = advice.related_entries(stock, wine(name="Riesling"), None)
+    chosen = advice_rules.related_entries(stock, wine(name="Riesling"), None)
 
     assert len(chosen) == 10
     assert chosen[0]["vintage"] == 2001
@@ -395,7 +395,7 @@ def test_hint_fits(know: Knowledge, window: tuple, fits: bool | None) -> None:
     """Rule: Riesling Kabinett 2019 + 2..12 years = 2021-2031."""
     checked = wine(name="Riesling Kabinett", vintage=2019, vintage_kind="known")
 
-    hint = advice.window_hint(
+    hint = advice_rules.window_hint(
         know, checked, suggested(drink_from=window[0], drink_until=window[1]), "de"
     )
 
@@ -410,11 +410,13 @@ def test_hint_fits(know: Knowledge, window: tuple, fits: bool | None) -> None:
 def test_hint_needs_vintage_and_match(know: Knowledge) -> None:
     """No vintage, no match: no hint."""
     assert (
-        advice.window_hint(know, wine(name="Riesling Kabinett"), suggested(), "en")
+        advice_rules.window_hint(
+            know, wine(name="Riesling Kabinett"), suggested(), "en"
+        )
         is None
     )
     assert (
-        advice.window_hint(
+        advice_rules.window_hint(
             know,
             wine(name="Riesling Kabinett", vintage_kind="non_vintage"),
             suggested(),
@@ -423,7 +425,9 @@ def test_hint_needs_vintage_and_match(know: Knowledge) -> None:
         is None
     )
     assert (
-        advice.window_hint(know, wine(name="Mystery", vintage=2019), suggested(), "en")
+        advice_rules.window_hint(
+            know, wine(name="Mystery", vintage=2019), suggested(), "en"
+        )
         is None
     )
 
@@ -432,18 +436,20 @@ def test_hint_uses_only_the_wine_and_the_language(know: Knowledge) -> None:
     """Only the wine's own fields make the match (F-29); the name follows language."""
     unnamed = wine(name="Cuvée", vintage=2022)
     assert (
-        advice.window_hint(know, unnamed, suggested(grape="Grüner Veltliner"), "de")
+        advice_rules.window_hint(
+            know, unnamed, suggested(grape="Grüner Veltliner"), "de"
+        )
         is None
     )
 
     checked = wine(name="Cuvée", grape="Grüner Veltliner", vintage=2022)
-    hint = advice.window_hint(know, checked, suggested(), "de")
+    hint = advice_rules.window_hint(know, checked, suggested(), "de")
 
     assert hint is not None
     assert hint["style"] == "Grüner Veltliner"
     assert (hint["drink_from"], hint["drink_until"]) == (2023, 2028)
     assert (
-        advice.window_hint(know, checked, suggested(), "en")["style"]
+        advice_rules.window_hint(know, checked, suggested(), "en")["style"]
         == "Gruener Veltliner"
     )
 
@@ -453,7 +459,7 @@ def test_hint_uses_only_the_wine_and_the_language(know: Knowledge) -> None:
 
 def test_instruction_leaves_out_empty_blocks() -> None:
     """Without knowledge the instruction has only the wine block."""
-    text = advice.enrich_instructions(wine())
+    text = advice_rules.enrich_instructions(wine())
 
     assert "----- BEGIN WINE -----" in text
     for title in ("OWN ENTRIES", "RULES OF THUMB", "KNOWN PRODUCER", "RECORDS"):
@@ -462,7 +468,7 @@ def test_instruction_leaves_out_empty_blocks() -> None:
 
 def test_instruction_blocks_carry_the_data_note() -> None:
     """Each block is separate, marked and says that it is data."""
-    text = advice.enrich_instructions(
+    text = advice_rules.enrich_instructions(
         wine(),
         related=[{"name": "A"}],
         rules=[{"style": "S"}],
@@ -587,7 +593,7 @@ async def test_enrich_hint_canonical_names_and_script_guard(
 
 def test_answer_guard_drops_a_value_without_latin_letters(know: Knowledge) -> None:
     """Nothing left after the script guard: null and listed in dropped."""
-    result = advice.sanitize_enrichment(
+    result = advice_rules.sanitize_enrichment(
         completion(wine_type="red", grape="리슬링", region="Mosel"),
         wine(name="Mystery"),
         know,
@@ -604,12 +610,12 @@ def test_user_values_are_sent_unchanged(know: Knowledge) -> None:
     """Only suggestions are rewritten; what the user entered goes out as it is."""
     checked = wine(name="Mystery", grape="rheinriesling", region="mosel")
 
-    result = advice.sanitize_enrichment(
+    result = advice_rules.sanitize_enrichment(
         completion(grape="Spätburgunder"), checked, know, "en"
     )
 
     assert result["suggestions"]["grape"] == "Pinot Noir"
-    assert advice.enrich_input(checked) == {
+    assert advice_rules.enrich_input(checked) == {
         "name": "Mystery",
         "region": "mosel",
         "grape": "rheinriesling",
@@ -620,10 +626,10 @@ def test_hint_without_a_suggested_window(know: Knowledge) -> None:
     """`fits` is null when the AI gives no window; no vintage means no hint."""
     answer = completion(wine_type="white")
 
-    with_vintage = advice.sanitize_enrichment(
+    with_vintage = advice_rules.sanitize_enrichment(
         answer, wine(name="Riesling Kabinett", vintage=2019), know, "en"
     )
-    without = advice.sanitize_enrichment(
+    without = advice_rules.sanitize_enrichment(
         answer, wine(name="Riesling Kabinett"), know, "en"
     )
 
@@ -971,10 +977,10 @@ async def test_enrich_context_switches_blocks_off(
 def test_unknown_context_is_rejected(context: Any) -> None:
     """Only a list of known block names is accepted; none given means all."""
     with pytest.raises(InventoryError) as raised:
-        advice.parse_context(context)
+        advice_rules.parse_context(context)
 
     assert (raised.value.code, raised.value.key) == ("invalid_input", "context_invalid")
-    assert advice.parse_context(None) == frozenset(advice.CONTEXT_BLOCKS)
+    assert advice_rules.parse_context(None) == frozenset(advice_rules.CONTEXT_BLOCKS)
 
 
 # --- Stock profile (F-35) --------------------------------------------------------
@@ -992,10 +998,10 @@ def test_stock_profile_counts_entries_with_a_country(know: Knowledge) -> None:
     """Every entry counts once; below five known countries there is none."""
     wines = [wine(region="Deutschland, Mosel") for _ in range(4)]
     wines += [wine(region="Mosel"), wine()]
-    assert advice.stock_profile(know, wines) == []
+    assert advice_rules.stock_profile(know, wines) == []
 
     wines.append(wine(region="Germany"))
-    assert advice.stock_profile(know, wines) == [
+    assert advice_rules.stock_profile(know, wines) == [
         {"country": "Germany", "wines": 5, "share": "100 %"}
     ]
 
@@ -1091,13 +1097,13 @@ def test_a_canonical_name_that_breaks_b3_is_not_suggested() -> None:
     )
     knowledge.index()
 
-    result = advice.sanitize_enrichment(
+    result = advice_rules.sanitize_enrichment(
         completion(grape="gamay", region="Bigland"), wine(), knowledge, "en"
     )
     assert result["suggestions"]["grape"] == "Gamay"
     assert result["suggestions"]["region"] == "Bigland"  # 200+ characters in "en"
 
-    result = advice.sanitize_enrichment(
+    result = advice_rules.sanitize_enrichment(
         completion(grape="Gamay"), wine(), knowledge, "de"
     )
     assert result["suggestions"]["grape"] == "Gamay"
