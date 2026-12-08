@@ -794,7 +794,9 @@ class WineInventoryEditorDialog extends WineFormContent {
         event.stopPropagation();
         this._openedRecord = null;
         this._openedAdd = false;
-        this._followOpenedChange();
+        // A cancelled dialog booked nothing; following it would hide a change of
+        // another device (B.4).
+        if (event.detail?.changed) this._followOpenedChange();
       }}
     ></wine-inventory-open-dialog>`;
   }

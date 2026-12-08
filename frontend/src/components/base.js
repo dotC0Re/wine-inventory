@@ -55,8 +55,11 @@ export class DialogContent extends LitElement {
     }
   }
 
-  close() {
-    this.dispatchEvent(new CustomEvent("wi-close", { bubbles: true, composed: true }));
+  /** Closes the dialog; `changed` tells that it has booked a change first. */
+  close({ changed = false } = {}) {
+    this.dispatchEvent(
+      new CustomEvent("wi-close", { bubbles: true, composed: true, detail: { changed } }),
+    );
   }
 
   /** Focuses an element once the pending update has been rendered. */
