@@ -1574,8 +1574,7 @@ which.
 Decided by the client on 2026-12-08 (E-18, with the recommendations K-1 to K-13 of
 `docs/tags-opened-concept.md`, the name *Tags* in both languages and the keeping table
 below): V-20 *Tags* and V-22 *Opened bottle* with the time it has been open, together as
-0.11.0, stages D1, T1/T2, O1/O2, O3. Mockup: `docs/mockups/tags-opened.html` (awaiting the
-client's approval before the panel is built). Where this
+0.11.0, stages D1, T1/T2, O1/O2, O3. Mockup: `docs/mockups/tags-opened.html`, approved by the client on 2026-12-08. Where this
 contract is silent, sections 4.1 to 4.9 of the concept apply.
 
 **Data (`Store` minor version 7, export format 7):**
@@ -1970,6 +1969,15 @@ LICENSE              MIT
 | Development instance | HA 2026.11.3 after a restart: the three sensors and the calendar exist; *Drink soon* 8 and *Past window* 0 add up to *Priority* 8, *Ready to drink* 2; `most_urgent` carries name, producer (`null` when empty), vintage, bottles, window end and ID only. The calendar API lists grouped events on 1 January (for example `due_soon-2026`, `ready-2027`, `past_window-2028`) and returns the event for a 15-minute range around midnight. The blueprint loads with its four inputs. Home Assistant's `CalendarEvent.as_dict()` passes every field of the event to `trigger.calendar_event`, including `uid`, so the blueprint's kind filter works |
 | Open | A real notification from the blueprint on 1 January not watched (it needs the date); German event texts only covered by tests (the instance runs in English); the native calendar card not opened |
 | Release | 0.10.0 released on 2026-12-08 with the client's yes |
+
+#### B.10.11 Evidence for tags and opened bottles (as of 2026-12-08)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_tags.py`, `tests/test_opened.py` and additions): tag rules (count, length, comma, spelling, order, merge on rename, delete over catalog and archive), migration 1.6 → 1.7, export and restore of formats 6 and 7, every new error key, `open` with and without withdrawal and at stock 0, undo of an opening, `opened_update` and `opened_finish`, deleting a wine removes its records, AI payloads never carry tags, keeping table and states, the actions `open` and `finish`, the `list` filters, the two sensors and the reminder blueprint; node tests for tags, filter, search, day counting, states and the store calls. 1193 Python and 310 frontend tests pass |
+| Development instance | HA 2026.11.3, phone width: the data were migrated to minor version 7 on restart (`tags` on every wine, empty `opened`). After − the toast offers *Als geöffnet merken*; the record shows "Heute geöffnet", "1 offen" under *Flaschen* and the chip *Geöffnet*. A record backdated to 5 December shows "Offen seit 3 Tagen – heute austrinken" for sparkling wine. In the editor, tags are committed by comma and Enter without saving the dialog; *Flasche öffnen* takes the last bottle (stock 0) and the wine stays in *Alle* with "2 offen · älteste 3 Tage"; the tags are saved. The filter section *Tags* narrows to one wine and shows the active tag under the search; *Tags verwalten* renames "Silvester" to "für Gäste", merging both on the wine, and the active filter of the vanished tag is dropped. *Ausgetrunken* in the *Geöffnet* scope ends the oldest record and leaves the stock. The sensors show 2 open bottles with `bottles` and 0 overdue; the reminder blueprint loads with its four inputs |
+| Open | The reminder notification not watched; the open states across a real midnight and a change of daylight saving time only covered by tests; German texts of the sensors only covered by tests (the instance runs in English) |
+
 
 
 ### B.11 Decisions
