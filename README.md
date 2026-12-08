@@ -5,11 +5,12 @@ bottles, and when they should be drunk. Wines are entered by hand, or with
 AI help from a pasted order confirmation or a label photo through Home
 Assistant's AI Task.
 
-> **Status:** 0.10.0 is the current release (stage 3 with Complete with AI and
+> **Status:** 0.11.0 is the current release (stage 3 with Complete with AI and
 > its local wine knowledge, What goes with …?, a dashboard card, the visual
 > design, a storage place per entry, a consumption history with timeline,
 > statistics, a review, reservations, who took a bottle, where bottles came
-> from, and the drinking windows as a calendar and sensors;
+> from, the drinking windows as a calendar and sensors, tags and opened
+> bottles;
 > test checklist for the AI capture of stage 2 in
 > [docs/testing-stage-2.md](docs/testing-stage-2.md)).
 > Specification: [docs/specification.md](docs/specification.md). Young
