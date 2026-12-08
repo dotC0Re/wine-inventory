@@ -213,7 +213,10 @@ def test_period_wine_user_and_search_filters() -> None:
 
 
 def test_the_type_filter_leaves_by_type_alone() -> None:
-    """Totals follow the filter; ``by_type`` keeps showing every type."""
+    """Totals follow the filter; ``by_type`` keeps showing every type.
+
+    Only bought bottles can miss a price: a gift without one is not unpriced.
+    """
     stock, *_ = additions_stock()
 
     page = inbound(stock, source_type="bought")
@@ -223,18 +226,10 @@ def test_the_type_filter_leaves_by_type_alone() -> None:
     assert page["totals"]["by_type"] == {"bought": 12, "gift": 1, "other": 3}
     assert sum(m["bottles"] for m in page["months"]) == 12
     assert inbound(stock, source_type="gift")["totals"]["price_cents"] == 0
+    assert inbound(stock, source_type="gift")["totals"]["unpriced"] == 0
+    assert inbound(stock, year=2026)["totals"]["unpriced"] == 2
     assert inbound(stock, source_type="other")["totals"]["unpriced"] == 0
     assert inbound(stock, source_type="gift", year=2026)["entries"] == []
-
-
-def test_unpriced_counts_only_bought_bottles() -> None:
-    """A gift without a price is not missing a price."""
-    stock, *_ = additions_stock()
-
-    page = inbound(stock, source_type="gift")
-
-    assert page["totals"]["unpriced"] == 0
-    assert inbound(stock, year=2026)["totals"]["unpriced"] == 2
 
 
 def test_paging_with_before_and_limit() -> None:
@@ -556,6 +551,20 @@ async def test_history_commands_with_a_direction(
         "entries"
     ]
 
+    for direction, count in (("in", 2), ("out", 1)):
+        # The period filters are shared by both directions.
+        nothing = await panel.ok("history", direction=direction, start="2999-01-01")
+        everything = await panel.ok("history", direction=direction, start="2000-01-01")
+        assert (nothing["entries"], len(everything["entries"])) == ([], count)
+        error = await panel.error_response(
+            "invalid_input",
+            "history",
+            direction=direction,
+            year=2027,
+            start="2027-01-01",
+        )
+        assert error["translation_key"] == "period_conflict"
+
     filtered = await panel.ok("history", direction="in", source_type="gift")
     assert filtered["entries"] == []
     assert filtered["totals"]["by_type"]["bought"] == 5
@@ -588,21 +597,3 @@ async def test_history_commands_with_a_direction(
     assert (await reader.ok("history", direction="in"))["totals"]["bottles"] == 5
     assert (await reader.ok("history_csv", direction="in"))["filename"]
     assert (await reader.ok("history_stats"))["additions"]
-
-
-@pytest.mark.parametrize("direction", ["in", "out"])
-async def test_history_of_a_period_by_direction(entry, connect, direction: str) -> None:
-    """The period and the person filters are shared by both directions."""
-    panel = await connect()
-    wine_id = await panel.add(quantity=3)
-    await panel.ok("adjust", wine_id=wine_id, delta=-1)
-
-    nothing = await panel.ok("history", direction=direction, start="2999-01-01")
-    everything = await panel.ok("history", direction=direction, start="2000-01-01")
-
-    assert nothing["entries"] == []
-    assert len(everything["entries"]) == 1
-    error = await panel.error_response(
-        "invalid_input", "history", direction=direction, year=2027, start="2027-01-01"
-    )
-    assert error["translation_key"] == "period_conflict"
