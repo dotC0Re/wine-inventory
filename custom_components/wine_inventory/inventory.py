@@ -1864,6 +1864,14 @@ class Inventory:
             if wine_id is None or entry["wine_id"] == wine_id
         ]
 
+    def consumed_in_year(self, year: int, tz: tzinfo) -> dict[str, int]:
+        """Return the bottles taken in a local year by reason (B.8.8)."""
+        totals = {"drunk": 0, "gifted": 0, "other": 0}
+        for entry in self.consumption:
+            if _parsed_at(entry).astimezone(tz).year == year:
+                totals[entry["reason"]] += entry["count"]
+        return totals
+
     def _consumption_entry(self, entry_id: Any) -> ConsumptionEntry:
         if not isinstance(entry_id, str):
             raise _field_invalid("text_required", "text required.", "entry_id")
@@ -3245,7 +3253,7 @@ def parse_export(
 # --- Undo --------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class UndoEntry:
     """The last quantity booking of one user."""
 
@@ -3343,3 +3351,29 @@ class UndoBook:
     def clear(self) -> None:
         """Forget all entries."""
         self._entries.clear()
+
+
+def apply_undo(
+    draft: Inventory, entry: UndoEntry | ImportUndoEntry, *, now: str
+) -> dict[str, Any]:
+    """Take back a booking on a draft and return the result fields (B.5.5).
+
+    The caller has checked that the entry is still the last change, commits the
+    draft and adds the new revision.
+    """
+    if isinstance(entry, ImportUndoEntry):
+        draft.revert(entry.previous, now=now)
+        for acquisition_id in entry.acquisition_ids:
+            draft.remove_acquisition(acquisition_id)
+        return {"wine_id": None, "quantity": None, "imported": True}
+    _, quantity = draft.set_quantity(entry.wine_id, entry.previous_quantity, now=now)
+    if entry.consumption_id is not None:
+        draft.remove_consumption(entry.consumption_id)
+    if entry.opened_id is not None:
+        draft.remove_opened(entry.opened_id)
+    if entry.acquisition_id is not None:
+        draft.remove_acquisition(entry.acquisition_id)
+        draft.restore_value(entry.wine_id, entry.value_cents)
+    if entry.reservation is not None:
+        draft.restore_reservation(entry.wine_id, entry.reservation)
+    return {"wine_id": entry.wine_id, "quantity": quantity}

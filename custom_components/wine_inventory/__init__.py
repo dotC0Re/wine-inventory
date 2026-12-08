@@ -89,6 +89,7 @@ from .inventory import (
     InventoryError,
     UndoBook,
     UndoEntry,
+    apply_undo,
     drinking_events,
     drinking_overview,
     export_json,
@@ -613,14 +614,14 @@ class WineInventory:
             self._undo.record(
                 user_id,
                 UndoEntry(
-                    wine_id,
-                    previous,
-                    revision,
-                    consumption_id,
-                    reservation,
-                    acquisition_id,
-                    value_cents,
-                    opened_id,
+                    wine_id=wine_id,
+                    previous_quantity=previous,
+                    revision=revision,
+                    consumption_id=consumption_id,
+                    reservation=reservation,
+                    acquisition_id=acquisition_id,
+                    value_cents=value_cents,
+                    opened_id=opened_id,
                 ),
             )
         result = {
@@ -844,37 +845,10 @@ class WineInventory:
         async def change() -> dict[str, Any]:
             entry = self._undo.lookup(user_id, revision, self._stock.revision)
             draft = self._stock.copy()
-            if isinstance(entry, ImportUndoEntry):
-                draft.revert(entry.previous, now=_now())
-                for acquisition_id in entry.acquisition_ids:
-                    draft.remove_acquisition(acquisition_id)
-                new_revision = await self._async_commit(draft)
-                self._undo.discard(user_id)
-                return {
-                    "revision": new_revision,
-                    "wine_id": None,
-                    "quantity": None,
-                    "imported": True,
-                }
-            _, quantity = draft.set_quantity(
-                entry.wine_id, entry.previous_quantity, now=_now()
-            )
-            if entry.consumption_id is not None:
-                draft.remove_consumption(entry.consumption_id)
-            if entry.opened_id is not None:
-                draft.remove_opened(entry.opened_id)
-            if entry.acquisition_id is not None:
-                draft.remove_acquisition(entry.acquisition_id)
-                draft.restore_value(entry.wine_id, entry.value_cents)
-            if entry.reservation is not None:
-                draft.restore_reservation(entry.wine_id, entry.reservation)
+            applied = apply_undo(draft, entry, now=_now())
             new_revision = await self._async_commit(draft)
             self._undo.discard(user_id)
-            return {
-                "revision": new_revision,
-                "wine_id": entry.wine_id,
-                "quantity": quantity,
-            }
+            return {"revision": new_revision, **applied}
 
         return await self._async_run_locked(change)
 
@@ -940,13 +914,9 @@ class WineInventory:
 
     def consumed_this_year(self) -> dict[str, int]:
         """Return the bottles taken in the current local year by reason (B.8.8)."""
-        zone = dt_util.get_default_time_zone()
-        year = _local_year()
-        totals = {"drunk": 0, "gifted": 0, "other": 0}
-        for entry in self._stock.consumption:
-            if dt_util.parse_datetime(entry["at"]).astimezone(zone).year == year:
-                totals[entry["reason"]] += entry["count"]
-        return totals
+        return self._stock.consumed_in_year(
+            _local_year(), dt_util.get_default_time_zone()
+        )
 
 
 @callback

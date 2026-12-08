@@ -493,7 +493,7 @@ def test_undo_book() -> None:
     book = UndoBook()
     rejected("undo_unavailable", book.lookup, "anna", 5, 5)
 
-    entry = UndoEntry("wine", 6, 5)
+    entry = UndoEntry(wine_id="wine", previous_quantity=6, revision=5)
     book.record("anna", entry)
     assert book.lookup("anna", 5, 5) is entry
     rejected("undo_unavailable", book.lookup, "ben", 5, 5)
