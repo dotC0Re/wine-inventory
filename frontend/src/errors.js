@@ -50,7 +50,9 @@ export function toInventoryError(raw) {
   const error = raw?.error ?? raw;
   const rawCode = typeof error === "number" ? error : error?.code;
   if (rawCode === LIBRARY_CONNECTION_LOST) return new InventoryError("connection_lost");
-  const code = Object.hasOwn(ALIASES, rawCode) ? ALIASES[rawCode] : rawCode;
+  let code = Object.hasOwn(ALIASES, rawCode) ? ALIASES[rawCode] : rawCode;
+  // The integration is not loaded (a reload, or unloaded): not a missing wine.
+  if (code === "not_found" && error?.translation_key === "not_loaded") code = "not_loaded";
   const detail = typeof error?.message === "string" ? error.message : "";
   const translation = {
     key: typeof error?.translation_key === "string" ? error.translation_key : "",

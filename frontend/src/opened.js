@@ -236,13 +236,33 @@ export function parseOpenedForm(form, { timeZone, unchangedDay = null, now = new
   } else if (note !== "") {
     fields.note = note;
   }
-  const day = form.day || today(timeZone, now);
-  if (day !== (unchangedDay ?? today(timeZone, now))) {
+  // An empty date is an error when editing (iOS "Reset"); a new record takes today.
+  const day = form.day || (unchangedDay === null ? today(timeZone, now) : "");
+  if (day === "") {
+    errors.day = "error_date";
+  } else if (day !== (unchangedDay ?? today(timeZone, now))) {
     const at = atForDay(day, timeZone, now);
     if (at === null) errors.day = "error_date";
     else fields.opened_at = at;
   }
   return { fields, errors };
+}
+
+/** What an open bottle changes of a wine besides its own record (B.8.12). */
+const STOCK_FIELDS = ["quantity", "reserved", "reserved_note", "open_bottles", "updated_at"];
+
+/**
+ * Whether the wine now differs from the editor's base only in what opening or
+ * finishing a bottle changes. Only then may the editor take over the new
+ * revision; any other change is a conflict at the next Save (B.4).
+ */
+export function differsOnlyInStock(before, now) {
+  const strip = (wine) => {
+    const rest = { ...wine };
+    for (const field of STOCK_FIELDS) delete rest[field];
+    return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
+  };
+  return strip(before) === strip(now);
 }
 
 // ---------------------------------------------------------------------------

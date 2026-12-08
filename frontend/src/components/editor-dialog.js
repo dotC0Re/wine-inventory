@@ -22,6 +22,7 @@ import { centsToInput, localeFor, parseEuro } from "../format.js";
 import { ICONS, bottle, icon, openedPill, statusLabel } from "../look.js";
 import {
   daysLabel,
+  differsOnlyInStock,
   keepingHint,
   openedOf,
   openedSummary,
@@ -684,6 +685,9 @@ class WineInventoryEditorDialog extends WineFormContent {
     const data = this.store.data;
     const wine = data?.wines.find((entry) => entry.id === this.wineId);
     if (!wine) return;
+    // Another change of the wine (a cancelled dialog, master data edited
+    // elsewhere) stays a conflict at the next Save (B.4).
+    if (!differsOnlyInStock(this._base.wine, wine)) return;
     const baseForm = formFromWine(wine, this.t.lang);
     const baseReservation = reservationForm(wine);
     this._form = {

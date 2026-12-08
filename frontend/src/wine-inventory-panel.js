@@ -29,7 +29,7 @@ import { define } from "./define.js";
 import { errorText } from "./errors.js";
 import { formatEurosRounded, localeFor } from "./format.js";
 import { languageFor, translator } from "./i18n.js";
-import { filterWines, sortWines, usedLocations } from "./logic.js";
+import { filterWines, runOnce, sortWines, usedLocations } from "./logic.js";
 import { ICONS, bottle, icon, lookStyles, openedPill, statusLabel } from "./look.js";
 import {
   DEFAULT_SORT,
@@ -704,11 +704,19 @@ class WineInventoryPanel extends LitElement {
     const record = oldestRecord(wine);
     if (!record || !this._store.writable) return;
     const label = wineLabel(wine);
-    try {
-      await this._store.finishOpened(this._store.data.revision, record.id, label);
-    } catch (error) {
-      this._store.showError(error, label);
-    }
+    await runOnce(this._pendingOpen(), `finish:${record.id}`, async () => {
+      try {
+        await this._store.finishOpened(this._store.data.revision, record.id, label);
+      } catch (error) {
+        this._store.showError(error, label);
+      }
+    });
+  }
+
+  /** Requests of "Mark as open" and "Finished" that are still running (double tap). */
+  _pendingOpen() {
+    this._pendingOpenKeys ??= new Set();
+    return this._pendingOpenKeys;
   }
 
   /** "Mark as open" in the toast after −: records the bottle just taken out. */
@@ -716,11 +724,14 @@ class WineInventoryPanel extends LitElement {
     const wine = this._store.data?.wines.find((item) => item.id === message.wineId);
     if (!wine || !this._store.writable) return;
     const label = wineLabel(wine);
-    try {
-      await this._store.open(wine.id, label, { withdraw: false });
-    } catch (error) {
-      this._store.showError(error, label);
-    }
+    const key = `open:${message.consumption?.id ?? wine.id}`;
+    await runOnce(this._pendingOpen(), key, async () => {
+      try {
+        await this._store.open(wine.id, label, { withdraw: false });
+      } catch (error) {
+        this._store.showError(error, label);
+      }
+    });
   }
 
   /** The label in the status line: days and state in words and colour (B.8.12). */

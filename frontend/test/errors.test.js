@@ -241,3 +241,14 @@ test("every field and object name in the server's source has a text in both lang
     }
   }
 });
+
+test("not_found with the key not_loaded is not_loaded, not a missing wine", () => {
+  const error = toInventoryError({ code: "not_found", message: "No.", translation_key: "not_loaded" });
+  assert.equal(error.code, "not_loaded");
+  assert.equal(toInventoryError({ code: "not_found", translation_key: "wine_not_found" }).code, "not_found");
+  for (const lang of ["en", "de"]) {
+    const t = translator(lang);
+    assert.ok(errorText(t, error).length > 0);
+    assert.notEqual(errorText(t, error), errorText(t, toInventoryError({ code: "not_found" })));
+  }
+});

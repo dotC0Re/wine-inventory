@@ -302,3 +302,18 @@ test("after a lost connection the card subscribes and loads again", async () => 
   await sleep(20);
   assert.equal(connection.subscribeCalls, 2);
 });
+
+// --- 0.12.1: the card reads the climate again ---------------------------------------------
+
+test("the feed tells when the connection is ready again", async () => {
+  const connection = new ScriptedConnection({ list: LIST });
+  let ready = 0;
+  const instance = new CardFeed({ onData: () => {}, onError: () => {}, onReady: () => (ready += 1) });
+  instance.start(connection);
+  await sleep(20);
+  assert.equal(ready, 0);
+  connection.dispatchEvent(new Event("ready"));
+  await sleep(20);
+  assert.equal(ready, 1);
+  instance.stop();
+});

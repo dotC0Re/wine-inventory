@@ -12,11 +12,14 @@ export class CardFeed {
    * @param {{
    *   onData: (data: object) => void,
    *   onError: (key: string) => void,
+   *   onReady?: () => void,
    *   retryDelays?: number[],
-   * }} handlers `onError` gets "not_loaded" or "load_failed"
+   * }} handlers `onError` gets "not_loaded" or "load_failed"; `onReady` is
+   *   called when the connection is back, before the data is loaded again
    */
-  constructor({ onData, onError, retryDelays = DEFAULT_RETRY_DELAYS_MS }) {
+  constructor({ onData, onError, onReady = () => {}, retryDelays = DEFAULT_RETRY_DELAYS_MS }) {
     this._onData = onData;
+    this._onConnectionReady = onReady;
     this._onError = onError;
     this._retryDelays = retryDelays;
     this._connection = null;
@@ -30,6 +33,7 @@ export class CardFeed {
       // The server forgot the subscription with the connection, and changes made
       // meanwhile sent no event: subscribe again and load.
       this._retries = 0;
+      this._onConnectionReady();
       this._connect(this._session);
     };
     this._onDisconnected = () => {

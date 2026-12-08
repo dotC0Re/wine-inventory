@@ -333,3 +333,16 @@ test("suggestions: values in use first, then vocabulary names not listed yet", (
   assert.deepEqual(mergeSuggestions([], null), []);
   assert.deepEqual(mergeSuggestions(["A"], undefined), ["A"]);
 });
+
+test("runOnce lets a second call with the same key pass only after the first ended", async () => {
+  const { runOnce } = await import("../src/logic.js");
+  const pending = new Set();
+  let calls = 0;
+  const task = () => new Promise((resolve) => setTimeout(() => { calls += 1; resolve(); }, 10));
+  await Promise.all([runOnce(pending, "k", task), runOnce(pending, "k", task), runOnce(pending, "other", task)]);
+  assert.equal(calls, 2);
+  await runOnce(pending, "k", task);
+  assert.equal(calls, 3);
+  await assert.rejects(runOnce(pending, "e", () => Promise.reject(new Error("x"))));
+  assert.equal(pending.size, 0);
+});

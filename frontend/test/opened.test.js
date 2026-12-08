@@ -11,6 +11,7 @@ import { filterWines } from "../src/logic.js";
 import { activeScope, visibleScopes } from "../src/main-view.js";
 import {
   daysOpen,
+  differsOnlyInStock,
   emptyOpenedForm,
   fullHint,
   keepingDays,
@@ -309,4 +310,22 @@ test("deleting a wine removes its open records from the summary", async () => {
   await store.delete(store.data.revision, find("Beta").id, "Beta");
   await settle();
   assert.equal(store.data.summary.open_bottles, 0);
+});
+
+test("an empty date of an edited open bottle is an error, a new record takes today", () => {
+  const now = new Date("2026-05-10T10:00:00Z");
+  const timeZone = "Europe/Berlin";
+  const form = { day: "", preservation: "standard", note: "" };
+  const edit = parseOpenedForm(form, { timeZone, unchangedDay: "2026-05-01", now });
+  assert.equal(edit.errors.day, "error_date");
+  assert.equal(edit.fields.opened_at, undefined);
+  assert.deepEqual(parseOpenedForm(form, { timeZone, now }).errors, {});
+});
+
+test("differsOnlyInStock allows stock fields and nothing else", () => {
+  const base = { id: "a", name: "A", note: "x", quantity: 3, reserved: 0, reserved_note: null, open_bottles: [], updated_at: "1" };
+  assert.equal(differsOnlyInStock(base, { ...base, quantity: 2, open_bottles: [{ id: "o" }], updated_at: "2" }), true);
+  assert.equal(differsOnlyInStock(base, { ...base }), true);
+  assert.equal(differsOnlyInStock(base, { ...base, note: "y" }), false);
+  assert.equal(differsOnlyInStock(base, { ...base, quantity: 2, name: "B" }), false);
 });
