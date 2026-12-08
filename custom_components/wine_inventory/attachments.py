@@ -9,6 +9,12 @@ provider reads. That path points to an anonymous in-memory file (`memfd`)
 through `/proc/self/fd`, so the photo never touches the disk. Hosts without
 `memfd` (not Linux) get a private temporary file instead, deleted when the
 block ends.
+
+After a timeout or another abnormal end the AI provider may still be reading
+in an executor thread that cannot be stopped. A closed descriptor number can
+be handed out again, so the in-memory files stay open for ``LINGER_SECONDS``
+more and are closed then, in the event loop; the photo is not written to disk
+even then (F-149).
 """
 
 from __future__ import annotations
@@ -28,6 +34,9 @@ from homeassistant.util.hass_dict import HassKey
 from .const import DOMAIN
 
 _PROC_FD = Path("/proc/self/fd")
+# How long in-memory files outlive a block that ended abnormally (F-149); more
+# than the longest wait for a provider, so that its thread is done.
+LINGER_SECONDS = 180.0
 
 
 @dataclass(frozen=True)
@@ -108,6 +117,7 @@ async def image_attachments(
     served = hass.data.setdefault(DATA_SERVED_IMAGES, {})
     identifiers: list[str] = []
     discards: list[Callable[[], None]] = []
+    normal = False
     try:
         attachments: list[dict[str, str]] = []
         for image in images:
@@ -125,9 +135,17 @@ async def image_attachments(
                 }
             )
         yield attachments
+        normal = True
     finally:
         for identifier in identifiers:
             served.pop(identifier, None)
-        for discard in discards:
-            with suppress(OSError):
-                discard()
+        if not normal and _memfd_supported():
+            hass.loop.call_later(LINGER_SECONDS, _discard_all, discards)
+        else:
+            _discard_all(discards)
+
+
+def _discard_all(discards: list[Callable[[], None]]) -> None:
+    for discard in discards:
+        with suppress(OSError):
+            discard()

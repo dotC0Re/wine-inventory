@@ -35,14 +35,32 @@ async def read(hass: HomeAssistant, attachment: dict[str, str]) -> bytes:
     return await hass.async_add_executor_job(media.path.read_bytes)
 
 
-async def assert_gone(
-    hass: HomeAssistant, listed: list[dict[str, str]], paths: list[Path]
-) -> None:
-    """Nothing of the block can be reached any more."""
+async def assert_unreachable(hass: HomeAssistant, listed: list[dict[str, str]]) -> None:
+    """The media source no longer resolves the block's identifiers."""
     assert not hass.data[DATA_SERVED_IMAGES]
     for attachment in listed:
         with pytest.raises(Unresolvable):
             await async_resolve_media(hass, attachment["media_content_id"], None)
+
+
+async def assert_gone(
+    hass: HomeAssistant, listed: list[dict[str, str]], paths: list[Path]
+) -> None:
+    """Nothing of the block can be reached any more."""
+    await assert_unreachable(hass, listed)
+    assert not any(still_held(path) for path in paths)
+
+
+async def assert_lingers_then_gone(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    listed: list[dict[str, str]],
+    paths: list[Path],
+) -> None:
+    """After an abnormal end the in-memory files stay open for a while (F-149)."""
+    await assert_unreachable(hass, listed)
+    assert all(still_held(path) for path in paths)
+    await asyncio.sleep(0.3)
     assert not any(still_held(path) for path in paths)
 
 
@@ -85,20 +103,29 @@ async def test_images_are_gone_after_the_block(
 
 
 async def test_images_are_gone_after_an_error(
-    hass: HomeAssistant, entry: MockConfigEntry
+    hass: HomeAssistant, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An error inside the block passes through and still discards the images."""
+    monkeypatch.setattr(attachments, "LINGER_SECONDS", 0.1)
     with pytest.raises(RuntimeError, match="AI failed"):
         async with image_attachments(hass, [FRONT, BACK]) as listed:
             paths = served_paths(hass)
             raise RuntimeError("AI failed")
-    await assert_gone(hass, listed, paths)
+    if attachments._memfd_supported():
+        await assert_lingers_then_gone(hass, monkeypatch, listed, paths)
+    else:
+        await assert_gone(hass, listed, paths)
 
 
 async def test_images_are_gone_after_a_cancellation(
-    hass: HomeAssistant, entry: MockConfigEntry
+    hass: HomeAssistant, entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A timeout or a closed connection cancels the call; the images go too."""
+    """A timeout or a closed connection cancels the call; the images go too.
+
+    The descriptor numbers stay taken for a while, because a provider thread
+    may still read them (F-149).
+    """
+    monkeypatch.setattr(attachments, "LINGER_SECONDS", 0.1)
     entered = asyncio.Event()
     seen: dict[str, object] = {}
 
@@ -114,7 +141,10 @@ async def test_images_are_gone_after_a_cancellation(
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    await assert_gone(hass, seen["listed"], seen["paths"])
+    if attachments._memfd_supported():
+        await assert_lingers_then_gone(hass, monkeypatch, seen["listed"], seen["paths"])
+    else:
+        await assert_gone(hass, seen["listed"], seen["paths"])
 
 
 async def test_identifiers_are_random(
