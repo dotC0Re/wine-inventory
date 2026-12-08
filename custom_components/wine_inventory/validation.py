@@ -11,8 +11,8 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
+from .drinking import normalize_text
 from .errors import _SUBJECTS, InventoryError, _field_invalid, _invalid
-from .inventory import normalize_text
 from .model import (
     ACQUISITION_FIELDS,
     ACQUISITION_TYPES,

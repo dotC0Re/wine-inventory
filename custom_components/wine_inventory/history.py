@@ -8,8 +8,8 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timedelta, tzinfo
 from typing import TYPE_CHECKING, Any, Final
 
+from .drinking import fold_search, normalize_text
 from .errors import _LABELS, InventoryError, _invalid
-from .inventory import fold_search, normalize_text
 from .model import (
     ACQUISITION_TYPES,
     CONSUMPTION_REASONS,

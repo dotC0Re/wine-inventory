@@ -19,6 +19,7 @@ DOMAIN_MODULES = (
     "model.py",
     "errors.py",
     "validation.py",
+    "drinking.py",
 )
 
 
