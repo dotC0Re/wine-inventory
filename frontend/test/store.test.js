@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
-import { changedFields, emptyForm, formFromWine, parseForm } from "../src/logic.js";
+import { changedFields, emptyForm, formFromWine, parseForm } from "../src/wine-form.js";
 import { InventoryStore } from "../src/store.js";
 import { startClock, stopClock, wait } from "./clock.js";
 

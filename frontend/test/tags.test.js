@@ -3,27 +3,33 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { matchesSearch } from "../src/identity.js";
+import { filterWines } from "../src/logic.js";
+import { moreEntries, scopeCounts, sheetChanged } from "../src/main-view.js";
 import {
   MAX_TAGS,
+  activeTags,
   addTag,
-  changedFields,
-  emptyForm,
-  filterWines,
-  formFromWine,
-  matchesSearch,
   matchesTags,
-  newVintageForm,
   normalizeTag,
-  parseForm,
   parseTag,
-  rebaseForm,
   removeTag,
   sameTags,
   sortTags,
+  suggestTags,
+  tagsText,
   takeTags,
-} from "../src/logic.js";
-import { moreEntries, scopeCounts, sheetChanged } from "../src/main-view.js";
-import { activeTags, suggestTags, tagsText, toggleTag, usedTags } from "../src/tags.js";
+  toggleTag,
+  usedTags,
+} from "../src/tags.js";
+import {
+  changedFields,
+  emptyForm,
+  formFromWine,
+  newVintageForm,
+  parseForm,
+  rebaseForm,
+} from "../src/wine-form.js";
 
 const wine = (overrides = {}) => ({
   id: "1",

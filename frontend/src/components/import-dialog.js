@@ -17,9 +17,10 @@ import {
   resolveDuplicates,
   targetCandidates,
 } from "../importing.js";
-import { COMMON_SIZES_ML, CUSTOM_SIZE, WINE_TYPES, updateForm } from "../logic.js";
+import { WINE_TYPES } from "../logic.js";
 import { ICONS, bottle, icon } from "../look.js";
 import { describeWine } from "../text.js";
+import { COMMON_SIZES_ML, CUSTOM_SIZE, updateForm } from "../wine-form.js";
 import { DialogContent } from "./base.js";
 import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
 

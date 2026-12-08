@@ -4,7 +4,7 @@
 // No DOM access.
 
 import { textLength } from "./capture.js";
-import { parseForm } from "./logic.js";
+import { parseForm } from "./wine-form.js";
 import { unreservedBottles } from "./reservation.js";
 
 /** Most characters a dish may have (B.8.4). */

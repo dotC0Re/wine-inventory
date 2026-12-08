@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { MockConnection, MockServer } from "../dev/mock-server.js";
-import { historyFilters, today } from "../src/history.js";
+import { today } from "../src/dates.js";
+import { historyFilters } from "../src/history.js";
 import { translator } from "../src/i18n.js";
 import {
   ALL_PEOPLE,

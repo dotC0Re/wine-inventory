@@ -4,7 +4,7 @@
 // passed in.
 
 import { localeFor } from "./format.js";
-import { entryDay, zonedParts } from "./history.js";
+import { entryDay, zonedParts } from "./dates.js";
 
 export const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;

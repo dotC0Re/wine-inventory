@@ -1,7 +1,7 @@
 // How a wine is described in rows, lists and dialog titles.
 
 import { formatSize } from "./format.js";
-import { DEFAULT_SIZE_ML } from "./logic.js";
+import { DEFAULT_SIZE_ML } from "./wine-form.js";
 
 /** Vintage, producer and, unless it is 0.75 l, the bottle size. */
 export function describeWine(t, wine) {
