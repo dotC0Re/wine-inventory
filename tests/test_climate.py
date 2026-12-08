@@ -289,6 +289,81 @@ def test_set_config_judges_the_readings_again() -> None:
     assert reason(r, 90) == "temperature_high"
 
 
+def test_none_during_the_delay_drops_the_wait() -> None:
+    """I-3: a gap in the data restarts the delay; no problem after it."""
+    r = rule()
+    r.feed(TEMPERATURE, 12.0, T0)
+    r.feed(HUMIDITY, 65.0, T0)
+    r.feed(TEMPERATURE, 16.0, minutes(1))
+    r.feed(TEMPERATURE, None, minutes(2))
+    assert reason(r, 40) is None
+    assert r.next_check(minutes(40)) == minutes(62)  # only no_data is waiting
+    assert reason(r, 62) == "no_data"
+    # Data returns outside: the delay starts anew.
+    r.feed(TEMPERATURE, 16.0, minutes(70))
+    assert reason(r, 99) is None
+    assert reason(r, 100) == "temperature_high"
+
+
+def test_none_keeps_an_active_problem() -> None:
+    """An already active problem stays while the data is missing."""
+    r = rule()
+    r.feed(TEMPERATURE, 16.0, T0)
+    r.feed(HUMIDITY, 65.0, T0)
+    assert reason(r, 30) == "temperature_high"
+    r.feed(TEMPERATURE, None, minutes(31))
+    assert reason(r, 40) == "temperature_high"
+
+
+def test_narrow_range_caps_the_hysteresis() -> None:
+    """M-9: humidity 60-61 % ends at 60.5 %."""
+    r = rule(ClimateConfig("sensor.t", "sensor.h", humidity_min=60, humidity_max=61))
+    r.feed(TEMPERATURE, 12.0, T0)
+    r.feed(HUMIDITY, 62.0, T0)
+    assert reason(r, 30) == "humidity_high"
+    r.feed(HUMIDITY, 60.5, minutes(31))
+    assert reason(r, 31) is None
+
+
+def test_set_config_keeps_the_channel_of_an_unchanged_entity() -> None:
+    """I-1: swapping the humidity sensor leaves the temperature problem alone."""
+    r = rule()
+    r.feed(TEMPERATURE, 17.0, T0)
+    r.feed(HUMIDITY, 65.0, T0)
+    assert r.evaluate(minutes(30)).since == T0
+    r.set_config(ClimateConfig("sensor.t", "sensor.h2"), minutes(40))
+    status = r.evaluate(minutes(40))
+    assert status.reason == "temperature_high"
+    assert status.since == T0
+    assert r.humidity is None  # the new channel starts empty
+    r.set_config(ClimateConfig("sensor.t", None), minutes(41))
+    assert r.evaluate(minutes(41)).reason == "temperature_high"
+    r.set_config(ClimateConfig("sensor.t", "sensor.h"), minutes(42))
+    assert r.evaluate(minutes(42)).reason == "temperature_high"
+
+
+def test_restore_takes_every_active_reason() -> None:
+    """I-1: two active problems come back, each with its own start."""
+    r = rule()
+    r.restore(
+        "temperature_high",
+        minutes(-120),
+        {"temperature_high": minutes(-120), "humidity_low": minutes(-60)},
+    )
+    r.feed(TEMPERATURE, 17.0, T0)
+    r.feed(HUMIDITY, 40.0, T0)
+    status = r.evaluate(T0)
+    assert status.reason == "temperature_high"
+    assert status.active == (
+        ("temperature_high", minutes(-120)),
+        ("humidity_low", minutes(-60)),
+    )
+    r.feed(TEMPERATURE, 12.0, minutes(1))
+    status = r.evaluate(minutes(1))
+    assert status.reason == "humidity_low"
+    assert status.since == minutes(-120)  # the problem continues
+
+
 # --- Entities --------------------------------------------------------------------
 
 
@@ -460,11 +535,16 @@ async def test_options_flow_validation_and_merge(hass: HomeAssistant, entry) -> 
     result = await configure_step(
         flow_id,
         {
-            "climate_humidity_entity": "sensor.cellar_h",
+            "climate_temperature_entity": "sensor.cellar_t",
+            "climate_temperature_min": 12,
+            "climate_temperature_max": 12.5,
+            "climate_humidity_min": 60,
+            "climate_humidity_max": 63,
         },
     )
     assert result["errors"] == {
-        "climate_humidity_entity": "climate_humidity_without_temperature"
+        "climate_temperature_max": "climate_range_too_narrow",
+        "climate_humidity_max": "climate_range_too_narrow",
     }
 
     result = await configure_step(
@@ -527,6 +607,23 @@ async def test_options_flow_validation_and_merge(hass: HomeAssistant, entry) -> 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["climate_temperature_entity"] == "sensor.cellar_t"
     assert "ai_entity" not in entry.options
+
+
+async def test_clearing_the_temperature_sensor_switches_the_climate_off(
+    hass: HomeAssistant, entry
+) -> None:
+    """The humidity sensor goes with it; no error."""
+    set_sensors(hass)
+    await configure(hass, entry)
+    form = await open_climate(hass, entry)
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], {"climate_humidity_entity": "sensor.cellar_h"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert "climate_temperature_entity" not in entry.options
+    assert "climate_humidity_entity" not in entry.options
+    assert hass.states.get(PROBLEM) is None
 
 
 async def test_options_flow_in_fahrenheit(hass: HomeAssistant, entry) -> None:
@@ -686,3 +783,99 @@ async def test_ws_climate_warning_and_permissions(
     assert (await reader.ok("climate"))["configured"] is True
     await reader.error("forbidden", "climate_warning", on=False)
     assert hass.states.get(SWITCH).state == "on"
+
+
+async def test_swapping_the_humidity_sensor_keeps_the_problem(
+    hass: HomeAssistant, entry
+) -> None:
+    """I-1: no off state, no change of since, while the problem continues."""
+    set_sensors(hass, temperature="17.0")
+    await configure(hass, entry, climate_delay_minutes=0)
+    before = hass.states.get(PROBLEM)
+    assert before.state == "on"
+    hass.states.async_set("sensor.other_h", "60", {"unit_of_measurement": "%"})
+
+    changes = []
+
+    def record(event) -> None:
+        if event.data["entity_id"] == PROBLEM:
+            changes.append(event.data["new_state"])
+
+    hass.bus.async_listen("state_changed", record)
+    await configure(
+        hass,
+        entry,
+        climate_delay_minutes=0,
+        climate_humidity_entity="sensor.other_h",
+    )
+    assert changes
+    assert all(change.state == "on" for change in changes)
+    after = hass.states.get(PROBLEM)
+    assert after.state == "on"
+    assert after.attributes["since"] == before.attributes["since"]
+    assert after.attributes["humidity"] == 60.0
+
+
+async def test_restart_with_two_problems_restores_both(hass: HomeAssistant) -> None:
+    """I-1: both reasons come back after a restart."""
+    from tests.conftest import set_up_first_entry
+
+    since = "2026-12-08T09:00:00+00:00"
+    later = "2026-12-08T10:00:00+00:00"
+    mock_restore_cache(
+        hass,
+        [
+            State(
+                PROBLEM,
+                "on",
+                {
+                    "reason": "temperature_high",
+                    "since": since,
+                    "active": [
+                        {"reason": "temperature_high", "since": since},
+                        {"reason": "humidity_low", "since": later},
+                    ],
+                },
+            ),
+            State(SWITCH, "on"),
+        ],
+    )
+    set_sensors(hass, temperature="17.0", humidity="40")
+    first = await set_up_first_entry(hass)
+    hass.config_entries.async_update_entry(
+        first,
+        options={
+            "climate_temperature_entity": "sensor.cellar_t",
+            "climate_humidity_entity": "sensor.cellar_h",
+        },
+    )
+    await hass.async_block_till_done()
+    state = hass.states.get(PROBLEM)
+    assert state.state == "on"
+    assert state.attributes["active"] == [
+        {"reason": "temperature_high", "since": since},
+        {"reason": "humidity_low", "since": later},
+    ]
+    # The temperature returns: the second problem continues, no false recovery.
+    set_sensors(hass, temperature="12.0", humidity="40")
+    await hass.async_block_till_done()
+    state = hass.states.get(PROBLEM)
+    assert state.state == "on"
+    assert state.attributes["reason"] == "humidity_low"
+    assert state.attributes["since"] == since
+
+
+async def test_stored_narrow_range_ends_the_problem(hass: HomeAssistant, entry) -> None:
+    """M-9: options from 0.12.0 with a 1-point humidity range can still end."""
+    set_sensors(hass, humidity="62")
+    await configure(
+        hass,
+        entry,
+        climate_humidity_min=60.0,
+        climate_humidity_max=61.0,
+        climate_delay_minutes=0,
+    )
+    assert hass.states.get(PROBLEM).state == "on"
+    set_sensors(hass, humidity="60.5")
+    await hass.async_block_till_done()
+    assert hass.states.get(PROBLEM).state == "off"
