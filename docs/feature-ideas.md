@@ -1,6 +1,6 @@
 # Feature ideas – second market comparison (2026-12-07)
 
-Status: proposals for the client, nothing decided. A chosen idea gets a decision (E-xx) and a
+Status: proposals for the client; V-13 to V-15 and V-17 are built (0.8.0, 0.9.0), the plan for 0.10.0 to 0.12.0 is in section 4. A chosen idea gets a decision (E-xx) and a
 contract in the specification before it is built. Numbers continue the proposals of B.12
 (V-01 to V-11).
 
@@ -73,11 +73,16 @@ drinking maturity) and R-07 (fast on a phone).
 
 ## 4 Suggested order
 
-1. **0.8.0 "Use the history":** V-13 statistics, V-15 who took it, V-14 reserved. Small,
-   builds on what exists, no new non-goal to lift.
-2. **0.9.0 "Home Assistant native":** V-12 shopping list, V-16 Assist, V-18 calendar, V-19
-   sensors. Needs the decision on the shopping list.
-3. Later, on request: V-17 purchase log, V-20 tags, V-21 to V-25.
+1. **0.8.0 "Use the history":** V-13 statistics, V-15 who took it, V-14 reserved. Released
+   as 0.8.0.
+2. **0.9.0:** instead of "Home Assistant native", the client chose V-17, widened to the
+   origin of every addition (E-16). Released as 0.9.0.
+3. **Planned by the client on 2026-12-08** (concepts written, not decided yet):
+   - 0.10.0: V-18 calendar and V-19 sensors, `docs/calendar-sensors-concept.md`;
+   - 0.11.0: V-20 tags and V-22 opened bottle with how long it has been open,
+     `docs/tags-opened-concept.md`;
+   - 0.12.0: V-23 cellar climate and V-24 diagnostics, `docs/climate-diagnostics-concept.md`.
+4. Later, on request: V-12 shopping list, V-16 Assist, V-21, V-25.
 
 ## 5 Sources
 

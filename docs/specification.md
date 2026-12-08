@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10). |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Planned on 2026-12-08, concepts written but not decided: 0.10.0 drinking windows as a calendar and more drinking sensors (V-18, V-19, `docs/calendar-sensors-concept.md`), 0.11.0 tags and opened bottles (V-20, V-22, `docs/tags-opened-concept.md`), 0.12.0 cellar climate and diagnostics (V-23, V-24, `docs/climate-diagnostics-concept.md`). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -1756,7 +1756,7 @@ Reason for withdrawal and rating, excluded here on 2026-12-01 for lack of a cons
 history, came with E-13 and E-14 (B.8.7, B.8.8).
 
 **Second comparison (2026-12-07):** `docs/feature-ideas.md` with proposals V-12 to V-25 and
-a suggested order; nothing of it is decided yet.
+a suggested order; the plan for 0.10.0 to 0.12.0 is in B.2.
 
 ---
 
