@@ -151,6 +151,8 @@ class ClimateStatus:
 
     reason: str | None
     since: datetime | None
+    # Every active reason with its own start, most important first.
+    active: tuple[tuple[str, datetime], ...] = ()
 
 
 def _side(value: float, low: float, high: float) -> str | None:
@@ -190,20 +192,25 @@ class _Channel:
         if value is None:
             if self.bad_since is None:
                 self.bad_since = now
+            # A waiting value must stay outside for the delay with readings;
+            # the wait starts anew when data returns. An active problem stays.
+            self.pending = self.pending_since = None
             return
         self.bad_since = None
         self.value = value
         if not warning:
             return
         raw = _side(value, low, high)
+        # Stored ranges may be narrow: never ask for more than half the width.
+        hysteresis = min(self.hysteresis, (high - low) / 2)
         if self.active:
             if raw:
                 self.active = raw
             elif (
                 self.active == "high"
-                and value <= high - self.hysteresis + _EPSILON
+                and value <= high - hysteresis + _EPSILON
                 or self.active == "low"
-                and value >= low + self.hysteresis - _EPSILON
+                and value >= low + hysteresis - _EPSILON
             ):
                 self.active = self.active_since = None
             if self.active:
@@ -278,8 +285,22 @@ class ClimateRule:
         channel.feed(value, now, low, high, self._warning)
 
     def set_config(self, config: ClimateConfig, now: datetime) -> None:
-        """Apply new ranges and delay; the readings are kept and judged again."""
-        self._config = config
+        """Apply new ranges, delay and sensors.
+
+        The readings are kept and judged again. A channel whose entity changed
+        starts empty; every other channel keeps its state, so a problem that
+        continues keeps its start.
+        """
+        old, self._config = self._config, config
+        if config.temperature_entity != old.temperature_entity:
+            self._channels[TEMPERATURE] = _Channel(TEMPERATURE_HYSTERESIS)
+            self._channels[TEMPERATURE].bad_since = now
+        if config.humidity_entity != old.humidity_entity:
+            if config.humidity_entity:
+                self._channels[HUMIDITY] = _Channel(HUMIDITY_HYSTERESIS)
+                self._channels[HUMIDITY].bad_since = now
+            else:
+                self._channels.pop(HUMIDITY, None)
         if not self._warning:
             return
         for kind, channel in self._channels.items():
@@ -309,19 +330,32 @@ class ClimateRule:
                 if raw:
                     channel.pending, channel.pending_since = raw, now
 
-    def restore(self, reason: str | None, since: datetime | None) -> None:
-        """Take over the state from before a restart; call before feeding."""
+    def restore(
+        self,
+        reason: str | None,
+        since: datetime | None,
+        active: Mapping[str, datetime] | None = None,
+    ) -> None:
+        """Take over the state from before a restart; call before feeding.
+
+        ``reason`` and ``since`` are the reported problem; ``active`` lists
+        every active reason with its own start.
+        """
         if not self._warning or reason not in REASONS or since is None:
             return
         self._since = since
-        if reason == "no_data":
-            for channel in self._channels.values():
-                channel.bad_since = since
-            return
-        kind, _, side = reason.partition("_")
-        channel = self._channels.get(kind)
-        if channel is not None:
-            channel.active, channel.active_since = side, since
+        for item, start in {
+            **(active or {}),
+            reason: (active or {}).get(reason, since),
+        }.items():
+            if item == "no_data":
+                for channel in self._channels.values():
+                    channel.bad_since = start
+                continue
+            kind, _, side = item.partition("_")
+            channel = self._channels.get(kind)
+            if channel is not None and side in ("high", "low"):
+                channel.active, channel.active_since = side, start
 
     def evaluate(self, now: datetime) -> ClimateStatus:
         """Promote waiting values past the delay and return the status."""
@@ -330,6 +364,7 @@ class ClimateRule:
         delay = self._delay()
         reasons: list[str] = []
         starts: list[datetime] = []
+        begin: dict[str, datetime] = {}
         for kind, channel in self._channels.items():
             if (
                 channel.pending
@@ -343,18 +378,25 @@ class ClimateRule:
                 reasons.append(f"{kind}_{channel.active}")
                 if channel.active_since:
                     starts.append(channel.active_since)
+                    begin[reasons[-1]] = channel.active_since
             if (
                 channel.bad_since is not None
                 and now - channel.bad_since >= NO_DATA_AFTER
             ):
                 reasons.append("no_data")
                 starts.append(channel.bad_since)
+                begin["no_data"] = min(
+                    channel.bad_since, begin.get("no_data", channel.bad_since)
+                )
         if not reasons:
             self._since = None
             return ClimateStatus(None, None)
         if self._since is None:
             self._since = min(starts) if starts else now
-        return ClimateStatus(min(reasons, key=REASONS.index), self._since)
+        active = tuple(
+            (item, begin.get(item, self._since)) for item in REASONS if item in reasons
+        )
+        return ClimateStatus(min(reasons, key=REASONS.index), self._since, active)
 
     def next_check(self, now: datetime) -> datetime | None:
         """Return when the status can change without a new reading."""

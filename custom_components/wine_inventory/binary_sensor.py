@@ -54,6 +54,21 @@ async def async_setup_entry(
         async_add_entities([ClimateProblemBinarySensor(entry)])
 
 
+def _restored_active(raw: Any) -> dict[str, datetime]:
+    """Read the ``active`` attribute of a stored state; bad items are skipped."""
+    result: dict[str, datetime] = {}
+    if not isinstance(raw, list):
+        return result
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        since = dt_util.parse_datetime(str(item.get("since") or ""))
+        reason = item.get("reason")
+        if since is not None and isinstance(reason, str):
+            result[reason] = since
+    return result
+
+
 class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
     """On while the cellar is out of range or a sensor has no data."""
 
@@ -61,7 +76,7 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
     _attr_should_poll = False
     _attr_translation_key = "climate_problem"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
-    _unrecorded_attributes = frozenset({"since"})
+    _unrecorded_attributes = frozenset({"since", "active"})
 
     def __init__(self, entry: WineInventoryConfigEntry) -> None:
         """Describe the sensor."""
@@ -76,6 +91,7 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         self._rule: ClimateRule | None = None
         self._reason: str | None = None
         self._since: datetime | None = None
+        self._active: tuple[tuple[str, datetime], ...] = ()
         self._unsubscribe: Callable[[], None] | None = None
         self._cancel_timer: Callable[[], None] | None = None
 
@@ -93,6 +109,10 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         return {
             "reason": self._reason,
             "since": self._since.isoformat() if self._since else None,
+            "active": [
+                {"reason": reason, "since": since.isoformat()}
+                for reason, since in self._active
+            ],
             "temperature": None if temperature is None else round(temperature, 1),
             "humidity": None if humidity is None else round(humidity, 1),
             "warning": rule.warning if rule else True,
@@ -107,7 +127,11 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         if (last := await self.async_get_last_state()) is not None:
             since = dt_util.parse_datetime(last.attributes.get("since") or "")
             if last.state == "on":
-                self._rule.restore(last.attributes.get("reason"), since)
+                self._rule.restore(
+                    last.attributes.get("reason"),
+                    since,
+                    _restored_active(last.attributes.get("active")),
+                )
         self._subscribe(config)
         self._read_all(now)
         self._update(now)
@@ -201,6 +225,7 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         assert rule is not None
         status = rule.evaluate(now)
         self._reason, self._since = status.reason, status.since
+        self._active = status.active
         if self._cancel_timer:
             self._cancel_timer()
             self._cancel_timer = None
@@ -225,15 +250,13 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         config = ClimateConfig.from_options(self._entry.options)
         now = dt_util.utcnow()
         old = rule.config
+        rule.set_config(config, now)
         if (old.temperature_entity, old.humidity_entity) != (
             config.temperature_entity,
             config.humidity_entity,
         ):
-            self._rule = ClimateRule(config, now, rule.warning)
             self._subscribe(config)
             self._read_all(now)
-        else:
-            rule.set_config(config, now)
         self._update(now)
         self._check_missing()
 

@@ -30,6 +30,8 @@ from .const import (
     CONF_CLIMATE_TEMPERATURE_MIN,
     CONF_CREATE_EMPTY,
     DOMAIN,
+    MIN_HUMIDITY_RANGE,
+    MIN_TEMPERATURE_RANGE,
     NAME,
 )
 from .storage import InventoryStorage
@@ -233,12 +235,6 @@ class WineInventoryOptionsFlow(OptionsFlow):
     def _climate_errors(self, user_input: dict[str, Any], unit: str) -> dict[str, str]:
         """Check the form; every key names the field of its error."""
         errors: dict[str, str] = {}
-        if user_input.get(CONF_CLIMATE_HUMIDITY_ENTITY) and not user_input.get(
-            CONF_CLIMATE_TEMPERATURE_ENTITY
-        ):
-            errors[CONF_CLIMATE_HUMIDITY_ENTITY] = (
-                "climate_humidity_without_temperature"
-            )
         low = self._temperature_c(user_input, CONF_CLIMATE_TEMPERATURE_MIN, unit)
         high = self._temperature_c(user_input, CONF_CLIMATE_TEMPERATURE_MAX, unit)
         limit_low, limit_high = CLIMATE_TEMPERATURE_LIMITS
@@ -255,6 +251,13 @@ class WineInventoryOptionsFlow(OptionsFlow):
             and CONF_CLIMATE_TEMPERATURE_MAX not in errors
         ):
             errors[CONF_CLIMATE_TEMPERATURE_MAX] = "climate_range_invalid"
+        elif (
+            low is not None
+            and high is not None
+            and CONF_CLIMATE_TEMPERATURE_MAX not in errors
+            and high - low < MIN_TEMPERATURE_RANGE - 0.01
+        ):
+            errors[CONF_CLIMATE_TEMPERATURE_MAX] = "climate_range_too_narrow"
         humidity_low = user_input.get(CONF_CLIMATE_HUMIDITY_MIN)
         humidity_high = user_input.get(CONF_CLIMATE_HUMIDITY_MAX)
         limit_low, limit_high = CLIMATE_HUMIDITY_LIMITS
@@ -271,6 +274,13 @@ class WineInventoryOptionsFlow(OptionsFlow):
             and CONF_CLIMATE_HUMIDITY_MAX not in errors
         ):
             errors[CONF_CLIMATE_HUMIDITY_MAX] = "climate_range_invalid"
+        elif (
+            humidity_low is not None
+            and humidity_high is not None
+            and CONF_CLIMATE_HUMIDITY_MAX not in errors
+            and humidity_high - humidity_low < MIN_HUMIDITY_RANGE
+        ):
+            errors[CONF_CLIMATE_HUMIDITY_MAX] = "climate_range_too_narrow"
         delay = user_input.get(CONF_CLIMATE_DELAY_MINUTES)
         delay_low, delay_high = CLIMATE_DELAY_LIMITS
         if delay is not None and not delay_low <= delay <= delay_high:
@@ -284,9 +294,12 @@ class WineInventoryOptionsFlow(OptionsFlow):
             for key, value in self.config_entry.options.items()
             if key not in _CLIMATE_KEYS
         }
-        for key in (CONF_CLIMATE_TEMPERATURE_ENTITY, CONF_CLIMATE_HUMIDITY_ENTITY):
-            if user_input.get(key):
-                options[key] = user_input[key]
+        # Clearing the temperature sensor switches the climate off, and the
+        # humidity sensor goes with it.
+        if user_input.get(CONF_CLIMATE_TEMPERATURE_ENTITY):
+            for key in (CONF_CLIMATE_TEMPERATURE_ENTITY, CONF_CLIMATE_HUMIDITY_ENTITY):
+                if user_input.get(key):
+                    options[key] = user_input[key]
         for key in (CONF_CLIMATE_TEMPERATURE_MIN, CONF_CLIMATE_TEMPERATURE_MAX):
             if (value := self._temperature_c(user_input, key, unit)) is not None:
                 options[key] = round(value, 2)
