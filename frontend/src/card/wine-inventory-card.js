@@ -2,6 +2,7 @@
 // panel header and the wines to drink soon. Read-only; a tap opens the panel.
 
 import { css, html, LitElement, nothing } from "lit";
+import { sendCommand } from "../connection.js";
 import { define } from "../define.js";
 import { localeFor } from "../format.js";
 import { bottle, ICONS, icon, lookStyles, statusLabel } from "../look.js";
@@ -126,7 +127,7 @@ class WineInventoryCard extends LitElement {
     this._climateLoading = true;
     this._climateStale = false;
     try {
-      const climate = await connection.sendMessagePromise({ type: "wine_inventory/climate" });
+      const climate = await sendCommand(connection, "climate");
       if (connection === this._feed.connection) {
         this._climate = climate;
         this._updateClimateStates();

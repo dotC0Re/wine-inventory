@@ -3,6 +3,14 @@
 //
 // There is no offline queue: while the connection is down, nothing is sent.
 
+import {
+  RETRY_DELAYS_MS,
+  Retry,
+  Session,
+  release,
+  sendCommand,
+  subscribeChanges,
+} from "./connection.js";
 import { adjustFields, entryFields, originObject, plainSources } from "./acquisition.js";
 import { plainClimate } from "./climate.js";
 import { sortEntries } from "./consumption.js";
@@ -21,8 +29,6 @@ import {
 } from "./messages.js";
 import { nextDayDelay } from "./opened.js";
 
-const PREFIX = "wine_inventory/";
-const RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
 
 /** `users` of `history` and `history_stats` (B.8.9): ID to name or null; the rest is dropped. */
 function plainUsers(value) {
@@ -54,15 +60,14 @@ export class InventoryStore {
     this._hass = null;
     this._connection = null;
     this._active = false;
-    this._session = 0;
+    this._session = new Session();
     /** Counts lost connections; each one takes its subscriptions with it. */
     this._disconnects = 0;
     this._unsubscribe = null;
     this._subscribing = null;
     this._loading = null;
     this._loadAgain = false;
-    this._retryTimer = null;
-    this._retries = 0;
+    this._retry = new Retry(RETRY_DELAYS_MS);
     this._messageTimer = null;
     this._messageId = 0;
     this._messageHeld = false;
@@ -176,7 +181,7 @@ export class InventoryStore {
     this.connected = connected;
     this.stale = true;
     if (connected) {
-      this._retries = 0;
+      this._retry.reset();
       this._start();
     } else {
       // The server forgot the subscription along with the connection.
@@ -187,30 +192,23 @@ export class InventoryStore {
   }
 
   _endSession({ unsubscribe }) {
-    this._session += 1;
-    if (unsubscribe && this._unsubscribe) this._release(this._unsubscribe);
+    this._session.next();
+    if (unsubscribe && this._unsubscribe) release(this._unsubscribe);
     this._unsubscribe = null;
     this._subscribing = null;
     this._loading = null;
     this._loadAgain = false;
-    clearTimeout(this._retryTimer);
-    this._retryTimer = null;
-  }
-
-  _release(unsubscribe) {
-    Promise.resolve()
-      .then(unsubscribe)
-      .catch(() => {});
+    this._retry.cancel();
   }
 
   /** Subscribes first, so no change between the two calls is missed. */
   async _start() {
-    const session = this._session;
+    const session = this._session.id;
     await this._subscribe();
-    if (session !== this._session) return;
+    if (!this._session.isCurrent(session)) return;
     await this.refresh();
     // Side by side: neither waits for the other.
-    if (session === this._session) await Promise.all([this.loadSettings(), this.loadClimate()]);
+    if (this._session.isCurrent(session)) await Promise.all([this.loadSettings(), this.loadClimate()]);
   }
 
   /**
@@ -219,14 +217,14 @@ export class InventoryStore {
    * that does not know the command, means no climate block.
    */
   async loadClimate() {
-    const session = this._session;
+    const session = this._session.id;
     let climate;
     try {
       climate = plainClimate(await this._send("climate"));
     } catch {
       climate = { configured: false };
     }
-    if (session !== this._session) return;
+    if (!this._session.isCurrent(session)) return;
     if (JSON.stringify(climate) === JSON.stringify(this.climate)) return;
     this.climate = climate;
     this._onChange();
@@ -266,14 +264,14 @@ export class InventoryStore {
    * command, the panel offers no AI capture; manual capture is unaffected.
    */
   async loadSettings() {
-    const session = this._session;
+    const session = this._session.id;
     let settings = null;
     try {
       settings = await this._send("settings");
     } catch {
       settings = null;
     }
-    if (session !== this._session) return;
+    if (!this._session.isCurrent(session)) return;
     if (JSON.stringify(settings) === JSON.stringify(this.settings)) return;
     this.settings = settings;
     this._onChange();
@@ -329,29 +327,25 @@ export class InventoryStore {
   _subscribe() {
     if (this._unsubscribe) return Promise.resolve();
     if (this._subscribing) return this._subscribing;
-    const session = this._session;
+    const session = this._session.id;
     const disconnects = this._disconnects;
     const run = async () => {
       try {
         // Resubscribing is done here: after a restart of Home Assistant the
         // integration may not be ready yet, and that needs a retry.
-        const unsubscribe = await this._connection.subscribeMessage(
-          (event) => {
-            if (session === this._session) this._onEvent(event);
-          },
-          { type: `${PREFIX}subscribe` },
-          { resubscribe: false },
-        );
-        if (session === this._session) this._unsubscribe = unsubscribe;
+        const unsubscribe = await subscribeChanges(this._connection, (event) => {
+          if (this._session.isCurrent(session)) this._onEvent(event);
+        });
+        if (this._session.isCurrent(session)) this._unsubscribe = unsubscribe;
         // The panel went away meanwhile, on a connection that still exists.
-        else if (disconnects === this._disconnects) this._release(unsubscribe);
+        else if (disconnects === this._disconnects) release(unsubscribe);
       } catch (error) {
-        if (session !== this._session) return;
+        if (!this._session.isCurrent(session)) return;
         this.loadError = toLoadError(error);
         this._scheduleRetry();
         this._onChange();
       } finally {
-        if (session === this._session) this._subscribing = null;
+        if (this._session.isCurrent(session)) this._subscribing = null;
       }
     };
     this._subscribing = run();
@@ -363,19 +357,13 @@ export class InventoryStore {
   }
 
   _scheduleRetry() {
-    if (this._retryTimer || !this.connected) return;
-    const delay = RETRY_DELAYS_MS[Math.min(this._retries, RETRY_DELAYS_MS.length - 1)];
-    this._retries += 1;
-    this._retryTimer = setTimeout(() => {
-      this._retryTimer = null;
-      this._start();
-    }, delay);
+    if (!this.connected) return;
+    this._retry.schedule(() => this._start());
   }
 
   retry() {
-    clearTimeout(this._retryTimer);
-    this._retryTimer = null;
-    this._retries = 0;
+    this._retry.cancel();
+    this._retry.reset();
     this._start();
   }
 
@@ -389,19 +377,19 @@ export class InventoryStore {
       this._loadAgain = true;
       return this._loading;
     }
-    const session = this._session;
+    const session = this._session.id;
     const run = async () => {
       do {
         this._loadAgain = false;
         try {
           const data = await this._send("list");
-          if (session !== this._session) return;
+          if (!this._session.isCurrent(session)) return;
           this.data = data;
           this.loadError = null;
           this.stale = false;
-          if (this._unsubscribe) this._retries = 0;
+          if (this._unsubscribe) this._retry.reset();
         } catch (error) {
-          if (session !== this._session) return;
+          if (!this._session.isCurrent(session)) return;
           this.loadError = toLoadError(error);
           this._scheduleRetry();
         }
@@ -420,7 +408,7 @@ export class InventoryStore {
   async _send(command, payload = {}) {
     if (!this.connected) throw new InventoryError("offline");
     try {
-      return await this._connection.sendMessagePromise({ type: PREFIX + command, ...payload });
+      return await sendCommand(this._connection, command, payload);
     } catch (error) {
       throw toInventoryError(error);
     }
