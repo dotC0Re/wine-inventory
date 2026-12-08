@@ -1558,6 +1558,13 @@ async def test_action_records_the_user(hass: HomeAssistant, entry) -> None:
         {"price": "abc"},
         {"price": True},
         {"price": float("nan")},
+        {"price": float("inf")},
+        {"price": "sNaN"},
+        {"price": "-sNaN"},
+        {"price": "NaN"},
+        {"price": "Infinity"},
+        {"price": "1e999999999"},
+        {"price": "1e-999999999"},
         {"source_type": "stolen"},
     ],
 )
