@@ -5,43 +5,6 @@
 import { matchesSearch, normalizeIdentity } from "./identity.js";
 import { matchesTags } from "./tags.js";
 
-// Re-exports for modules not yet switched (removed after the merge).
-export {
-  findDuplicates,
-  findSimilar,
-  foldSearch,
-  identityKey,
-  matchesSearch,
-  normalizeIdentity,
-} from "./identity.js";
-export {
-  MAX_TAGS,
-  MAX_TAG_CHARS,
-  addTag,
-  matchesTags,
-  normalizeTag,
-  parseTag,
-  removeTag,
-  sameTags,
-  sortTags,
-  tagKey,
-  takeTags,
-} from "./tags.js";
-export {
-  COMMON_SIZES_ML,
-  CUSTOM_SIZE,
-  DEFAULT_SIZE_ML,
-  MAX_LOCATION_CHARS,
-  changedFields,
-  emptyForm,
-  formFromWine,
-  needsWindowQuestion,
-  newVintageForm,
-  parseForm,
-  rebaseForm,
-  updateForm,
-} from "./wine-form.js";
-
 export const WINE_TYPES = [
   "unknown",
   "red",

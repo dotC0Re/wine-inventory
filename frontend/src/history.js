@@ -8,18 +8,6 @@
 import { ORIGIN_TYPES, REASONS } from "./consumption.js";
 import { entryMonth, pad } from "./dates.js";
 
-// Re-exports for modules not yet switched (removed after the merge).
-export {
-  MIN_DAY,
-  atForDay,
-  currentYear,
-  entryDay,
-  entryMonth,
-  isDay,
-  today,
-  zonedParts,
-} from "./dates.js";
-
 /** Entries loaded at once and per further page. */
 export const HISTORY_PAGE = 100;
 /** The server's largest page (`limit`). */

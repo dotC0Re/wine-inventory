@@ -3,9 +3,10 @@
 // unknown keys, so that a payload that drifts from the contract is noticed.
 // For development and tests only; never part of the bundle.
 
-import { entryDay, entryMonth, isDay, zonedParts } from "../src/history.js";
+import { entryDay, entryMonth, isDay, zonedParts } from "../src/dates.js";
 import { daysOpen, keepingDays, openedState } from "../src/opened.js";
-import { WINE_TYPES, foldSearch, identityKey, normalizeIdentity } from "../src/logic.js";
+import { WINE_TYPES } from "../src/logic.js";
+import { foldSearch, identityKey, normalizeIdentity } from "../src/identity.js";
 import { sampleSuggestions } from "./sample-wines.js";
 
 const PREFIX = "wine_inventory/";
