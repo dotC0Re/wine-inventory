@@ -30,7 +30,7 @@ attach to a public issue.
 - **Options flow** (`config_flow.py`): one form *AI capture* with two `ai_task`
   `EntitySelector`s (`ai_entity`, `ai_fallback_entity`). It replaces the whole options dict
   on save. F-20: options apply on the next command **without a reload**, because a reload
-  discards the undo entries (`UndoBook` is in memory).
+  discards the undo entries (`UndoBook` in `undo.py` is in memory).
 - **Entities** (`sensor.py`): three sensors on one service device "Wine Inventory"
   (`sensor.wine_inventory_bottles`, `_priority`, `_consumed_this_year`), `entity_id` fixed by
   the code, names from `translations/` (`entity.sensor.*`). Only `Platform.SENSOR`.
@@ -168,7 +168,7 @@ Fields of *Cellar climate*:
 
 #### 4.1.3 What the integration computes
 
-A small pure class in `climate.py` (no HA imports, like `inventory.py`) holds the rule; a
+A small pure class in `climate.py` (no HA imports, like `inventory.py` and `drinking.py`) holds the rule; a
 thin monitor in `binary_sensor.py` feeds it states.
 
 - **Reading:** the state of the configured entities through `async_track_state_change_event`
@@ -316,7 +316,7 @@ The rule for the future: **a new field is private until someone adds it to the a
 
 | Stage | Content | Effort |
 |:--|:--|:--|
-| D1 | `Inventory.diagnostic_counts()` (pure, numbers only), error ring buffer and save timings in `WineInventory`, `diagnostics.py`, privacy test, README section, issue template | S (about 1 day) |
+| D1 | `Inventory.diagnostic_counts()` (pure, numbers only), error ring buffer and save timings in `WineInventory` (`runtime.py`), `diagnostics.py`, privacy test, README section, issue template | S (about 1 day) |
 | C1 | Options menu and climate step, constants, `climate.py` (rule and delay logic), `binary_sensor.py` with restore, update listener, repair issue, ws command `climate`, strings en/de, tests | M (about 2 days) |
 | C2 | Panel: Statistics block with tiles, 24 h chart, banner in Stock; card line; i18n; helper for units; frontend tests; rebuilt bundles | M (about 1.5 days) |
 | C3 | Blueprint `climate_alert.yaml` and test, README section and import badge | S (about 0.5 day) |
@@ -520,6 +520,6 @@ Researched on 2026-12-08. Pages that could not be read in full are marked.
 
 - `docs/specification.md` (B.1, B.3, B.4, B.8.3 privacy notes, B.8.5, B.8.9, B.9, E-09,
   F-20), `docs/feature-ideas.md` (V-23, V-24), `docs/acquisition-concept.md` (model),
-  `custom_components/wine_inventory/` (`config_flow.py`, `sensor.py`, `__init__.py`,
+  `custom_components/wine_inventory/` (`config_flow.py`, `sensor.py`, `__init__.py`, `runtime.py`, `drinking.py`,
   `storage.py`), `blueprints/automation/wine_inventory/drinking_reminder.yaml`,
   `.github/workflows/validate.yml`.

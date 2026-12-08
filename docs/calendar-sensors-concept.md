@@ -23,7 +23,7 @@ Nothing here changes how wines are stored or booked.
 - **Window data:** each wine has `drink_from` and `drink_until`, whole years (1900 to
   2200), both set or both empty, and `maturity_source` (`manual`, `source_text`,
   `ai_estimate`, `unknown`). There is no day, no month and no peak year (B.3).
-- **Status (B.5.3, `drinking_status()` in `inventory.py`)**, computed for the HA local year
+- **Status (B.5.3, `drinking_status()` in `drinking.py`)**, computed for the HA local year
   *y*, first matching row wins: no window `unknown`; *y* < `drink_from` `too_early`;
   *y* > `drink_until` `past_window`; `drink_until` ≤ *y* + 1 `due_soon`; otherwise `ready`.
   There is **no stored or computed "peak"**. The status is guidance, not an expiry date.
@@ -217,7 +217,7 @@ number of **unreserved bottles**, as the priority sensor counts them.
 - **Computation:** a new function `drinking_overview(wines, year)` next to `summarize()`
   returns the counts and the lists; `summarize()` and therefore the `list` command, the
   action and the card contract are **not** extended. Each sensor reads it through
-  `WineInventory`; a one-entry cache keyed on `(revision, year)` avoids computing the status
+  `WineInventory` (`runtime.py`); a one-entry cache keyed on `(revision, year)` avoids computing the status
   of all wines five times per change (not needed at 100 wines, cheap at 1,000).
 
 ### 4.4 Panel and card
@@ -414,7 +414,7 @@ and the dev-instance run: C1 0.5, C2 0.25, C3 0.5, C4 0.5 to 0.75.
   offset: https://community.home-assistant.io/t/notification-garbage-collection-calendar-day-before-doesn-t-work/557886
 - This repository: `docs/specification.md` (B.3, B.5.3, B.8, B.8.9, B.8.4), `docs/feature-ideas.md`
   (V-18, V-19), `docs/acquisition-concept.md`, `custom_components/wine_inventory/sensor.py`,
-  `inventory.py` (`drinking_status`, `summarize`, `priority_sort_key`),
+  `drinking.py` (`drinking_status`, `summarize`, `priority_sort_key`),
   `blueprints/automation/wine_inventory/drinking_reminder.yaml`.
 - Not researched (no source): VinoCell, Vivino, Wine Cellar Manager, HomeCave, Tessvine,
   Mealie.
