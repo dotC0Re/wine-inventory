@@ -1063,7 +1063,10 @@ def test_restore_rejects_a_bad_log(mutate: Any, key: str) -> None:
 def test_undo_book_follows_acquisition_entries() -> None:
     """Editing the entry of an undoable addition keeps its undo, deleting ends it."""
     book_ = UndoBook()
-    book_.record("ann", UndoEntry("w", 3, 5, None, None, "entry"))
+    book_.record(
+        "ann",
+        UndoEntry(wine_id="w", previous_quantity=3, revision=5, acquisition_id="entry"),
+    )
     book_.record("ben", ImportUndoEntry({}, 5, ("one", "two")))
 
     book_.carry_forward("ann", "other", 5, 6)

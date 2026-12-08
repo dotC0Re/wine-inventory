@@ -397,8 +397,13 @@ def test_undo_entry_carries_the_consumption_id() -> None:
     """Carrying forward moves only the matching, current undo."""
     book = UndoBook()
     entry_id = str(uuid.uuid4())
-    book.record("ann", UndoEntry("w", 3, 5, entry_id))
-    book.record("ben", UndoEntry("w", 3, 5))
+    book.record(
+        "ann",
+        UndoEntry(
+            wine_id="w", previous_quantity=3, revision=5, consumption_id=entry_id
+        ),
+    )
+    book.record("ben", UndoEntry(wine_id="w", previous_quantity=3, revision=5))
 
     book.carry_forward("ben", entry_id, 5, 6)
     book.carry_forward("ann", "other", 5, 6)

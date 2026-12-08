@@ -194,6 +194,9 @@
     "climate_not_configured": {
       "message": "Das Kellerklima ist nicht eingerichtet."
     },
+    "climate_warning_failed": {
+      "message": "Die Klimawarnung des Weinkellers konnte nicht umgeschaltet werden."
+    },
     "conflict": {
       "message": "Der Bestand wurde inzwischen geändert. Bitte prüfen und erneut bestätigen."
     },

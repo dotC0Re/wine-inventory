@@ -493,7 +493,10 @@ def test_records_are_ordered_when_read() -> None:
 def test_undo_entry_carries_the_opened_id() -> None:
     book = UndoBook()
     opened_id = str(uuid.uuid4())
-    book.record("ann", UndoEntry("w", 3, 5, None, None, None, None, opened_id))
+    book.record(
+        "ann",
+        UndoEntry(wine_id="w", previous_quantity=3, revision=5, opened_id=opened_id),
+    )
 
     book.carry_forward("ann", "other", 5, 6)
     rejected("undo_unavailable", book.lookup, "ann", 6, 6)

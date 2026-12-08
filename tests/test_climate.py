@@ -879,3 +879,27 @@ async def test_stored_narrow_range_ends_the_problem(hass: HomeAssistant, entry) 
     set_sensors(hass, humidity="60.5")
     await hass.async_block_till_done()
     assert hass.states.get(PROBLEM).state == "off"
+
+
+async def test_a_failing_switch_is_an_error_with_a_translation(
+    hass: HomeAssistant, entry, connect
+) -> None:
+    """N-1: the service call can fail; the panel gets a key, the diagnostics a code."""
+    from unittest.mock import patch
+
+    from homeassistant.exceptions import ServiceNotFound
+
+    set_sensors(hass)
+    await configure(hass, entry)
+    admin = await connect()
+
+    with patch.object(
+        type(hass.services),
+        "async_call",
+        side_effect=ServiceNotFound("switch", "turn_on"),
+    ):
+        error = await admin.error_response("not_found", "climate_warning", on=True)
+
+    assert error["translation_key"] == "climate_warning_failed"
+    assert list(entry.runtime_data.error_codes) == ["not_found"]
+    assert hass.states.get(SWITCH).state == "on"

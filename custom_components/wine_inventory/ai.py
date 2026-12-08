@@ -43,7 +43,7 @@ from .inventory import (
 )
 
 if TYPE_CHECKING:
-    from . import WineInventory
+    from .runtime import WineInventory
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -196,7 +196,7 @@ def _options(hass: HomeAssistant) -> Mapping[str, Any]:
 
 
 @callback
-def _supports_attachments(hass: HomeAssistant, entity_id: str | None) -> bool:
+def supports_attachments(hass: HomeAssistant, entity_id: str | None) -> bool:
     if entity_id is None:
         return False
     features = None
@@ -217,8 +217,8 @@ def settings(hass: HomeAssistant) -> dict[str, Any]:
         "ai_entity": primary,
         "ai_fallback_entity": fallback,
         "photo": {
-            "primary": _supports_attachments(hass, primary),
-            "fallback": _supports_attachments(hass, fallback),
+            "primary": supports_attachments(hass, primary),
+            "fallback": supports_attachments(hass, fallback),
         },
     }
 
@@ -647,7 +647,7 @@ async def async_analyze(
     text, photos = parse_input(text, images)
 
     ensure_available(hass, entity_id)
-    if photos is not None and not _supports_attachments(hass, entity_id):
+    if photos is not None and not supports_attachments(hass, entity_id):
         raise invalid("photo_not_supported", "This AI Task entity cannot read photos.")
 
     data = await async_generate_data(

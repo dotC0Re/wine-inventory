@@ -25,14 +25,8 @@ from .ai import (
     single_line,
     whole_number,
 )
-from .inventory import (
-    WINE_TYPES,
-    InventoryError,
-    duplicate_key,
-    normalize_text,
-    require_known_keys,
-    validate_field,
-)
+from .drinking import duplicate_key, normalize_text
+from .errors import InventoryError
 from .knowledge import (
     MAX_RULES,
     Knowledge,
@@ -40,9 +34,11 @@ from .knowledge import (
     guard_script,
     language_code,
 )
+from .model import WINE_TYPES
+from .validation import require_known_keys, validate_field
 
 if TYPE_CHECKING:
-    from . import WineInventory
+    from .runtime import WineInventory
 
 ENRICH_TASK_NAME: Final = "Wine Inventory completion"
 PAIR_TASK_NAME: Final = "Wine Inventory pairing"

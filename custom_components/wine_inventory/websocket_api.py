@@ -17,6 +17,7 @@ from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
 from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
@@ -32,7 +33,7 @@ from .inventory import KEEP, InventoryError
 from .knowledge import language_code
 
 if TYPE_CHECKING:
-    from . import WineInventory
+    from .runtime import WineInventory
 
 type Handler = Callable[
     [WineInventory, User, dict[str, Any]], Awaitable[dict[str, Any]]
@@ -115,6 +116,11 @@ def _command(
                 inventory.record_error(err)
                 _send_error(connection, msg["id"], err)
                 return
+            except Exception as err:
+                # Anything else is answered by Home Assistant as unknown_error;
+                # the diagnostics still get its type (N-1).
+                inventory.record_error(err)
+                raise
             connection.send_result(msg["id"], result)
 
         schema = {
@@ -606,13 +612,20 @@ async def ws_climate_warning(
             "The cellar climate is not set up.",
             key="climate_not_configured",
         )
-    await hass.services.async_call(
-        "switch",
-        "turn_on" if msg["on"] else "turn_off",
-        {"entity_id": entity_id},
-        blocking=True,
-        context=Context(user_id=user.id),
-    )
+    try:
+        await hass.services.async_call(
+            "switch",
+            "turn_on" if msg["on"] else "turn_off",
+            {"entity_id": entity_id},
+            blocking=True,
+            context=Context(user_id=user.id),
+        )
+    except HomeAssistantError as err:
+        raise InventoryError(
+            "not_found",
+            "The cellar climate warning could not be switched.",
+            key="climate_warning_failed",
+        ) from err
     return {"on": msg["on"]}
 
 

@@ -24,7 +24,6 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
-from . import WineInventoryConfigEntry
 from .climate import (
     HUMIDITY,
     TEMPERATURE,
@@ -42,6 +41,7 @@ from .const import (
     SIGNAL_CLIMATE_OPTIONS,
     SIGNAL_CLIMATE_WARNING,
 )
+from .runtime import WineInventoryConfigEntry
 
 
 async def async_setup_entry(
