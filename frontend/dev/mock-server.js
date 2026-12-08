@@ -96,6 +96,8 @@ const SCHEMAS = {
   export: [[], []],
   restore: [["revision", "confirmed"], ["json", "json_gzip"]],
   settings: [[], []],
+  climate: [[], []],
+  climate_warning: [["on"], []],
   analyze: [["ai_entity"], ["text", "images"]],
   enrich: [["wine", "ai_entity"], ["language", "wine_id"]],
   vocabulary: [[], ["language"]],
@@ -119,6 +121,7 @@ const WRITES = [
   "set_quantity",
   "delete",
   "undo",
+  "climate_warning",
   "restore",
   "analyze",
   "import",
@@ -352,6 +355,26 @@ export class MockServer {
       ai_fallback_entity: "ai_task.cloud_ai",
       photo: { primary: true, fallback: true },
     };
+    /** Result of `climate` (B.8.13); `configured: false` answers the unconfigured form. */
+    this.climate = {
+      configured: true,
+      temperature_entity: "sensor.cellar_temperature",
+      humidity_entity: "sensor.cellar_humidity",
+      temperature_min: 10,
+      temperature_max: 15,
+      temperature_unit: "°C",
+      humidity_min: 50,
+      humidity_max: 80,
+      delay_minutes: 30,
+      problem_entity: "binary_sensor.wine_inventory_climate_problem",
+      warning_entity: "switch.wine_inventory_climate_warning",
+    };
+    /** Whether the fake history ends in a warm spell ("warm") or stays calm ("calm"). */
+    this.climateTrend = "calm";
+    /** Days the fake recorder keeps; null: no history (the recorder answers nothing). */
+    this.climateHistoryDays = 10;
+    /** Called with the new state of the warning switch, so the harness can move the entity. */
+    this.onClimateWarning = null;
     /** AI entities ("primary", "fallback") that answer ai_unavailable. */
     this.aiDown = new Set();
     /** How long `analyze` takes, in ms. */
@@ -537,6 +560,58 @@ export class MockServer {
 
   _cmd_settings() {
     return structuredClone(this.ai);
+  }
+
+  _cmd_climate() {
+    return structuredClone(
+      this.climate.configured
+        ? this.climate
+        : {
+            configured: false,
+            temperature_entity: null,
+            humidity_entity: null,
+            problem_entity: null,
+            warning_entity: null,
+          },
+    );
+  }
+
+  _cmd_climate_warning({ on }) {
+    if (typeof on !== "boolean") fail("invalid_format", "expected bool for dictionary value @ data['on']");
+    if (!this.climate.configured) fail("not_found", "Climate not set up.", "climate_not_configured");
+    this.onClimateWarning?.(on);
+    return { on };
+  }
+
+  /**
+   * `history/history_during_period` of Home Assistant with `minimal_response`:
+   * `{entity_id: [{lu, s}]}`, the first entry clipped to `start_time`. The
+   * sensors report every ten minutes; one short outage is a gap.
+   */
+  historyDuring(message) {
+    this.log.push(structuredClone(message));
+    if (this.climateHistoryDays === null) return {};
+    const now = this.now().getTime();
+    const keep = Math.max(Date.parse(message.start_time), now - this.climateHistoryDays * 86_400_000);
+    const first = Math.ceil(keep / 600_000) * 600_000;
+    const result = {};
+    for (const entity of message.entity_ids) {
+      const humidity = entity === this.climate.humidity_entity;
+      const entries = [];
+      for (let at = first; at <= now; at += 600_000) {
+        const day = (at / 86_400_000) * 2 * Math.PI;
+        const warm = this.climateTrend === "warm" && now - at < 2 * 3_600_000;
+        let value = humidity ? 64 + 3 * Math.sin(day * 1.3) : 12.6 + 0.6 * Math.sin(day) + 0.25 * Math.sin(at / 97_000);
+        if (warm) value += humidity ? -6 : 4.3 * Math.min(1, (2 * 3_600_000 - (now - at)) / 3_600_000);
+        const outage = Math.abs(now - at - 5 * 3_600_000) < 1_200_000;
+        entries.push({ lu: at / 1000, s: outage ? "unavailable" : value.toFixed(1) });
+      }
+      if (entries.length > 0 && keep === Date.parse(message.start_time)) {
+        entries.unshift({ lu: keep / 1000, s: entries[0].s });
+      }
+      result[entity] = entries;
+    }
+    return result;
   }
 
   _cmd_analyze({ text, images, ai_entity: attempt }) {
@@ -1969,6 +2044,10 @@ export class MockConnection extends EventTarget {
   }
 
   sendMessagePromise(message) {
+    // Home Assistant's own history command, which has no prefix.
+    if (message.type === "history/history_during_period") {
+      return this._deliver(() => this.server.historyDuring(message));
+    }
     const ai = AI_COMMANDS.some((command) => message.type === PREFIX + command);
     const delay = ai ? this.server.analyzeDelay : this.latency;
     return this._deliver(() => this.server.handle(message, this.user), delay);

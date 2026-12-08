@@ -21,6 +21,8 @@ import "./components/review-view.js";
 import "./components/stats-view.js";
 import "./components/tags-dialog.js";
 import { canPair } from "./assist.js";
+import { climateKey, bannerParts, bannerText, liveClimate } from "./climate.js";
+import { climateStyles } from "./climate-styles.js";
 import { downloadText } from "./backup.js";
 import { captureModes } from "./capture.js";
 import { define } from "./define.js";
@@ -54,13 +56,15 @@ const SETTINGS_PATH = "/config/integrations/integration/wine_inventory";
 
 
 /** The parts of `hass` the panel shows; the rest changes many times a second. */
-function viewKey(hass, narrow) {
+function viewKey(hass, narrow, climate) {
   return JSON.stringify([
     hass?.language,
     hass?.themes?.darkMode,
     hass?.user?.is_admin,
     hass?.dockedSidebar,
     narrow,
+    // The live values of the cellar climate (B.8.13), without the rest of the states.
+    climateKey(hass, climate),
   ]);
 }
 
@@ -89,7 +93,7 @@ class WineInventoryPanel extends LitElement {
     _historyWine: { state: true },
   };
 
-  static styles = [baseStyles, formStyles, lookStyles, panelStyles];
+  static styles = [baseStyles, formStyles, lookStyles, panelStyles, climateStyles];
 
   constructor() {
     super();
@@ -142,7 +146,7 @@ class WineInventoryPanel extends LitElement {
   }
 
   _updateView() {
-    const key = viewKey(this._hass, this.narrow);
+    const key = viewKey(this._hass, this.narrow, this._store.climate);
     if (key === this._viewKey) return;
     this._viewKey = key;
     const lang = languageFor(this._hass?.language);
@@ -1222,6 +1226,8 @@ class WineInventoryPanel extends LitElement {
           .connected=${store.connected}
           .active=${this._view === "stats"}
           .dark=${dark}
+          .hass=${this._hass}
+          .climate=${store.climate}
         ></wine-inventory-stats-view>`
       : nothing}
     ${this._seen.has("review")
@@ -1239,9 +1245,24 @@ class WineInventoryPanel extends LitElement {
       : nothing}`;
   }
 
+  /** A thin line above the tiles while the climate problem is on; a tap opens Statistics (B.8.13). */
+  _renderClimateBanner() {
+    const config = this._store.climate;
+    const parts = bannerParts(liveClimate(this._hass, config), config);
+    if (!parts) return nothing;
+    const text = bannerText(this._t, parts, {
+      nowMs: Date.now(),
+      timeZone: this._store.timeZone,
+    });
+    return html`<button type="button" class="climate-banner" @click=${() => this._setView("stats")}>
+      <span aria-hidden="true">🌡</span><span class="text">${text}</span
+      ><span aria-hidden="true">›</span>
+    </button>`;
+  }
+
   _renderStock() {
     if (this._view !== "stock") return nothing;
-    return html`${this._renderSummary()}
+    return html`${this._renderClimateBanner()} ${this._renderSummary()}
     ${this._store.data.wines.length > 0 ? this._renderControls() : nothing} ${this._renderList()}`;
   }
 

@@ -1,7 +1,26 @@
 // The Statistics view (spec B.8.9, revision): the current stock, computed in
 // the panel from `list`, plus the runway from `history_stats`. No period.
 
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, svg } from "lit";
+import {
+  RANGES,
+  RANGE_NAMES,
+  analyzeSeries,
+  buildChart,
+  convertTemperature,
+  formatRange,
+  formatValue,
+  isConfigured,
+  liveClimate,
+  parseHistory,
+  readRange,
+  sinceTexts,
+  tileAlert,
+  tileDetail,
+  whenText,
+  writeRange,
+} from "../climate.js";
+import { climateStyles } from "../climate-styles.js";
 import { define } from "../define.js";
 import { formatEurosRounded, localeFor } from "../format.js";
 import { today } from "../history.js";
@@ -20,15 +39,29 @@ class WineInventoryStatsView extends LitElement {
     connected: { type: Boolean },
     active: { type: Boolean },
     dark: { type: Boolean, reflect: true },
+    hass: { attribute: false },
+    climate: { attribute: false },
     _runway: { state: true },
+    _range: { state: true },
+    _history: { state: true },
+    _warningPending: { state: true },
   };
 
-  static styles = [baseStyles, formStyles, lookStyles, panelStyles, insightStyles];
+  static styles = [baseStyles, formStyles, lookStyles, panelStyles, insightStyles, climateStyles];
 
   constructor() {
     super();
     this.active = false;
     this.dark = false;
+    /** The chosen period of the climate chart, kept per device (B.8.13). */
+    this._range = readRange(globalThis.localStorage);
+    /** Analysed history, {failed: true} or null while it is loading. */
+    this._history = null;
+    this._historyKey = null;
+    this._historyRequest = 0;
+    this._historyFailed = false;
+    /** The state the warning switch was just set to, until the answer is in. */
+    this._warningPending = null;
     /** `runway` of `history_stats`, or null until it is loaded or when it failed. */
     this._runway = null;
     /** "revision|today" the runway was requested for. */
@@ -39,10 +72,12 @@ class WineInventoryStatsView extends LitElement {
 
   disconnectedCallback() {
     this._request += 1;
+    this._historyRequest += 1;
     super.disconnectedCallback();
   }
 
   updated(changed) {
+    this._updateHistory(changed);
     if (!this.active || !this.connected || !this.store || !this.data) return;
     // A runway that failed is asked for again after a lost connection (F-160).
     if (this._runwayFailed && changed.has("connected")) this._runwayFor = null;
@@ -67,6 +102,236 @@ class WineInventoryStatsView extends LitElement {
         this._runwayFailed = true;
       }
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // Cellar climate (B.8.13)
+
+  /**
+   * The history is fetched when the view opens and when the period or the
+   * sensors change, not with every update of `hass`; a failed fetch is tried
+   * again after a lost connection.
+   */
+  _updateHistory(changed) {
+    if (changed.has("active") && !this.active) this._historyKey = null;
+    if (!this.active || !this.connected || !this.store || !isConfigured(this.climate)) return;
+    if (this._historyFailed && changed.has("connected")) this._historyKey = null;
+    const key = `${this._range}|${this.climate.temperature_entity}|${this.climate.humidity_entity}`;
+    if (key !== this._historyKey) this._loadHistory(key);
+  }
+
+  async _loadHistory(key) {
+    this._historyKey = key;
+    this._historyRequest += 1;
+    const request = this._historyRequest;
+    const range = this._range;
+    const config = this.climate;
+    const nowMs = Date.now();
+    this._history = null;
+    const live = liveClimate(this.hass, config);
+    try {
+      const ids = [config.temperature_entity, config.humidity_entity].filter(Boolean);
+      const raw = await this.store.climateHistory(ids, nowMs - RANGES[range]);
+      if (request !== this._historyRequest) return;
+      const tile = live.tiles.temperature;
+      const convert = (value) => convertTemperature(value, tile.sensorUnit, tile.unit);
+      const series = (id, convertValue) =>
+        analyzeSeries(parseHistory(raw, id, convertValue), range, nowMs);
+      this._history = {
+        range,
+        nowMs,
+        temperature: series(config.temperature_entity, convert),
+        humidity: config.humidity_entity ? series(config.humidity_entity) : null,
+      };
+      this._historyFailed = false;
+    } catch {
+      if (request !== this._historyRequest) return;
+      this._history = { failed: true };
+      this._historyFailed = true;
+    }
+  }
+
+  _setRange(range) {
+    if (range === this._range || !RANGE_NAMES.includes(range)) return;
+    this._range = range;
+    writeRange(globalThis.localStorage, range);
+  }
+
+  async _toggleWarning(on) {
+    if (this._warningPending !== null) return;
+    this._warningPending = on;
+    try {
+      await this.store.setClimateWarning(on);
+    } catch (error) {
+      this.store.showError(error);
+    } finally {
+      this._warningPending = null;
+    }
+  }
+
+  _renderClimateTile(tile, live, context) {
+    const t = this.t;
+    const word = t(`climate_status_${tile.status}`);
+    const icons = { in_range: "✓", too_warm: "▲", too_humid: "▲", too_cold: "▼", too_dry: "▼", no_data: "?" };
+    const kind = tile.status === "in_range" ? "ok" : tile.status === "no_data" ? "" : "out";
+    return html`<div class="tile climate-tile ${tileAlert(tile, live.problem) ? "alert" : ""}">
+      <span class="term">${t(`climate_${tile.kind}`)}</span>
+      <span class="number">
+        ${tile.value === null ? "–" : formatValue(tile.kind, tile.value, tile.unit, t.lang)}
+      </span>
+      <span class="sub">${tileDetail(t, tile, live, this.climate, context)}</span>
+      <span class="climate-chip ${kind}"
+        ><span aria-hidden="true">${icons[tile.status]}</span> ${word}</span
+      >
+    </div>`;
+  }
+
+  _renderClimateChart(live, context) {
+    const t = this.t;
+    const config = this.climate;
+    const history = this._history;
+    const analysis = history?.temperature;
+    const lang = t.lang;
+    const unit = config.temperature_unit;
+    let body;
+    let footer = nothing;
+    if (history === null) {
+      body = html`<p class="climate-empty" role="status">${t("climate_loading")}</p>`;
+    } else {
+      const chart = history.failed
+        ? null
+        : buildChart(
+            analysis,
+            { min: config.temperature_min, max: config.temperature_max },
+            { timeZone: context.timeZone, lang },
+          );
+      if (!chart) {
+        body = html`<p class="climate-empty" role="status">${t("climate_no_history")}</p>`;
+      } else {
+        const alert = tileAlert(live.tiles.temperature, live.problem);
+        const { extremes } = analysis;
+        const label = t("climate_chart_summary", {
+          period: t(`climate_period_${history.range === "7d" ? "7d" : "24h"}`),
+          min: formatValue("temperature", extremes.min, unit, lang),
+          max: formatValue("temperature", extremes.max, unit, lang),
+          range: formatRange(config.temperature_min, config.temperature_max, unit, lang),
+        });
+        body = html`<svg
+          class="climate-svg ${alert ? "alert" : ""}"
+          viewBox="0 0 ${chart.width} ${chart.height}"
+          role="img"
+          aria-label=${label}
+        >
+          ${svg`<rect class="band" x=${chart.plot.left} y=${chart.band.y}
+            width=${chart.plot.right - chart.plot.left} height=${chart.band.height}></rect>`}
+          ${chart.yLabels.map(
+            (item) => svg`<line class="band-line" x1=${chart.plot.left} x2=${chart.plot.right}
+              y1=${item.y} y2=${item.y}></line>
+              <text x=${chart.plot.left - 4} y=${item.y + 3.5} text-anchor="end">${item.text}</text>`,
+          )}
+          ${chart.area ? svg`<path class="spread" d=${chart.area}></path>` : nothing}
+          ${chart.line ? svg`<path class="series" d=${chart.line}></path>` : nothing}
+          ${chart.xLabels.map(
+            (item) => svg`<text x=${item.x} y=${chart.height - 5} text-anchor=${item.anchor}>${item.text}</text>`,
+          )}
+        </svg>`;
+        const when = whenText(t, analysis.from, history.nowMs, context.timeZone);
+        const humidity = history.humidity?.extremes;
+        footer = html`<div class="climate-extremes">
+            <span
+              >${t("climate_min_max", {
+                min: formatValue("temperature", extremes.min, unit, lang),
+                max: formatValue("temperature", extremes.max, unit, lang),
+              })}</span
+            >
+            <span>${t(`climate_from_${history.range === "7d" ? "7d" : "24h"}`, { when })}</span>
+          </div>
+          ${humidity
+            ? html`<div class="climate-extremes">
+                <span
+                  >${t("climate_humidity_min_max", {
+                    min: formatValue("humidity", humidity.min, "%", lang),
+                    max: formatValue("humidity", humidity.max, "%", lang),
+                  })}</span
+                >
+              </div>`
+            : nothing}`;
+      }
+    }
+    return html`<section class="card panel-card climate-chart" aria-label=${t("climate_temperature")}>
+      <div class="top">
+        <span class="title">${t("climate_temperature")}</span>
+        <div class="climate-range" role="group" aria-label=${t("climate_range_label")}>
+          ${RANGE_NAMES.map(
+            (range) => html`<button
+              type="button"
+              aria-pressed=${this._range === range ? "true" : "false"}
+              @click=${() => this._setRange(range)}
+            >
+              ${t(`climate_range_${range}`)}
+            </button>`,
+          )}
+        </div>
+      </div>
+      ${body} ${footer}
+    </section>`;
+  }
+
+  _renderClimateSwitch(live) {
+    const t = this.t;
+    const config = this.climate;
+    if (!config.warning_entity) return nothing;
+    const on = this._warningPending ?? live.warningOn ?? true;
+    const sub =
+      config.delay_minutes > 0
+        ? t("climate_warning_sub", { minutes: config.delay_minutes })
+        : t("climate_warning_sub_now");
+    return html`<button
+      type="button"
+      class="climate-switch"
+      role="switch"
+      aria-checked=${on ? "true" : "false"}
+      ?disabled=${!this.connected || this._warningPending !== null}
+      @click=${() => this._toggleWarning(!on)}
+    >
+      <span class="label">${t("climate_warning")}<span class="sub">${sub}</span></span>
+      <span class="track" aria-hidden="true"></span>
+    </button>`;
+  }
+
+  /** The block *Cellar climate*, only while the climate is configured. */
+  _renderClimate() {
+    const config = this.climate;
+    if (!isConfigured(config)) return nothing;
+    const live = liveClimate(this.hass, config);
+    if (!live) return nothing;
+    const t = this.t;
+    const context = { nowMs: Date.now(), timeZone: this.store?.timeZone };
+    const warningOff = (this._warningPending ?? live.warningOn) === false;
+    const problem = live.problem;
+    const since =
+      problem?.on && problem.reason && !warningOff
+        ? sinceTexts(t, problem, config, context)
+        : null;
+    return html`<section class="climate" aria-labelledby="stats-climate">
+      <h2 id="stats-climate">${t("climate_title")}</h2>
+      <div class="climate-tiles">
+        ${this._renderClimateTile(live.tiles.temperature, live, context)}
+        ${live.tiles.humidity ? this._renderClimateTile(live.tiles.humidity, live, context) : nothing}
+      </div>
+      ${since
+        ? html`<p class="climate-note alert" role="status">
+            <span aria-hidden="true">⚠</span><span>${since.line} ${since.hint ?? ""}</span>
+          </p>`
+        : nothing}
+      ${this._renderClimateChart(live, context)} ${this._renderClimateSwitch(live)}
+      ${warningOff
+        ? html`<p class="climate-note" role="status">
+            <span aria-hidden="true">🔕</span><span>${t("climate_warning_off")}</span>
+          </p>`
+        : nothing}
+      <p class="climate-hint">${t("climate_warning_hint")}</p>
+    </section>`;
   }
 
   _renderTiles(stats) {
@@ -139,11 +404,12 @@ class WineInventoryStatsView extends LitElement {
     if (!t || !this.data) return nothing;
     const stats = stockStatistics(this.data.wines, localeFor(t.lang));
     if (stats.bottles === 0) {
-      return html`<p class="empty-period">${t("stats_runway_empty")}</p>
+      return html`${this._renderClimate()}
+        <p class="empty-period">${t("stats_runway_empty")}</p>
         <div class="cards">${this._renderRunway()}</div>`;
     }
     return html`
-      ${this._renderTiles(stats)}
+      ${this._renderClimate()} ${this._renderTiles(stats)}
       <div class="cards">
         ${renderStackBar(t, {
           id: "stats-maturity",
