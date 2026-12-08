@@ -40,11 +40,12 @@ test("summary counts bottles per reason, in fixed order", () => {
   assert.equal(summaryText(translator("en"), []), "");
 });
 
-test("entries are sorted newest first, ties by later position first", () => {
+test("entries are sorted newest first, equal times keep the server's order", () => {
+  // The server sends newest first; of two entries with the same time the first stays first.
   const sorted = sortEntries([
-    entry("2026-01-01T10:00:00Z", 1, "drunk"),
-    entry("2026-03-01T10:00:00Z", 1, "drunk"),
     entry("2026-03-01T10:00:00Z", 2, "gifted"),
+    entry("2026-03-01T10:00:00Z", 1, "drunk"),
+    entry("2026-01-01T10:00:00Z", 1, "drunk"),
     entry("2026-02-01T10:00:00Z", 1, "other"),
   ]);
   assert.deepEqual(

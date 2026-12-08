@@ -27,13 +27,16 @@ export function parseNote(text) {
   return { note: trimmed };
 }
 
-/** Entries newest first; equal timestamps keep their given order reversed. */
+/**
+ * Entries newest first; equal timestamps keep the order the server gave, which
+ * is already newest first (B.8.7, B.8.10, F-152).
+ */
 export function sortEntries(entries) {
   return entries
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => {
       if (a.entry.at !== b.entry.at) return a.entry.at < b.entry.at ? 1 : -1;
-      return b.index - a.index;
+      return a.index - b.index;
     })
     .map(({ entry }) => entry);
 }
