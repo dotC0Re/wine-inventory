@@ -5,7 +5,7 @@
 // agree with `years` and `months` of the server (F-47). `timeZone` is an IANA
 // name; undefined means the browser's own zone.
 
-import { REASONS } from "./consumption.js";
+import { ORIGIN_TYPES, REASONS } from "./consumption.js";
 
 /** Entries loaded at once and per further page. */
 export const HISTORY_PAGE = 100;
@@ -148,6 +148,8 @@ export function shortMonthLabel(number, locale) {
  * choices are left out; the search is trimmed. `person` is null for all
  * people, a user ID, or the empty text for entries without a user (B.8.9).
  * `range` is the {start, end} of a period (B.8.9 revision), {} for all time.
+ * With `direction` "in" (B.8.10) the history lists additions: the reason is
+ * replaced by `sourceType`, and `direction: "in"` is sent.
  */
 export function historyFilters({
   year = ALL_YEARS,
@@ -156,12 +158,19 @@ export function historyFilters({
   wineId = "",
   query = "",
   person = null,
+  direction = "out",
+  sourceType = "",
 } = {}) {
   const filters = {};
   if (Number.isInteger(year)) filters.year = year;
   if (range?.start) filters.start = range.start;
   if (range?.end) filters.end = range.end;
-  if (REASONS.includes(reason)) filters.reason = reason;
+  if (direction === "in") {
+    filters.direction = "in";
+    if (ORIGIN_TYPES.includes(sourceType)) filters.source_type = sourceType;
+  } else if (REASONS.includes(reason)) {
+    filters.reason = reason;
+  }
   if (wineId) filters.wine_id = wineId;
   if (typeof person === "string") filters.user_id = person;
   const text = String(query ?? "").trim();
@@ -171,7 +180,7 @@ export function historyFilters({
 
 /** Whether any filter narrows the history (used for the empty state). */
 export function isFiltered(filters) {
-  return Object.keys(filters).length > 0;
+  return Object.keys(filters).some((key) => key !== "direction");
 }
 
 /** Whether a value is a rating: integer 1–5. */

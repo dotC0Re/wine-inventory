@@ -131,6 +131,9 @@ export function sampleSuggestions(year) {
       }),
       quantity: 6,
       dropped: [],
+      // Shop and order date as the text names them (B.8.10).
+      shop: "Weingut Beispiel",
+      order_date: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10),
     },
     {
       wine: wine({
@@ -143,6 +146,8 @@ export function sampleSuggestions(year) {
       }),
       quantity: 3,
       dropped: ["price_per_bottle"],
+      shop: "Weingut Beispiel",
+      order_date: new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10),
     },
     {
       wine: wine({
@@ -158,6 +163,8 @@ export function sampleSuggestions(year) {
       }),
       quantity: 1,
       dropped: ["quantity", "bottle_size_ml"],
+      shop: null,
+      order_date: null,
     },
   ];
 }
@@ -185,12 +192,46 @@ const SAMPLE_NOTES = ["for Anna", "birthday dinner", "with the neighbours", "cor
 const SAMPLE_PEOPLE = ["dev", "c0ffee00c0ffee00c0ffee00c0ffee01"];
 const REMOVED_PERSON = "deadbeefdeadbeefdeadbeefdeadbeef";
 
+const SAMPLE_SHOPS = ["Weinhandlung am Markt", "Weingut Beispiel", "Online-Shop Vinum"];
+const SAMPLE_GIVERS = ["Anna", "Familie Becker"];
+
+/** Invented acquisitions (B.8.10), oldest first; the first entries are old and unpriced. */
+function sampleAcquisitions(wines, now) {
+  const random = sequence(23);
+  const entries = [];
+  for (let days = 640; days > 0; days -= 25 + Math.floor(random() * 40)) {
+    const wine = wines[Math.floor(random() * wines.length)];
+    const roll = random();
+    const type = roll < 0.65 ? "bought" : roll < 0.9 ? "gift" : "other";
+    const at = new Date(now.getTime() - days * 86400000 + 43200000);
+    const bought = type === "bought";
+    entries.push({
+      id: crypto.randomUUID(),
+      wine_id: wine.id,
+      at: at.toISOString(),
+      count: 1 + Math.floor(random() * 6),
+      source_type: type,
+      source:
+        type === "other"
+          ? "Inherited"
+          : (type === "gift" ? SAMPLE_GIVERS : SAMPLE_SHOPS)[Math.floor(random() * 2)],
+      price_cents: bought && days < 500 ? 900 + Math.floor(random() * 30) * 50 : null,
+      note: type === "gift" ? "for a birthday" : null,
+      stock_neutral: days === 640,
+      user_id: days < 240 ? "dev" : null,
+    });
+  }
+  return entries;
+}
+
 /**
  * An invented consumption history for the dev harness (B.8.8): about two
  * years of entries for the given wines (as stored, with IDs), plus one wine
  * that has left the catalog. Entries older than about eight months have no
  * person, as if booked before 0.8.0; newer ones are split between two people,
- * one by a removed user (B.8.9). Returns {consumption, archive}, oldest first.
+ * one by a removed user (B.8.9). Returns {consumption, archive, acquisitions},
+ * oldest first; the acquisitions (B.8.10) are a few invented purchases, gifts
+ * and one entry recorded afterwards.
  */
 export function sampleHistory(wines, now = new Date()) {
   const random = sequence(7);
@@ -238,7 +279,7 @@ export function sampleHistory(wines, now = new Date()) {
     });
   }
   consumption.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  return { consumption, archive: [archived] };
+  return { consumption, archive: [archived], acquisitions: sampleAcquisitions(candidates, now) };
 
   function personFor(days) {
     if (days > 240) return null;

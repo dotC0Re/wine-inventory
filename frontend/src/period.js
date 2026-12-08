@@ -98,22 +98,25 @@ export function periodLabel(t, period, current) {
 /**
  * View and periods from the address: {view, period}. `period` is the period
  * of `view` when the address names a valid one, else null; stock and
- * statistics have none.
+ * statistics have none. `direction` is "in" for `dir=in` in the history.
  */
 export function readAddress(search, current) {
   const params = new URLSearchParams(search);
   const named = params.get("view");
   const view = VIEWS.includes(named) ? named : "stock";
   const period = view in PERIOD_DEFAULTS ? parsePeriod(params.get("period"), current) : null;
-  return { view, period };
+  // `dir=in` shows the additions of the history (B.8.10); anything else the withdrawals.
+  const direction = view === "history" && params.get("dir") === "in" ? "in" : "out";
+  return { view, period, direction };
 }
 
 /**
  * The address for a view and its period: `view` is left out for the stock,
  * `period` for a view without one and for the view's default period. Other
- * parameters stay. Returns the new search text ("" or "?…").
+ * parameters stay. `dir=in` is written for the additions of the history and
+ * left out for withdrawals. Returns the new search text ("" or "?…").
  */
-export function writeAddress(search, view, period) {
+export function writeAddress(search, view, period, direction = "out") {
   const params = new URLSearchParams(search);
   if (view === "stock") params.delete("view");
   else params.set("view", view);
@@ -122,6 +125,8 @@ export function writeAddress(search, view, period) {
   } else {
     params.delete("period");
   }
+  if (view === "history" && direction === "in") params.set("dir", "in");
+  else params.delete("dir");
   const text = params.toString();
   return text ? `?${text}` : "";
 }
