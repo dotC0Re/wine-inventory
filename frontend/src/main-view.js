@@ -1,22 +1,38 @@
 // Filter and sort choices of the panel's main view (spec B.6, "Visual design").
 
-import { NO_LOCATION, filterWines, normalizeIdentity, usedLocations } from "./logic.js";
+import { NO_LOCATION, filterWines, normalizeIdentity } from "./logic.js";
+import { openedWines } from "./opened.js";
 
-export const SCOPES = ["all", "priority", "ready", "catalog"];
+export const SCOPES = ["all", "priority", "open", "ready", "catalog"];
 export const SORT_ORDERS = ["name", "vintage", "priority"];
 export const DEFAULT_SORT = "name";
 
 /**
  * Number of entries each scope chip would show with the current search, wine
- * type and storage place, so that a chip's count matches the list it leads to.
+ * type, storage place and tags, so that a chip's count matches the list it
+ * leads to.
  */
-export function scopeCounts(wines, { query = "", wineType = "", location = "" } = {}) {
+export function scopeCounts(wines, { query = "", wineType = "", location = "", tags = [] } = {}) {
   return Object.fromEntries(
     SCOPES.map((scope) => [
       scope,
-      filterWines(wines, { query, scope, wineType, location }).length,
+      filterWines(wines, { query, scope, wineType, location, tags }).length,
     ]),
   );
+}
+
+/**
+ * The scope chips to show: "open" only while a record exists (B.8.12), in any
+ * wine and whatever the search says, so the chip does not blink while typing.
+ */
+export function visibleScopes(wines) {
+  const anyOpen = openedWines(wines).length > 0;
+  return SCOPES.filter((scope) => scope !== "open" || anyOpen);
+}
+
+/** The scope that applies: "open" falls back to "all" once no record is left. */
+export function activeScope(wines, scope) {
+  return visibleScopes(wines).includes(scope) ? scope : "all";
 }
 
 /**
@@ -41,11 +57,13 @@ export function priorityWineCount(wines) {
 }
 
 /**
- * Entries of the header's "more" menu (spec B.6): export once data is loaded,
- * restore with data and the integration's settings for administrators only.
+ * Entries of the header's "more" menu (spec B.6): managing tags once a wine
+ * has one (B.8.12), export once data is loaded, restore with data and the
+ * integration's settings for administrators only.
  */
-export function moreEntries({ hasData = false, isAdmin = false } = {}) {
+export function moreEntries({ hasData = false, isAdmin = false, hasTags = false } = {}) {
   const entries = [];
+  if (hasTags) entries.push("tags");
   if (hasData) entries.push("export");
   if (hasData && isAdmin) entries.push("restore");
   if (isAdmin) entries.push("settings");
@@ -53,6 +71,11 @@ export function moreEntries({ hasData = false, isAdmin = false } = {}) {
 }
 
 /** Whether the filter sheet holds a choice other than the default. */
-export function sheetChanged({ wineType = "", sort = DEFAULT_SORT, location = "" } = {}) {
-  return wineType !== "" || sort !== DEFAULT_SORT || location !== "";
+export function sheetChanged({
+  wineType = "",
+  sort = DEFAULT_SORT,
+  location = "",
+  tags = [],
+} = {}) {
+  return wineType !== "" || sort !== DEFAULT_SORT || location !== "" || tags.length > 0;
 }

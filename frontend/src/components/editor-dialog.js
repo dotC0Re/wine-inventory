@@ -19,7 +19,16 @@ import { formatEntryDate, summaryText } from "../consumption.js";
 import { define } from "../define.js";
 import { errorText, toInventoryError } from "../errors.js";
 import { centsToInput, localeFor, parseEuro } from "../format.js";
-import { ICONS, bottle, icon, statusLabel } from "../look.js";
+import { ICONS, bottle, icon, openedPill, statusLabel } from "../look.js";
+import {
+  daysLabel,
+  keepingHint,
+  openedOf,
+  openedSummary,
+  recordView,
+  stateWord,
+  wineOpenView,
+} from "../opened.js";
 import { formatEuros } from "../stats.js";
 import {
   changedFields,
@@ -42,6 +51,7 @@ import {
 } from "../reservation.js";
 import { wineLabel } from "../store.js";
 import { describeVariant, describeWine } from "../text.js";
+import "./open-dialog.js";
 import "./origin-dialog.js";
 import "./reason-dialog.js";
 import { WineFormContent } from "./wine-form.js";
@@ -68,6 +78,12 @@ class WineInventoryEditorDialog extends WineFormContent {
     _originEntry: { state: true },
     /** Whether the origin dialog records an origin for bottles in stock. */
     _originAdd: { state: true },
+    /** The local day; a new day renders the days of the open bottles again. */
+    today: { type: String },
+    /** The open record being changed, or null (B.8.12). */
+    _openedRecord: { state: true },
+    /** Whether the open dialog opens a new bottle. */
+    _openedAdd: { state: true },
   };
 
   static styles = [
@@ -174,6 +190,28 @@ class WineInventoryEditorDialog extends WineFormContent {
         overflow-wrap: anywhere;
       }
 
+      /* Open bottles (B.8.12): each record with its own Finished button. */
+      .opened-record {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid var(--wi-divider);
+      }
+
+      .consumed .opened-record .entry {
+        flex: 1;
+        min-width: 0;
+        border-bottom: 0;
+      }
+
+      .opened-record .when {
+        font-weight: 500;
+      }
+
+      .opened-record .finish {
+        flex: none;
+      }
+
       .rule-of-thumb.differs {
         color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
       }
@@ -232,6 +270,9 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._acquisitions = null;
     this._originEntry = null;
     this._originAdd = false;
+    this.today = "";
+    this._openedRecord = null;
+    this._openedAdd = false;
     /** Revision of the list the log was last requested for. */
     this._logFor = null;
     this._logRequest = 0;
@@ -633,6 +674,132 @@ class WineInventoryEditorDialog extends WineFormContent {
     );
   }
 
+  /**
+   * After a change of the open bottles: they change the stock and the
+   * revision, not what the form edits. The form takes over what the server
+   * now has, keeping what the user has typed, so that Save does not report a
+   * conflict for the user's own booking.
+   */
+  _followOpenedChange() {
+    const data = this.store.data;
+    const wine = data?.wines.find((entry) => entry.id === this.wineId);
+    if (!wine) return;
+    const baseForm = formFromWine(wine, this.t.lang);
+    const baseReservation = reservationForm(wine);
+    this._form = {
+      ...rebaseForm(this._baseForm, this._form, baseForm),
+      ...rebaseReservation(this._baseReservation, this._form, baseReservation, wine.quantity),
+    };
+    this._baseForm = baseForm;
+    this._baseReservation = baseReservation;
+    this._base = { revision: data.revision, wine };
+  }
+
+  async _finishOpened(record) {
+    if (!this.canWrite) return;
+    const done = await this.send(
+      () => this.store.finishOpened(this.store.data.revision, record.id, this._label),
+      (error) => {
+        // The inventory is reloaded: the list shows what is left; try again.
+        if (error.code !== "conflict" && error.key !== "opened_not_found") return false;
+        this._notice = this.t("conflict_notice");
+        return true;
+      },
+    );
+    if (done) this._followOpenedChange();
+  }
+
+  /**
+   * The open bottles of this wine (B.8.12): each record with its day count,
+   * state, hint, note and "Finished", and "Open a bottle". Collapsed, with a
+   * summary; left out for a wine without stock and without a record.
+   */
+  _renderOpened(quantity) {
+    const t = this.t;
+    const wine = this._currentWine ?? this._base.wine;
+    const view = wineOpenView(wine, this.store.timeZone);
+    if (!view && quantity <= 0) return nothing;
+    const locale = localeFor(t.lang);
+    return html`
+      <details class="consumed opened">
+        <summary>
+          ${t("section_opened")}
+          ${view ? html`<span class="summary-text">${openedSummary(t, view)}</span>` : nothing}
+        </summary>
+        ${view
+          ? html`<ul>
+              ${view.records.map(({ record }) => {
+                const item = recordView(record, this.store.timeZone);
+                const date = formatEntryDate(record.opened_at, locale, this.store.timeZone);
+                const hint = keepingHint(t, wine.wine_type, record.preservation, record);
+                const label = [date, daysLabel(t, item.days), stateWord(t, item.state), hint]
+                  .concat(record.note ? [record.note] : [])
+                  .join(", ");
+                return html`<li class="opened-record" data-id=${record.id}>
+                  <button
+                    type="button"
+                    class="entry"
+                    aria-label=${t("opened_record_open", { entry: label })}
+                    ?disabled=${!this.canWrite}
+                    @click=${() => {
+                      this._openedRecord = record;
+                    }}
+                  >
+                    <span class="when">${date} · ${daysLabel(t, item.days)}</span>
+                    ${openedPill(stateWord(t, item.state), item.state)}
+                    ${hint ? html`<span class="note">${hint}</span>` : nothing}
+                    ${record.note ? html`<span class="note">${record.note}</span>` : nothing}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn finish"
+                    aria-label=${t("opened_finish_label", { entry: label })}
+                    ?disabled=${!this.canWrite}
+                    @click=${() => this._finishOpened(record)}
+                  >
+                    ${t("opened_finish")}
+                  </button>
+                </li>`;
+              })}
+            </ul>`
+          : nothing}
+        <div class="history-link">
+          <button
+            type="button"
+            class="btn text add-opened"
+            ?disabled=${!this.canWrite}
+            @click=${() => {
+              this._openedAdd = true;
+            }}
+          >
+            ${icon(ICONS.glass)} ${t("opened_add")}
+          </button>
+        </div>
+      </details>
+    `;
+  }
+
+  _renderOpenedDialog() {
+    if (!this._openedRecord && !this._openedAdd) return nothing;
+    return html`<wine-inventory-open-dialog
+      .store=${this.store}
+      .t=${this.t}
+      .data=${this.data}
+      .writable=${this.writable}
+      .connected=${this.connected}
+      .wineId=${this.wineId}
+      .entry=${this._openedRecord ?? undefined}
+      .today=${this.today}
+      @wi-close=${(event) => {
+        // Only the open dialog closes, not the editor around it.
+        event.stopPropagation();
+        this._openedRecord = null;
+        this._openedAdd = false;
+        this._followOpenedChange();
+      }}
+    ></wine-inventory-open-dialog>`;
+  }
+
   /** The collapsed list of consumed bottles; only for a wine that has entries. */
   _renderConsumed() {
     const t = this.t;
@@ -865,6 +1032,8 @@ class WineInventoryEditorDialog extends WineFormContent {
     // Entries of both logs keep a wine in the archive (B.8.8, F-102).
     const entries =
       (this._log?.entries.length ?? 0) + (this._acquisitions?.entries.length ?? 0);
+    // Open bottles go with the wine and never keep it in the archive (B.8.12).
+    const opened = openedOf(this._currentWine ?? this._base.wine).length;
     return html`
       <div class="stack">
         <p>
@@ -872,6 +1041,7 @@ class WineInventoryEditorDialog extends WineFormContent {
             ? t.count("delete_text_history", entries, { wine: this._label })
             : t("delete_text", { wine: this._label })}
         </p>
+        ${opened ? html`<p>${t.count("delete_text_opened", opened)}</p>` : nothing}
         ${this.renderWineLine(this._currentWine ?? this._base.wine)}
         ${this.renderStatus()}
         <div class="actions sticky">
@@ -977,7 +1147,8 @@ class WineInventoryEditorDialog extends WineFormContent {
           vintageKind: false,
           valueExtra: this._renderLastPaid(),
         })}
-        ${this._renderReserved(quantity)} ${this._renderConsumed()}
+        ${this._renderReserved(quantity)} ${this._renderOpened(quantity)}
+        ${this._renderConsumed()}
         ${this._renderOrigin(quantity)}
         <div class="quiet">
           <button
@@ -1177,7 +1348,7 @@ class WineInventoryEditorDialog extends WineFormContent {
       enrich_fallback: () => [t("fallback_title"), this._renderEnrichFallback()],
       enrich: () => [t("enrich_title"), this._renderEnrich()],
     }[this._step]();
-    return html`${this.renderFrame(heading, content)}${this._renderEntryDialog()}${this._renderOriginDialog()}`;
+    return html`${this.renderFrame(heading, content)}${this._renderEntryDialog()}${this._renderOriginDialog()}${this._renderOpenedDialog()}`;
   }
 }
 

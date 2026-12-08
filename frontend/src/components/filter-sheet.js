@@ -4,9 +4,10 @@
 
 import { css, html, nothing } from "lit";
 import { define } from "../define.js";
-import { NO_LOCATION, WINE_TYPES } from "../logic.js";
+import { NO_LOCATION, WINE_TYPES, matchesTags } from "../logic.js";
 import { bottle, lookStyles } from "../look.js";
 import { DEFAULT_SORT, SORT_ORDERS, sheetChanged } from "../main-view.js";
+import { toggleTag } from "../tags.js";
 import { baseStyles, formStyles } from "../styles.js";
 import { DialogContent } from "./base.js";
 
@@ -20,6 +21,10 @@ class WineInventoryFilterSheet extends DialogContent {
     location: { type: String },
     /** The places in use; the place choice is hidden without any. */
     locations: { attribute: false },
+    /** The chosen tags; a wine needs all of them (B.8.12). */
+    tags: { attribute: false },
+    /** The tags in use, [{tag, count}]; the tag choice is hidden without any. */
+    tagList: { attribute: false },
     sort: { type: String },
   };
 
@@ -60,6 +65,47 @@ class WineInventoryFilterSheet extends DialogContent {
         accent-color: var(--wi-primary);
       }
 
+      .tag-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .tag-chips .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 0 8px 0 14px;
+        border: 1px solid var(--wi-divider);
+        border-radius: 22px;
+        background: var(--wi-card);
+        font-weight: 500;
+      }
+
+      .tag-chips .chip[aria-pressed="true"] {
+        border-color: var(--wi-primary);
+        box-shadow: inset 0 0 0 1px var(--wi-primary);
+        background: color-mix(in srgb, var(--wi-primary) 12%, var(--wi-card));
+      }
+
+      .tag-chips .chip-count {
+        min-width: 24px;
+        padding: 0 7px;
+        border-radius: 11px;
+        background: color-mix(in srgb, var(--wi-text-2) 16%, transparent);
+        color: var(--wi-text-2);
+        font-size: 0.8125rem;
+        line-height: 22px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tag-chips .chip[aria-pressed="true"] .chip-count {
+        background: var(--wi-primary);
+        color: var(--wi-on-primary);
+      }
+
       .option .all {
         width: 32px;
         height: 32px;
@@ -73,13 +119,22 @@ class WineInventoryFilterSheet extends DialogContent {
     this.wineType = "";
     this.location = "";
     this.locations = [];
+    this.tags = [];
+    this.tagList = [];
     this.sort = DEFAULT_SORT;
   }
 
   _emit(change) {
-    const detail = { wineType: this.wineType, location: this.location, sort: this.sort, ...change };
+    const detail = {
+      wineType: this.wineType,
+      location: this.location,
+      tags: this.tags,
+      sort: this.sort,
+      ...change,
+    };
     this.wineType = detail.wineType;
     this.location = detail.location;
+    this.tags = detail.tags;
     this.sort = detail.sort;
     this.dispatchEvent(new CustomEvent("wi-filter", { detail, bubbles: true, composed: true }));
   }
@@ -112,6 +167,36 @@ class WineInventoryFilterSheet extends DialogContent {
     </fieldset>`;
   }
 
+  /** The tags in use as toggles; several narrow the list to wines with all of them. */
+  _renderTags() {
+    const t = this.t;
+    const chosen = this.tags;
+    const wines = this.data?.wines ?? [];
+    const count = chosen.length ? wines.filter((wine) => matchesTags(wine, chosen)).length : 0;
+    const quoted = chosen.map((tag) => t("tag_quoted", { tag })).join(` ${t("filter_tags_and")} `);
+    return html`<fieldset class="tag-filter">
+      <legend>${t("filter_tags")}</legend>
+      <div class="tag-chips">
+        ${this.tagList.map(
+          ({ tag, count: wineCount }) => html`<button
+            type="button"
+            class="chip"
+            data-tag=${tag}
+            aria-pressed=${chosen.includes(tag) ? "true" : "false"}
+            @click=${() => this._emit({ tags: toggleTag(chosen, tag) })}
+          >
+            <span>${tag}</span><span class="chip-count">${wineCount}</span>
+          </button>`,
+        )}
+      </div>
+      <p class="hint" aria-live="polite">
+        ${chosen.length
+          ? t.count("filter_tags_result", count, { tags: quoted })
+          : t("filter_tags_none")}
+      </p>
+    </fieldset>`;
+  }
+
   render() {
     const t = this.t;
     return this.renderFrame(
@@ -139,6 +224,7 @@ class WineInventoryFilterSheet extends DialogContent {
           </div>
         </fieldset>
         ${this.locations.length ? this._renderLocations() : nothing}
+        ${this.tagList.length ? this._renderTags() : nothing}
         <fieldset>
           <legend>${t("sort")}</legend>
           <div class="options">
@@ -154,9 +240,11 @@ class WineInventoryFilterSheet extends DialogContent {
             ?disabled=${!sheetChanged({
               wineType: this.wineType,
               location: this.location,
+              tags: this.tags,
               sort: this.sort,
             })}
-            @click=${() => this._emit({ wineType: "", location: "", sort: DEFAULT_SORT })}
+            @click=${() =>
+              this._emit({ wineType: "", location: "", tags: [], sort: DEFAULT_SORT })}
           >
             ${t("filter_reset")}
           </button>

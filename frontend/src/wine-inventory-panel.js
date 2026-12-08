@@ -12,12 +12,14 @@ import "./components/editor-dialog.js";
 import "./components/filter-sheet.js";
 import "./components/history-view.js";
 import "./components/import-dialog.js";
+import "./components/open-dialog.js";
 import "./components/origin-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/quantity-dialog.js";
 import "./components/reason-dialog.js";
 import "./components/review-view.js";
 import "./components/stats-view.js";
+import "./components/tags-dialog.js";
 import { canPair } from "./assist.js";
 import { downloadText } from "./backup.js";
 import { captureModes } from "./capture.js";
@@ -26,22 +28,25 @@ import { errorText } from "./errors.js";
 import { formatEurosRounded, localeFor } from "./format.js";
 import { languageFor, translator } from "./i18n.js";
 import { filterWines, sortWines, usedLocations } from "./logic.js";
-import { ICONS, bottle, icon, lookStyles, statusLabel } from "./look.js";
+import { ICONS, bottle, icon, lookStyles, openedPill, statusLabel } from "./look.js";
 import {
   DEFAULT_SORT,
-  SCOPES,
   activeLocation,
+  activeScope,
   moreEntries,
   priorityWineCount,
   scopeCounts,
   sheetChanged,
+  visibleScopes,
 } from "./main-view.js";
+import { fullHint, openedLabel, openedOf, oldestRecord, sortLongestOpen, wineOpenView } from "./opened.js";
 import { panelStyles } from "./panel-styles.js";
 import { ALL_TIME, PERIOD_DEFAULTS, VIEWS, readAddress, writeAddress } from "./period.js";
 import { currentYear } from "./history.js";
 import { reservedOf } from "./reservation.js";
 import { InventoryStore, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
+import { activeTags, tagsText, toggleTag, usedTags } from "./tags.js";
 import { describeVariant, statusText, windowText } from "./text.js";
 
 /** The integration's page in the Home Assistant settings, for its options. */
@@ -68,6 +73,8 @@ class WineInventoryPanel extends LitElement {
     _scope: { state: true },
     _wineType: { state: true },
     _location: { state: true },
+    /** The chosen tags; a wine needs all of them (B.8.12). */
+    _tags: { state: true },
     _sort: { state: true },
     _dialog: { state: true },
     /** The open header menu: "ai", "more" or null. */
@@ -93,6 +100,9 @@ class WineInventoryPanel extends LitElement {
     /** Storage place filter: a place, NO_LOCATION or "" for all (B.8.5). */
     this._location = "";
     this._places = [];
+    this._tags = [];
+    /** The tags in use, [{tag, count}], most used first. */
+    this._tagList = [];
     this._sort = DEFAULT_SORT;
     this._dialog = null;
     this._menu = null;
@@ -203,6 +213,14 @@ class WineInventoryPanel extends LitElement {
     // The places in use; a chosen place that no longer exists falls back to all.
     this._places = usedLocations(this._store.data?.wines ?? [], localeFor(this._t.lang));
     if (this._store.data) this._location = activeLocation(this._places, this._location);
+    // The tags in use; a chosen tag that no wine has any more is dropped, and
+    // the scope "open" goes back to "all" once no bottle is open (B.8.12).
+    this._tagList = usedTags(this._store.data?.wines ?? [], localeFor(this._t.lang));
+    if (this._store.data) {
+      const tags = activeTags(this._tagList, this._tags);
+      if (JSON.stringify(tags) !== JSON.stringify(this._tags)) this._tags = tags;
+      this._scope = activeScope(this._store.data.wines, this._scope);
+    }
     // A menu closes when no entry is left, e.g. when the connection drops.
     if (this._menu === "ai" && (!this._store.writable || this._aiEntries().length === 0)) {
       this._menu = null;
@@ -366,10 +384,12 @@ class WineInventoryPanel extends LitElement {
       export: { path: ICONS.download, label: t("export_button") },
       restore: { path: ICONS.upload, label: t("restore_menu") },
       settings: { path: ICONS.settings, label: t("settings_menu") },
+      tags: { path: ICONS.tag, label: t("tags_manage") },
     };
     return moreEntries({
       hasData: Boolean(this._store.data),
       isAdmin: Boolean(this._hass?.user?.is_admin),
+      hasTags: this._tagList.length > 0,
     }).map((type) => ({ type, ...details[type] }));
   }
 
@@ -384,7 +404,8 @@ class WineInventoryPanel extends LitElement {
   }
 
   _chooseMore(type) {
-    if (type === "export") this._export();
+    if (type === "tags") this._openDialog("tags");
+    else if (type === "export") this._export();
     else if (type === "restore") this._openDialog("restore");
     else if (type === "settings") this._navigate(SETTINGS_PATH);
   }
@@ -540,6 +561,13 @@ class WineInventoryPanel extends LitElement {
                 >`
               : nothing
           }
+          ${
+            summary.open_bottles > 0
+              ? html`<span class="sub open-count"
+                  >${t("summary_open", { count: summary.open_bottles })}</span
+                >`
+              : nothing
+          }
         </div>
         <button
           type="button"
@@ -578,10 +606,12 @@ class WineInventoryPanel extends LitElement {
       query: this._query,
       wineType: this._wineType,
       location: this._location,
+      tags: this._tags,
     });
     const changed = sheetChanged({
       wineType: this._wineType,
       location: this._location,
+      tags: this._tags,
       sort: this._sort,
     });
     return html`
@@ -610,8 +640,9 @@ class WineInventoryPanel extends LitElement {
           ${icon(ICONS.filter)}${changed ? html`<span class="dot"></span>` : nothing}
         </button>
       </div>
+      ${this._renderActiveTags()}
       <div class="chips" role="group" aria-label=${t("filter_label")}>
-        ${SCOPES.map(
+        ${visibleScopes(this._store.data.wines).map(
           (scope) =>
             html`<button
               type="button"
@@ -627,15 +658,97 @@ class WineInventoryPanel extends LitElement {
     `;
   }
 
+  /** The chosen tags as removable chips under the search field (B.8.12). */
+  _renderActiveTags() {
+    const t = this._t;
+    if (this._tags.length === 0) return nothing;
+    return html`<div class="active-tags" role="group" aria-label=${t("filter_tags_group")}>
+      ${this._tags.map(
+        (tag) => html`<button
+          type="button"
+          class="tag-chip"
+          data-tag=${tag}
+          aria-label=${t("filter_tag_remove", { tag })}
+          title=${t("filter_tag_remove", { tag })}
+          @click=${() => {
+            this._tags = toggleTag(this._tags, tag);
+          }}
+        >
+          <span>${tag}</span><span class="x" aria-hidden="true">×</span>
+        </button>`,
+      )}
+    </div>`;
+  }
+
+  /**
+   * A tap on the label of an open bottle opens the open dialog for the record;
+   * with several records the editor, which lists each of them (B.8.12).
+   */
+  _onInfoClick(event, wine) {
+    if (event.target.closest?.(".open-label")) {
+      const records = openedOf(wine);
+      if (records.length === 1) {
+        this._openDialog("open", wine.id, { entry: records[0] });
+        return;
+      }
+    }
+    this._openDialog("edit", wine.id);
+  }
+
+  /** "Finished" in the scope Open ends the oldest record and books nothing. */
+  async _finishOldest(wine) {
+    const record = oldestRecord(wine);
+    if (!record || !this._store.writable) return;
+    const label = wineLabel(wine);
+    try {
+      await this._store.finishOpened(this._store.data.revision, record.id, label);
+    } catch (error) {
+      this._store.showError(error, label);
+    }
+  }
+
+  /** "Mark as open" in the toast after −: records the bottle just taken out. */
+  async _markOpen(message) {
+    const wine = this._store.data?.wines.find((item) => item.id === message.wineId);
+    if (!wine || !this._store.writable) return;
+    const label = wineLabel(wine);
+    try {
+      await this._store.open(wine.id, label, { withdraw: false });
+    } catch (error) {
+      this._store.showError(error, label);
+    }
+  }
+
+  /** The label in the status line: days and state in words and colour (B.8.12). */
+  _renderOpenLabel(wine, view) {
+    const t = this._t;
+    const oldest = oldestRecord(wine);
+    const hint = fullHint(t, wine.wine_type, oldest.preservation, oldest);
+    return html`<span class="open-label" title=${hint || nothing}
+      >${openedPill(openedLabel(t, view), view.state)}</span
+    >`;
+  }
+
   _renderRow(wine) {
     const t = this._t;
     const store = this._store;
     const label = wineLabel(wine);
     const windowLabel = windowText(t, wine);
     const reserved = reservedOf(wine);
+    const openView = wineOpenView(wine, store.timeZone);
+    const inOpenScope = this._scope === "open";
+    const tags = tagsText(wine);
     return html`
-      <li class="row ${wine.quantity === 0 ? "out-of-stock" : ""}" data-id=${wine.id}>
-        <button type="button" class="info" @click=${() => this._openDialog("edit", wine.id)}>
+      <li
+        class="row ${wine.quantity === 0 ? "out-of-stock" : ""} ${openView ? "has-open" : ""} ${inOpenScope ? "open-row" : ""}"
+        data-id=${wine.id}
+      >
+        <button
+          type="button"
+          class="info"
+          title=${tags ? t("row_tags", { tags }) : nothing}
+          @click=${(event) => this._onInfoClick(event, wine)}
+        >
           ${bottle(wine.wine_type)}
           <span class="text">
             <span class="name">${wine.name}</span>
@@ -644,10 +757,24 @@ class WineInventoryPanel extends LitElement {
               ${statusLabel(wine.status, statusText(t, wine, store.data.as_of_year))}
               ${windowLabel ? html`<span class="window">${windowLabel}</span>` : nothing}
               ${reserved > 0 ? this._renderReserved(reserved, wine.reserved_note) : nothing}
+              ${openView ? this._renderOpenLabel(wine, openView) : nothing}
             </span>
+            ${tags ? html`<span class="sr-only">${t("row_tags", { tags })}</span>` : nothing}
           </span>
         </button>
-        <div class="stepper">
+        ${inOpenScope
+          ? html`<div class="finish-line">
+              <button
+                type="button"
+                class="btn finish"
+                aria-label=${t("opened_finish_label", { entry: label })}
+                ?disabled=${!store.writable}
+                @click=${() => this._finishOldest(wine)}
+              >
+                ${t("opened_finish")}
+              </button>
+            </div>`
+          : html`<div class="stepper">
           <button
             type="button"
             class="btn step minus"
@@ -675,7 +802,7 @@ class WineInventoryPanel extends LitElement {
           >
             +
           </button>
-        </div>
+        </div>`}
       </li>
     `;
   }
@@ -697,25 +824,31 @@ class WineInventoryPanel extends LitElement {
   _renderList() {
     const t = this._t;
     const all = this._store.data.wines;
-    const wines = sortWines(
-      filterWines(all, {
-        query: this._query,
-        scope: this._scope,
-        wineType: this._wineType,
-        location: this._location,
-      }),
-      this._sort,
-      localeFor(t.lang),
-    );
+    const filtered = filterWines(all, {
+      query: this._query,
+      scope: this._scope,
+      wineType: this._wineType,
+      location: this._location,
+      tags: this._tags,
+    });
+    // The longest open bottle first: that is the one to finish (B.8.12).
+    const wines =
+      this._scope === "open"
+        ? sortLongestOpen(filtered)
+        : sortWines(filtered, this._sort, localeFor(t.lang));
     if (wines.length === 0) {
       const unfiltered =
-        this._scope === "all" && !this._query.trim() && !this._wineType && !this._location;
+        this._scope === "all" &&
+        !this._query.trim() &&
+        !this._wineType &&
+        !this._location &&
+        this._tags.length === 0;
       if (all.length === 0) return this._renderInvite("empty", "empty_invite");
       if (unfiltered) return this._renderInvite("empty_stock");
       return html`<p class="empty secondary">${t("no_matches")}</p>`;
     }
     return html`
-      <p class="count secondary" aria-live="polite">${t.count("result_count", wines.length)}</p>
+      <p class="count secondary" aria-live="polite">${this._countText(wines.length)}</p>
       <ul class="card wines">
         ${repeat(
           wines,
@@ -723,7 +856,19 @@ class WineInventoryPanel extends LitElement {
           (wine) => this._renderRow(wine),
         )}
       </ul>
+      ${this._scope === "open"
+        ? html`<p class="secondary open-hint">${t("opened_scope_hint")}</p>`
+        : nothing}
     `;
+  }
+
+  /** "3 entries", with the chosen tags: "3 entries · Tags: “a”, “b”". */
+  _countText(count) {
+    const t = this._t;
+    const text = t.count(this._scope === "open" ? "result_count_open" : "result_count", count);
+    if (this._tags.length === 0) return text;
+    const tags = this._tags.map((tag) => t("tag_quoted", { tag })).join(", ");
+    return `${text} · ${t("result_tags", { tags })}`;
   }
 
   /** Empty stock: an invitation to add a wine instead of an empty list. */
@@ -809,6 +954,18 @@ class WineInventoryPanel extends LitElement {
                       </button>`
                 }
                 ${
+                  message.key === "toast_removed" && message.consumption
+                    ? html`<button
+                        type="button"
+                        class="btn mark-open"
+                        ?disabled=${!store.writable}
+                        @click=${() => this._markOpen(message)}
+                      >
+                        ${t("toast_mark_open")}
+                      </button>`
+                    : nothing
+                }
+                ${
                   message.acquisition
                     ? html`<button
                         type="button"
@@ -879,7 +1036,27 @@ class WineInventoryPanel extends LitElement {
           .wineId=${wineId}
           .settings=${store.settings}
           .hass=${this._hass}
+          .today=${store.today}
         ></wine-inventory-editor-dialog>`,
+      open: () =>
+        html`<wine-inventory-open-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineId=${wineId}
+          .entry=${payload?.entry}
+          .today=${store.today}
+        ></wine-inventory-open-dialog>`,
+      tags: () =>
+        html`<wine-inventory-tags-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+        ></wine-inventory-tags-dialog>`,
       quantity: () =>
         html`<wine-inventory-quantity-dialog
           .store=${store}
@@ -946,10 +1123,13 @@ class WineInventoryPanel extends LitElement {
           .wineType=${this._wineType}
           .location=${this._location}
           .locations=${this._places}
+          .tags=${this._tags}
+          .tagList=${this._tagList}
           .sort=${this._sort}
           @wi-filter=${(event) => {
             this._wineType = event.detail.wineType;
             this._location = event.detail.location;
+            this._tags = event.detail.tags;
             this._sort = event.detail.sort;
           }}
         ></wine-inventory-filter-sheet>`,

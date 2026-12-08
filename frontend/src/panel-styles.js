@@ -483,6 +483,74 @@ export const panelStyles = css`
     text-overflow: ellipsis;
   }
 
+  /* Open bottles (B.8.12): the label sits in the status line and may wrap. */
+  .open-label {
+    display: inline-flex;
+    max-width: 100%;
+  }
+
+  .open-label .wi-open {
+    white-space: normal;
+  }
+
+  /* A wine with an open bottle stays readable at stock 0: only its name dims. */
+  .row.out-of-stock.has-open .info {
+    opacity: 1;
+  }
+
+  .row.out-of-stock.has-open .info .name,
+  .row.out-of-stock.has-open .info .meta,
+  .row.out-of-stock.has-open .info .wi-bottle {
+    opacity: 0.6;
+  }
+
+  /* In the scope Open: "Finished" on a line of its own under the row. */
+  .row.open-row {
+    flex-wrap: wrap;
+  }
+
+  .row.open-row .info {
+    flex: 1 1 100%;
+  }
+
+  .finish-line {
+    display: flex;
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    padding: 0 0 8px;
+  }
+
+  .open-hint {
+    margin: 8px 2px;
+    font-size: 0.8rem;
+  }
+
+  /* The chosen tags under the search field (B.8.12). */
+  .active-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .active-tags .tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--wi-primary);
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--wi-primary) 12%, var(--wi-card));
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  .active-tags .tag-chip .x {
+    color: var(--wi-text-2);
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+
   .status-line {
     display: flex;
     flex-wrap: wrap;

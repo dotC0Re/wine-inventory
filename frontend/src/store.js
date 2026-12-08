@@ -6,6 +6,8 @@
 import { adjustFields, entryFields, originObject, plainSources } from "./acquisition.js";
 import { DEFAULT_REASON, sortEntries } from "./consumption.js";
 import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
+import { today } from "./history.js";
+import { nextDayDelay } from "./opened.js";
 
 const PREFIX = "wine_inventory/";
 const RETRY_DELAYS_MS = [2000, 5000, 10000, 30000];
@@ -65,7 +67,11 @@ export class InventoryStore {
     this._onDisconnected = () => {
       this._syncConnected(false);
     };
+    /** The local day (B.8.12), "" until attached; it moves at midnight and when the tab returns. */
+    this.today = "";
+    this._dayTimer = null;
     this._onVisibility = () => {
+      if (document.visibilityState === "visible") this._tickDay();
       // Also picks up a new year, which changes the status but no revision.
       // The settings may have been changed in the options meanwhile.
       if (document.visibilityState === "visible" && this.connected) {
@@ -111,6 +117,7 @@ export class InventoryStore {
     document.addEventListener("visibilitychange", this._onVisibility);
     this.connected = false;
     this.stale = true;
+    this._tickDay();
     this._syncConnected();
   }
 
@@ -119,10 +126,30 @@ export class InventoryStore {
     this._connection?.removeEventListener("ready", this._onReady);
     this._connection?.removeEventListener("disconnected", this._onDisconnected);
     document.removeEventListener("visibilitychange", this._onVisibility);
+    clearTimeout(this._dayTimer);
+    this._dayTimer = null;
     this._endSession({ unsubscribe: this.connected });
     this.connected = false;
     this.stale = true;
     this.clearMessage();
+  }
+
+  /**
+   * Looks at the clock: opened bottles count whole local days, and a new day
+   * is no change of the revision (like the Review's new day, F-92). Renders
+   * again when the day has moved and sets the timer for the next midnight.
+   */
+  _tickDay() {
+    clearTimeout(this._dayTimer);
+    this._dayTimer = null;
+    if (!this._active) return;
+    const day = today(this.timeZone);
+    if (day !== this.today) {
+      this.today = day;
+      this._onChange();
+    }
+    this._dayTimer = setTimeout(() => this._tickDay(), nextDayDelay(this.timeZone));
+    this._dayTimer.unref?.();
   }
 
   _syncConnected(fromEvent) {
@@ -599,6 +626,72 @@ export class InventoryStore {
       ...entryFields(origin),
     });
     this.showMessage({ key: "toast_origin_recorded", params: { wine: label } });
+    return result;
+  }
+
+  /**
+   * Opens a bottle (B.8.12): by default one bottle leaves the stock as an
+   * ordinary withdrawal "drunk" and the record is written in the same revision;
+   * `withdraw: false` records only ("Mark as open"). `fields` as
+   * parseOpenedForm gives them: `preservation`, `note`, `opened_at`. Offers
+   * Undo, which removes the record and puts a withdrawn bottle back.
+   */
+  async open(wineId, label, { withdraw = true, ...fields } = {}) {
+    const result = await this._change("open", { wine_id: wineId, withdraw, ...fields });
+    const extra = { wineId, opened: { id: result?.opened_id ?? null } };
+    if (withdraw && result?.consumption_id) {
+      extra.consumption = {
+        id: result.consumption_id,
+        at: new Date().toISOString(),
+        count: 1,
+        reason: DEFAULT_REASON,
+        note: null,
+        rating: null,
+      };
+    }
+    this._showBooking({ key: withdraw ? "toast_opened" : "toast_marked_open" }, result, label, extra);
+    return result;
+  }
+
+  /**
+   * Changes an open record (B.8.12): `fields` as parseOpenedForm gives them;
+   * a missing `note` clears it, a missing `opened_at` keeps the day. If the
+   * toast still shows the opening, it follows along and keeps its Undo, which
+   * the server moves to the new revision.
+   */
+  async updateOpened(revision, entryId, fields) {
+    const result = await this._change("opened_update", {
+      revision,
+      entry_id: entryId,
+      ...fields,
+    });
+    const message = this.message;
+    if (message?.opened?.id === entryId && message.undoRevision !== undefined) {
+      this.message = { ...message, undoRevision: result.revision };
+      this._onChange();
+    }
+    return result;
+  }
+
+  /** Ends an open record; the stock stays (B.8.12). Ends the undo of its opening. */
+  async finishOpened(revision, entryId, label) {
+    const result = await this._change("opened_finish", { revision, entry_id: entryId });
+    if (this.message?.opened?.id === entryId) this.clearMessage();
+    this.showMessage({ key: "toast_finished", params: { wine: label } });
+    return result;
+  }
+
+  /** Renames a tag on every wine, catalog and archive; an existing name merges (B.8.12). */
+  async renameTag(revision, from, to) {
+    const result = await this._change("tag_rename", { revision, from, to });
+    this.showMessage({ key: "toast_tag_renamed", params: { from, to } });
+    return result;
+  }
+
+  /** Removes a tag from every wine, catalog and archive; the wines stay (B.8.12). */
+  async deleteTag(revision, tag) {
+    const result = await this._change("tag_delete", { revision, tag });
+    this.showMessage({ key: "toast_tag_deleted", params: { tag } });
     return result;
   }
 

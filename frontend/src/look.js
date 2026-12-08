@@ -4,6 +4,7 @@
 // the type colours are mid tones that read on light and dark backgrounds.
 
 import { css, html, svg } from "lit";
+import { STATE_GLYPHS } from "./opened.js";
 
 /** Icon paths, 24 × 24, drawn for this project. */
 export const ICONS = {
@@ -30,6 +31,11 @@ export const ICONS = {
   bottle:
     "M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zM9 13v5h6v-5z",
   // Sparkling: the bottle with bubbles in the label area.
+  // A tag: a label with a hole at the pointed end.
+  tag: "M4 3h7.2a2 2 0 0 1 1.4.6l8 8a2 2 0 0 1 0 2.8l-6.2 6.2a2 2 0 0 1-2.8 0l-8-8A2 2 0 0 1 2 11.2V5a2 2 0 0 1 2-2zm3.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
+  pencil: "M3 17.2V21h3.8L18 9.8 14.2 6zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z",
+  trash: "M9 3h6l1 2h4v2H4V5h4zM6 8h12l-1 13H7z",
+  check: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   bottleSparkling:
     "M10 2h4v4.3c0 .8.4 1.5 1 2A4.6 4.6 0 0 1 17 12v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8a4.6 4.6 0 0 1 2-3.7c.6-.5 1-1.2 1-2zm.5 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm3-1.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm-.5 3.8a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z",
 };
@@ -162,6 +168,33 @@ export const lookStyles = css`
   .wi-status[data-status="too_early"] {
     --wi-state: var(--wi-primary, #03a9f4);
   }
+  .wi-open {
+    --wi-state: var(--wi-text-2, #727272);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 8px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wi-state) 55%, transparent);
+    color: color-mix(in srgb, var(--wi-state) 70%, var(--wi-text, #212121));
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .wi-open[data-state="last_day"] {
+    --wi-state: var(--wi-warning, #ffa600);
+    background: color-mix(in srgb, var(--wi-state) 16%, transparent);
+    box-shadow: none;
+  }
+  .wi-open[data-state="past"] {
+    --wi-state: var(--wi-error, #db4437);
+    background: color-mix(in srgb, var(--wi-state) 16%, transparent);
+    box-shadow: none;
+  }
+
   .wi-status[data-status="unknown"] {
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--wi-divider, rgba(0, 0, 0, 0.12));
@@ -169,6 +202,16 @@ export const lookStyles = css`
     font-weight: 400;
   }
 `;
+
+/**
+ * The label of an open bottle: a glyph, the text and a colour by state
+ * (fresh is neutral, the last day warns, beyond it is an error). The word is
+ * always there; the colour only adds to it (B.6, B.8.12).
+ */
+export const openedPill = (text, state) =>
+  html`<span class="wi-open" data-state=${state}
+    ><span class="glyph" aria-hidden="true">${STATE_GLYPHS[state]}</span>${text}</span
+  >`;
 
 /** A status label; `text` is the localized status text. */
 export const statusLabel = (status, text) =>
