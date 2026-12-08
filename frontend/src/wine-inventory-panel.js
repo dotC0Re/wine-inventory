@@ -46,7 +46,7 @@ import { panelStyles } from "./panel-styles.js";
 import { ALL_TIME, PERIOD_DEFAULTS, VIEWS, readAddress, writeAddress } from "./period.js";
 import { currentYear } from "./history.js";
 import { reservedOf } from "./reservation.js";
-import { InventoryStore, wineLabel } from "./store.js";
+import { InventoryStore, toastEntryPayload, wineLabel } from "./store.js";
 import { baseStyles, formStyles } from "./styles.js";
 import { activeTags, tagsText, toggleTag, usedTags } from "./tags.js";
 import { describeVariant, statusText, windowText } from "./text.js";
@@ -987,9 +987,7 @@ class WineInventoryPanel extends LitElement {
                         class="btn origin"
                         ?disabled=${!store.writable}
                         @click=${() =>
-                          this._openDialog("origin", message.wineId, {
-                            entry: message.acquisition,
-                          })}
+                          this._openDialog("origin", message.wineId, toastEntryPayload(message, "acquisition"))}
                       >
                         ${t("toast_origin")}
                       </button>`
@@ -1002,9 +1000,7 @@ class WineInventoryPanel extends LitElement {
                         class="btn reason"
                         ?disabled=${!store.writable}
                         @click=${() =>
-                          this._openDialog("reason", message.wineId, {
-                            entry: message.consumption,
-                          })}
+                          this._openDialog("reason", message.wineId, toastEntryPayload(message, "consumption"))}
                       >
                         ${t("toast_reason")}
                       </button>`
