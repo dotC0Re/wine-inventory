@@ -789,3 +789,22 @@ async def test_a_thousand_variants(
             f"\nT-27: list {list_ms:.0f} ms, adjust {adjust_ms:.0f} ms, "
             f"export {len(exported['json'].encode()) / 1024:.0f} KiB"
         )
+
+
+async def test_failures_outside_the_lock_reach_the_diagnostics(
+    hass: HomeAssistant, entry, connect, hass_read_only_access_token
+) -> None:
+    """M-10: codes of every failed command, once, never the message."""
+    inventory = entry.runtime_data
+    admin = await connect()
+    reader = await connect(hass_read_only_access_token)
+
+    await reader.error("forbidden", "create", wine={"name": "No", "quantity": 1})
+    await admin.error("invalid_input", "consumption", wine_id=42)
+    assert list(inventory.error_codes) == ["forbidden", "invalid_input"]
+    assert inventory.error_total == 2
+
+    # A failure inside the change lock is counted once, not twice.
+    await admin.error("not_found", "adjust", wine_id=str(uuid.uuid4()), delta=1)
+    assert list(inventory.error_codes)[-1] == "not_found"
+    assert inventory.error_total == 3

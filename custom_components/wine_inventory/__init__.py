@@ -7,6 +7,7 @@ integration up and owns the only path that changes the stock.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import logging
 import time
@@ -218,7 +219,15 @@ class WineInventory:
         return await asyncio.shield(self._hass.async_create_task(locked()))
 
     def record_error(self, err: Exception) -> None:
-        """Remember the code of a failed command, never its message."""
+        """Remember the code of a failed command, never its message.
+
+        An error is counted once, however many places see it: the exception
+        object carries a mark.
+        """
+        if getattr(err, "wine_inventory_recorded", False):
+            return
+        with contextlib.suppress(AttributeError):
+            err.wine_inventory_recorded = True  # type: ignore[attr-defined]
         self.error_total += 1
         code = err.code if isinstance(err, InventoryError) else type(err).__name__
         self.error_codes.append(code)
