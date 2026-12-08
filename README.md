@@ -231,10 +231,13 @@ no resource has to be added. Add it from the card picker, or in YAML:
 type: custom:wine-inventory-card
 title: Wine cellar # optional
 max_items: 3 # 0–10 wines to drink soon
+show_climate: true # cellar climate line, only when the climate is configured
 ```
 
 It shows bottles, priority bottles and value, and the wines to drink soon. A
-tap opens the panel.
+tap opens the panel. With the cellar climate configured, a line such as
+"Cellar 12.8 °C · 64 %" turns to the attention colour while the climate is
+out of range; `show_climate: false` hides it.
 
 ## Installation
 

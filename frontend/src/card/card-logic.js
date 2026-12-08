@@ -2,7 +2,7 @@
 // which wines are shown and the value line. Kept apart from the panel's large
 // text table so that the card bundle stays small.
 
-import { formatEurosRounded } from "../format.js";
+import { formatEurosRounded, localeFor } from "../format.js";
 import { PRIORITY_STATUSES, sortWines } from "../logic.js";
 
 export const DEFAULT_MAX_ITEMS = 3;
@@ -29,6 +29,14 @@ const STRINGS = {
     open_panel: "Open the wine cellar",
     option_title: "Title (optional)",
     option_max_items: "Wines to drink soon (0–10)",
+    option_show_climate: "Show the cellar climate",
+    climate_prefix: "Cellar",
+    climate_since: "since {time}",
+    climate_temperature_high: "too warm",
+    climate_temperature_low: "too cold",
+    climate_humidity_high: "too humid",
+    climate_humidity_low: "too dry",
+    climate_no_data: "no data",
   },
   de: {
     title: "Weinkeller",
@@ -49,6 +57,14 @@ const STRINGS = {
     open_panel: "Weinkeller öffnen",
     option_title: "Titel (optional)",
     option_max_items: "Bald zu trinkende Weine (0–10)",
+    option_show_climate: "Kellerklima anzeigen",
+    climate_prefix: "Keller",
+    climate_since: "seit {time}",
+    climate_temperature_high: "zu warm",
+    climate_temperature_low: "zu kalt",
+    climate_humidity_high: "zu feucht",
+    climate_humidity_low: "zu trocken",
+    climate_no_data: "keine Daten",
   },
 };
 
@@ -79,7 +95,7 @@ export function normalizeConfig(config) {
   if (config === null || typeof config !== "object" || Array.isArray(config)) {
     throw new Error("Invalid configuration");
   }
-  const { title, max_items: maxItems } = config;
+  const { title, max_items: maxItems, show_climate: showClimate } = config;
   if (title !== undefined && title !== null && typeof title !== "string") {
     throw new Error("title must be text");
   }
@@ -90,8 +106,12 @@ export function normalizeConfig(config) {
   ) {
     throw new Error(`max_items must be a whole number from 0 to ${MAX_ITEMS_LIMIT}`);
   }
+  if (showClimate !== undefined && showClimate !== null && typeof showClimate !== "boolean") {
+    throw new Error("show_climate must be true or false");
+  }
   return {
     ...config,
+    show_climate: showClimate ?? true,
     title: typeof title === "string" && title.trim() !== "" ? title.trim() : null,
     max_items: maxItems ?? DEFAULT_MAX_ITEMS,
   };
@@ -137,4 +157,72 @@ export function loadErrorKey(error) {
   if (raw?.code === "unknown_command") return "not_loaded";
   if (raw?.code === "not_found" && raw?.translation_key === "not_loaded") return "not_loaded";
   return "load_failed";
+}
+
+const CLIMATE_REASONS = new Set([
+  "temperature_high",
+  "temperature_low",
+  "humidity_high",
+  "humidity_low",
+  "no_data",
+]);
+
+/** The entity IDs of the climate whose states the card reads, or []. */
+export function climateEntityIds(climate) {
+  if (!climate?.configured) return [];
+  return [climate.temperature_entity, climate.humidity_entity, climate.problem_entity].filter(
+    (id) => typeof id === "string" && id !== "",
+  );
+}
+
+function climateNumber(state) {
+  if (!state || state.state === "unavailable" || state.state === "unknown") return null;
+  const value = Number.parseFloat(state.state);
+  return Number.isFinite(value) ? value : null;
+}
+
+function climateValue(state, fallbackUnit, digits, locale) {
+  const value = climateNumber(state);
+  if (value === null) return "–";
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  const unit = state.attributes?.unit_of_measurement ?? fallbackUnit;
+  return unit ? `${number} ${unit}` : number;
+}
+
+/**
+ * The optional climate line (spec B.8.13): {text, problem} or null when the
+ * climate is not configured. `states` maps entity IDs to Home Assistant state
+ * objects. While the problem entity is on the text reads like
+ * "⚠ Cellar 16.9 °C · 58 % – too warm since 14:20".
+ */
+export function climateLine(climate, states, t) {
+  if (!climate?.configured || !climate.temperature_entity) return null;
+  const locale = localeFor(t.lang);
+  const parts = [
+    climateValue(states?.[climate.temperature_entity], climate.temperature_unit, 1, locale),
+  ];
+  if (climate.humidity_entity) {
+    parts.push(climateValue(states?.[climate.humidity_entity], "%", 0, locale));
+  }
+  let text = `${t("climate_prefix")} ${parts.join(" · ")}`;
+  const problem = states?.[climate.problem_entity];
+  const isProblem = problem?.state === "on";
+  if (isProblem) {
+    const reason = problem.attributes?.reason;
+    const key = `climate_${reason}`;
+    text = `⚠ ${text}`;
+    if (CLIMATE_REASONS.has(reason)) {
+      text += ` – ${t(key)}`;
+      const since = new Date(problem.attributes?.since);
+      if (!Number.isNaN(since.getTime())) {
+        const time = since.toLocaleTimeString(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        });
+        text += ` ${t("climate_since", { time })}`;
+      }
+    }
+  }
+  return { text, problem: isProblem };
 }

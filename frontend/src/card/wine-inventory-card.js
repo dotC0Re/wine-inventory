@@ -10,6 +10,8 @@ import {
   cardLanguage,
   cardSize,
   cardTranslator,
+  climateEntityIds,
+  climateLine,
   dueWines,
   MAX_ITEMS_LIMIT,
   normalizeConfig,
@@ -29,6 +31,8 @@ class WineInventoryCard extends LitElement {
     _lang: { state: true },
     _data: { state: true },
     _error: { state: true },
+    _climate: { state: true },
+    _climateStates: { state: true },
   };
 
   static getConfigForm() {
@@ -39,6 +43,7 @@ class WineInventoryCard extends LitElement {
           name: "max_items",
           selector: { number: { min: 0, max: MAX_ITEMS_LIMIT, step: 1, mode: "box" } },
         },
+        { name: "show_climate", selector: { boolean: {} } },
       ],
       computeLabel: (schema) => pageTranslator()(`option_${schema.name}`),
     };
@@ -54,11 +59,15 @@ class WineInventoryCard extends LitElement {
     this._lang = "en";
     this._data = null;
     this._error = null;
+    this._climate = null;
+    this._climateStates = {};
     this._hass = null;
     this._feed = new CardFeed({
       onData: (data) => {
         this._data = data;
         this._error = null;
+        // An error reading the climate is retried with the next data.
+        if (!this._climate) this._loadClimate();
       },
       onError: (key) => {
         this._error = key;
@@ -84,8 +93,39 @@ class WineInventoryCard extends LitElement {
     // Home Assistant sets hass on every state change; only the language and
     // the connection matter here.
     this._lang = cardLanguage(hass?.locale?.language ?? hass?.language);
+    this._updateClimateStates();
     if (this.isConnected && (hass?.connection ?? null) !== this._feed.connection) {
       this._start();
+    }
+  }
+
+  /** Only a change of one of the climate entities renders again (by reference). */
+  _updateClimateStates() {
+    const next = {};
+    let changed = false;
+    for (const id of climateEntityIds(this._climate)) {
+      next[id] = this._hass?.states?.[id];
+      if (next[id] !== this._climateStates[id]) changed = true;
+    }
+    if (changed || Object.keys(next).length !== Object.keys(this._climateStates).length) {
+      this._climateStates = next;
+    }
+  }
+
+  async _loadClimate() {
+    const connection = this._feed.connection;
+    if (!connection || this._climateLoading) return;
+    this._climateLoading = true;
+    try {
+      const climate = await connection.sendMessagePromise({ type: "wine_inventory/climate" });
+      if (connection === this._feed.connection) {
+        this._climate = climate;
+        this._updateClimateStates();
+      }
+    } catch {
+      // The line is left out; the card works without it.
+    } finally {
+      this._climateLoading = false;
     }
   }
 
@@ -107,6 +147,8 @@ class WineInventoryCard extends LitElement {
   // Data
 
   _start() {
+    this._climate = null;
+    this._climateStates = {};
     this._feed.start(this._hass?.connection);
     document.removeEventListener("visibilitychange", this._onVisibility);
     if (this._feed.connection) document.addEventListener("visibilitychange", this._onVisibility);
@@ -174,9 +216,16 @@ class WineInventoryCard extends LitElement {
           ${unvalued ? html`<span class="unvalued">${unvalued}</span>` : nothing}
         </div>
       </div>
-      ${this._renderDue(t)}
+      ${this._renderClimate(t)} ${this._renderDue(t)}
       ${this._error ? html`<p class="message">${t(this._error)}</p>` : nothing}
     `;
+  }
+
+  _renderClimate(t) {
+    if (!this._config.show_climate) return nothing;
+    const line = climateLine(this._climate, this._climateStates, t);
+    if (!line) return nothing;
+    return html`<p class="climate ${line.problem ? "problem" : ""}">${line.text}</p>`;
   }
 
   _renderDue(t) {
@@ -348,6 +397,19 @@ class WineInventoryCard extends LitElement {
 
       .message {
         margin: 12px 0 0;
+      }
+
+      .climate {
+        margin: 12px 0 0;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--wi-text-2);
+        overflow-wrap: anywhere;
+      }
+
+      .climate.problem {
+        color: color-mix(in srgb, var(--wi-warning) 70%, var(--wi-text));
+        font-weight: 500;
       }
 
       .header + .message {
