@@ -25,9 +25,23 @@ from homeassistant.loader import async_get_integration
 
 from .ai import _supports_attachments
 from .const import (
+    CLIMATE_PROBLEM_UNIQUE_ID,
+    CLIMATE_WARNING_UNIQUE_ID,
     CONF_AI_ENTITY,
     CONF_AI_FALLBACK_ENTITY,
+    CONF_CLIMATE_DELAY_MINUTES,
+    CONF_CLIMATE_HUMIDITY_ENTITY,
+    CONF_CLIMATE_HUMIDITY_MAX,
+    CONF_CLIMATE_HUMIDITY_MIN,
+    CONF_CLIMATE_TEMPERATURE_ENTITY,
+    CONF_CLIMATE_TEMPERATURE_MAX,
+    CONF_CLIMATE_TEMPERATURE_MIN,
     CONF_CREATE_EMPTY,
+    DEFAULT_CLIMATE_DELAY_MINUTES,
+    DEFAULT_CLIMATE_HUMIDITY_MAX,
+    DEFAULT_CLIMATE_HUMIDITY_MIN,
+    DEFAULT_CLIMATE_TEMPERATURE_MAX,
+    DEFAULT_CLIMATE_TEMPERATURE_MIN,
     DOMAIN,
 )
 from .inventory import (
@@ -39,19 +53,15 @@ from .inventory import (
 )
 from .storage import STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
 
-# The climate options are read by their stored key, so that this module does
-# not depend on the constants of the climate part.
-CLIMATE_TEMPERATURE_ENTITY: Final = "climate_temperature_entity"
-CLIMATE_HUMIDITY_ENTITY: Final = "climate_humidity_entity"
+CLIMATE_TEMPERATURE_ENTITY: Final = CONF_CLIMATE_TEMPERATURE_ENTITY
+CLIMATE_HUMIDITY_ENTITY: Final = CONF_CLIMATE_HUMIDITY_ENTITY
 CLIMATE_RANGES: Final = {
-    "temperature_min": ("climate_temperature_min", 10),
-    "temperature_max": ("climate_temperature_max", 15),
-    "humidity_min": ("climate_humidity_min", 50),
-    "humidity_max": ("climate_humidity_max", 80),
-    "delay_minutes": ("climate_delay_minutes", 30),
+    "temperature_min": (CONF_CLIMATE_TEMPERATURE_MIN, DEFAULT_CLIMATE_TEMPERATURE_MIN),
+    "temperature_max": (CONF_CLIMATE_TEMPERATURE_MAX, DEFAULT_CLIMATE_TEMPERATURE_MAX),
+    "humidity_min": (CONF_CLIMATE_HUMIDITY_MIN, DEFAULT_CLIMATE_HUMIDITY_MIN),
+    "humidity_max": (CONF_CLIMATE_HUMIDITY_MAX, DEFAULT_CLIMATE_HUMIDITY_MAX),
+    "delay_minutes": (CONF_CLIMATE_DELAY_MINUTES, DEFAULT_CLIMATE_DELAY_MINUTES),
 }
-CLIMATE_PROBLEM_ENTITY: Final = "binary_sensor.wine_inventory_climate_problem"
-CLIMATE_WARNING_ENTITY: Final = "switch.wine_inventory_climate_warning"
 CLIMATE_REASONS: Final = frozenset(
     {"temperature_high", "temperature_low", "humidity_high", "humidity_low", "no_data"}
 )
@@ -105,9 +115,9 @@ def _state_word(hass: HomeAssistant, entity_id: str | None) -> str:
     return "unavailable" if state.state == STATE_UNAVAILABLE else "available"
 
 
-def _switch_word(hass: HomeAssistant, entity_id: str) -> str:
+def _switch_word(hass: HomeAssistant, entity_id: str | None) -> str:
     """Return ``on``, ``off``, ``unavailable``, ``unknown`` or ``missing``."""
-    state = hass.states.get(entity_id)
+    state = hass.states.get(entity_id) if entity_id else None
     if state is None:
         return "missing"
     if state.state in ("on", "off", STATE_UNAVAILABLE):
@@ -152,12 +162,19 @@ def _climate(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     for name, (key, default) in CLIMATE_RANGES.items():
         number = _number(options.get(key, default))
         result[name] = number if configured else None
-    problem = hass.states.get(CLIMATE_PROBLEM_ENTITY)
+    registry = er.async_get(hass)
+    problem_id = registry.async_get_entity_id(
+        "binary_sensor", DOMAIN, CLIMATE_PROBLEM_UNIQUE_ID
+    )
+    warning_id = registry.async_get_entity_id(
+        "switch", DOMAIN, CLIMATE_WARNING_UNIQUE_ID
+    )
+    problem = hass.states.get(problem_id) if problem_id else None
     reason = problem.attributes.get("reason") if problem else None
     result.update(
         {
-            "problem": _switch_word(hass, CLIMATE_PROBLEM_ENTITY),
-            "warning": _switch_word(hass, CLIMATE_WARNING_ENTITY),
+            "problem": _switch_word(hass, problem_id),
+            "warning": _switch_word(hass, warning_id),
             "reason": reason if reason in CLIMATE_REASONS else None,
             "temperature_sensor": _sensor_info(hass, temperature),
             "humidity_sensor": (

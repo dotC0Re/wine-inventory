@@ -624,22 +624,20 @@ async def test_the_climate_is_reported_without_entity_ids(
     hass: HomeAssistant,
 ) -> None:
     entry = await set_up_first_entry(hass)
-    hass.states.async_set("sensor.cellar_t", "12.5", {"unit_of_measurement": "°C"})
+    hass.states.async_set("sensor.cellar_t", "17.5", {"unit_of_measurement": "°C"})
     hass.states.async_set(
         "sensor.cellar_h", "unavailable", {"unit_of_measurement": "%"}
     )
-    hass.states.async_set(
-        diag.CLIMATE_PROBLEM_ENTITY, "on", {"reason": "temperature_high"}
-    )
-    hass.states.async_set(diag.CLIMATE_WARNING_ENTITY, "on")
+    # Configuring the climate reloads the entry and adds the real problem
+    # sensor and warning switch; with no delay, 17.5 °C is a problem at once.
     hass.config_entries.async_update_entry(
         entry,
         options={
             "climate_temperature_entity": "sensor.cellar_t",
             "climate_humidity_entity": "sensor.cellar_h",
             "climate_temperature_min": 11.5,
-            "climate_temperature_max": True,
-            "climate_delay_minutes": 45,
+            "climate_temperature_max": 15.0,
+            "climate_delay_minutes": 0,
         },
     )
     await hass.async_block_till_done()
@@ -651,10 +649,10 @@ async def test_the_climate_is_reported_without_entity_ids(
         "configured": True,
         "humidity_configured": True,
         "temperature_min": 11.5,
-        "temperature_max": None,
-        "humidity_min": 50,
-        "humidity_max": 80,
-        "delay_minutes": 45,
+        "temperature_max": 15.0,
+        "humidity_min": 50.0,
+        "humidity_max": 80.0,
+        "delay_minutes": 0,
         "problem": "on",
         "warning": "on",
         "reason": "temperature_high",
@@ -696,10 +694,10 @@ async def test_sensor_states_are_reduced_to_words(
     assert data["climate"]["humidity_sensor"] is None
 
 
-async def test_a_missing_sensor_and_odd_entity_states(hass: HomeAssistant) -> None:
+async def test_a_missing_sensor_is_no_problem_before_an_hour(
+    hass: HomeAssistant,
+) -> None:
     entry = await set_up_first_entry(hass)
-    hass.states.async_set(diag.CLIMATE_PROBLEM_ENTITY, "weird", {"reason": "secret"})
-    hass.states.async_set(diag.CLIMATE_WARNING_ENTITY, "unavailable")
     hass.config_entries.async_update_entry(
         entry, options={"climate_temperature_entity": "sensor.gone"}
     )
@@ -709,9 +707,35 @@ async def test_a_missing_sensor_and_odd_entity_states(hass: HomeAssistant) -> No
     climate = (await diagnostics(hass, entry))["climate"]
 
     assert climate["temperature_sensor"] == {"state_kind": "missing", "unit": None}
-    assert climate["problem"] == "unknown"
-    assert climate["warning"] == "unavailable"
+    assert climate["problem"] == "off"
+    assert climate["warning"] == "on"
     assert climate["reason"] is None
+
+
+async def test_the_climate_entities_are_found_after_a_rename(
+    hass: HomeAssistant,
+) -> None:
+    entry = await set_up_first_entry(hass)
+    hass.states.async_set("sensor.cellar_t", "12.5", {"unit_of_measurement": "°C"})
+    hass.config_entries.async_update_entry(
+        entry, options={"climate_temperature_entity": "sensor.cellar_t"}
+    )
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    registry.async_update_entity(
+        "switch.wine_inventory_climate_warning",
+        new_entity_id="switch.cellar_warning",
+    )
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": "switch.cellar_warning"}, blocking=True
+    )
+    entry = hass.config_entries.async_get_entry(entry.entry_id)
+
+    climate = (await diagnostics(hass, entry))["climate"]
+
+    assert climate["warning"] == "off"
+    assert climate["problem"] == "off"
 
 
 # --- Unloaded entry -----------------------------------------------------------------

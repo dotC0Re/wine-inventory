@@ -154,8 +154,13 @@ async def test_options_flow(hass: HomeAssistant, entry, ai_task, connect) -> Non
     }
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
-    assert flow["type"] is FlowResultType.FORM
+    assert flow["type"] is FlowResultType.MENU
     assert flow["step_id"] == "init"
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "ai"}
+    )
+    assert flow["type"] is FlowResultType.FORM
+    assert flow["step_id"] == "ai"
 
     result = await hass.config_entries.options.async_configure(
         flow["flow_id"], {"ai_entity": LOCAL, "ai_fallback_entity": LOCAL}
@@ -183,6 +188,9 @@ async def test_options_flow(hass: HomeAssistant, entry, ai_task, connect) -> Non
     }
 
     flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "ai"}
+    )
     result = await hass.config_entries.options.async_configure(
         flow["flow_id"], {"ai_entity": CLOUD}
     )
@@ -197,6 +205,9 @@ async def test_options_flow(hass: HomeAssistant, entry, ai_task, connect) -> Non
 async def test_options_flow_rejects_other_domains(hass: HomeAssistant, entry) -> None:
     """Only ai_task entities can be chosen."""
     flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"next_step_id": "ai"}
+    )
     with pytest.raises(InvalidData):
         await hass.config_entries.options.async_configure(
             flow["flow_id"], {"ai_entity": "light.kitchen"}

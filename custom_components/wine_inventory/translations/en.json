@@ -17,6 +17,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Wine Inventory options",
+        "menu_options": {
+          "ai": "AI capture",
+          "climate": "Cellar climate"
+        }
+      },
+      "ai": {
         "title": "AI capture",
         "description": "Choose the AI Task entity that reads purchase texts and label photos. The fallback is only used after a confirmation for each request, for example when the computer that runs the first one is off.",
         "data": {
@@ -27,11 +34,36 @@
           "ai_entity": "Without it, the panel offers no capture from text or photo.",
           "ai_fallback_entity": "Optional, a different entity, typically a cloud service."
         }
+      },
+      "climate": {
+        "title": "Cellar climate",
+        "description": "Choose existing sensors to show the cellar climate and warn when it leaves the range. The integration only reads them. Use a min_max helper for several probes. Ranges are entered in the unit of Home Assistant. Switching the climate on or off reloads the integration and discards the undo entries once; all other changes apply at once. Clear the temperature sensor to switch the climate off.",
+        "data": {
+          "climate_temperature_entity": "Temperature sensor",
+          "climate_humidity_entity": "Humidity sensor",
+          "climate_temperature_min": "Lowest temperature",
+          "climate_temperature_max": "Highest temperature",
+          "climate_humidity_min": "Lowest humidity",
+          "climate_humidity_max": "Highest humidity",
+          "climate_delay_minutes": "Delay"
+        },
+        "data_description": {
+          "climate_temperature_entity": "Sensor with device class temperature. Empty: the climate is off.",
+          "climate_humidity_entity": "Optional, only together with a temperature sensor.",
+          "climate_temperature_min": "0 to 30 °C.",
+          "climate_temperature_max": "0 to 30 °C, above the lowest.",
+          "climate_humidity_min": "0 to 100 %.",
+          "climate_humidity_max": "0 to 100 %, above the lowest.",
+          "climate_delay_minutes": "Minutes a value must stay outside the range before it counts, 0 to 240."
+        }
       }
     },
     "error": {
       "fallback_without_primary": "Choose the AI Task entity first.",
-      "same_entity": "The fallback must be a different entity."
+      "same_entity": "The fallback must be a different entity.",
+      "climate_range_invalid": "The lowest value must be below the highest.",
+      "climate_humidity_without_temperature": "Choose a temperature sensor first.",
+      "climate_value_out_of_bounds": "The value is outside what is allowed."
     }
   },
   "entity": {
@@ -64,6 +96,40 @@
     "calendar": {
       "drinking_windows": {
         "name": "Drinking windows"
+      }
+    },
+    "binary_sensor": {
+      "climate_problem": {
+        "name": "Climate out of range",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "temperature_high": "Too warm",
+              "temperature_low": "Too cold",
+              "humidity_high": "Too humid",
+              "humidity_low": "Too dry",
+              "no_data": "No data"
+            }
+          },
+          "since": {
+            "name": "Since"
+          },
+          "temperature": {
+            "name": "Temperature"
+          },
+          "humidity": {
+            "name": "Humidity"
+          },
+          "warning": {
+            "name": "Warning on"
+          }
+        }
+      }
+    },
+    "switch": {
+      "climate_warning": {
+        "name": "Climate warning"
       }
     }
   },
@@ -124,6 +190,9 @@
     },
     "backup_unsupported_version": {
       "message": "Backup: this format version is not supported."
+    },
+    "climate_not_configured": {
+      "message": "The cellar climate is not set up."
     },
     "conflict": {
       "message": "The inventory has changed in the meantime. Please check and confirm again."
@@ -369,6 +438,10 @@
     "acquisition_log_nearly_full": {
       "title": "Acquisition history is nearly full",
       "description": "The acquisition history holds {count} entries; at most {maximum} are kept. When it is full, the oldest entry is dropped with every new addition. To keep the old entries, download an export in the panel first. Deleting entries makes room again."
+    },
+    "climate_entity_missing": {
+      "title": "A sensor of the cellar climate is missing",
+      "description": "A sensor chosen for the cellar climate no longer exists. Open the options of Wine Inventory and choose the sensor again, or clear the temperature sensor to switch the climate off."
     }
   },
   "services": {

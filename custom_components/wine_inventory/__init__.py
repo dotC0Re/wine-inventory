@@ -37,18 +37,23 @@ from homeassistant.exceptions import (
     Unauthorized,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from . import websocket_api
+from .climate import climate_configured
 from .const import (
     CARD_COMPONENT,
     CARD_STATIC_URL,
+    CLIMATE_PROBLEM_UNIQUE_ID,
+    CLIMATE_WARNING_UNIQUE_ID,
     CONF_CREATE_EMPTY,
     DOMAIN,
     ISSUE_ACQUISITION_LOG_NEARLY_FULL,
+    ISSUE_CLIMATE_ENTITY_MISSING,
     ISSUE_DATA_UNAVAILABLE,
     ISSUE_LOG_NEARLY_FULL,
     PANEL_COMPONENT,
@@ -61,6 +66,7 @@ from .const import (
     SERVICE_LIST,
     SERVICE_OPEN,
     SIGNAL_CHANGED,
+    SIGNAL_CLIMATE_OPTIONS,
     STATIC_URL,
 )
 from .inventory import (
@@ -95,7 +101,12 @@ from .storage import InventoryStorage, StorageUnreadableError
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS: Final = [Platform.SENSOR, Platform.CALENDAR]
+PLATFORMS: Final = [
+    Platform.SENSOR,
+    Platform.CALENDAR,
+    Platform.BINARY_SENSOR,
+    Platform.SWITCH,
+]
 BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{PANEL_COMPONENT}.js"
 CARD_BUNDLE_PATH: Path = Path(__file__).parent / "frontend" / f"{CARD_COMPONENT}.js"
 
@@ -1275,6 +1286,35 @@ async def _async_register_card(
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, url))
 
 
+def _remove_climate_entities(hass: HomeAssistant) -> None:
+    """Drop the climate entities and the issue while the climate is off (B.8.13)."""
+    registry = er.async_get(hass)
+    for platform, unique_id in (
+        ("binary_sensor", CLIMATE_PROBLEM_UNIQUE_ID),
+        ("switch", CLIMATE_WARNING_UNIQUE_ID),
+    ):
+        if entity_id := registry.async_get_entity_id(platform, DOMAIN, unique_id):
+            registry.async_remove(entity_id)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_CLIMATE_ENTITY_MISSING)
+
+
+def _watch_climate_options(
+    hass: HomeAssistant, entry: WineInventoryConfigEntry
+) -> None:
+    """Reload only when the climate is switched on or off; apply the rest live."""
+    configured = climate_configured(entry.options)
+
+    async def options_updated(
+        hass: HomeAssistant, entry: WineInventoryConfigEntry
+    ) -> None:
+        if climate_configured(entry.options) != configured:
+            await hass.config_entries.async_reload(entry.entry_id)
+        else:
+            async_dispatcher_send(hass, SIGNAL_CLIMATE_OPTIONS)
+
+    entry.async_on_unload(entry.add_update_listener(options_updated))
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: WineInventoryConfigEntry
 ) -> bool:
@@ -1294,6 +1334,9 @@ async def async_setup_entry(
         "storage_load": (loaded - started) * 1000,
         "knowledge_load": (time.perf_counter() - loaded) * 1000,
     }
+    if not climate_configured(entry.options):
+        _remove_climate_entities(hass)
+    _watch_climate_options(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await _async_register_panel(hass)
     await _async_register_card(hass, entry)
@@ -1316,3 +1359,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_LOG_NEARLY_FULL)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_ACQUISITION_LOG_NEARLY_FULL)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_CLIMATE_ENTITY_MISSING)

@@ -50,3 +50,31 @@ CARD_STATIC_URL: Final = f"/{DOMAIN}/static/{CARD_COMPONENT}.js"
 # Options for stage 2, see docs/specification.md B.8.3.
 CONF_AI_ENTITY: Final = "ai_entity"
 CONF_AI_FALLBACK_ENTITY: Final = "ai_fallback_entity"
+
+# Cellar climate, see docs/specification.md B.8.13. Ranges are stored in °C.
+CONF_CLIMATE_TEMPERATURE_ENTITY: Final = "climate_temperature_entity"
+CONF_CLIMATE_HUMIDITY_ENTITY: Final = "climate_humidity_entity"
+CONF_CLIMATE_TEMPERATURE_MIN: Final = "climate_temperature_min"
+CONF_CLIMATE_TEMPERATURE_MAX: Final = "climate_temperature_max"
+CONF_CLIMATE_HUMIDITY_MIN: Final = "climate_humidity_min"
+CONF_CLIMATE_HUMIDITY_MAX: Final = "climate_humidity_max"
+CONF_CLIMATE_DELAY_MINUTES: Final = "climate_delay_minutes"
+
+DEFAULT_CLIMATE_TEMPERATURE_MIN: Final = 10.0
+DEFAULT_CLIMATE_TEMPERATURE_MAX: Final = 15.0
+DEFAULT_CLIMATE_HUMIDITY_MIN: Final = 50.0
+DEFAULT_CLIMATE_HUMIDITY_MAX: Final = 80.0
+DEFAULT_CLIMATE_DELAY_MINUTES: Final = 30
+
+# Limits of what can be entered (°C, %, minutes).
+CLIMATE_TEMPERATURE_LIMITS: Final = (0.0, 30.0)
+CLIMATE_HUMIDITY_LIMITS: Final = (0.0, 100.0)
+CLIMATE_DELAY_LIMITS: Final = (0, 240)
+
+# Entities and signals of the cellar climate.
+CLIMATE_PROBLEM_UNIQUE_ID: Final = f"{DOMAIN}_climate_problem"
+CLIMATE_WARNING_UNIQUE_ID: Final = f"{DOMAIN}_climate_warning"
+CLIMATE_WARNING_DATA: Final = f"{DOMAIN}_climate_warning"
+SIGNAL_CLIMATE_WARNING: Final = f"{DOMAIN}_climate_warning_changed"
+SIGNAL_CLIMATE_OPTIONS: Final = f"{DOMAIN}_climate_options_changed"
+ISSUE_CLIMATE_ENTITY_MISSING: Final = "climate_entity_missing"

@@ -14,9 +14,20 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from .climate import ClimateConfig, from_celsius, to_celsius
 from .const import (
+    CLIMATE_DELAY_LIMITS,
+    CLIMATE_HUMIDITY_LIMITS,
+    CLIMATE_TEMPERATURE_LIMITS,
     CONF_AI_ENTITY,
     CONF_AI_FALLBACK_ENTITY,
+    CONF_CLIMATE_DELAY_MINUTES,
+    CONF_CLIMATE_HUMIDITY_ENTITY,
+    CONF_CLIMATE_HUMIDITY_MAX,
+    CONF_CLIMATE_HUMIDITY_MIN,
+    CONF_CLIMATE_TEMPERATURE_ENTITY,
+    CONF_CLIMATE_TEMPERATURE_MAX,
+    CONF_CLIMATE_TEMPERATURE_MIN,
     CONF_CREATE_EMPTY,
     DOMAIN,
     NAME,
@@ -34,6 +45,29 @@ OPTIONS_SCHEMA = vol.Schema(
     }
 )
 
+_AI_KEYS = (CONF_AI_ENTITY, CONF_AI_FALLBACK_ENTITY)
+_CLIMATE_KEYS = (
+    CONF_CLIMATE_TEMPERATURE_ENTITY,
+    CONF_CLIMATE_HUMIDITY_ENTITY,
+    CONF_CLIMATE_TEMPERATURE_MIN,
+    CONF_CLIMATE_TEMPERATURE_MAX,
+    CONF_CLIMATE_HUMIDITY_MIN,
+    CONF_CLIMATE_HUMIDITY_MAX,
+    CONF_CLIMATE_DELAY_MINUTES,
+)
+
+
+def _number(unit: str, low: float, high: float, step: float) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=low,
+            max=high,
+            step=step,
+            mode=selector.NumberSelectorMode.BOX,
+            unit_of_measurement=unit,
+        )
+    )
+
 
 class WineInventoryConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up the single Wine Inventory instance."""
@@ -43,7 +77,7 @@ class WineInventoryConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        """Choose the AI Task entities for stage 2."""
+        """Choose the AI Task entities and the cellar climate."""
         return WineInventoryOptionsFlow()
 
     async def async_step_user(
@@ -69,16 +103,23 @@ class WineInventoryConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class WineInventoryOptionsFlow(OptionsFlow):
-    """Choose the AI Task entity and an optional fallback (B.8.3).
+    """Menu: AI capture (B.8.3) and cellar climate (B.8.13).
 
-    The commands read the options on every call, so a change applies at once
-    without a reload; a reload would also discard the undo entries.
+    Each step merges into the options. The commands read the options on every
+    call, so a change applies at once without a reload; a reload would also
+    discard the undo entries. Only switching the climate on or off reloads.
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and check the form."""
+        """Choose what to set up."""
+        return self.async_show_menu(step_id="init", menu_options=["ai", "climate"])
+
+    async def async_step_ai(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show and check the AI form."""
         errors: dict[str, str] = {}
         if user_input is not None:
             primary = user_input.get(CONF_AI_ENTITY)
@@ -90,14 +131,170 @@ class WineInventoryOptionsFlow(OptionsFlow):
             else:
                 options = {
                     key: value
-                    for key, value in user_input.items()
-                    if key in (CONF_AI_ENTITY, CONF_AI_FALLBACK_ENTITY) and value
+                    for key, value in self.config_entry.options.items()
+                    if key not in _AI_KEYS
                 }
+                options.update(
+                    {key: user_input[key] for key in _AI_KEYS if user_input.get(key)}
+                )
                 return self.async_create_entry(data=options)
         return self.async_show_form(
-            step_id="init",
+            step_id="ai",
             data_schema=self.add_suggested_values_to_schema(
                 OPTIONS_SCHEMA, user_input or self.config_entry.options
             ),
             errors=errors,
         )
+
+    async def async_step_climate(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show and check the cellar climate form."""
+        unit = self.hass.config.units.temperature_unit
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = self._climate_errors(user_input, unit)
+            if not errors:
+                return self.async_create_entry(
+                    data=self._merged_climate(user_input, unit)
+                )
+        current = ClimateConfig.from_options(self.config_entry.options)
+        defaults: dict[str, Any] = {
+            CONF_CLIMATE_TEMPERATURE_MIN: round(
+                from_celsius(current.temperature_min, unit), 1
+            ),
+            CONF_CLIMATE_TEMPERATURE_MAX: round(
+                from_celsius(current.temperature_max, unit), 1
+            ),
+            CONF_CLIMATE_HUMIDITY_MIN: current.humidity_min,
+            CONF_CLIMATE_HUMIDITY_MAX: current.humidity_max,
+            CONF_CLIMATE_DELAY_MINUTES: current.delay_minutes,
+        }
+        if user_input is not None:
+            defaults.update(
+                {key: user_input[key] for key in defaults if key in user_input}
+            )
+            suggested = user_input
+        else:
+            suggested = {
+                CONF_CLIMATE_TEMPERATURE_ENTITY: current.temperature_entity,
+                CONF_CLIMATE_HUMIDITY_ENTITY: current.humidity_entity,
+            }
+        # Wide bounds in the selector; the exact 0 to 30 °C check is ours.
+        wide_low = round(from_celsius(-30.0, unit), 1)
+        wide_high = round(from_celsius(60.0, unit), 1)
+        humidity_low, humidity_high = CLIMATE_HUMIDITY_LIMITS
+        delay_low, delay_high = CLIMATE_DELAY_LIMITS
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_CLIMATE_TEMPERATURE_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain="sensor", device_class="temperature"
+                    )
+                ),
+                vol.Optional(CONF_CLIMATE_HUMIDITY_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain="sensor", device_class="humidity"
+                    )
+                ),
+                vol.Optional(
+                    CONF_CLIMATE_TEMPERATURE_MIN,
+                    default=defaults[CONF_CLIMATE_TEMPERATURE_MIN],
+                ): _number(unit, wide_low, wide_high, 0.1),
+                vol.Optional(
+                    CONF_CLIMATE_TEMPERATURE_MAX,
+                    default=defaults[CONF_CLIMATE_TEMPERATURE_MAX],
+                ): _number(unit, wide_low, wide_high, 0.1),
+                vol.Optional(
+                    CONF_CLIMATE_HUMIDITY_MIN,
+                    default=defaults[CONF_CLIMATE_HUMIDITY_MIN],
+                ): _number("%", humidity_low, humidity_high, 1),
+                vol.Optional(
+                    CONF_CLIMATE_HUMIDITY_MAX,
+                    default=defaults[CONF_CLIMATE_HUMIDITY_MAX],
+                ): _number("%", humidity_low, humidity_high, 1),
+                vol.Optional(
+                    CONF_CLIMATE_DELAY_MINUTES,
+                    default=defaults[CONF_CLIMATE_DELAY_MINUTES],
+                ): _number("min", delay_low, delay_high, 1),
+            }
+        )
+        return self.async_show_form(
+            step_id="climate",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+        )
+
+    @staticmethod
+    def _temperature_c(user_input: dict[str, Any], key: str, unit: str) -> float | None:
+        value = user_input.get(key)
+        return None if value is None else to_celsius(float(value), unit)
+
+    def _climate_errors(self, user_input: dict[str, Any], unit: str) -> dict[str, str]:
+        """Check the form; every key names the field of its error."""
+        errors: dict[str, str] = {}
+        if user_input.get(CONF_CLIMATE_HUMIDITY_ENTITY) and not user_input.get(
+            CONF_CLIMATE_TEMPERATURE_ENTITY
+        ):
+            errors[CONF_CLIMATE_HUMIDITY_ENTITY] = (
+                "climate_humidity_without_temperature"
+            )
+        low = self._temperature_c(user_input, CONF_CLIMATE_TEMPERATURE_MIN, unit)
+        high = self._temperature_c(user_input, CONF_CLIMATE_TEMPERATURE_MAX, unit)
+        limit_low, limit_high = CLIMATE_TEMPERATURE_LIMITS
+        for key, value in (
+            (CONF_CLIMATE_TEMPERATURE_MIN, low),
+            (CONF_CLIMATE_TEMPERATURE_MAX, high),
+        ):
+            if value is not None and not limit_low - 0.01 <= value <= limit_high + 0.01:
+                errors[key] = "climate_value_out_of_bounds"
+        if (
+            low is not None
+            and high is not None
+            and low >= high
+            and CONF_CLIMATE_TEMPERATURE_MAX not in errors
+        ):
+            errors[CONF_CLIMATE_TEMPERATURE_MAX] = "climate_range_invalid"
+        humidity_low = user_input.get(CONF_CLIMATE_HUMIDITY_MIN)
+        humidity_high = user_input.get(CONF_CLIMATE_HUMIDITY_MAX)
+        limit_low, limit_high = CLIMATE_HUMIDITY_LIMITS
+        for key, value in (
+            (CONF_CLIMATE_HUMIDITY_MIN, humidity_low),
+            (CONF_CLIMATE_HUMIDITY_MAX, humidity_high),
+        ):
+            if value is not None and not limit_low <= value <= limit_high:
+                errors[key] = "climate_value_out_of_bounds"
+        if (
+            humidity_low is not None
+            and humidity_high is not None
+            and humidity_low >= humidity_high
+            and CONF_CLIMATE_HUMIDITY_MAX not in errors
+        ):
+            errors[CONF_CLIMATE_HUMIDITY_MAX] = "climate_range_invalid"
+        delay = user_input.get(CONF_CLIMATE_DELAY_MINUTES)
+        delay_low, delay_high = CLIMATE_DELAY_LIMITS
+        if delay is not None and not delay_low <= delay <= delay_high:
+            errors[CONF_CLIMATE_DELAY_MINUTES] = "climate_value_out_of_bounds"
+        return errors
+
+    def _merged_climate(self, user_input: dict[str, Any], unit: str) -> dict[str, Any]:
+        """Merge the checked form into the options; ranges are stored in °C."""
+        options = {
+            key: value
+            for key, value in self.config_entry.options.items()
+            if key not in _CLIMATE_KEYS
+        }
+        for key in (CONF_CLIMATE_TEMPERATURE_ENTITY, CONF_CLIMATE_HUMIDITY_ENTITY):
+            if user_input.get(key):
+                options[key] = user_input[key]
+        for key in (CONF_CLIMATE_TEMPERATURE_MIN, CONF_CLIMATE_TEMPERATURE_MAX):
+            if (value := self._temperature_c(user_input, key, unit)) is not None:
+                options[key] = round(value, 2)
+        for key in (CONF_CLIMATE_HUMIDITY_MIN, CONF_CLIMATE_HUMIDITY_MAX):
+            if user_input.get(key) is not None:
+                options[key] = float(user_input[key])
+        if user_input.get(CONF_CLIMATE_DELAY_MINUTES) is not None:
+            options[CONF_CLIMATE_DELAY_MINUTES] = int(
+                user_input[CONF_CLIMATE_DELAY_MINUTES]
+            )
+        return options
