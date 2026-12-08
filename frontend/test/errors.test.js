@@ -99,6 +99,17 @@ test("the position of a log entry in a backup names the entry, not a wine", () =
   assert.match(errorText(translator("en"), error("English text.")), /^Wine 4: /);
 });
 
+test("the placeholder log of the server decides the list (F-135)", () => {
+  const error = (log) =>
+    toInventoryError(
+      wsError("invalid_input", "invalid_integer", { field: "count", min: 1, max: 1000, position: 5, log }, "English text."),
+    );
+  assert.match(errorText(translator("en"), error("consumption")), /^Consumption entry 5: /);
+  assert.match(errorText(translator("de"), error("acquisition")), /^Zugangseintrag 5: /);
+  assert.match(errorText(translator("en"), error("archive")), /^Archived wine 5: /);
+  assert.match(errorText(translator("en"), error("wine")), /^Wine 5: /);
+});
+
 test("an import error names the item", () => {
   const error = toInventoryError(
     wsError("invalid_input", "invalid_integer", { field: "quantity", min: 1, max: 1000, item: 2 }),

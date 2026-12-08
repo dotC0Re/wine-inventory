@@ -99,16 +99,25 @@ function translatedText(t, error) {
   const text = t(key, params);
   const position = error.placeholders.position;
   return position !== undefined && !OWN_POSITION.has(error.key)
-    ? t(positionKey(error.detail), { position, text })
+    ? t(positionKey(error.placeholders.log, error.detail), { position, text })
     : text;
 }
 
+const LOG_KEYS = {
+  wine: "exc_in_wine",
+  archive: "exc_in_archived",
+  consumption: "exc_in_consumption",
+  acquisition: "exc_in_acquisition",
+};
+
 /**
- * Which list a position counts in. The key of the error is the one of the
- * field, so the server's English message tells: "Consumption entry 3: ...",
- * "Acquisition entry 3: ...", "Archived wine 3: ...", else a wine (F-164).
+ * Which list a position counts in: the server's placeholder `log` (F-135)
+ * when it sends one; an older server's English message tells otherwise:
+ * "Consumption entry 3: ...", "Acquisition entry 3: ...", "Archived wine 3:
+ * ...", else a wine (F-164).
  */
-function positionKey(detail) {
+function positionKey(log, detail) {
+  if (Object.hasOwn(LOG_KEYS, log)) return LOG_KEYS[log];
   if (/^Consumption entry \d/.test(detail)) return "exc_in_consumption";
   if (/^Acquisition entry \d/.test(detail)) return "exc_in_acquisition";
   if (/^Archived wine \d/.test(detail)) return "exc_in_archived";
