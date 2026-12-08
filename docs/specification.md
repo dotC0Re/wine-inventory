@@ -1496,7 +1496,7 @@ for bottles already in stock. Planned as 0.9.0, all stages (A1 to A3) together.
 | F-160 | History, Review and Statistics clear their error and load again by themselves when the connection comes back (the history keeps the length of its list; Statistics asks again for a runway that failed). The button *Try again* remains. | Review finding 32. |
 | F-161 | The dashboard card loads through a small object (`CardFeed`) that retries like the panel's store: subscribe with `resubscribe: false`, again after `ready` and after a failed subscription or list, with the delays 2, 5, 10 and 30 seconds, until both worked. | After a restart of Home Assistant a wall tablet stayed on "not loaded" or on old numbers. |
 | F-162 | The toast of an import follows a change of an acquisition entry: after `acquisition_update` with the import as the last change its Undo moves to the new revision, after `acquisition_delete` the toast goes. The panel does not know which entries the import wrote; for any other entry the Undo was out of date at once (F-108), so the guess costs nothing. | The server moves the undo of an import along (F-108); the toast kept the old revision and Undo failed with `undo_unavailable`. |
-| F-163 | The panel has texts for the field `stock_neutral` and the subjects `consumption`, `acquisition` and `origin`, and a test reads `_LABELS` and `_SUBJECTS` from `inventory.py` and demands a text in both languages for each. | A broken backup showed "acquisition: unknown …"; the fixed lists in the test had missed these. |
+| F-163 | The panel has texts for the field `stock_neutral` and the subjects `consumption`, `acquisition` and `origin`, and a test reads `_LABELS` and `_SUBJECTS` from `errors.py` (`inventory.py` until the structure review of 2026-12-08) and demands a text in both languages for each. | A broken backup showed "acquisition: unknown …"; the fixed lists in the test had missed these. |
 | F-164 | An error of a restore that carries a `position` is prefixed by what the server's English message names: "Consumption entry N", "Acquisition entry N", "Archived wine N", else "Wine N". | The key of the error is the one of the field, so the panel could not tell a log entry from a wine and wrote "Wine N" for entry N. |
 | F-165 | `logic.js` writes the marker of the unplaced wines as the escape `"\u0000none"`, not as a real NUL byte. `.gitattributes` (`* text=auto eol=lf`) needs nothing: git lists the file as text afterwards. | A real NUL byte made git treat the file as binary (no diffs, no LF rule). |
 | F-166 | `loadSources` asks again when the revision changed while a request was running, and an answer of an older request is dropped. The tests of the store use a scripted connection next to the stand-in server for the order of entries, the years, the sources, the toast of an import and the card. | Review finding 18: tests that run only against the stand-in cannot fail when the stand-in and the store agree on a wrong behaviour. |
@@ -1785,21 +1785,40 @@ record error codes of commands outside the change lock (for example AI errors an
 `forbidden`), each error once. The climate alert repeats from a time pattern and the
 automation's last run, so a repetition survives a restart.
 
+**Changed after the structure review of 2026-12-08 (unreleased):** a command that fails with
+an unexpected exception still answers `unknown_error`, and the diagnostics record its type.
+When the switch of the climate warning cannot be turned, the command
+`wine_inventory/climate_warning` answers `climate_warning_failed` instead of `unknown_error`.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
 
 ```text
 custom_components/wine_inventory/
-  __init__.py        setup, unload, panel, actions
+  __init__.py        setup, unload, panel, card
   manifest.json      domain, name, version, documentation, issue_tracker,
                      codeowners, config_flow, iot_class: calculated
-  config_flow.py     setup, options (AI Task entities)
-  storage.py         Store, migration
-  inventory.py       domain logic without HA imports
-  websocket_api.py
-  sensor.py
+  config_flow.py     setup, options (AI Task entities, cellar climate)
+  runtime.py         WineInventory: the loaded stock, the change lock, save
+  services.py        the actions adjust, open, finish, list
   services.yaml
+  storage.py         Store, migration
+  websocket_api.py
+  sensor.py, binary_sensor.py, switch.py, calendar.py
+  diagnostics.py
+  ai.py, advice.py, attachments.py, media_source.py
+  # domain, without HA imports (checked by tests/test_domain_boundary.py):
+  inventory.py       the aggregate Inventory; re-exports the old names
+  model.py           limits, enums, field lists, keeping days
+  errors.py          InventoryError, _LABELS, _SUBJECTS
+  validation.py      single values, stored records, the logs
+  drinking.py        names, drinking windows, opened bottles
+  history.py         history, statistics, CSV
+  backup.py          export and restore parsing
+  undo.py            undo of the last booking per user
+  climate.py         the climate rule
+  knowledge.py       wine knowledge for "Complete with AI"
   translations/      de, en
   brand/icon.png     integration icon (in the integration folder since HA 2026.3)
   frontend/          built bundle (in the repository)
