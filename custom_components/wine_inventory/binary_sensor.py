@@ -35,6 +35,8 @@ from .climate import (
 from .const import (
     CLIMATE_PROBLEM_UNIQUE_ID,
     CLIMATE_WARNING_DATA,
+    CONF_CLIMATE_HUMIDITY_ENTITY,
+    CONF_CLIMATE_TEMPERATURE_ENTITY,
     DOMAIN,
     ISSUE_CLIMATE_ENTITY_MISSING,
     NAME,
@@ -155,7 +157,7 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         if (on := self.hass.data.get(CLIMATE_WARNING_DATA, True)) != self._rule.warning:
             warning_changed(on)
         self.async_on_remove(self._release)
-        async_at_started(self.hass, self._started)
+        self.async_on_remove(async_at_started(self.hass, self._started))
         self.async_on_remove(
             self.hass.bus.async_listen(
                 er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated
@@ -266,7 +268,31 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
 
     @callback
     def _registry_updated(self, event: Event) -> None:
-        self._check_missing()
+        data = event.data
+        old = data.get("old_entity_id")
+        renamed = (
+            data.get("action") == "update"
+            and old
+            and self._rule is not None
+            and self._follow_rename(old, data["entity_id"])
+        )
+        if not renamed:  # otherwise the options update re-checks once applied
+            self._check_missing()
+
+    def _follow_rename(self, old: str, new: str) -> bool:
+        """Store the new ID of a renamed source sensor in the options.
+
+        The options listener applies it live and keeps a running problem.
+        """
+        options = dict(self._entry.options)
+        changed = False
+        for key in (CONF_CLIMATE_TEMPERATURE_ENTITY, CONF_CLIMATE_HUMIDITY_ENTITY):
+            if options.get(key) == old:
+                options[key] = new
+                changed = True
+        if changed:
+            self.hass.config_entries.async_update_entry(self._entry, options=options)
+        return changed
 
     @callback
     def _check_missing(self) -> None:

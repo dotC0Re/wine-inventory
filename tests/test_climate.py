@@ -1,6 +1,7 @@
 """The rule of the cellar climate (B.8.13) and its entities."""
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock, patch
 
 import pytest
 import voluptuous as vol
@@ -873,3 +874,67 @@ async def test_a_failing_switch_is_an_error_with_a_translation(
     assert error["translation_key"] == "climate_warning_failed"
     assert list(entry.runtime_data.error_codes) == ["not_found"]
     assert hass.states.get(SWITCH).state == "on"
+
+
+async def test_renamed_sensor_is_followed(hass: HomeAssistant, entry, freezer) -> None:
+    """I-1: a renamed source sensor moves into the options, no gap, no repair."""
+    registry = er.async_get(hass)
+    registry.async_get_or_create(
+        "sensor", "test", "cellar_t", suggested_object_id="cellar_t"
+    )
+    set_sensors(hass, temperature="17.0")
+    await configure(hass, entry, climate_delay_minutes=0)
+    before = hass.states.get(PROBLEM)
+    assert before.state == "on"
+
+    registry.async_update_entity("sensor.cellar_t", new_entity_id="sensor.keller_t")
+    hass.states.async_remove("sensor.cellar_t")
+    hass.states.async_set("sensor.keller_t", "17.0", {"unit_of_measurement": "°C"})
+    await hass.async_block_till_done()
+    assert entry.options["climate_temperature_entity"] == "sensor.keller_t"
+    assert entry.options["climate_humidity_entity"] == "sensor.cellar_h"
+    after = hass.states.get(PROBLEM)
+    assert after.state == "on"
+    assert after.attributes["since"] == before.attributes["since"]
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "climate_entity_missing") is None
+
+    hass.states.async_set("sensor.keller_t", "12.0", {"unit_of_measurement": "°C"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PROBLEM).state == "off"
+    freezer.tick(timedelta(minutes=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get(PROBLEM).attributes["reason"] != "no_data"
+
+
+async def test_switching_the_climate_on_again_starts_fresh(
+    hass: HomeAssistant, entry
+) -> None:
+    """M-4: the problem of before the switch-off is not restored."""
+    set_sensors(hass, temperature="17.0")
+    await configure(hass, entry, climate_delay_minutes=0)
+    assert hass.states.get(PROBLEM).state == "on"
+    hass.config_entries.async_update_entry(entry, options={})
+    await hass.async_block_till_done()
+    assert hass.states.get(PROBLEM) is None
+
+    set_sensors(hass, temperature="14.7")  # inside the hysteresis band
+    await configure(hass, entry, climate_delay_minutes=0)
+    assert hass.states.get(PROBLEM).state == "off"
+
+
+async def test_started_callback_is_released_with_the_entity(
+    hass: HomeAssistant, entry
+) -> None:
+    """M-7: removing the entity cancels its wait for the start of Home Assistant."""
+    release = MagicMock()
+    with patch(
+        "custom_components.wine_inventory.binary_sensor.async_at_started",
+        return_value=release,
+    ):
+        set_sensors(hass)
+        await configure(hass, entry)
+        release.assert_not_called()
+        hass.config_entries.async_update_entry(entry, options={})
+        await hass.async_block_till_done()
+    release.assert_called_once()
