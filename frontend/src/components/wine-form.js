@@ -186,9 +186,13 @@ export class WineFormContent extends DialogContent {
    * Everything beyond name, producer and vintage, in three sections: details,
    * drinking window and value, note. `collapsible` puts them under "More
    * details" (add dialog); `vintageKind` adds the vintage kind to the details
-   * when the identity section does not show it.
+   * when the identity section does not show it. `valueExtra` follows the value
+   * field (the editor puts the last price paid there, B.8.10).
    */
-  renderDetails(windowHint = "", { collapsible = true, vintageKind = true } = {}) {
+  renderDetails(
+    windowHint = "",
+    { collapsible = true, vintageKind = true, valueExtra = nothing } = {},
+  ) {
     const t = this.t;
     const sections = html`
       ${this.renderSection(
@@ -238,6 +242,7 @@ export class WineFormContent extends DialogContent {
             ${windowHint ? html`<span class="hint window-hint">${windowHint}</span>` : nothing}
           </fieldset>
           ${this.renderInput("value", t("field_value"), { inputmode: "decimal" })}
+          ${valueExtra}
         `,
       )}
       <section class="section note-section">

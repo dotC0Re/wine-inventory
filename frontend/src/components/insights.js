@@ -5,13 +5,14 @@
 
 import { css, html, nothing, svg } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import { REASONS } from "../consumption.js";
+import { ORIGIN_TYPES, REASONS } from "../consumption.js";
 import { localeFor } from "../format.js";
 import { monthLabel, shortMonthLabel } from "../history.js";
 import { bottle } from "../look.js";
 import { periodChoices, periodLabel } from "../period.js";
 import {
   UNKNOWN_PERSON,
+  averagePriceText,
   averageStars,
   barList,
   formatDecimal,
@@ -115,6 +116,23 @@ export const insightStyles = css`
     .tiles.stock-tiles {
       grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.5fr);
     }
+  }
+
+  /* Additions of the Review (B.8.10): a heading, tiles and two lists. */
+  .additions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .additions > h2 {
+    margin: 8px 0 0;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .additions .empty-period {
+    padding: 8px 0;
   }
 
   .empty-period {
@@ -688,6 +706,63 @@ export function renderBestRated(t, bestRated) {
         </li>`;
       })}
     </ol>
+  </section>`;
+}
+
+/**
+ * The additions of a period (B.8.10): bottles bought, given and otherwise
+ * received, what was spent, the average price per bought bottle, the top shops
+ * and who gave most. `additions` is `history_stats.additions`.
+ */
+export function renderAdditions(t, additions) {
+  const totals = additions?.totals;
+  const byType = totals?.by_type ?? {};
+  if (!(totals?.bottles > 0)) {
+    return html`<section class="additions" aria-labelledby="additions-title">
+      <h2 id="additions-title">${t("additions_title")}</h2>
+      <p class="empty-period">${t("additions_empty")}</p>
+    </section>`;
+  }
+  const average = additions.average_price_cents;
+  const spent = valueText(t, {
+    bottles: byType.bought ?? 0,
+    unvalued: totals.unpriced ?? 0,
+    value_cents: totals.price_cents ?? 0,
+  });
+  return html`<section class="additions" aria-labelledby="additions-title">
+    <h2 id="additions-title">${t("additions_title")}</h2>
+    <div class="tiles" role="group" aria-label=${t("additions_tiles")}>
+      ${ORIGIN_TYPES.map(
+        (type) => html`<div class="tile" data-origin=${type}>
+          <span class="term">${t(`origin_type_${type}`)}</span>
+          <span class="number">${byType[type] ?? 0}</span>
+        </div>`,
+      )}
+      <div class="tile value">
+        <span class="term">${t("additions_spent")}</span>
+        <span class="number">${spent}</span>
+        ${totals.unpriced > 0
+          ? html`<span class="sub">${t("additions_unpriced", { count: totals.unpriced })}</span>`
+          : nothing}
+        ${Number.isInteger(average)
+          ? html`<span class="sub"
+              >${t("additions_average", { amount: averagePriceText(t, average) })}</span
+            >`
+          : nothing}
+      </div>
+    </div>
+    <div class="cards">
+      ${renderRanking(t, {
+        id: "additions-shops",
+        title: t("additions_shops"),
+        items: additions.top_shops,
+      })}
+      ${renderRanking(t, {
+        id: "additions-givers",
+        title: t("additions_givers"),
+        items: additions.givers,
+      })}
+    </div>
   </section>`;
 }
 

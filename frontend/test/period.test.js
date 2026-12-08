@@ -154,30 +154,36 @@ test("the choice: last 12 months, this year, earlier years newest first, all tim
 test("the address names the view and its period; unknown values fall back", () => {
   assert.deepEqual(VIEWS, ["stock", "history", "stats", "review"]);
   assert.deepEqual(PERIOD_DEFAULTS, { history: "all", review: "12m" });
-  assert.deepEqual(readAddress("", 2026), { view: "stock", period: null });
+  assert.deepEqual(readAddress("", 2026), { view: "stock", period: null, direction: "out" });
   assert.deepEqual(readAddress("?view=stats", 2026), {
     view: "stats",
     period: null,
+    direction: "out",
   });
   assert.deepEqual(readAddress("?view=stats&period=2024", 2026), {
     view: "stats",
     period: null,
+    direction: "out",
   });
   assert.deepEqual(readAddress("?view=review&period=2024", 2026), {
     view: "review",
     period: 2024,
+    direction: "out",
   });
   assert.deepEqual(readAddress("?view=history&period=12m", 2026), {
     view: "history",
     period: "12m",
+    direction: "out",
   });
   assert.deepEqual(readAddress("?view=review&period=2030", 2026), {
     view: "review",
     period: null,
+    direction: "out",
   });
   assert.deepEqual(readAddress("?view=cellar", 2026), {
     view: "stock",
     period: null,
+    direction: "out",
   });
 });
 

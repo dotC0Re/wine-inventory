@@ -5,11 +5,13 @@
 import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { parseOrigin, updateOrigin } from "../acquisition.js";
 import { define } from "../define.js";
 import { formatSize, parseInteger } from "../format.js";
 import {
   buildImport,
   entryFromItem,
+  importOriginDefaults,
   importedBottles,
   resolveDuplicates,
   targetCandidates,
@@ -18,6 +20,7 @@ import { COMMON_SIZES_ML, CUSTOM_SIZE, WINE_TYPES, updateForm } from "../logic.j
 import { ICONS, bottle, icon } from "../look.js";
 import { describeWine } from "../text.js";
 import { DialogContent } from "./base.js";
+import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
 
 /** Fields in the collapsed part of a card; an error or a mark there opens it. */
 const DETAIL_FIELDS = ["region", "grape"];
@@ -29,11 +32,28 @@ class WineInventoryImportDialog extends DialogContent {
     _entries: { state: true },
     /** Map of entry key (null: the whole import) to {fields, entry}. */
     _problems: { state: true },
+    /** The origin for all items (B.8.10): the form and its errors. */
+    _origin: { state: true },
+    _originErrors: { state: true },
   };
 
   static styles = [
     ...DialogContent.styles,
+    originStyles,
     css`
+      .origin-all {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid var(--wi-divider);
+        border-radius: var(--wi-radius);
+      }
+
+      .origin-all h3 {
+        margin: 0;
+      }
+
       .items {
         display: flex;
         flex-direction: column;
@@ -151,9 +171,22 @@ class WineInventoryImportDialog extends DialogContent {
     this.result = null;
     this._entries = null;
     this._problems = new Map();
+    this._origin = null;
+    this._originRead = false;
+    this._originErrors = {};
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    loadOriginSources(this);
   }
 
   willUpdate() {
+    if (this._origin === null && this.result) {
+      const { form, read } = importOriginDefaults(this.result.items, this.store?.timeZone);
+      this._origin = form;
+      this._originRead = read;
+    }
     if (this._entries === null && this.result && this.data) {
       this._entries = this.result.items.map((item, index) =>
         entryFromItem(item, index, this.data.wines, this.t.lang),
@@ -234,7 +267,14 @@ class WineInventoryImportDialog extends DialogContent {
     this._error = null;
     this._notice = "";
     if (this._resolve(this.data.wines)) return;
-    const { items, keys, problems } = buildImport(this._entries, this.data.wines);
+    const parsed = parseOrigin(this._origin, { timeZone: this.store?.timeZone });
+    this._originErrors = parsed.errors;
+    const originSelector = firstOriginError("import-origin", parsed.errors);
+    if (originSelector) {
+      this.focusLater(originSelector);
+      return;
+    }
+    const { items, keys, problems } = buildImport(this._entries, this.data.wines, parsed.origin);
     this._problems = problems;
     if (problems.size) {
       this.focusLater(".item.invalid [aria-invalid='true'], .item.invalid input[type='radio']");
@@ -500,6 +540,32 @@ class WineInventoryImportDialog extends DialogContent {
     `;
   }
 
+  /** Type, source and date for every wine; the price is each wine's own (B.8.10). */
+  _renderOriginAll() {
+    const t = this.t;
+    if (!this._origin) return nothing;
+    return html`<section class="origin-all" aria-labelledby="origin-all-title">
+      <h3 class="section-title" id="origin-all-title">${t("origin_all")}</h3>
+      ${renderOriginFields(this, {
+        id: "import-origin",
+        form: this._origin,
+        errors: this._originErrors,
+        disabled: this._busy,
+        fields: { price: false, note: false },
+        dayLabel: t("origin_all_date"),
+        timeZone: this.store?.timeZone,
+        onChange: (field, value) => {
+          this._origin = updateOrigin(this._origin, field, value);
+          const { [field]: _removed, ...rest } = this._originErrors;
+          this._originErrors = rest;
+        },
+      })}
+      <span class="hint"
+        >${t(this._originRead ? "origin_all_hint_read" : "origin_all_hint_empty")}</span
+      >
+    </section>`;
+  }
+
   render() {
     const t = this.t;
     const entries = this._entries ?? [];
@@ -518,6 +584,7 @@ class WineInventoryImportDialog extends DialogContent {
                 ${t.count("import_skipped", this.result.skipped)}
               </p>`
             : nothing}
+          ${count ? this._renderOriginAll() : nothing}
           ${count
             ? html`<ol class="items">
                 ${repeat(

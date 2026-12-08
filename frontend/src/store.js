@@ -3,6 +3,7 @@
 //
 // There is no offline queue: while the connection is down, nothing is sent.
 
+import { adjustFields, entryFields, originObject, plainSources } from "./acquisition.js";
 import { DEFAULT_REASON, sortEntries } from "./consumption.js";
 import { InventoryError, toInventoryError, toLoadError } from "./errors.js";
 
@@ -52,6 +53,10 @@ export class InventoryStore {
     this._messageHeld = false;
     this._pending = new Map();
     this._vocabularyLoading = null;
+    /** Sources for the suggestions of the origin fields (B.8.10), or null until loaded. */
+    this.sources = null;
+    this._sourcesFor = null;
+    this._sourcesLoading = null;
 
     this._onReady = () => {
       this._syncConnected(true);
@@ -202,6 +207,28 @@ export class InventoryStore {
     return request;
   }
 
+  /**
+   * Loads the sources of the acquisition log once per revision (B.8.10) and
+   * returns them as {bought, gift, other}, or null. A failure is ignored.
+   */
+  loadSources() {
+    const revision = this.data?.revision ?? null;
+    if (this.sources && this._sourcesFor === revision) return Promise.resolve(this.sources);
+    if (this._sourcesLoading) return this._sourcesLoading;
+    const request = this._send("acquisition_sources")
+      .then((result) => {
+        this.sources = plainSources(result);
+        this._sourcesFor = revision;
+        return this.sources;
+      })
+      .catch(() => this.sources)
+      .finally(() => {
+        if (this._sourcesLoading === request) this._sourcesLoading = null;
+      });
+    this._sourcesLoading = request;
+    return request;
+  }
+
   _subscribe() {
     if (this._unsubscribe) return Promise.resolve();
     if (this._subscribing) return this._subscribing;
@@ -325,9 +352,11 @@ export class InventoryStore {
   /**
    * Relative booking. `label` names the wine in the message. A withdrawal may
    * carry a `reason` (drunk, gifted, other) and a `note` for the consumption
-   * log (B.8.7); without them the server books "drunk".
+   * log (B.8.7); without them the server books "drunk". An addition may carry
+   * an `origin` as parseOrigin gives it (B.8.10); without it the server books
+   * "bought" without source and price.
    */
-  async adjust(wineId, delta, label, { reason, note } = {}) {
+  async adjust(wineId, delta, label, { reason, note, origin } = {}) {
     const removal = delta < 0 ? -delta : 0;
     if (removal) {
       this._pending.set(wineId, this.pendingRemovals(wineId) + removal);
@@ -337,6 +366,7 @@ export class InventoryStore {
       const payload = { wine_id: wineId, delta };
       if (removal && reason !== undefined) payload.reason = reason;
       if (removal && note !== undefined) payload.note = note;
+      if (delta > 0 && origin) Object.assign(payload, adjustFields(origin));
       const result = await this._change("adjust", payload);
       const extra = {};
       if (removal && result?.consumption_id) {
@@ -349,6 +379,18 @@ export class InventoryStore {
           reason: reason ?? DEFAULT_REASON,
           note: note ?? null,
           rating: null,
+        };
+      } else if (delta > 0 && result?.acquisition_id) {
+        extra.wineId = wineId;
+        extra.acquisition = {
+          id: result.acquisition_id,
+          at: origin?.at ?? new Date().toISOString(),
+          count: delta,
+          source_type: origin?.source_type ?? "bought",
+          source: origin?.source ?? null,
+          price_cents: origin?.price_cents ?? null,
+          note: origin?.note ?? null,
+          stock_neutral: false,
         };
       }
       this._showBooking(
@@ -371,6 +413,15 @@ export class InventoryStore {
   /** The consumption log of one wine, newest first: {revision, entries}. */
   async loadConsumption(wineId) {
     const result = await this._send("consumption", { wine_id: wineId });
+    return {
+      revision: result?.revision,
+      entries: sortEntries(Array.isArray(result?.entries) ? result.entries : []),
+    };
+  }
+
+  /** The acquisition log of one wine, newest first: {revision, entries} (B.8.10). */
+  async loadAcquisitions(wineId) {
+    const result = await this._send("acquisitions", { wine_id: wineId });
     return {
       revision: result?.revision,
       entries: sortEntries(Array.isArray(result?.entries) ? result.entries : []),
@@ -425,6 +476,7 @@ export class InventoryStore {
       by_user: list(result?.by_user),
       users: plainUsers(result?.users),
       runway: result?.runway ?? null,
+      additions: result?.additions ?? null,
     };
   }
 
@@ -482,15 +534,63 @@ export class InventoryStore {
     return result;
   }
 
+  /**
+   * Changes an entry of the acquisition log (B.8.10): `origin` as parseOrigin
+   * gives it; source, price and note clear when null, `at` stays when missing.
+   * If the toast still shows the addition of that entry, it follows along and
+   * keeps its Undo, which the server moves to the new revision.
+   */
+  async updateAcquisition(revision, entryId, origin) {
+    const result = await this._change("acquisition_update", {
+      revision,
+      entry_id: entryId,
+      ...entryFields(origin),
+    });
+    const message = this.message;
+    if (message?.acquisition?.id === entryId && message.undoRevision !== undefined) {
+      this.message = {
+        ...message,
+        undoRevision: result.revision,
+        acquisition: { ...message.acquisition, ...entryFields(origin) },
+      };
+      this._onChange();
+    }
+    return result;
+  }
+
+  /** Removes an entry of the acquisition log; the stock stays. Ends the undo of its addition. */
+  async deleteAcquisition(revision, entryId) {
+    const result = await this._change("acquisition_delete", { revision, entry_id: entryId });
+    if (this.message?.acquisition?.id === entryId) this.clearMessage();
+    return result;
+  }
+
+  /**
+   * Records the origin of `count` bottles already in stock (B.8.10); the stock
+   * does not change. `origin` as parseOrigin gives it.
+   */
+  async addAcquisition(revision, wineId, count, origin, label) {
+    const result = await this._change("acquisition_add", {
+      revision,
+      wine_id: wineId,
+      count,
+      ...entryFields(origin),
+    });
+    this.showMessage({ key: "toast_origin_recorded", params: { wine: label } });
+    return result;
+  }
+
   async setQuantity(revision, wineId, quantity, label) {
     const result = await this._change("set_quantity", { revision, wine_id: wineId, quantity });
     this._showBooking({ key: "toast_set" }, result, label);
     return result;
   }
 
-  async create(wine, { confirmDuplicate = false } = {}) {
+  async create(wine, { confirmDuplicate = false, origin = null } = {}) {
+    const object = originObject(origin);
     const result = await this._change("create", {
       wine,
+      ...(object ? { origin: object } : {}),
       ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
     });
     this.showMessage({

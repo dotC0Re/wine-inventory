@@ -14,6 +14,7 @@ import { averagePriceText } from "../stats.js";
 import { baseStyles, formStyles } from "../styles.js";
 import {
   insightStyles,
+  renderAdditions,
   renderBestRated,
   renderPeriodSelect,
   renderRanking,
@@ -122,7 +123,13 @@ class WineInventoryReviewView extends LitElement {
     return renderReasonChart(t, bars, { title: t("review_chart_months") });
   }
 
+  /** The consumption, then the additions of the period (B.8.10). */
   _renderBody(stats) {
+    return html`${this._renderConsumption(stats)}
+    ${stats.additions ? renderAdditions(this.t, stats.additions) : nothing}`;
+  }
+
+  _renderConsumption(stats) {
     const t = this.t;
     if (!(stats.totals?.bottles > 0)) {
       return html`<p class="empty-period">${t("review_empty")}</p>`;
