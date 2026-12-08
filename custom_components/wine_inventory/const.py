@@ -70,6 +70,9 @@ DEFAULT_CLIMATE_DELAY_MINUTES: Final = 30
 CLIMATE_TEMPERATURE_LIMITS: Final = (0.0, 30.0)
 CLIMATE_HUMIDITY_LIMITS: Final = (0.0, 100.0)
 CLIMATE_DELAY_LIMITS: Final = (0, 240)
+# Narrowest range: twice the hysteresis (0.5 K, 2 points), B.8.13.
+MIN_TEMPERATURE_RANGE: Final = 1.0
+MIN_HUMIDITY_RANGE: Final = 4.0
 
 # Entities and signals of the cellar climate.
 CLIMATE_PROBLEM_UNIQUE_ID: Final = f"{DOMAIN}_climate_problem"

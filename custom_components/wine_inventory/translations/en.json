@@ -62,7 +62,7 @@
       "fallback_without_primary": "Choose the AI Task entity first.",
       "same_entity": "The fallback must be a different entity.",
       "climate_range_invalid": "The lowest value must be below the highest.",
-      "climate_humidity_without_temperature": "Choose a temperature sensor first.",
+      "climate_range_too_narrow": "The range must be at least 1 K (temperature) or 4 points (humidity) wide.",
       "climate_value_out_of_bounds": "The value is outside what is allowed."
     }
   },

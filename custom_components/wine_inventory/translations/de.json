@@ -62,7 +62,7 @@
       "fallback_without_primary": "Wähle zuerst die KI-Aufgaben-Entität.",
       "same_entity": "Die Ersatz-Entität muss eine andere Entität sein.",
       "climate_range_invalid": "Der niedrigste Wert muss unter dem höchsten liegen.",
-      "climate_humidity_without_temperature": "Wähle zuerst einen Temperatursensor.",
+      "climate_range_too_narrow": "Der Bereich muss mindestens 1 K (Temperatur) bzw. 4 Punkte (Feuchte) breit sein.",
       "climate_value_out_of_bounds": "Der Wert liegt außerhalb des Erlaubten."
     }
   },
