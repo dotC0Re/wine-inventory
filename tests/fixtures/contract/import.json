@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {"send": {"type": "create", "wine": {"name": "Known", "quantity": 6, "value_cents": 1000}}, "bind": {"known": "wine_id", "firstAcq": "acquisition_id"}},
+    {"send": {"type": "import", "items": [{"wine": {"name": "New", "quantity": 2, "vintage": 2020}, "origin": {"source_type": "bought", "source": "Shop", "price_cents": 700}}, {"wine_id": "${known}", "add": 3, "fields": {"value_cents": 1200}}]}, "bind": {"new": "wine_ids.0", "newAcq": "acquisition_ids.0", "knownAcq": "acquisition_ids.1"}, "expect": {"result": {"revision": "${revision+1}", "wine_ids": ["<uuid>", "${known}"], "acquisition_ids": ["<uuid>", "<uuid>"], "undo": true}}},
+    {"send": {"type": "list"}, "expect": {"result": {"wines": [{"id": "${known}", "quantity": 9, "value_cents": 1200}, {"id": "${new}", "name": "New", "vintage": 2020, "vintage_kind": "known", "quantity": 2, "value_cents": 700}], "summary": {"bottles": 11, "active_wines": 2}}}},
+    {"send": {"type": "acquisitions"}, "expect": {"result": {"entries": [{"id": "${knownAcq}", "wine_id": "${known}", "count": 3}, {"id": "${newAcq}", "wine_id": "${new}", "count": 2, "source_type": "bought", "source": "Shop", "price_cents": 700, "stock_neutral": false}, {"id": "${firstAcq}", "count": 6}]}}},
+    {"send": {"type": "undo", "revision": "${revision}"}, "expect": {"result": {"revision": "${revision+1}", "wine_id": null, "quantity": null, "imported": true}}},
+    {"send": {"type": "list"}, "expect": {"result": {"wines": [{"id": "${known}", "quantity": 6, "value_cents": 1000}], "summary": {"bottles": 6, "active_wines": 1}}}},
+    {"send": {"type": "acquisitions"}, "expect": {"result": {"entries": [{"id": "${firstAcq}", "count": 6}]}}},
+    {"send": {"type": "undo", "revision": "${revision}"}, "expect": {"error": {"code": "undo_unavailable", "translation_key": "undo_unavailable"}}}
+  ]
+}

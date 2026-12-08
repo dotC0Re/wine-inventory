@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {"send": {"type": "list"}},
+    {"send": {"type": "create", "wine": {"name": "W1", "quantity": 3}}, "bind": {"wine": "wine_id", "firstAcq": "acquisition_id"}},
+    {"send": {"type": "adjust", "wine_id": "${wine}", "delta": -1, "reason": "drunk"}, "bind": {"entry": "consumption_id"}},
+    {"send": {"type": "consumption"}, "expect": {"result": {"revision": "${revision}", "entries": [{"id": "${entry}", "wine_id": "${wine}", "at": "<timestamp>", "count": 1, "value_cents": null, "reason": "drunk", "note": null, "rating": null, "user_id": "<string>"}]}}},
+    {"send": {"type": "consumption", "wine_id": "${wine}"}, "expect": {"result": {"entries": [{"id": "${entry}"}]}}},
+    {"send": {"type": "consumption_update", "revision": "${revision}", "entry_id": "${entry}", "reason": "gifted", "note": "z", "rating": 4}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "acquisitions"}, "expect": {"result": {"revision": "${revision}", "entries": [{"id": "${firstAcq}", "wine_id": "${wine}", "at": "<timestamp>", "count": 3, "source_type": "bought", "source": null, "price_cents": null, "note": null, "stock_neutral": false, "user_id": "<string>"}]}}},
+    {"send": {"type": "acquisition_add", "revision": "${revision}", "wine_id": "${wine}", "count": 1, "source_type": "bought", "source": "Shop", "price_cents": 900}, "bind": {"acq": "acquisition_id"}, "expect": {"result": {"revision": "${revision+1}", "acquisition_id": "<uuid>"}}},
+    {"send": {"type": "acquisitions", "wine_id": "${wine}"}, "expect": {"result": {"entries": [{"id": "${acq}", "count": 1, "source_type": "bought", "source": "Shop", "price_cents": 900, "stock_neutral": true}, {"id": "${firstAcq}"}]}}},
+    {"send": {"type": "acquisition_update", "revision": "${revision}", "entry_id": "${acq}", "source_type": "gift", "source": "A", "price_cents": null, "note": null}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "acquisition_sources"}, "expect": {"result": {"bought": [], "gift": ["A"], "other": []}}},
+    {"send": {"type": "acquisition_delete", "revision": "${revision}", "entry_id": "${acq}"}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "history"}, "expect": {"result": {"revision": "${revision}", "entries": [{"id": "${entry}", "wine_id": "${wine}", "at": "<timestamp>", "count": 1, "reason": "gifted", "note": "z", "rating": 4, "wine": {"name": "W1", "producer": null, "vintage": null, "vintage_kind": "unknown", "wine_type": "unknown", "bottle_size_ml": 750, "location": null, "archived": false}}], "next": null, "totals": {"bottles": 1, "value_cents": 0, "unvalued": 1, "by_reason": {"drunk": {"bottles": 0}, "gifted": {"bottles": 1}, "other": {"bottles": 0}}}, "years": ["<int>"], "months": [{"month": "<string>", "bottles": 1, "by_reason": {"drunk": 0, "gifted": 1, "other": 0}}], "users": {}}}},
+    {"send": {"type": "history", "reason": "drunk"}, "expect": {"result": {"entries": [], "totals": {"bottles": 0}}}},
+    {"send": {"type": "history", "direction": "out", "limit": 1}, "expect": {"result": {"entries": [{"id": "${entry}"}], "next": null}}},
+    {"send": {"type": "history_stats"}, "expect": {"result": {"revision": "${revision}", "totals": {"bottles": 1, "by_reason": {"gifted": {"bottles": 1}}}, "months": [{"month": "<string>", "bottles": 1}], "best_rated": [{"wine_id": "${wine}", "average": 4, "ratings": 1}], "runway": {"bottles": 2, "consumed_365": 1}, "additions": {"totals": {"bottles": 3}}}}},
+    {"send": {"type": "consumption_update", "revision": "${revision-1}", "entry_id": "${entry}", "reason": "drunk", "note": null}, "expect": {"error": {"code": "conflict", "translation_key": "conflict"}}},
+    {"send": {"type": "consumption_update", "revision": "${revision}", "entry_id": "${entry}", "reason": "bogus", "note": null}, "expect": {"error": {"code": "invalid_input"}}},
+    {"send": {"type": "history", "year": "x"}, "expect": {"error": {"code": "invalid_input", "translation_key": "invalid_integer"}}},
+    {"send": {"type": "acquisition_delete", "revision": "${revision}", "entry_id": "nope"}, "expect": {"error": {"code": "not_found", "translation_key": "acquisition_not_found"}}},
+    {"send": {"type": "consumption_delete", "revision": "${revision}", "entry_id": "${entry}"}, "expect": {"result": {"revision": "${revision+1}"}}},
+    {"send": {"type": "consumption_delete", "revision": "${revision}", "entry_id": "${entry}"}, "expect": {"error": {"code": "not_found", "translation_key": "consumption_not_found"}}}
+  ]
+}
