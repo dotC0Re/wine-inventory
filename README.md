@@ -548,6 +548,21 @@ probes, combine them in a `min_max` helper and choose that helper.
   "Warning off". The panel has the same switch. Useful while the cellar is
   aired.
 
+If a chosen sensor no longer exists, a repair issue *A sensor of the cellar
+climate is missing* appears; choose the sensor again or clear the temperature
+sensor. A cellar that is too warm never raises a repair issue: that is what the
+problem entity and the blueprint are for.
+
+The panel uses two WebSocket commands:
+
+- `wine_inventory/climate` (reading, like `list`): `configured`, the chosen
+  `temperature_entity` and `humidity_entity`, the ranges `temperature_min`,
+  `temperature_max` in `temperature_unit` (Home Assistant's unit),
+  `humidity_min`, `humidity_max`, `delay_minutes`, and the entity IDs
+  `problem_entity` and `warning_entity`.
+- `wine_inventory/climate_warning` (`on`: true or false; booking permission):
+  switches the warning switch. `not_found` while the climate is not set up.
+
 What it never does: control any device, store its own measurements (the chart
 uses Home Assistant's history), or handle a climate per place.
 
