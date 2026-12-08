@@ -2013,6 +2013,7 @@ LICENSE              MIT
 | Open | `no_data` after 60 real minutes and a real notification from the blueprint only covered by tests; the 7-day chart with a week of real history not seen (the instance has under an hour); a °F system not tried in the instance |
 | Release | 0.12.0 released on 2026-12-08 with the client's yes |
 | 0.12.1 fixes | After the independent review of 2026-12-08: 1301 Python and 358 frontend tests pass. Development instance: a temperature range of 12–12.5 °C is refused with `climate_range_too_narrow`; while the problem was on (`temperature_high`), removing the humidity sensor in the options kept the problem on with the same `since`; `active` lists the reason with its start; all four blueprints load. A real notification of the reworked climate alert and its repetition after a restart not watched |
+| Release | 0.12.1 released on 2026-12-08 with the client's yes |
 
 
 ### B.11 Decisions
