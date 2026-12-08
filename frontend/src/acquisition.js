@@ -4,7 +4,7 @@
 
 import { ORIGIN_TYPES, parseNote } from "./consumption.js";
 import { centsToInput, parseEuro } from "./format.js";
-import { atForDay, entryDay, today } from "./history.js";
+import { atForDay, entryDay, today } from "./dates.js";
 
 export { ORIGIN_TYPES };
 /** What a bottle is booked as without any further information. */

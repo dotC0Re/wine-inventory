@@ -6,7 +6,7 @@
 // as `start`/`end` (local days, both inclusive, in Home Assistant's zone) and
 // kept in the address as `period=12m|YYYY|all`.
 
-import { currentYear, today } from "./history.js";
+import { currentYear, pad, today } from "./dates.js";
 
 /** The views of the switch, in order (B.8.9 revision). */
 export const VIEWS = ["stock", "history", "stats", "review"];
@@ -15,8 +15,6 @@ export const PERIOD_DEFAULTS = { history: "all", review: "12m" };
 export const LAST_12_MONTHS = "12m";
 export const ALL_TIME = "all";
 const MIN_YEAR = 1900;
-
-const pad = (value) => String(value).padStart(2, "0");
 
 /**
  * A period from text ("12m", "all" or a year); null for anything else. A year

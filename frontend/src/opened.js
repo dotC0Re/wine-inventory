@@ -7,7 +7,7 @@
 // first. Days are whole local calendar days in Home Assistant's time zone
 // (F-155), counted by the panel itself, so a new day needs no server push.
 
-import { atForDay, entryDay, today, zonedParts } from "./history.js";
+import { atForDay, entryDay, today, zonedParts } from "./dates.js";
 
 export const PRESERVATIONS = ["standard", "gas"];
 export const DEFAULT_PRESERVATION = "standard";
