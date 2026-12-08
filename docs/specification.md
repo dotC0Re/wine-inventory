@@ -1992,6 +1992,15 @@ LICENSE              MIT
 
 
 
+#### B.10.12 Evidence for the cellar climate and diagnostics (as of 2026-12-08)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_climate.py`, `tests/test_diagnostics.py`, `tests/test_blueprint.py`): the rule with thresholds, delay, hysteresis, °F and K, implausible values, `no_data` after 60 minutes, the warning switch (off writes `off` with `warning: false` in one state change, on starts the delay anew), restore after a restart; the options menu and its checks, reload only when the climate is switched on or off, entities absent when not configured, the repair issue for a missing sensor, both commands with their permissions; the diagnostics with sentinel values in every private field, redacted entity IDs, the error ring buffer, timings and renamed climate entities; the climate alert blueprint. Node tests for status words, the hourly reduction, the chart scale and steps, the banner, the store calls and the card line with time zone. 1280 Python and 352 frontend tests pass |
+| Development instance | HA 2026.11.3 with simulated sensors (template sensors on `input_number` helpers): the options open as a menu *KI-Erfassung* / *Kellerklima*; the climate form shows sensors, ranges in °C and the delay; saving reloads once and adds the problem sensor and the warning switch. With a delay of 1 minute, 17.2 °C turned the problem on after one minute with `temperature_high`; 14.8 °C kept it on, 14.4 °C ended it (hysteresis). Switching the warning off wrote `off` with `warning: false`; on again restarted the delay. Phone width: the Statistics block shows tiles with *Zu warm* / *Im Bereich*, "Außerhalb des Bereichs seit …", the 24-hour chart as steps, the 7-day band, the switch and "Warnung aus"; the Stock view shows the banner "Kellerklima: zu warm seit …". The card line reads "⚠ Keller 16,9 °C · 58 % – zu warm seit …". The diagnostics download holds no entity ID |
+| Open | `no_data` after 60 real minutes and a real notification from the blueprint only covered by tests; the 7-day chart with a week of real history not seen (the instance has under an hour); a °F system not tried in the instance |
+
+
 ### B.11 Decisions
 
 All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 as recommended, E-08 with the client's own choice of the repository name.
