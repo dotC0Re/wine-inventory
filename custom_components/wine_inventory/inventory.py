@@ -41,6 +41,7 @@ from .drinking import (
     open_days,
     open_state,
     priority_sort_key,
+    similar_words,
     summarize,
 )
 from .errors import _LABELS, _SUBJECTS, InventoryError, _field_invalid, _invalid
@@ -308,6 +309,33 @@ class Inventory:
             ),
             None,
         )
+
+    def match_wine(
+        self, candidate: Mapping[str, Any]
+    ) -> tuple[str, str] | tuple[None, None]:
+        """Return the wine a recognized wine most likely is, and how (B.8.3).
+
+        ``exact``: the same duplicate key (B.5.2). ``similar``: the only wine of
+        the same bottle size whose name and producer have the same words
+        (``similar_words``) and whose vintage is the same; any vintage counts
+        when none was read. Otherwise ``(None, None)``.
+        """
+        if (wine_id := self.find_duplicate(candidate)) is not None:
+            return wine_id, "exact"
+        words = similar_words(candidate)
+        if not words:
+            return None, None
+        vintage_read = candidate.get("vintage_kind") != "unknown"
+        hits = [
+            wine_id
+            for wine_id, wine in self.wines.items()
+            if wine["bottle_size_ml"] == candidate["bottle_size_ml"]
+            and (not vintage_read or wine["vintage"] == candidate["vintage"])
+            and similar_words(wine) == words
+        ]
+        if len(hits) != 1:
+            return None, None
+        return hits[0], "similar"
 
     def _check_duplicate(self, candidate: Wine, own_id: str | None) -> None:
         if self.find_duplicate(candidate, own_id) is not None:

@@ -540,7 +540,16 @@ Each item in `items` is a suggestion, never stored:
 - `price_per_bottle` (euros) becomes `value_cents`.
 - A window found in the text or on a label gets `maturity_source` `source_text`.
 - `match_wine_id` is the existing wine (including zero stock) with the same duplicate key
-  (B.5.2), otherwise `null`.
+  (B.5.2), otherwise `null`. Since 2026-12-08 (after 0.12.1) a tolerant match fills it too, and
+  `match_kind` says which one found it: `exact`, `similar` or `null`.
+- `similar`: no exact match, and exactly one wine of the same bottle size has the same
+  words in name and producer taken together. Case, accents, punctuation and word order
+  are ignored, and so are words that only name a kind of business (`weingut`, `winery`,
+  `domaine`, `bodega`, `cantina`, `tenuta` and a few more, `GENERIC_PRODUCER_WORDS`). The
+  vintage must be the same; when none was read (`vintage_kind` `unknown`) any vintage
+  counts. Two or more such wines give no match. The preview preselects the addition and
+  asks the user to check it; with a new wine chosen while similar wines exist, it says so
+  quietly. The duplicate rule of B.5.2 itself is unchanged.
 - Errors: `ai_unavailable` with key `ai_unavailable` (entity missing or unavailable, error from
   the AI, timeout) or key `ai_answer_unusable` (no usable structure); `invalid_input` with
   keys `ai_not_configured`, `fallback_not_configured`, `photo_not_supported`,

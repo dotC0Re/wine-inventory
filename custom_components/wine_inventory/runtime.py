@@ -93,9 +93,9 @@ class WineInventory:
 
     # Reading
 
-    def match_wine_id(self, wine: dict[str, Any]) -> str | None:
-        """Return the existing wine with the same duplicate key, if any."""
-        return self._stock.find_duplicate(wine)
+    def match_wine(self, wine: dict[str, Any]) -> tuple[str, str] | tuple[None, None]:
+        """Return the existing wine a recognized wine most likely is, and how."""
+        return self._stock.match_wine(wine)
 
     def view(self) -> dict[str, Any]:
         """Return the result of the ``list`` command."""

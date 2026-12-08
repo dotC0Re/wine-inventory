@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, tzinfo
@@ -41,6 +42,42 @@ def duplicate_key(wine: Mapping[str, Any]) -> tuple[str, str, int | None, int]:
         wine["vintage"],
         wine["bottle_size_ml"],
     )
+
+
+# Words that only say what kind of business a producer is; one label prints
+# them, the next leaves them out (B.8.3).
+GENERIC_PRODUCER_WORDS: Final = frozenset(
+    {
+        "azienda",
+        "agricola",
+        "bodega",
+        "bodegas",
+        "cantina",
+        "cantine",
+        "domaine",
+        "estate",
+        "tenuta",
+        "weinbau",
+        "weingut",
+        "weinhaus",
+        "weinkellerei",
+        "winery",
+        "winzergenossenschaft",
+        "winzerhof",
+    }
+)
+
+
+def similar_words(wine: Mapping[str, Any]) -> tuple[str, ...]:
+    """Return the words of name and producer for the tolerant match (B.8.3).
+
+    Case, accents, punctuation, the order of the words and repeated words are
+    ignored (an AI may repeat the producer in the name), and so are words that
+    only name a kind of business, such as "Weingut".
+    """
+    text = fold_search(f"{wine.get('name') or ''} {wine.get('producer') or ''}")
+    words = set(re.sub(r"[\W_]+", " ", text).split()) - GENERIC_PRODUCER_WORDS
+    return tuple(sorted(words))
 
 
 def drinking_status(drink_from: int | None, drink_until: int | None, year: int) -> str:

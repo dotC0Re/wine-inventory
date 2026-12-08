@@ -281,6 +281,10 @@ export const STRINGS = {
     import_turned:
       "Wine {items} matches an existing wine and now adds to it. Please check and import again.",
     import_turned_here: "This wine already exists, so the bottles now go to it. Please check.",
+    import_similar_match:
+      "Recognized as this wine, although the label reads a little differently. Please check that it is the same wine.",
+    import_similar_exists:
+      "Similar wines are in the cellar. If this is one of them, choose “Add to an existing wine”.",
     import_target_missing:
       "The chosen wine no longer exists. Choose another one or create a new wine.",
     import_too_many: "A wine cannot have more than {maximum} bottles.",
@@ -1137,6 +1141,10 @@ export const STRINGS = {
       "Wein {items} stimmt mit einem vorhandenen Wein überein und ist jetzt ein Zugang dazu. Bitte prüfen und erneut importieren.",
     import_turned_here:
       "Dieser Wein ist bereits vorhanden; die Flaschen gehen jetzt als Zugang dorthin. Bitte prüfen.",
+    import_similar_match:
+      "Als dieser Wein erkannt, obwohl das Etikett etwas anders gelesen wurde. Bitte prüfen, ob es derselbe Wein ist.",
+    import_similar_exists:
+      "Im Keller gibt es ähnliche Weine. Ist es einer davon, „Zugang zu vorhandenem Wein“ wählen.",
     import_target_missing:
       "Der gewählte Wein ist nicht mehr vorhanden. Bitte einen anderen wählen oder neu anlegen.",
     import_too_many: "Mehr als {maximum} Flaschen je Wein sind nicht möglich.",

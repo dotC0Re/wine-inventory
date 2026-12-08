@@ -10,6 +10,7 @@ import { define } from "../define.js";
 import { formatSize, parseInteger } from "../format.js";
 import {
   buildImport,
+  choiceHint,
   entryFromItem,
   importOriginDefaults,
   importedBottles,
@@ -434,10 +435,16 @@ class WineInventoryImportDialog extends DialogContent {
     const adding = entry.mode === "add";
     const quantity = parseInteger(entry.form.quantity, 1, 1000);
     const problem = this._problems.get(entry.key)?.entry;
+    const hint = choiceHint(entry, candidates);
     return html`
       <fieldset class="choice">
         <legend>${t("import_choice")}</legend>
         ${entry.turned ? html`<p class="notice turned">${t("import_turned_here")}</p>` : nothing}
+        ${hint === "import_similar_match"
+          ? html`<p class="notice similar">${t(hint)}</p>`
+          : hint
+            ? html`<p class="hint similar">${t(hint)}</p>`
+            : nothing}
         <label class="radio">
           <input
             type="radio"

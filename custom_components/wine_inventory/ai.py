@@ -676,11 +676,13 @@ async def async_analyze(
         if (item := sanitize_item(raw, photo=photos is not None)) is None:
             skipped += 1
             continue
+        match_id, match_kind = inventory.match_wine(item["wine"])
         items.append(
             {
                 "wine": item["wine"],
                 "quantity": item["quantity"],
-                "match_wine_id": inventory.match_wine_id(item["wine"]),
+                "match_wine_id": match_id,
+                "match_kind": match_kind,
                 "shop": item["shop"],
                 "order_date": item["order_date"],
                 "dropped": item["dropped"],

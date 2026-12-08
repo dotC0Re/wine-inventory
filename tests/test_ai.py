@@ -285,6 +285,7 @@ async def test_purchase_text_with_several_items(
                 ),
                 "quantity": 6,
                 "match_wine_id": existing,
+                "match_kind": "exact",
                 "shop": "Weinhandel Test",
                 "order_date": "2026-11-30",
                 "dropped": [],
@@ -298,6 +299,7 @@ async def test_purchase_text_with_several_items(
                 ),
                 "quantity": 2,
                 "match_wine_id": None,
+                "match_kind": None,
                 "shop": None,
                 "order_date": None,
                 # Not stated: unknown, and marked as not recognized.
@@ -719,6 +721,64 @@ async def test_matches_include_zero_stock(configured, connect) -> None:
     items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
 
     assert [item["match_wine_id"] for item in items] == [empty, other_size, None, None]
+
+
+async def test_similar_match_tolerates_how_a_label_is_read(configured, connect) -> None:
+    """B.8.3: accents, case, word order and "Weingut" do not hide the wine."""
+    panel = await connect()
+    first = await panel.add(
+        name="Grande Réserve", producer="Château Testberg", vintage=2019, quantity=1
+    )
+    configured.answer = {
+        "items": [
+            {"name": "GRANDE RESERVE", "producer": "CHATEAU TESTBERG", "vintage": 2019},
+            {
+                "name": "Grande Réserve",
+                "producer": "Weingut Château Testberg",
+                "vintage": 2019,
+            },
+            {"name": "Château Testberg Grande-Réserve"},
+            {"name": "Château Testberg Grande Réserve", "producer": "Château Testberg"},
+            {"name": "Grande Réserve", "producer": "Château Testberg", "vintage": 2020},
+            {
+                "name": "Grande Réserve",
+                "producer": "Château Testberg",
+                "non_vintage": True,
+            },
+            {
+                "name": "Grande Réserve",
+                "producer": "Château Testberg",
+                "vintage": 2019,
+                "bottle_size_ml": 1500,
+            },
+            {"name": "Grande Réserve", "producer": "Château Testberg", "vintage": 2019},
+        ]
+    }
+
+    items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
+
+    assert [(item["match_wine_id"], item["match_kind"]) for item in items] == [
+        (first, "similar"),
+        (first, "similar"),
+        (first, "similar"),
+        (first, "similar"),
+        (None, None),
+        (None, None),
+        (None, None),
+        (first, "exact"),
+    ]
+
+
+async def test_similar_match_needs_one_wine(configured, connect) -> None:
+    """Two wines that fit loosely: no suggestion, the user chooses."""
+    panel = await connect()
+    await panel.add(name="Grande Réserve", producer="Château Testberg", vintage=2019)
+    await panel.add(name="Grande Réserve", producer="Chateau Testberg", vintage=2019)
+    configured.answer = {"items": [{"name": "GRANDE RESERVE CHATEAU TESTBERG"}]}
+
+    items = (await panel.ok("analyze", text="x", ai_entity="primary"))["items"]
+
+    assert (items[0]["match_wine_id"], items[0]["match_kind"]) == (None, None)
 
 
 # --- Entities and fallback (T-37) ----------------------------------------------

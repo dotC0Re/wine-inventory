@@ -102,8 +102,22 @@ export function entryFromItem(item, key, wines, lang) {
     dropped: droppedFormFields(item.dropped),
     mode: target ? "add" : "new",
     targetId: target?.id ?? null,
+    // A tolerant match (accents, "Weingut", no vintage read) is only a guess:
+    // the preview asks the user to check it. Older servers send no kind.
+    similarId: target && item.match_kind === "similar" ? target.id : null,
     overwrite: false,
   };
+}
+
+/**
+ * The hint under "Where the bottles go": the preselected wine is only similar,
+ * or a new wine is chosen while similar wines exist. Null for none.
+ */
+export function choiceHint(entry, candidates) {
+  if (entry.mode === "add") {
+    return entry.similarId && entry.similarId === entry.targetId ? "import_similar_match" : null;
+  }
+  return candidates.length ? "import_similar_exists" : null;
 }
 
 /** Validates the form of an entry; see parseForm. */

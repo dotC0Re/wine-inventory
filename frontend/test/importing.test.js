@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildImport,
+  choiceHint,
   completeWine,
   droppedFormFields,
   entryFromItem,
@@ -56,6 +57,29 @@ test("a match is preselected as an addition, otherwise a new wine", () => {
 
   const gone = entry({ name: "Weg" }, { match_wine_id: crypto.randomUUID() });
   assert.equal(gone.mode, "new", "a match that no longer exists is ignored");
+});
+
+test("a similar match is preselected and asks to be checked", () => {
+  const read = { name: "RIESLING TROCKEN", producer: "A", vintage: 2023, vintage_kind: "known" };
+  const similar = entry(read, { match_wine_id: riesling.id, match_kind: "similar" });
+  assert.equal(similar.mode, "add");
+  assert.equal(similar.similarId, riesling.id);
+  assert.equal(choiceHint(similar, [riesling]), "import_similar_match");
+  assert.equal(
+    choiceHint({ ...similar, targetId: magnum.id }, [riesling, magnum]),
+    null,
+    "another wine chosen by hand needs no hint",
+  );
+
+  const exact = entry(read, { match_wine_id: riesling.id, match_kind: "exact" });
+  assert.equal(exact.similarId, null);
+  assert.equal(choiceHint(exact, [riesling]), null);
+  const older = entry(read, { match_wine_id: riesling.id });
+  assert.equal(older.similarId, null, "an older server sends no kind: an exact match");
+
+  const fresh = entry({ name: "Riesling" });
+  assert.equal(choiceHint(fresh, [riesling]), "import_similar_exists");
+  assert.equal(choiceHint(fresh, []), null);
 });
 
 test("dropped fields are mapped to the form fields that show them", () => {

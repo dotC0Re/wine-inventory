@@ -160,7 +160,9 @@ the integration's options.
   in the browser and used for this one request only.
 - **Preview:** every suggestion is editable. Fields the AI could not read are
   marked, known wines are offered as an addition, and nothing is stored before
-  *Import*. The import is one change that you can undo.
+  *Import*. The import is one change that you can undo. A wine is also
+  recognized when the label reads a little differently (accents, upper case,
+  "Weingut", no vintage read); the preview then asks you to check it.
 
 ### Setup
 
