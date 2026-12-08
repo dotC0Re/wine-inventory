@@ -1762,6 +1762,17 @@ allowlist; a test with sentinel values proves nothing private appears. README se
 *Reporting a problem* and an issue template `.github/ISSUE_TEMPLATE/bug_report.yml` with a
 checkbox for the diagnostics file.
 
+**Settled while building (2026-12-08):** `since` is the time the value first left the range
+(for `no_data` the start of the gap), not the end of the delay, and it is not recorded in
+the history. The repair issue `climate_entity_missing` names no sensor, because placeholders
+are not translated. The temperature fields of the options accept −30 to 60 °C in the
+selector; the 0–30 °C rule is checked by the flow (`climate_value_out_of_bounds`). The panel
+switches the warning through the command `wine_inventory/climate_warning` (`on`, booking
+permission). Turning the warning off writes the problem entity's `off` state together with
+`warning: false`, so the blueprint sends no "back in range" for it. Diagnostics find the two
+climate entities by unique ID, so renamed entity IDs are followed; the error ring buffer
+holds codes and a total only.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
