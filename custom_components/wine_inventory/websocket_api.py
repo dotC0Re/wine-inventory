@@ -96,21 +96,23 @@ def _command(
         ) -> None:
             user = connection.user
             if (write and not can_write(user)) or (admin and not user.is_admin):
-                _send_error(
-                    connection,
-                    msg["id"],
-                    InventoryError(
-                        "forbidden",
-                        "You do not have permission for this.",
-                        key="forbidden",
-                    ),
+                denied = InventoryError(
+                    "forbidden",
+                    "You do not have permission for this.",
+                    key="forbidden",
                 )
+                if entries := hass.config_entries.async_loaded_entries(DOMAIN):
+                    entries[0].runtime_data.record_error(denied)
+                _send_error(connection, msg["id"], denied)
                 return
             if (inventory := _loaded_inventory(hass, connection, msg["id"])) is None:
                 return
             try:
                 result = await handler(inventory, user, msg)
             except InventoryError as err:
+                # Codes only; an error that came through the change lock is
+                # already marked and not counted twice.
+                inventory.record_error(err)
                 _send_error(connection, msg["id"], err)
                 return
             connection.send_result(msg["id"], result)

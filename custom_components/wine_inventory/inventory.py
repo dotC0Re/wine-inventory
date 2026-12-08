@@ -564,9 +564,20 @@ def validate_revision(value: Any) -> int:
     return value
 
 
-def validate_fields(record: Mapping[str, Any]) -> Wine:
-    """Validate and normalize a complete set of editable fields."""
-    result = {name: _FIELD_VALIDATORS[name](record[name]) for name in EDITABLE_FIELDS}
+def validate_fields(
+    record: Mapping[str, Any], stored: Mapping[str, Any] | None = None
+) -> Wine:
+    """Validate and normalize a complete set of editable fields.
+
+    A field equal to the one in ``stored`` is not being changed: it follows the
+    loading rules, so a text from before F-134 does not block saving others.
+    """
+    result = {}
+    for name in EDITABLE_FIELDS:
+        if stored is not None and record[name] == stored[name]:
+            result[name] = _loading(_FIELD_VALIDATORS[name])(record[name])
+        else:
+            result[name] = _FIELD_VALIDATORS[name](record[name])
 
     if (result["vintage"] is not None) != (result["vintage_kind"] == "known"):
         raise _invalid(
@@ -1427,6 +1438,9 @@ def open_days(opened_at: str, today: date, tz: tzinfo) -> int:
     return max(0, (today - opened).days)
 
 
+_OPEN_URGENCY: Final = {"past": 0, "last_day": 1, "fresh": 2}
+
+
 def open_state(wine_type: str, preservation: str, days: int) -> str:
     """Return ``fresh``, ``last_day`` or ``past`` for a record open for ``days``."""
     longest = keeping_days(wine_type, preservation)[1]
@@ -1616,7 +1630,7 @@ class Inventory:
         """Change master data and the reservation; the quantity is never touched."""
         wine = self.get(wine_id)
         require_known_keys(changes, SAVE_FIELDS, "change")
-        fields = validate_fields({**wine, **changes})
+        fields = validate_fields({**wine, **changes}, wine)
         merged = {**wine, **changes}
         reservation = _reservation(
             merged["reserved"], merged["reserved_note"], wine["quantity"]
@@ -2175,7 +2189,8 @@ class Inventory:
     def open_overview(self, today: date, tz: tzinfo) -> dict[str, Any]:
         """Count the records and those past their time, for the sensors (B.8.12).
 
-        ``bottles`` lists at most 10 records, the longest open first.
+        ``bottles`` lists at most 10 records, the most urgent first: state
+        ``past``, ``last_day``, ``fresh``; within a state the longest open.
         """
         listed = []
         for record in self.opened:
@@ -2190,7 +2205,7 @@ class Inventory:
                     ),
                 }
             )
-        listed.sort(key=lambda item: -item["days"])
+        listed.sort(key=lambda item: (_OPEN_URGENCY[item["state"]], -item["days"]))
         return {
             "count": len(listed),
             "overdue": sum(1 for item in listed if item["state"] == "past"),
