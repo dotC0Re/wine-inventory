@@ -510,6 +510,24 @@ def window_hint(
     }
 
 
+def _canonical_checked(
+    knowledge: Knowledge, name: str, value: str, language: str
+) -> str:
+    """Write a checked value in canonical spelling, if that still passes B.3.
+
+    A canonical name can be longer than the answer ("Bordeaux wine region",
+    or a Wikidata label of more than 160 characters); then the checked value
+    stays (F-142).
+    """
+    canonical = knowledge.canonical(name, value, language)
+    if canonical == value:
+        return value
+    try:
+        return validate_field(name, canonical)
+    except InventoryError:
+        return value
+
+
 def sanitize_enrichment(
     data: Mapping[str, Any],
     wine: Mapping[str, Any],
@@ -551,8 +569,8 @@ def sanitize_enrichment(
             if suggestions[name] is None:
                 dropped.append(name)
             elif knowledge is not None:
-                suggestions[name] = knowledge.canonical(
-                    name, suggestions[name], language
+                suggestions[name] = _canonical_checked(
+                    knowledge, name, suggestions[name], language
                 )
 
     raw = data.get("wine_type")

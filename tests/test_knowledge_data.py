@@ -137,3 +137,97 @@ def test_file_sizes() -> None:
 )
 def test_files_are_utf8_without_bom(name: str) -> None:
     load(name)
+
+
+# --- Ambiguity and names (F-140, F-143, F-150, F-151) ---------------------------
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "fetch_wikidata_names.py"
+MIN_ALIAS = 4
+
+
+def _script():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("fetch_wikidata_names", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    ("name", "kinds"),
+    [
+        ("grapes.json", {"grape"}),
+        ("regions.json", {"country", "region"}),
+        ("wineries.json", {"winery"}),
+    ],
+)
+def test_names_and_aliases_are_unambiguous(name: str, kinds: set[str]) -> None:
+    """No text names two items, and no alias is a short code like "CA"."""
+    fold = _script().fold
+    owners: dict[str, set[str]] = {}
+    for item in check_names(name, kinds):
+        for text in (item["en"], item["de"], *item["aliases"]):
+            owners.setdefault(fold(text), set()).add(item["id"])
+        for alias in item["aliases"]:
+            assert len(fold(alias)) >= MIN_ALIAS, (item["id"], alias)
+    ambiguous = {key: ids for key, ids in owners.items() if len(ids) > 1}
+    assert not ambiguous
+
+
+def test_known_cases_of_the_review() -> None:
+    """Canada, South Africa and Croatia lose their codes; Alicante is no alias."""
+    regions = {i["en"]: i for i in load("regions.json")["items"]}
+    for country, code in (("Canada", "CA"), ("South Africa", "SA"), ("Croatia", "RH")):
+        assert code not in regions[country]["aliases"]
+    grapes = load("grapes.json")["items"]
+    assert not any("Alicante" in item["aliases"] for item in grapes)
+    names = {item["en"] for item in load("regions.json")["items"]}
+    assert "Bordeaux" in names and "Bordeaux wine region" not in names
+    assert {
+        key: item[key]
+        for item in load("regions.json")["items"]
+        if item["id"] == "Q185439"
+        for key in ("en", "de")
+    } == {"en": "Pfalz", "de": "Pfalz"}
+
+
+def test_wineries_are_producers() -> None:
+    """No generic word and no street address is a winery."""
+    script = _script()
+    for item in load("wineries.json")["items"]:
+        assert script.is_producer(item), item["en"]
+    names = {item["en"] for item in load("wineries.json")["items"]}
+    assert not names & {"Weingut", "Kellerei", "Pfarrgasse 3"}
+
+
+def test_cleaning_rules() -> None:
+    """The generator rules, on small data."""
+    script = _script()
+    items = [
+        {"id": "Q1", "kind": "region", "en": "Bordeaux wine region", "de": "Bordeaux",
+         "aliases": ["Bordelais", "BX"]},
+        {"id": "Q2", "kind": "country", "en": "Canada", "de": "Kanada",
+         "aliases": ["CA", "Dominion"]},
+        {"id": "Q3", "kind": "region", "en": "Alsace", "de": "Elsass",
+         "aliases": ["Alicante", "Grand Est"]},
+        {"id": "Q4", "kind": "region", "en": "Rioja", "de": "Rioja",
+         "aliases": ["Alicante", "Grand Est"]},
+        {"id": "Q5", "kind": "region", "en": "Alsace", "de": "Alsace", "aliases": []},
+        {"id": "Q6", "kind": "region", "en": "Landscape of Wine", "de": "X",
+         "aliases": []},
+    ]  # fmt: skip
+
+    cleaned = {i["id"]: i for i in script.clean_items(items, "region")}
+
+    assert set(cleaned) == {"Q1", "Q2", "Q3", "Q4"}
+    assert cleaned["Q1"]["en"] == "Bordeaux"
+    assert cleaned["Q1"]["aliases"] == ["Bordeaux wine region", "Bordelais"]
+    assert cleaned["Q2"]["aliases"] == ["Dominion"]
+    assert cleaned["Q3"]["aliases"] == cleaned["Q4"]["aliases"] == []
+    producers = [
+        {"id": "Q7", "kind": "winery", "en": n, "de": n, "aliases": []}
+        for n in ("Weingut", "Pfarrgasse 3", "Weingut Mayer", "Corner 103")
+    ]
+    kept = [i["en"] for i in script.clean_items(producers, "winery")]
+    assert kept == ["Weingut Mayer", "Corner 103"]

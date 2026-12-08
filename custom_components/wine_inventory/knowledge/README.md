@@ -46,6 +46,19 @@ Names for consistent spelling, suggestions and producer lookup.
 - Size caps: grapes and regions together 400 KB, wineries 3 MB. The script
   checks and trims to them.
 
+### Cleaning rules
+
+The script cleans the Wikidata data before it writes (spec F-140, F-143, F-150,
+F-151): decoration such as "wine region" or "AOC" is removed from region names
+(the old label stays as an alias), aliases under 4 characters or shared by two
+items are removed, duplicates of a name are dropped, and wineries that are only
+a generic word or a street address are dropped. To apply the rules to the files
+without network access:
+
+```sh
+python scripts/fetch_wikidata_names.py --clean-only
+```
+
 ### Regenerate
 
 Standard library only, needs network access, takes a few minutes:
