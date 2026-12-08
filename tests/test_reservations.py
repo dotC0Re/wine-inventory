@@ -231,23 +231,24 @@ def test_an_archived_wine_with_a_reservation_is_refused() -> None:
     assert error.key == "reserved_above_quantity"
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
 def test_restore_of_every_format(version: int) -> None:
-    """Older exports get no reservation and no user; 5 keeps both."""
+    """Older exports get no reservation and no user; 5 and 6 keep both."""
     stock, wine_id = reserved_wine(value_cents=700, location="Cellar")
     stock.adjust(wine_id, -1, now=LATER, booked_by="anna")
     document = downgrade(json.loads(export_json(stock)), version)
 
-    wines, consumption, archive = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
 
     assert archive == {}
+    assert (len(acquisitions) == 1) == (version == 6)
     assert wines[wine_id]["quantity"] == 4
     assert (wines[wine_id]["reserved"], wines[wine_id]["reserved_note"]) == (
-        (3, "for Christmas") if version == 5 else (0, None)
+        (3, "for Christmas") if version >= 5 else (0, None)
     )
     assert wines[wine_id]["location"] == (None if version == 1 else "Cellar")
     assert [entry["user_id"] for entry in consumption] == (
-        [] if version < 3 else ["anna" if version == 5 else None]
+        [] if version < 3 else ["anna" if version >= 5 else None]
     )
 
 

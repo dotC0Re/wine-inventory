@@ -10,6 +10,7 @@ import base64
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any
 from unittest.mock import patch
 
@@ -114,6 +115,8 @@ def model(**fields: Any) -> dict[str, Any]:
         "grape": "",
         "drink_from": "",
         "drink_until": "",
+        "shop": "",
+        "order_date": "",
         **fields,
     }
 
@@ -236,6 +239,8 @@ async def test_purchase_text_with_several_items(
                 price_per_bottle="12,90 €",
                 drink_from="2024",
                 drink_until="2030",
+                shop="  Weinhandel \n Test ",
+                order_date="2026-11-30",
             ),
             {
                 "name": "Test Red",
@@ -268,6 +273,8 @@ async def test_purchase_text_with_several_items(
                 ),
                 "quantity": 6,
                 "match_wine_id": existing,
+                "shop": "Weinhandel Test",
+                "order_date": "2026-11-30",
                 "dropped": [],
             },
             {
@@ -279,6 +286,8 @@ async def test_purchase_text_with_several_items(
                 ),
                 "quantity": 2,
                 "match_wine_id": None,
+                "shop": None,
+                "order_date": None,
                 # Not stated: unknown, and marked as not recognized.
                 "dropped": ["drink_from", "drink_until", "price_per_bottle"],
             },
@@ -304,6 +313,8 @@ async def test_purchase_text_with_several_items(
         "grape",
         "drink_from",
         "drink_until",
+        "shop",
+        "order_date",
     ]
     # Numbers are asked for as text; booleans and the type stay as they are.
     assert {name for name, field in fields.items() if "text" in field["selector"]} == {
@@ -317,6 +328,8 @@ async def test_purchase_text_with_several_items(
         "grape",
         "drink_from",
         "drink_until",
+        "shop",
+        "order_date",
     }
     assert "unknown" in fields["wine_type"]["selector"]["select"]["options"]
     assert (
@@ -1002,3 +1015,102 @@ async def test_photo_support_from_the_registry(
     panel = await connect()
 
     assert (await panel.ok("settings"))["photo"]["primary"] is True
+
+
+# --- Shop and order date (B.8.10) -----------------------------------------------------
+
+TODAY = date(2026, 12, 8)
+
+
+@pytest.mark.parametrize(
+    ("shop", "order_date", "expected_shop", "expected_date", "dropped"),
+    [
+        ("", "", None, None, []),
+        (None, None, None, None, []),
+        (
+            "  Weinhandel \n Müller ",
+            " 2026-11-30 ",
+            "Weinhandel Müller",
+            "2026-11-30",
+            [],
+        ),
+        ("x" * 100, "2026-12-08", "x" * 100, "2026-12-08", []),
+        ("x" * 101, "2026-12-09", None, None, ["shop", "order_date"]),
+        ("Shop", "1899-12-31", "Shop", None, ["order_date"]),
+        ("Shop", "1900-01-01", "Shop", "1900-01-01", []),
+        ("Shop", "2026-02-30", "Shop", None, ["order_date"]),
+        ("Shop", "30.11.2026", "Shop", None, ["order_date"]),
+        ("Shop", "2026-11-30T10:00:00", "Shop", None, ["order_date"]),
+        ("Shop", "20261130", "Shop", None, ["order_date"]),
+        ("Shop", 20261130, "Shop", None, ["order_date"]),
+        (5, True, None, None, ["shop", "order_date"]),
+    ],
+)
+def test_shop_and_order_date_are_normalized(
+    shop: Any,
+    order_date: Any,
+    expected_shop: str | None,
+    expected_date: str | None,
+    dropped: list[str],
+) -> None:
+    """The shop becomes a valid source or is dropped; the date a valid past day."""
+    item = ai.sanitize_item(
+        model(name="Test Red", quantity="1", shop=shop, order_date=order_date),
+        TODAY,
+    )
+
+    assert item is not None
+    assert (item["shop"], item["order_date"]) == (expected_shop, expected_date)
+    assert [name for name in item["dropped"] if name in ("shop", "order_date")] == (
+        dropped
+    )
+    # Everything else is untouched by the two new fields.
+    assert item["wine"] == wine(name="Test Red")
+
+
+def test_a_missing_shop_is_not_an_error() -> None:
+    """An answer without the new fields still works; both come back empty."""
+    raw = model(name="Old")
+    del raw["shop"], raw["order_date"]
+
+    item = ai.sanitize_item(raw, TODAY)
+
+    assert item is not None
+    assert (item["shop"], item["order_date"]) == (None, None)
+    assert "shop" not in item["dropped"] and "order_date" not in item["dropped"]
+
+
+def test_the_instruction_explains_both_fields() -> None:
+    """The extraction instruction names shop and order date; photos give none."""
+    text = ai.instructions("2 x Wine")
+    photo = ai.instructions(None)
+
+    assert "- shop:" in text and "- order_date:" in text
+    assert "YYYY-MM-DD" in text
+    assert "not the producer" in text
+    assert '"" for shop and order_date' in photo
+    assert "shop" in ai.ITEM_FIELDS and "order_date" in ai.ITEM_FIELDS
+    assert set(ai.NUMBER_FIELDS).isdisjoint({"shop", "order_date"})
+
+
+async def test_analyze_carries_shop_and_date(configured, connect) -> None:
+    """Every analyzed item has both, null when missing."""
+    panel = await connect()
+    configured.answer = {
+        "items": [
+            model(name="A", shop="Weinhandel", order_date="2026-11-30"),
+            model(name="B"),
+            model(name="C", shop="x" * 200, order_date="2999-01-01"),
+        ]
+    }
+
+    result = await panel.ok("analyze", text="order", ai_entity="primary")
+
+    assert [(i["shop"], i["order_date"]) for i in result["items"]] == [
+        ("Weinhandel", "2026-11-30"),
+        (None, None),
+        (None, None),
+    ]
+    assert result["items"][2]["dropped"][-2:] == ["shop", "order_date"]
+    # Nothing is stored before the import.
+    assert (await panel.ok("acquisitions"))["entries"] == []

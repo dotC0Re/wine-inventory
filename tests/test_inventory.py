@@ -39,6 +39,8 @@ def add(stock: Inventory, confirm_duplicate: bool = False, **payload: Any) -> st
 def downgrade(document: dict[str, Any], version: int) -> dict[str, Any]:
     """Turn an export document into one of an older format."""
     document["format_version"] = version
+    if version < 6:
+        document.pop("acquisitions", None)
     if version < 5:
         for wine in [*document["wines"], *document.get("archive", [])]:
             del wine["reserved"], wine["reserved_note"]
@@ -544,23 +546,35 @@ def sample_stock() -> Inventory:
 
 
 def test_export_round_trip() -> None:
-    """T-15: export format 5 restores the same stock, empty wines included."""
+    """T-15: export format 6 restores the same stock, empty wines included."""
     stock = sample_stock()
 
     text = export_json(stock)
     document = json.loads(text)
 
-    assert document["format_version"] == 5
-    assert set(document) == {"format_version", "wines", "consumption", "archive"}
+    assert document["format_version"] == 6
+    assert set(document) == {
+        "format_version",
+        "wines",
+        "consumption",
+        "archive",
+        "acquisitions",
+    }
     assert all(tuple(wine) == STORED_FIELDS for wine in document["wines"])
     assert len(document["consumption"]) == 1
-    wines, consumption, archive = parse_export(text)
-    assert (wines, consumption, archive) == (
+    wines, consumption, archive, acquisitions = parse_export(text)
+    assert (wines, consumption, archive, acquisitions) == (
         stock.wines,
         stock.consumption,
         stock.archive,
+        stock.acquisitions,
     )
-    assert export_json(Inventory(wines=wines, consumption=consumption)) == text
+    assert (
+        export_json(
+            Inventory(wines=wines, consumption=consumption, acquisitions=acquisitions)
+        )
+        == text
+    )
 
 
 def test_stored_object_round_trip() -> None:
@@ -583,7 +597,7 @@ def _set(key: str, value: Any):
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda d: d.__setitem__("format_version", 6),
+        lambda d: d.__setitem__("format_version", 7),
         lambda d: d.__setitem__("format_version", 0),
         lambda d: d.__setitem__("format_version", "3"),
         lambda d: d.__setitem__("format_version", "1"),
@@ -769,9 +783,9 @@ def test_restore_of_format_1() -> None:
     stock = sample_stock()
     document = _format_1(stock)
 
-    wines, consumption, archive = parse_export(json.dumps(document))
+    wines, consumption, archive, acquisitions = parse_export(json.dumps(document))
 
-    assert (consumption, archive) == ([], {})
+    assert (consumption, archive, acquisitions) == ([], {}, [])
     assert all(tuple(wine) == STORED_FIELDS for wine in wines.values())
     assert all(wine["location"] is None for wine in wines.values())
     assert {key: {**wine, "location": None} for key, wine in stock.wines.items()} == (

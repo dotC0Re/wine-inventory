@@ -139,13 +139,16 @@ async def ws_list(
     return inventory.view()
 
 
-@_command("create", "wine", "confirm_duplicate", write=True)
+@_command("create", "wine", "confirm_duplicate", "origin", write=True)
 async def ws_create(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Add a wine."""
+    """Add a wine; its bottles are an acquisition with an optional origin."""
     return await inventory.async_create(
-        msg.get("wine"), confirm_duplicate=_flag(msg, "confirm_duplicate")
+        msg.get("wine"),
+        confirm_duplicate=_flag(msg, "confirm_duplicate"),
+        origin=msg.get("origin"),
+        booked_by=user.id,
     )
 
 
@@ -162,11 +165,23 @@ async def ws_save(
     )
 
 
-@_command("adjust", "wine_id", "delta", "reason", "note", write=True)
+@_command(
+    "adjust",
+    "wine_id",
+    "delta",
+    "reason",
+    "note",
+    "source_type",
+    "source",
+    "price_cents",
+    "origin_note",
+    "at",
+    write=True,
+)
 async def ws_adjust(
     inventory: WineInventory, user: User, msg: dict[str, Any]
 ) -> dict[str, Any]:
-    """Add or remove bottles; a withdrawal is logged (B.8.7)."""
+    """Add or remove bottles; both are logged (B.8.7, B.8.10)."""
     return await inventory.async_adjust(
         msg.get("delta"),
         wine_id=msg.get("wine_id"),
@@ -174,6 +189,11 @@ async def ws_adjust(
         note=msg.get("note"),
         user_id=user.id,
         booked_by=user.id,
+        source_type=msg.get("source_type"),
+        source=msg.get("source"),
+        price_cents=msg.get("price_cents"),
+        origin_note=msg.get("origin_note"),
+        at=msg.get("at"),
     )
 
 
@@ -185,12 +205,43 @@ async def ws_consumption(
     return inventory.consumption(msg.get("wine_id"))
 
 
-@_command(
-    "history",
+@_command("acquisitions", "wine_id")
+async def ws_acquisitions(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the acquisition log, newest first; of one wine if asked."""
+    return inventory.acquisitions(msg.get("wine_id"))
+
+
+@_command("acquisition_sources")
+async def ws_acquisition_sources(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the known sources per type for suggestions (B.8.10)."""
+    return inventory.acquisition_sources()
+
+
+_HISTORY_FILTERS = (
+    "direction",
     "year",
     "start",
     "end",
     "reason",
+    "source_type",
+    "wine_id",
+    "query",
+    "user_id",
+)
+
+
+@_command(
+    "history",
+    "direction",
+    "year",
+    "start",
+    "end",
+    "reason",
+    "source_type",
     "wine_id",
     "query",
     "user_id",
@@ -202,29 +253,18 @@ async def ws_history(
 ) -> dict[str, Any]:
     """Return the filtered history with totals and years (B.8.8)."""
     return await inventory.async_history(
-        **{
-            key: msg.get(key)
-            for key in (
-                "year",
-                "start",
-                "end",
-                "reason",
-                "wine_id",
-                "query",
-                "user_id",
-                "before",
-                "limit",
-            )
-        }
+        **{key: msg.get(key) for key in (*_HISTORY_FILTERS, "before", "limit")}
     )
 
 
 @_command(
     "history_csv",
+    "direction",
     "year",
     "start",
     "end",
     "reason",
+    "source_type",
     "wine_id",
     "query",
     "user_id",
@@ -236,18 +276,7 @@ async def ws_history_csv(
     """Return the filtered history as a CSV file (B.8.8, H3)."""
     return await inventory.async_history_csv(
         language_code(msg.get("language")),
-        **{
-            key: msg.get(key)
-            for key in (
-                "year",
-                "start",
-                "end",
-                "reason",
-                "wine_id",
-                "query",
-                "user_id",
-            )
-        },
+        **{key: msg.get(key) for key in _HISTORY_FILTERS},
     )
 
 
@@ -292,6 +321,72 @@ async def ws_consumption_delete(
 ) -> dict[str, Any]:
     """Delete a consumption entry; the stock stays as it is."""
     return await inventory.async_consumption_delete(
+        msg.get("revision"), msg.get("entry_id"), user_id=user.id
+    )
+
+
+@_command(
+    "acquisition_add",
+    "revision",
+    "wine_id",
+    "count",
+    "source_type",
+    "source",
+    "price_cents",
+    "note",
+    "at",
+    write=True,
+)
+async def ws_acquisition_add(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Record the origin of bottles already in stock; the stock stays."""
+    return await inventory.async_acquisition_add(
+        msg.get("revision"),
+        msg.get("wine_id"),
+        msg.get("count"),
+        source_type=msg.get("source_type"),
+        source=msg.get("source"),
+        price_cents=msg.get("price_cents"),
+        note=msg.get("note"),
+        at=msg.get("at"),
+        user_id=user.id,
+    )
+
+
+@_command(
+    "acquisition_update",
+    "revision",
+    "entry_id",
+    "source_type",
+    "source",
+    "price_cents",
+    "note",
+    "at",
+    write=True,
+)
+async def ws_acquisition_update(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Change type, source, price, note and optionally the time of an entry."""
+    return await inventory.async_acquisition_update(
+        msg.get("revision"),
+        msg.get("entry_id"),
+        msg.get("source_type"),
+        msg.get("source"),
+        msg.get("price_cents"),
+        msg.get("note"),
+        user_id=user.id,
+        at=msg.get("at"),
+    )
+
+
+@_command("acquisition_delete", "revision", "entry_id", write=True)
+async def ws_acquisition_delete(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Delete an acquisition entry; the stock stays as it is."""
+    return await inventory.async_acquisition_delete(
         msg.get("revision"), msg.get("entry_id"), user_id=user.id
     )
 
@@ -453,6 +548,11 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_save,
         ws_adjust,
         ws_consumption,
+        ws_acquisitions,
+        ws_acquisition_sources,
+        ws_acquisition_add,
+        ws_acquisition_update,
+        ws_acquisition_delete,
         ws_history,
         ws_history_csv,
         ws_history_stats,

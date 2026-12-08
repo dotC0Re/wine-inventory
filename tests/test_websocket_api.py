@@ -56,6 +56,7 @@ async def test_first_setup_creates_an_empty_stock(
         "wines": [],
         "consumption": [],
         "archive": [],
+        "acquisitions": [],
     }
     assert hass_storage["wine_inventory.data"]["version"] == 1
     assert entry.data == {}
@@ -74,7 +75,7 @@ async def test_create_and_list(
 
     result = await panel.ok("create", wine={"name": "Test Red", "quantity": 2})
 
-    assert set(result) == {"revision", "wine_id"}
+    assert set(result) == {"revision", "wine_id", "acquisition_id"}
     assert result["revision"] == 1
     assert uuid.UUID(result["wine_id"]).version == 4
     listed = await panel.ok("list")
@@ -122,7 +123,9 @@ async def test_plus_and_minus(entry, connect) -> None:
     panel = await connect()
     wine_id = await panel.add()
 
-    assert await panel.ok("adjust", wine_id=wine_id, delta=1) == {
+    added = await panel.ok("adjust", wine_id=wine_id, delta=1)
+    assert uuid.UUID(added.pop("acquisition_id")).version == 4
+    assert added == {
         "revision": 2,
         "wine_id": wine_id,
         "quantity": 2,
@@ -521,7 +524,7 @@ async def test_export_and_restore(entry, connect, freezer, hass_storage) -> None
 
     assert set(exported) == {"json", "filename"}
     assert exported["filename"] == "wine-inventory-2027-03-05.json"
-    assert json.loads(exported["json"])["format_version"] == 5
+    assert json.loads(exported["json"])["format_version"] == 6
 
     await panel.add(name="Added later")
     booked = await panel.ok("adjust", wine_id=empty, delta=3)
@@ -555,7 +558,7 @@ async def test_invalid_restore_changes_nothing(
     await panel.add(name="Second")
     document = json.loads((await panel.ok("export"))["json"])
     if kind == "format":
-        document["format_version"] = 6
+        document["format_version"] = 7
     elif kind == "duplicate_id":
         document["wines"][1]["id"] = document["wines"][0]["id"]
     elif kind == "limit":

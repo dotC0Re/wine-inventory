@@ -48,6 +48,21 @@
     }
   },
   "exceptions": {
+    "acquisition_above_stock": {
+      "message": "Count: no more bottles than in stock ({quantity})."
+    },
+    "acquisition_fields_missing": {
+      "message": "Acquisition entry: fields are missing."
+    },
+    "acquisition_list_required": {
+      "message": "Acquisition log: list required."
+    },
+    "acquisition_not_found": {
+      "message": "The acquisition entry was not found."
+    },
+    "acquisition_wine_unknown": {
+      "message": "Acquisition entry {position}: the wine does not exist."
+    },
     "ai_answer_unusable": {
       "message": "The answer of the AI could not be used. Enter the wine by hand."
     },
@@ -67,7 +82,7 @@
       "message": "Archived wine {position}: the quantity must be 0."
     },
     "archive_wine_unused": {
-      "message": "Archived wine {position}: it has no consumption entry."
+      "message": "Archived wine {position}: it has no entry in either log."
     },
     "at_in_future": {
       "message": "{field}: not in the future."
@@ -123,6 +138,9 @@
     "duplicate": {
       "message": "This wine variant already exists."
     },
+    "duplicate_acquisition_id": {
+      "message": "Acquisition entry {position}: the ID occurs more than once."
+    },
     "duplicate_consumption_id": {
       "message": "Consumption entry {position}: the ID occurs more than once."
     },
@@ -137,6 +155,9 @@
     },
     "fields_missing": {
       "message": "Wine: fields are missing."
+    },
+    "filter_wrong_direction": {
+      "message": "{field}: this filter does not exist for this direction."
     },
     "flag_required": {
       "message": "{field}: boolean required."
@@ -198,6 +219,9 @@
     "object_required": {
       "message": "{subject}: object required."
     },
+    "origin_needs_addition": {
+      "message": "An origin is only possible when adding bottles."
+    },
     "period_conflict": {
       "message": "Give either a year or a start and an end day."
     },
@@ -206,6 +230,9 @@
     },
     "photo_not_supported": {
       "message": "This AI Task entity cannot read photos."
+    },
+    "price_needs_purchase": {
+      "message": "A price is only possible for bought bottles."
     },
     "quantity_above_maximum": {
       "message": "A wine can have at most {maximum} bottles."
@@ -242,6 +269,9 @@
     },
     "text_too_long": {
       "message": "{field}: at most {max} characters."
+    },
+    "too_many_acquisitions": {
+      "message": "At most {maximum} acquisition entries are possible."
     },
     "too_many_consumption": {
       "message": "At most {maximum} consumption entries are possible."
@@ -282,6 +312,10 @@
     "consumption_log_nearly_full": {
       "title": "Consumption history is nearly full",
       "description": "The consumption history holds {count} entries; at most {maximum} are kept. When it is full, the oldest entry is dropped with every new withdrawal. To keep the old entries, download an export in the panel first. Deleting entries makes room again."
+    },
+    "acquisition_log_nearly_full": {
+      "title": "Acquisition history is nearly full",
+      "description": "The acquisition history holds {count} entries; at most {maximum} are kept. When it is full, the oldest entry is dropped with every new addition. To keep the old entries, download an export in the panel first. Deleting entries makes room again."
     }
   },
   "services": {
@@ -316,6 +350,22 @@
         "note": {
           "name": "Note",
           "description": "Short note on the withdrawal, for example who got the bottle; only when removing."
+        },
+        "source_type": {
+          "name": "Origin",
+          "description": "Where the bottles come from: bought, gift or other; only when adding. Default: bought."
+        },
+        "source": {
+          "name": "Source",
+          "description": "The shop or winery, the giver, or a word such as inherited; only when adding."
+        },
+        "price": {
+          "name": "Price per bottle",
+          "description": "Price paid per bottle in euros, 0 to 100,000; only for bought bottles."
+        },
+        "origin_note": {
+          "name": "Origin note",
+          "description": "Short note on the addition, for example the occasion; only when adding."
         }
       }
     },
@@ -369,6 +419,13 @@
       "options": {
         "drunk": "Drunk",
         "gifted": "Gifted",
+        "other": "Other"
+      }
+    },
+    "source_type": {
+      "options": {
+        "bought": "Bought",
+        "gift": "Gift",
         "other": "Other"
       }
     }

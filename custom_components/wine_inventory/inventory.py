@@ -38,6 +38,13 @@ MAX_CONSUMPTION: Final = 20_000
 CONSUMPTION_WARN: Final = 18_000
 MAX_CONSUMPTION_NOTE: Final = 500
 MAX_USER_ID: Final = 64
+# The acquisition log keeps at most 10,000 entries (B.8.10); from 9,000 on a
+# repair issue warns.
+MAX_ACQUISITIONS: Final = 10_000
+ACQUISITION_WARN: Final = 9_000
+MAX_SOURCE: Final = 100
+MAX_ACQUISITION_NOTE: Final = 500
+MAX_SOURCES_LISTED: Final = 20
 MIN_AT_YEAR: Final = 1900
 MAX_HISTORY_LIMIT: Final = 500
 DEFAULT_HISTORY_LIMIT: Final = 100
@@ -45,9 +52,9 @@ DEFAULT_HISTORY_LIMIT: Final = 100
 STATS_TOP: Final = 5
 RUNWAY_DAYS: Final = 365
 
-# Export writes format 5 (reservations and who took a bottle); restore also
-# reads 1 to 4 (B.8.5, B.8.7, B.8.8, B.8.9).
-EXPORT_FORMAT_VERSION: Final = 5
+# Export writes format 6 (the acquisition log); restore also reads 1 to 5
+# (B.8.5, B.8.7, B.8.8, B.8.9, B.8.10).
+EXPORT_FORMAT_VERSION: Final = 6
 # A restore may be sent gzip-compressed; the text is at most 64 MiB (B.8.8, H3).
 MAX_RESTORE_BYTES: Final = 64 * 2**20
 RESTORE_CHUNK: Final = 1 * 2**20
@@ -67,6 +74,10 @@ WINE_TYPES: Final = (
 MATURITY_SOURCES: Final = ("unknown", "manual", "source_text", "ai_estimate")
 # How bottles left the stock (B.8.7); the first one is the default.
 CONSUMPTION_REASONS: Final = ("drunk", "gifted", "other")
+# Where bottles came from (B.8.10); the first one is the default.
+ACQUISITION_TYPES: Final = ("bought", "gift", "other")
+# The two directions of the history: withdrawals and acquisitions (B.8.10).
+HISTORY_DIRECTIONS: Final = ("out", "in")
 
 # Drinking status, listed in priority order (B.5.3).
 STATUSES: Final = ("past_window", "due_soon", "ready", "too_early", "unknown")
@@ -137,6 +148,22 @@ CONSUMPTION_FIELDS: Final = (
 FORMAT_4_ENTRY_FIELDS: Final = tuple(
     name for name in CONSUMPTION_FIELDS if name != "user_id"
 )
+# Fields of an acquisition entry in storage and export (B.8.10).
+ACQUISITION_FIELDS: Final = (
+    "id",
+    "wine_id",
+    "at",
+    "count",
+    "source_type",
+    "source",
+    "price_cents",
+    "note",
+    "stock_neutral",
+    "user_id",
+)
+# What an origin object may carry (B.8.10); ``note`` is ``origin_note`` in
+# ``adjust``.
+ORIGIN_FIELDS: Final = ("source_type", "source", "price_cents", "note", "at")
 # What the history shows of a wine next to each entry (B.8.8).
 HISTORY_WINE_FIELDS: Final = (
     "name",
@@ -179,6 +206,11 @@ _LABELS: Final = {
     "count": "Count",
     "reason": "Reason",
     "rating": "Rating",
+    "source_type": "Origin type",
+    "source": "Source",
+    "price_cents": "Price",
+    "stock_neutral": "Recorded afterwards",
+    "direction": "Direction",
     "year": "Year",
     "start": "Start",
     "end": "End",
@@ -192,6 +224,7 @@ ANY_LOCATION: Final = object()
 
 Wine = dict[str, Any]
 ConsumptionEntry = dict[str, Any]
+AcquisitionEntry = dict[str, Any]
 # Marks an optional value that was not sent, as opposed to ``None`` (clear).
 KEEP: Final = object()
 
@@ -299,6 +332,41 @@ def _consumption_note(value: Any) -> str | None:
 def _user_id(value: Any) -> str | None:
     """Check who booked: a user ID, or None if unknown (B.8.9)."""
     return _text(value, "user_id", MAX_USER_ID)
+
+
+def _acquisition_type(value: Any) -> str:
+    return _choice(value, ACQUISITION_TYPES, "source_type")
+
+
+def _source(value: Any) -> str | None:
+    """Trim the shop, giver or way of an acquisition; empty becomes None."""
+    return _text(value, "source", MAX_SOURCE)
+
+
+def validate_source(value: Any) -> str | None:
+    """Check a shop, giver or way of an acquisition on its own (B.8.10)."""
+    return _source(value)
+
+
+def _acquisition_note(value: Any) -> str | None:
+    """Trim the note of an acquisition entry; empty becomes None (B.8.10)."""
+    return _text(value, "note", MAX_ACQUISITION_NOTE)
+
+
+def _price(value: Any, source_type: str) -> int | None:
+    """Check the price per bottle; only bottles that were bought have one."""
+    price = _optional_int(value, 0, MAX_VALUE_CENTS, "price_cents")
+    if price is not None and source_type != "bought":
+        raise _invalid(
+            "price_needs_purchase", "A price is only possible for bought bottles."
+        )
+    return price
+
+
+def _boolean(value: Any, name: str) -> bool:
+    if not isinstance(value, bool):
+        raise _field_invalid("flag_required", "true or false required.", name)
+    return value
 
 
 def _reservation(reserved: Any, note: Any, quantity: int) -> Wine:
@@ -424,6 +492,8 @@ _SUBJECTS: Final = {
     "change": "Change",
     "stored_state": "Stored state",
     "consumption": "Consumption entry",
+    "acquisition": "Acquisition entry",
+    "origin": "Origin",
 }
 
 
@@ -523,13 +593,43 @@ def validate_consumption_entry(data: Any) -> ConsumptionEntry:
     }
 
 
+def validate_acquisition_entry(data: Any) -> AcquisitionEntry:
+    """Validate a complete acquisition entry as found in storage or an export."""
+    require_known_keys(data, ACQUISITION_FIELDS, "acquisition")
+    if set(ACQUISITION_FIELDS) - set(data):
+        raise _invalid(
+            "acquisition_fields_missing", "Acquisition entry: fields are missing."
+        )
+    source_type = _acquisition_type(data["source_type"])
+    return {
+        "id": _wine_id(data["id"]),
+        "wine_id": _wine_id(data["wine_id"]),
+        "at": _timestamp(data["at"], "at"),
+        "count": _int_in_range(data["count"], 1, MAX_QUANTITY, "count"),
+        "source_type": source_type,
+        "source": _source(data["source"]),
+        "price_cents": _price(data["price_cents"], source_type),
+        "note": _acquisition_note(data["note"]),
+        "stock_neutral": _boolean(data["stock_neutral"], "stock_neutral"),
+        "user_id": _user_id(data["user_id"]),
+    }
+
+
 def _parsed_at(entry: Mapping[str, Any]) -> datetime:
     return datetime.fromisoformat(entry["at"])
 
 
-def _sorted_by_time(entries: list[ConsumptionEntry]) -> list[ConsumptionEntry]:
+def _sorted_by_time(entries: list[Any]) -> list[Any]:
     """Order a log by ``at``, oldest first; equal times keep their order."""
     return sorted(entries, key=_parsed_at)
+
+
+def _insert_by_time(log: list[Any], entry: Any) -> list[Any]:
+    """Append an entry to a log; a time before the last one finds its place."""
+    log.append(entry)
+    if len(log) > 1 and _parsed_at(log[-2]) > _parsed_at(log[-1]):
+        return _sorted_by_time(log)
+    return log
 
 
 def fill_entry_values(entries: Any, wine_values: Mapping[str, Any]) -> Any:
@@ -627,16 +727,58 @@ def _validate_archive(
     return archive
 
 
+def _validate_acquisition_list(
+    items: Any, wine_ids: Collection[str]
+) -> list[AcquisitionEntry]:
+    """Validate stored acquisition entries, ordered by ``at`` like the other log."""
+    if not isinstance(items, list):
+        raise _invalid("acquisition_list_required", "Acquisition log: list required.")
+    if len(items) > MAX_ACQUISITIONS:
+        raise _invalid(
+            "too_many_acquisitions",
+            f"At most {MAX_ACQUISITIONS} acquisition entries are possible.",
+            maximum=MAX_ACQUISITIONS,
+        )
+    entries: list[AcquisitionEntry] = []
+    seen: set[str] = set()
+    for position, item in enumerate(items, start=1):
+        try:
+            entry = validate_acquisition_entry(item)
+        except InventoryError as err:
+            raise _invalid(
+                err.key,
+                f"Acquisition entry {position}: {err.message}",
+                **{**(err.placeholders or {}), "position": position},
+            ) from err
+        if entry["id"] in seen:
+            raise _invalid(
+                "duplicate_acquisition_id",
+                f"Acquisition entry {position}: the ID occurs more than once.",
+                position=position,
+            )
+        if entry["wine_id"] not in wine_ids:
+            raise _invalid(
+                "acquisition_wine_unknown",
+                f"Acquisition entry {position}: the wine does not exist.",
+                position=position,
+            )
+        seen.add(entry["id"])
+        entries.append(entry)
+    return _sorted_by_time(entries)
+
+
 def _check_archive_used(
-    archive: Mapping[str, Wine], entries: list[ConsumptionEntry]
+    archive: Mapping[str, Wine],
+    entries: list[ConsumptionEntry],
+    acquisitions: list[AcquisitionEntry],
 ) -> None:
-    """Require at least one entry for every archived wine."""
-    used = {entry["wine_id"] for entry in entries}
+    """Require at least one entry in one of the logs for every archived wine."""
+    used = {entry["wine_id"] for entry in (*entries, *acquisitions)}
     for position, wine_id in enumerate(archive, start=1):
         if wine_id not in used:
             raise _invalid(
                 "archive_wine_unused",
-                f"Archived wine {position}: it has no consumption entry.",
+                f"Archived wine {position}: it has no entry in either log.",
                 position=position,
             )
 
@@ -645,18 +787,24 @@ def validate_log(
     wines: Mapping[str, Wine],
     consumption: Any,
     archive: Any,
+    acquisitions: Any = (),
     *,
     version: int = EXPORT_FORMAT_VERSION,
-) -> tuple[list[ConsumptionEntry], dict[str, Wine]]:
-    """Validate log and archive against the wines of the same document.
+) -> tuple[list[ConsumptionEntry], dict[str, Wine], list[AcquisitionEntry]]:
+    """Validate both logs and the archive against the wines of the same document.
 
     ``version`` is the export format the document has; the stored state has the
-    current one.
+    current one. Formats before 6 have no acquisition log, so ``acquisitions``
+    is the empty list there.
     """
     archived = _validate_archive(archive, wines, version)
-    entries = _validate_consumption_list(consumption, {*wines, *archived}, version)
-    _check_archive_used(archived, entries)
-    return entries, archived
+    wine_ids = {*wines, *archived}
+    entries = _validate_consumption_list(consumption, wine_ids, version)
+    received = (
+        _validate_acquisition_list(acquisitions, wine_ids) if version >= 6 else []
+    )
+    _check_archive_used(archived, entries, received)
+    return entries, archived, received
 
 
 def _too_many_wines() -> InventoryError:
@@ -796,6 +944,43 @@ def _validated_at(value: Any, now: str | None) -> str:
     return utc.isoformat()
 
 
+def _origin_values(
+    source_type: Any,
+    source: Any,
+    price_cents: Any,
+    note: Any,
+    at: Any,
+    now: str,
+    *,
+    default_type: bool = True,
+) -> dict[str, Any]:
+    """Check the origin of an addition and return it normalized (B.8.10).
+
+    A missing type is *bought* when ``default_type`` is set; a missing ``at``
+    is ``now``.
+    """
+    if source_type is None and default_type:
+        source_type = ACQUISITION_TYPES[0]
+    source_type = _acquisition_type(source_type)
+    return {
+        "source_type": source_type,
+        "source": _source(source),
+        "price_cents": _price(price_cents, source_type),
+        "note": _acquisition_note(note),
+        "at": now if at is None else _validated_at(at, now),
+    }
+
+
+def _origin(origin: Any, now: str) -> dict[str, Any]:
+    """Check an ``origin`` object; without one the default applies (B.8.10)."""
+    if origin is None:
+        origin = {}
+    require_known_keys(origin, ORIGIN_FIELDS, "origin")
+    return _origin_values(
+        *(origin.get(name) for name in ORIGIN_FIELDS[:4]), origin.get("at"), now
+    )
+
+
 def duplicate_key(wine: Mapping[str, Any]) -> tuple[str, str, int | None, int]:
     """Return what makes two entries the same wine variant."""
     return (
@@ -876,8 +1061,10 @@ class Inventory:
     wines: dict[str, Wine] = field(default_factory=dict)
     # The consumption log, ordered by ``at``, oldest entry first (B.8.7, B.8.8).
     consumption: list[ConsumptionEntry] = field(default_factory=list)
-    # Wines removed from the catalog that still have entries (B.8.8).
+    # Wines removed from the catalog that still have entries in a log (B.8.8).
     archive: dict[str, Wine] = field(default_factory=dict)
+    # The acquisition log, ordered by ``at``, oldest entry first (B.8.10).
+    acquisitions: list[AcquisitionEntry] = field(default_factory=list)
 
     def copy(self) -> Inventory:
         """Return an independent copy to apply a change to."""
@@ -886,6 +1073,7 @@ class Inventory:
             {key: dict(wine) for key, wine in self.wines.items()},
             [dict(entry) for entry in self.consumption],
             {key: dict(wine) for key, wine in self.archive.items()},
+            [dict(entry) for entry in self.acquisitions],
         )
 
     def as_dict(self) -> dict[str, Any]:
@@ -895,20 +1083,25 @@ class Inventory:
             "wines": [dict(wine) for wine in self.wines.values()],
             "consumption": [dict(entry) for entry in self.consumption],
             "archive": [dict(wine) for wine in self.archive.values()],
+            "acquisitions": [dict(entry) for entry in self.acquisitions],
         }
 
     @classmethod
     def from_dict(cls, data: Any) -> Inventory:
         """Read a stored object, rejecting anything that is not fully valid."""
-        keys = ("revision", "wines", "consumption", "archive")
+        keys = ("revision", "wines", "consumption", "archive", "acquisitions")
         require_known_keys(data, keys, "stored_state")
         if set(data) != set(keys):
             raise _invalid(
                 "stored_state_incomplete", "Stored state: information is missing."
             )
         wines = _validate_wine_list(data["wines"])
-        entries, archive = validate_log(wines, data["consumption"], data["archive"])
-        return cls(validate_revision(data["revision"]), wines, entries, archive)
+        entries, archive, received = validate_log(
+            wines, data["consumption"], data["archive"], data["acquisitions"]
+        )
+        return cls(
+            validate_revision(data["revision"]), wines, entries, archive, received
+        )
 
     def check_revision(self, revision: Any) -> None:
         """Reject a change that is based on outdated data."""
@@ -963,9 +1156,19 @@ class Inventory:
         wine_id: str,
         now: str,
         confirm_duplicate: bool = False,
+        origin: Any = None,
+        acquisition_id: str | None = None,
+        booked_by: str | None = None,
     ) -> Wine:
-        """Add a new wine variant."""
+        """Add a new wine variant.
+
+        Its bottles are an acquisition (B.8.10): an entry with the optional
+        ``origin`` (default *bought*), under ``acquisition_id`` if given and
+        with the user ``booked_by``.
+        """
         fields, quantity = new_wine_fields(payload)
+        checked_origin = _origin(origin, now)
+        booked_by = _user_id(booked_by)
         if len(self.wines) >= MAX_WINES:
             raise _too_many_wines()
         if not confirm_duplicate:
@@ -981,6 +1184,14 @@ class Inventory:
         }
         wine = {name: record[name] for name in STORED_FIELDS}
         self.wines[wine_id] = wine
+        self._record_acquisition(
+            wine,
+            quantity,
+            checked_origin,
+            now=now,
+            entry_id=acquisition_id,
+            booked_by=booked_by,
+        )
         return wine
 
     def save(
@@ -1015,12 +1226,16 @@ class Inventory:
         note: Any = None,
         entry_id: str | None = None,
         booked_by: str | None = None,
+        origin: Mapping[str, Any] | None = None,
     ) -> tuple[int, int]:
         """Add or remove bottles; return the old and the new quantity.
 
         A withdrawal records a consumption entry (B.8.7) with the reason
         (default *drunk*) and the optional note, under ``entry_id`` if given,
-        and ``booked_by`` as the user who took the bottles (B.8.9).
+        and ``booked_by`` as the user who took the bottles (B.8.9). An addition
+        records an acquisition entry (B.8.10) with the fields of ``origin``
+        (``source_type``, ``source``, ``price_cents``, ``note``, ``at``); a
+        missing one takes its default.
         """
         delta = validate_delta(delta)
         if delta > 0 and (reason is not None or note is not None):
@@ -1028,10 +1243,17 @@ class Inventory:
                 "reason_needs_withdrawal",
                 "A reason or a note is only possible when removing bottles.",
             )
+        if delta < 0 and origin:
+            raise _invalid(
+                "origin_needs_addition",
+                "An origin is only possible when adding bottles.",
+            )
+        booked_by = _user_id(booked_by)
         if delta < 0:
             reason = "drunk" if reason is None else _consumption_reason(reason)
             note = _consumption_note(note)
-            booked_by = _user_id(booked_by)
+        else:
+            origin = _origin(origin, now)
         wine = self.get(wine_id)
         previous = wine["quantity"]
         quantity = previous + delta
@@ -1049,7 +1271,8 @@ class Inventory:
             )
         _set_stock(wine, quantity, now)
         if delta < 0:
-            self.consumption.append(
+            self.consumption = _insert_by_time(
+                self.consumption,
                 {
                     "id": entry_id or str(uuid.uuid4()),
                     "wine_id": wine["id"],
@@ -1060,13 +1283,18 @@ class Inventory:
                     "note": note,
                     "rating": None,
                     "user_id": booked_by,
-                }
+                },
             )
-            if len(self.consumption) > 1 and _parsed_at(
-                self.consumption[-2]
-            ) > _parsed_at(self.consumption[-1]):
-                self.consumption = _sorted_by_time(self.consumption)
             self._trim_log()
+        else:
+            self._record_acquisition(
+                wine,
+                delta,
+                origin,
+                now=now,
+                entry_id=entry_id,
+                booked_by=booked_by,
+            )
         return previous, quantity
 
     def _trim_log(self) -> None:
@@ -1075,10 +1303,55 @@ class Inventory:
             del self.consumption[:-MAX_CONSUMPTION]
             self._drop_unused_archive()
 
+    def _record_acquisition(
+        self,
+        wine: Wine,
+        count: int,
+        origin: Mapping[str, Any],
+        *,
+        now: str,
+        entry_id: str | None,
+        booked_by: str | None,
+        stock_neutral: bool = False,
+    ) -> AcquisitionEntry:
+        """Write an acquisition entry for a wine of the catalog (B.8.10).
+
+        A price on a bought entry becomes the wine's reference value when the
+        wine has none (the reference value rule).
+        """
+        entry = {
+            "id": entry_id or str(uuid.uuid4()),
+            "wine_id": wine["id"],
+            "at": origin["at"],
+            "count": count,
+            "source_type": origin["source_type"],
+            "source": origin["source"],
+            "price_cents": origin["price_cents"],
+            "note": origin["note"],
+            "stock_neutral": stock_neutral,
+            "user_id": booked_by,
+        }
+        self.acquisitions = _insert_by_time(self.acquisitions, entry)
+        if len(self.acquisitions) > MAX_ACQUISITIONS:
+            del self.acquisitions[:-MAX_ACQUISITIONS]
+            self._drop_unused_archive()
+        self._take_reference_value(wine["id"], origin["price_cents"], now)
+        return entry
+
+    def _take_reference_value(
+        self, wine_id: str, price_cents: int | None, now: str
+    ) -> None:
+        """Let the price of a bought entry become a missing reference value."""
+        wine = self.wines.get(wine_id)
+        if price_cents is not None and wine is not None and wine["value_cents"] is None:
+            wine.update(value_cents=price_cents, updated_at=now)
+
     def _drop_unused_archive(self) -> None:
-        """Remove archived wines that have no entry left (B.8.8)."""
+        """Remove archived wines that have no entry left in either log (B.8.8)."""
         if self.archive:
-            used = {entry["wine_id"] for entry in self.consumption}
+            used = {
+                entry["wine_id"] for entry in (*self.consumption, *self.acquisitions)
+            }
             self.archive = {
                 wine_id: wine
                 for wine_id, wine in self.archive.items()
@@ -1106,20 +1379,29 @@ class Inventory:
         reserved, note = reservation
         wine.update(_reservation(reserved, note, wine["quantity"]))
 
+    def restore_value(self, wine_id: Any, value_cents: int | None) -> None:
+        """Bring back the reference value a booking changed, for its undo."""
+        self.get(wine_id)["value_cents"] = value_cents
+
     def delete(self, wine_id: Any, *, with_history: bool = False) -> bool:
         """Remove a wine that has no bottles left; return whether it was archived.
 
-        A wine with entries moves to the archive and keeps them, unless
-        ``with_history`` removes the entries too (B.8.8).
+        A wine with entries in either log moves to the archive and keeps them,
+        unless ``with_history`` removes the entries of both logs (B.8.8, B.8.10).
         """
         if self.get(wine_id)["quantity"] > 0:
             raise _invalid(
                 "delete_needs_empty", "A wine can only be deleted at quantity 0."
             )
         wine = self.wines.pop(wine_id)
-        has_entries = any(e["wine_id"] == wine_id for e in self.consumption)
+        has_entries = any(
+            e["wine_id"] == wine_id for e in (*self.consumption, *self.acquisitions)
+        )
         if has_entries and with_history:
             self.consumption = [e for e in self.consumption if e["wine_id"] != wine_id]
+            self.acquisitions = [
+                e for e in self.acquisitions if e["wine_id"] != wine_id
+            ]
         elif has_entries:
             self.archive[wine_id] = wine
             return True
@@ -1187,27 +1469,172 @@ class Inventory:
         self.consumption = [e for e in self.consumption if e["id"] != entry_id]
         self._drop_unused_archive()
 
+    def acquisition_entries(self, wine_id: Any = None) -> list[AcquisitionEntry]:
+        """Return the acquisition log, newest first; of one wine if given.
+
+        The wine may be archived (B.8.10).
+        """
+        if wine_id is not None:
+            self.lookup(wine_id)
+        return [
+            dict(entry)
+            for entry in reversed(self.acquisitions)
+            if wine_id is None or entry["wine_id"] == wine_id
+        ]
+
+    def _acquisition_entry(self, entry_id: Any) -> AcquisitionEntry:
+        if not isinstance(entry_id, str):
+            raise _field_invalid("text_required", "text required.", "entry_id")
+        for entry in self.acquisitions:
+            if entry["id"] == entry_id:
+                return entry
+        raise InventoryError(
+            "not_found",
+            "The acquisition entry was not found.",
+            key="acquisition_not_found",
+        )
+
+    def add_acquisition(
+        self,
+        wine_id: Any,
+        count: Any,
+        *,
+        source_type: Any,
+        source: Any = None,
+        price_cents: Any = None,
+        note: Any = None,
+        at: Any = None,
+        now: str,
+        entry_id: str | None = None,
+        booked_by: str | None = None,
+    ) -> str:
+        """Record the origin of bottles that are already in stock (B.8.10).
+
+        The stock does not change; ``count`` is at most the stock. Return the
+        ID of the entry.
+        """
+        count = _int_in_range(count, 1, MAX_QUANTITY, "count")
+        origin = _origin_values(
+            source_type, source, price_cents, note, at, now, default_type=False
+        )
+        booked_by = _user_id(booked_by)
+        wine = self.get(wine_id)
+        if count > wine["quantity"]:
+            raise _invalid(
+                "acquisition_above_stock",
+                f"Count: no more bottles than in stock ({wine['quantity']}).",
+                quantity=wine["quantity"],
+            )
+        entry = self._record_acquisition(
+            wine,
+            count,
+            origin,
+            now=now,
+            entry_id=entry_id,
+            booked_by=booked_by,
+            stock_neutral=True,
+        )
+        return entry["id"]
+
+    def update_acquisition(
+        self,
+        entry_id: Any,
+        source_type: Any,
+        source: Any,
+        price_cents: Any,
+        note: Any,
+        *,
+        at: Any = None,
+        now: str,
+    ) -> None:
+        """Change type, source, price, note and time of an entry (B.8.10).
+
+        ``count`` and ``stock_neutral`` stay. Without ``at`` the time stays; a
+        missing ``source``, price or note clears it. A price that is new or
+        different becomes a missing reference value of the wine.
+        """
+        entry = self._acquisition_entry(entry_id)
+        origin = _origin_values(
+            source_type, source, price_cents, note, at, now, default_type=False
+        )
+        new_at = entry["at"] if at is None else origin["at"]
+        price_changed = origin["price_cents"] != entry["price_cents"]
+        entry.update(
+            source_type=origin["source_type"],
+            source=origin["source"],
+            price_cents=origin["price_cents"],
+            note=origin["note"],
+        )
+        if new_at != entry["at"]:
+            entry["at"] = new_at
+            self.acquisitions = _sorted_by_time(self.acquisitions)
+        if price_changed:
+            self._take_reference_value(entry["wine_id"], origin["price_cents"], now)
+
+    def delete_acquisition(self, entry_id: Any) -> None:
+        """Remove an entry without changing the stock."""
+        self.remove_acquisition(self._acquisition_entry(entry_id)["id"])
+
+    def remove_acquisition(self, entry_id: str) -> None:
+        """Remove an entry if it exists, for example on undo.
+
+        An archived wine that has no entry left in either log goes with it.
+        """
+        self.acquisitions = [e for e in self.acquisitions if e["id"] != entry_id]
+        self._drop_unused_archive()
+
+    def acquisition_sources(self) -> dict[str, list[str]]:
+        """Return the distinct sources per type, most recent first (B.8.10).
+
+        Sources that compare equal (B.5.2) count once, in the spelling of the
+        newest entry; at most 20 per type.
+        """
+        sources: dict[str, list[str]] = {name: [] for name in ACQUISITION_TYPES}
+        seen: dict[str, set[str]] = {name: set() for name in ACQUISITION_TYPES}
+        for entry in reversed(self.acquisitions):
+            name, kind = entry["source"], entry["source_type"]
+            if name is None or len(sources[kind]) >= MAX_SOURCES_LISTED:
+                continue
+            if (key := normalize_text(name)) not in seen[kind]:
+                seen[kind].add(key)
+                sources[kind].append(name)
+        return sources
+
     def _filtered(
         self,
         tz: tzinfo,
         *,
+        direction: Any = None,
         year: Any = None,
         start: Any = None,
         end: Any = None,
         reason: Any = None,
+        source_type: Any = None,
         wine_id: Any = None,
         query: Any = None,
         user_id: Any = None,
-    ) -> tuple[list[tuple[int, ConsumptionEntry]], list[ConsumptionEntry], set[int]]:
-        """Filter the log, newest first (B.8.8).
+    ) -> tuple[list[tuple[int, dict[str, Any]]], list[dict[str, Any]], set[int]]:
+        """Filter a log, newest first (B.8.8, B.8.10).
 
-        Return the matches with their position in the log, the entries that
-        match all filters but the reason (for ``totals.by_reason``) and every
-        local year with entries.
+        ``direction`` picks the consumption log (``out``, the default) or the
+        acquisition log (``in``). Return the matches with their position in
+        the log, the entries that match all filters but the reason or the
+        source type (for the totals by reason or type) and every local year
+        with entries.
         """
+        inbound = _direction(direction) == "in"
+        log = self.acquisitions if inbound else self.consumption
+        if inbound and reason is not None:
+            raise _wrong_direction("reason")
+        if not inbound and source_type is not None:
+            raise _wrong_direction("source_type")
         year, first, last = _period(year, start, end)
-        if reason is not None:
-            reason = _consumption_reason(reason)
+        kind = None
+        if inbound and source_type is not None:
+            kind = _acquisition_type(source_type)
+        elif reason is not None:
+            kind = _consumption_reason(reason)
+        kind_key = "source_type" if inbound else "reason"
         if wine_id is not None:
             self.lookup(wine_id)
         words = fold_search(_text(query, "query", MAX_TEXT)).split()
@@ -1216,20 +1643,21 @@ class Inventory:
         wanted_user = _user_id(user_id)
         searched: dict[str, str] = {}
 
-        def haystack(entry: ConsumptionEntry) -> str:
+        def haystack(entry: dict[str, Any]) -> str:
             wine_key = entry["wine_id"]
             if wine_key not in searched:
                 wine = self.lookup(wine_key)
                 searched[wine_key] = fold_search(
                     f"{wine['name']} {wine['producer'] or ''}"
                 )
-            return f"{searched[wine_key]} {fold_search(entry['note'])}"
+            text = f"{searched[wine_key]} {fold_search(entry['note'])}"
+            return f"{text} {fold_search(entry['source'])}" if inbound else text
 
         years: set[int] = set()
-        matches: list[tuple[int, ConsumptionEntry]] = []
-        any_reason: list[ConsumptionEntry] = []
-        for index in range(len(self.consumption) - 1, -1, -1):
-            entry = self.consumption[index]
+        matches: list[tuple[int, dict[str, Any]]] = []
+        any_kind: list[dict[str, Any]] = []
+        for index in range(len(log) - 1, -1, -1):
+            entry = log[index]
             day = _parsed_at(entry).astimezone(tz).date()
             years.add(day.year)
             if (
@@ -1239,19 +1667,21 @@ class Inventory:
                 and (any_user or entry["user_id"] == wanted_user)
                 and (not words or all(word in haystack(entry) for word in words))
             ):
-                any_reason.append(entry)
-                if reason is None or entry["reason"] == reason:
+                any_kind.append(entry)
+                if kind is None or entry[kind_key] == kind:
                     matches.append((index, entry))
-        return matches, any_reason, years
+        return matches, any_kind, years
 
     def history(
         self,
         tz: tzinfo,
         *,
+        direction: Any = None,
         year: Any = None,
         start: Any = None,
         end: Any = None,
         reason: Any = None,
+        source_type: Any = None,
         wine_id: Any = None,
         query: Any = None,
         user_id: Any = None,
@@ -1259,35 +1689,47 @@ class Inventory:
         limit: Any = None,
         names: Mapping[str, str | None] | None = None,
     ) -> dict[str, Any]:
-        """Return the history view of the log, newest first (B.8.8).
+        """Return the history view of a log, newest first (B.8.8, B.8.10).
 
-        ``tz`` decides which local year and month an entry belongs to,
-        ``names`` are the known users by ID (B.8.9).
+        ``direction`` is ``out`` for the withdrawals (the default) or ``in`` for
+        the acquisitions. ``tz`` decides which local year and month an entry
+        belongs to, ``names`` are the known users by ID (B.8.9).
         """
-        matches, any_reason, years = self._filtered(
+        inbound = _direction(direction) == "in"
+        log = self.acquisitions if inbound else self.consumption
+        matches, any_kind, years = self._filtered(
             tz,
+            direction=direction,
             year=year,
             start=start,
             end=end,
             reason=reason,
+            source_type=source_type,
             wine_id=wine_id,
             query=query,
             user_id=user_id,
         )
         before_index = None
         if before is not None:
-            before_entry = self._consumption_entry(before)
-            before_index = next(
-                i for i, e in enumerate(self.consumption) if e is before_entry
+            before_entry = (
+                self._acquisition_entry(before)
+                if inbound
+                else self._consumption_entry(before)
             )
+            before_index = next(i for i, e in enumerate(log) if e is before_entry)
         limit = (
             DEFAULT_HISTORY_LIMIT
             if limit is None
             else _int_in_range(limit, 1, MAX_HISTORY_LIMIT, "limit")
         )
 
-        totals = _totals(any_reason, (entry for _, entry in matches))
-        months = _months(tz, (entry for _, entry in matches))
+        found = [entry for _, entry in matches]
+        if inbound:
+            totals = _acquisition_totals(any_kind, found)
+            months = _acquisition_months(tz, found)
+        else:
+            totals = _totals(any_kind, found)
+            months = _months(tz, found)
 
         if before_index is not None:
             matches = [(i, e) for i, e in matches if i < before_index]
@@ -1318,7 +1760,7 @@ class Inventory:
 
         The period is a local year or the days ``start`` to ``end``. The runway
         looks at the stock and the last 365 days before ``now``, whatever the
-        period.
+        period. ``additions`` sums up the acquisitions of the period (B.8.10).
         """
         matches, _, _ = self._filtered(tz, year=year, start=start, end=end)
         entries = [entry for _, entry in matches]
@@ -1413,6 +1855,34 @@ class Inventory:
                     _rounded_div(stock * 10, consumed) / 10 if consumed else None
                 ),
             },
+            "additions": self._additions(tz, year=year, start=start, end=end),
+        }
+
+    def _additions(
+        self, tz: tzinfo, *, year: Any, start: Any, end: Any
+    ) -> dict[str, Any]:
+        """Sum up the acquisitions of a period (B.8.10)."""
+        matches, _, _ = self._filtered(
+            tz, direction="in", year=year, start=start, end=end
+        )
+        added = [entry for _, entry in matches]
+        shops: dict[str, dict[str, int]] = {}
+        givers: dict[str, dict[str, int]] = {}
+        priced = paid = 0
+        for entry in added:
+            count = entry["count"]
+            if entry["source_type"] == "bought":
+                _count_name(shops, entry["source"], count)
+                if entry["price_cents"] is not None:
+                    priced += count
+                    paid += count * entry["price_cents"]
+            elif entry["source_type"] == "gift":
+                _count_name(givers, entry["source"], count)
+        return {
+            "totals": _acquisition_totals(added, added),
+            "top_shops": _top_names(shops),
+            "givers": _top_names(givers),
+            "average_price_cents": _rounded_div(paid, priced) if priced else None,
         }
 
     def history_csv(
@@ -1421,22 +1891,27 @@ class Inventory:
         language: str,
         today: date,
         *,
+        direction: Any = None,
         year: Any = None,
         start: Any = None,
         end: Any = None,
         reason: Any = None,
+        source_type: Any = None,
         wine_id: Any = None,
         query: Any = None,
         user_id: Any = None,
         names: Mapping[str, str | None] | None = None,
     ) -> dict[str, str]:
-        """Return the filtered history as a CSV file, newest first (B.8.8, H3)."""
+        """Return the filtered history as a CSV file, newest first (B.8.8, B.8.10)."""
+        inbound = _direction(direction) == "in"
         matches, _, _ = self._filtered(
             tz,
+            direction=direction,
             year=year,
             start=start,
             end=end,
             reason=reason,
+            source_type=source_type,
             wine_id=wine_id,
             query=query,
             user_id=user_id,
@@ -1450,42 +1925,54 @@ class Inventory:
             lineterminator="\r\n",
             quoting=csv.QUOTE_MINIMAL,
         )
-        writer.writerow(texts["headers"])
+        writer.writerow(texts["additions_headers" if inbound else "headers"])
+
+        def money(cents: int | None) -> str:
+            if cents is None:
+                return ""
+            return f"{cents // 100}{texts['decimal']}{cents % 100:02d}"
+
         for _, entry in matches:
             wine = self.lookup(entry["wine_id"])
             if wine["vintage_kind"] == "known":
                 vintage = str(wine["vintage"])
             else:
                 vintage = "NV" if wine["vintage_kind"] == "non_vintage" else ""
-            value = entry["value_cents"]
-            cost = (
-                ""
-                if value is None
-                else f"{value // 100}{texts['decimal']}{value % 100:02d}"
+            archived = texts["yes"] if entry["wine_id"] in self.archive else texts["no"]
+            common = (
+                _parsed_at(entry).astimezone(tz).date().isoformat(),
+                wine["name"],
+                wine["producer"],
+                vintage,
+                texts["types"][wine["wine_type"]],
+                str(wine["bottle_size_ml"]),
+                str(entry["count"]),
             )
-            archived = entry["wine_id"] in self.archive
-            writer.writerow(
-                [
-                    _csv_text(cell)
-                    for cell in (
-                        _parsed_at(entry).astimezone(tz).date().isoformat(),
-                        wine["name"],
-                        wine["producer"],
-                        vintage,
-                        texts["types"][wine["wine_type"]],
-                        str(wine["bottle_size_ml"]),
-                        str(entry["count"]),
-                        texts["reasons"][entry["reason"]],
-                        names.get(entry["user_id"]),
-                        cost,
-                        entry["note"],
-                        "" if entry["rating"] is None else str(entry["rating"]),
-                        texts["yes"] if archived else texts["no"],
-                    )
-                ]
-            )
+            if inbound:
+                row: tuple[str | None, ...] = (
+                    *common,
+                    texts["source_types"][entry["source_type"]],
+                    entry["source"],
+                    money(entry["price_cents"]),
+                    entry["note"],
+                    names.get(entry["user_id"]),
+                    texts["yes"] if entry["stock_neutral"] else texts["no"],
+                    archived,
+                )
+            else:
+                row = (
+                    *common,
+                    texts["reasons"][entry["reason"]],
+                    names.get(entry["user_id"]),
+                    money(entry["value_cents"]),
+                    entry["note"],
+                    "" if entry["rating"] is None else str(entry["rating"]),
+                    archived,
+                )
+            writer.writerow([_csv_text(cell) for cell in row])
+        prefix = "wine-additions" if inbound else "wine-history"
         return {
-            "filename": f"wine-history-{today.isoformat()}.csv",
+            "filename": f"{prefix}-{today.isoformat()}.csv",
             "csv": "\ufeff" + buffer.getvalue(),
         }
 
@@ -1498,13 +1985,21 @@ class Inventory:
         }
 
     def import_items(
-        self, items: Any, *, now: str, new_id: Callable[[], str]
+        self,
+        items: Any,
+        *,
+        now: str,
+        new_id: Callable[[], str],
+        booked_by: str | None = None,
+        acquisition_ids: list[str] | None = None,
     ) -> tuple[list[str], dict[str, Wine | None]]:
         """Apply a bulk import (B.8.3), all or nothing.
 
         Returns the affected wine IDs in the order of ``items`` and the state
         of every touched wine before the import, ``None`` for created ones.
-        A failing item is reported with its number, counted from 1.
+        A failing item is reported with its number, counted from 1. Every item
+        writes an acquisition entry for ``booked_by`` (B.8.10); its ID is
+        appended to ``acquisition_ids``.
         """
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_IMPORT_ITEMS:
             raise _invalid(
@@ -1516,7 +2011,17 @@ class Inventory:
         previous: dict[str, Wine | None] = {}
         for number, item in enumerate(items, start=1):
             try:
-                wine_id = self._import_item(item, now=now, new_id=new_id, seen=previous)
+                entry_id = str(uuid.uuid4())
+                wine_id = self._import_item(
+                    item,
+                    now=now,
+                    new_id=new_id,
+                    seen=previous,
+                    booked_by=booked_by,
+                    entry_id=entry_id,
+                )
+                if acquisition_ids is not None:
+                    acquisition_ids.append(entry_id)
             except InventoryError as err:
                 raise InventoryError(
                     err.code,
@@ -1534,20 +2039,39 @@ class Inventory:
         now: str,
         new_id: Callable[[], str],
         seen: dict[str, Wine | None],
+        booked_by: str | None,
+        entry_id: str,
     ) -> str:
-        """Apply one import item; remember the state before the first touch."""
-        if isinstance(item, Mapping) and set(item) == {"wine"}:
+        """Apply one import item; remember the state before the first touch.
+
+        The item may carry an ``origin`` for its acquisition entry (B.8.10).
+        """
+        if (
+            isinstance(item, Mapping)
+            and "wine" in item
+            and set(item) <= {"wine", "origin"}
+        ):
             wine_id = new_id()
-            self.create(item["wine"], wine_id=wine_id, now=now)
+            self.create(
+                item["wine"],
+                wine_id=wine_id,
+                now=now,
+                origin=item.get("origin"),
+                acquisition_id=entry_id,
+                booked_by=booked_by,
+            )
             seen[wine_id] = None
             return wine_id
         if not (
             isinstance(item, Mapping)
-            and {"wine_id", "add"} <= set(item) <= {"wine_id", "add", "fields"}
+            and {"wine_id", "add"}
+            <= set(item)
+            <= {"wine_id", "add", "fields", "origin"}
         ):
             raise _invalid(
                 "import_item_invalid",
-                "send either wine_id and add (with optional fields), or wine.",
+                "send either wine_id and add (with optional fields and origin), "
+                "or wine (with optional origin).",
             )
         add = _int_in_range(item["add"], 1, MAX_QUANTITY, "add")
         wine = self.get(item["wine_id"])
@@ -1558,7 +2082,14 @@ class Inventory:
             # An import never touches the reservation (B.8.9).
             require_known_keys(item["fields"], EDITABLE_FIELDS, "change")
             self.save(wine_id, item["fields"], now=now)
-        self.adjust(wine_id, add, now=now)
+        self.adjust(
+            wine_id,
+            add,
+            now=now,
+            entry_id=entry_id,
+            booked_by=booked_by,
+            origin=item.get("origin"),
+        )
         return wine_id
 
     def revert(self, previous: Mapping[str, Wine | None], *, now: str) -> None:
@@ -1668,6 +2199,58 @@ def _totals(
     return totals
 
 
+def _direction(value: Any) -> str:
+    """Check the direction of a history: withdrawals (default) or additions."""
+    return "out" if value is None else _choice(value, HISTORY_DIRECTIONS, "direction")
+
+
+def _wrong_direction(name: str) -> InventoryError:
+    return _invalid(
+        "filter_wrong_direction",
+        f"{_LABELS[name]}: this filter does not exist for this direction.",
+        field=name,
+    )
+
+
+def _acquisition_totals(
+    any_type: Iterable[AcquisitionEntry], matches: Iterable[AcquisitionEntry]
+) -> dict[str, Any]:
+    """Add up bottles and prices; ``by_type`` over ``any_type`` (B.8.10)."""
+    totals: dict[str, Any] = {
+        "bottles": 0,
+        "price_cents": 0,
+        "unpriced": 0,
+        "by_type": dict.fromkeys(ACQUISITION_TYPES, 0),
+    }
+    # The chips show every type, so the type filter does not apply here.
+    for entry in any_type:
+        totals["by_type"][entry["source_type"]] += entry["count"]
+    for entry in matches:
+        count, price = entry["count"], entry["price_cents"]
+        totals["bottles"] += count
+        if price is not None:
+            totals["price_cents"] += count * price
+        elif entry["source_type"] == "bought":
+            totals["unpriced"] += count
+    return totals
+
+
+def _acquisition_months(
+    tz: tzinfo, entries: Iterable[AcquisitionEntry]
+) -> list[dict[str, Any]]:
+    """Count the bottles of entries, newest first, by local month and type."""
+    months: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        local = _parsed_at(entry).astimezone(tz)
+        month = months.setdefault(
+            f"{local.year:04d}-{local.month:02d}",
+            {"bottles": 0, "by_type": dict.fromkeys(ACQUISITION_TYPES, 0)},
+        )
+        month["bottles"] += entry["count"]
+        month["by_type"][entry["source_type"]] += entry["count"]
+    return [{"month": key, **value} for key, value in months.items()]
+
+
 def _months(tz: tzinfo, entries: Iterable[ConsumptionEntry]) -> list[dict[str, Any]]:
     """Count the bottles of entries, newest first, by local month and reason."""
     months: dict[str, dict[str, Any]] = {}
@@ -1721,7 +2304,7 @@ def _rounded_div(total: int, count: int) -> int:
     return (total + count // 2) // count
 
 
-# --- CSV export of the history (B.8.8, H3) -------------------------------------
+# --- CSV export of the history (B.8.8, H3, B.8.10) -------------------------------
 
 CSV_TEXTS: Final = {
     "en": {
@@ -1744,6 +2327,23 @@ CSV_TEXTS: Final = {
             "Rating",
             "No longer in the catalog",
         ),
+        "additions_headers": (
+            "Date",
+            "Wine",
+            "Producer",
+            "Vintage",
+            "Wine type",
+            "Bottle size (ml)",
+            "Count",
+            "Type",
+            "Source",
+            "Price per bottle",
+            "Note",
+            "Person",
+            "Recorded afterwards",
+            "No longer in the catalog",
+        ),
+        "source_types": {"bought": "Bought", "gift": "Gift", "other": "Other"},
         "reasons": {"drunk": "Drunk", "gifted": "Gifted", "other": "Other"},
         "types": {
             "unknown": "Unknown",
@@ -1777,6 +2377,27 @@ CSV_TEXTS: Final = {
             "Bewertung",
             "Nicht mehr im Katalog",
         ),
+        "additions_headers": (
+            "Datum",
+            "Wein",
+            "Erzeuger",
+            "Jahrgang",
+            "Weinart",
+            "Flaschengröße (ml)",
+            "Anzahl",
+            "Art",
+            "Quelle",
+            "Preis pro Flasche",
+            "Notiz",
+            "Person",
+            "Nachgetragen",
+            "Nicht mehr im Katalog",
+        ),
+        "source_types": {
+            "bought": "Gekauft",
+            "gift": "Geschenkt",
+            "other": "Anderweitig",
+        },
         "reasons": {
             "drunk": "Getrunken",
             "gifted": "Verschenkt",
@@ -1808,13 +2429,14 @@ def _csv_text(cell: str | None) -> str:
 
 
 def export_json(inventory: Inventory) -> str:
-    """Return the stock in export format 5 (B.8.9)."""
+    """Return the stock in export format 6 (B.8.10)."""
     return json.dumps(
         {
             "format_version": EXPORT_FORMAT_VERSION,
             "wines": list(inventory.wines.values()),
             "consumption": inventory.consumption,
             "archive": list(inventory.archive.values()),
+            "acquisitions": inventory.acquisitions,
         },
         ensure_ascii=False,
         indent=2,
@@ -1864,13 +2486,16 @@ def _reject_constant(value: str) -> None:
 
 def parse_export(
     text: Any,
-) -> tuple[dict[str, Wine], list[ConsumptionEntry], dict[str, Wine]]:
-    """Validate a whole export document; return wines, log and archive.
+) -> tuple[
+    dict[str, Wine], list[ConsumptionEntry], dict[str, Wine], list[AcquisitionEntry]
+]:
+    """Validate a whole export document; return wines, log, archive and acquisitions.
 
     Formats 1 and 2 have no log and no archive, format 3 no archive and no
     entry values: the log and the archive come back empty, or the values are
     filled from the wines like in the migration (B.8.8). Formats before 5 have
-    no reservations and no users (B.8.9).
+    no reservations and no users (B.8.9), formats before 6 no acquisition log
+    (B.8.10): it comes back empty.
     """
     if not isinstance(text, str):
         raise _invalid("backup_not_text", "Backup: JSON text required.")
@@ -1881,7 +2506,7 @@ def parse_export(
     if not isinstance(document, dict) or not (
         {"format_version", "wines"}
         <= set(document)
-        <= {"format_version", "wines", "consumption", "archive"}
+        <= {"format_version", "wines", "consumption", "archive", "acquisitions"}
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
@@ -1890,20 +2515,26 @@ def parse_export(
             "backup_unsupported_version",
             "Backup: this format version is not supported.",
         )
-    if ("consumption" in document) != (version >= 3) or (
-        ("archive" in document) != (version >= 4)
+    if (
+        ("consumption" in document) != (version >= 3)
+        or ("archive" in document) != (version >= 4)
+        or ("acquisitions" in document) != (version >= 6)
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     wines = _validate_wine_list(document["wines"], version=version)
     if version < 3:
-        return wines, [], {}
+        return wines, [], {}, []
     log = document["consumption"]
     if version == 3:
         log = fill_entry_values(log, {i: w["value_cents"] for i, w in wines.items()})
-    entries, archive = validate_log(
-        wines, log, document.get("archive", []), version=version
+    entries, archive, acquisitions = validate_log(
+        wines,
+        log,
+        document.get("archive", []),
+        document.get("acquisitions", []),
+        version=version,
     )
-    return wines, entries, archive
+    return wines, entries, archive, acquisitions
 
 
 # --- Undo --------------------------------------------------------------------
@@ -1920,6 +2551,11 @@ class UndoEntry:
     consumption_id: str | None = None
     # Reserved bottles and note before the booking, brought back with it (B.8.9).
     reservation: tuple[int, str | None] | None = None
+    # The acquisition entry of an addition, removed again by the undo (B.8.10).
+    acquisition_id: str | None = None
+    # The reference value before an addition, brought back with its undo: the
+    # entry's price may have become the value (B.8.10).
+    value_cents: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1932,6 +2568,8 @@ class ImportUndoEntry:
 
     previous: Mapping[str, Wine | None]
     revision: int
+    # The acquisition entries the import wrote, removed again by the undo.
+    acquisition_ids: tuple[str, ...] = ()
 
 
 class UndoBook:
@@ -1959,25 +2597,32 @@ class UndoBook:
             )
         return entry
 
+    @staticmethod
+    def _writes(entry: UndoEntry | ImportUndoEntry, entry_id: str) -> bool:
+        """Tell whether the booking wrote this log entry."""
+        if isinstance(entry, ImportUndoEntry):
+            return entry_id in entry.acquisition_ids
+        return entry_id in (entry.consumption_id, entry.acquisition_id)
+
     def carry_forward(
-        self, user_id: str, consumption_id: str, current: int, new: int
+        self, user_id: str, entry_id: str, current: int, new: int
     ) -> None:
         """Move the user's undo to a new revision after its entry was edited.
 
-        Only a withdrawal that is still the last change qualifies (B.8.7).
+        Only a booking that is still the last change qualifies (B.8.7, B.8.10).
         """
         entry = self._entries.get(user_id)
         if (
-            isinstance(entry, UndoEntry)
-            and entry.consumption_id == consumption_id
+            entry is not None
             and entry.revision == current
+            and self._writes(entry, entry_id)
         ):
             self._entries[user_id] = replace(entry, revision=new)
 
-    def end_for_entry(self, user_id: str, consumption_id: str) -> None:
-        """Forget the user's undo of a withdrawal whose entry was deleted."""
+    def end_for_entry(self, user_id: str, entry_id: str) -> None:
+        """Forget the user's undo of a booking whose log entry was deleted."""
         entry = self._entries.get(user_id)
-        if isinstance(entry, UndoEntry) and entry.consumption_id == consumption_id:
+        if entry is not None and self._writes(entry, entry_id):
             del self._entries[user_id]
 
     def discard(self, user_id: str) -> None:

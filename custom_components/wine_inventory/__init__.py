@@ -11,6 +11,7 @@ import hashlib
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Final
 
@@ -45,6 +46,7 @@ from .const import (
     CARD_STATIC_URL,
     CONF_CREATE_EMPTY,
     DOMAIN,
+    ISSUE_ACQUISITION_LOG_NEARLY_FULL,
     ISSUE_DATA_UNAVAILABLE,
     ISSUE_LOG_NEARLY_FULL,
     PANEL_COMPONENT,
@@ -58,12 +60,16 @@ from .const import (
     STATIC_URL,
 )
 from .inventory import (
+    ACQUISITION_TYPES,
+    ACQUISITION_WARN,
     ANY_LOCATION,
     ANY_VINTAGE,
     CONSUMPTION_REASONS,
     CONSUMPTION_WARN,
     KEEP,
+    MAX_ACQUISITIONS,
     MAX_CONSUMPTION,
+    MAX_VALUE_CENTS,
     STATUSES,
     WINE_TYPES,
     ImportUndoEntry,
@@ -141,7 +147,7 @@ class WineInventory:
         return self._stock.summary(_local_year())
 
     def export(self) -> dict[str, str]:
-        """Return the stock in export format 5 and a file name for it."""
+        """Return the stock in export format 6 and a file name for it."""
         return {
             "json": export_json(self._stock),
             "filename": f"wine-inventory-{dt_util.now().date().isoformat()}.json",
@@ -183,23 +189,36 @@ class WineInventory:
 
     @callback
     def sync_log_issue(self) -> None:
-        """Warn while the consumption log is nearly full (B.8.8)."""
-        size = len(self._stock.consumption)
-        if size >= CONSUMPTION_WARN:
-            ir.async_create_issue(
-                self._hass,
-                DOMAIN,
+        """Warn while the consumption or the acquisition log is nearly full."""
+        for issue, size, warn, maximum in (
+            (
                 ISSUE_LOG_NEARLY_FULL,
-                is_fixable=False,
-                severity=ir.IssueSeverity.WARNING,
-                translation_key=ISSUE_LOG_NEARLY_FULL,
-                translation_placeholders={
-                    "count": str(size),
-                    "maximum": str(MAX_CONSUMPTION),
-                },
-            )
-        else:
-            ir.async_delete_issue(self._hass, DOMAIN, ISSUE_LOG_NEARLY_FULL)
+                len(self._stock.consumption),
+                CONSUMPTION_WARN,
+                MAX_CONSUMPTION,
+            ),
+            (
+                ISSUE_ACQUISITION_LOG_NEARLY_FULL,
+                len(self._stock.acquisitions),
+                ACQUISITION_WARN,
+                MAX_ACQUISITIONS,
+            ),
+        ):
+            if size >= warn:
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    issue,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=issue,
+                    translation_placeholders={
+                        "count": str(size),
+                        "maximum": str(maximum),
+                    },
+                )
+            else:
+                ir.async_delete_issue(self._hass, DOMAIN, issue)
 
     async def _async_reload(self) -> None:
         """Return to what is stored after a failed write."""
@@ -220,20 +239,33 @@ class WineInventory:
         async_dispatcher_send(self._hass, SIGNAL_CHANGED, self._stock.revision)
 
     async def async_create(
-        self, wine: Any, *, confirm_duplicate: bool = False
+        self,
+        wine: Any,
+        *,
+        confirm_duplicate: bool = False,
+        origin: Any = None,
+        booked_by: str | None = None,
     ) -> dict[str, Any]:
-        """Add a new wine variant."""
+        """Add a new wine variant; its bottles are an acquisition (B.8.10)."""
 
         async def change() -> dict[str, Any]:
             draft = self._stock.copy()
             wine_id = str(uuid.uuid4())
+            acquisition_id = str(uuid.uuid4())
             draft.create(
                 wine,
                 wine_id=wine_id,
                 now=_now(),
                 confirm_duplicate=confirm_duplicate,
+                origin=origin,
+                acquisition_id=acquisition_id,
+                booked_by=booked_by,
             )
-            return {"revision": await self._async_commit(draft), "wine_id": wine_id}
+            return {
+                "revision": await self._async_commit(draft),
+                "wine_id": wine_id,
+                "acquisition_id": acquisition_id,
+            }
 
         return await self._async_run_locked(change)
 
@@ -267,6 +299,11 @@ class WineInventory:
         note: Any = None,
         user_id: str | None = None,
         booked_by: str | None = None,
+        source_type: Any = None,
+        source: Any = None,
+        price_cents: Any = None,
+        origin_note: Any = None,
+        at: Any = None,
     ) -> dict[str, Any]:
         """Add or remove bottles; no revision check (B.4).
 
@@ -274,8 +311,18 @@ class WineInventory:
         storage place (B.8.5). A booking with a ``user_id`` can be
         undone by that user. A withdrawal is logged with ``reason`` and
         ``note`` (B.8.7) and the user ``booked_by`` (B.8.9) and answers with the
-        ID of its entry.
+        ID of its entry. An addition is logged with the origin given by
+        ``source_type``, ``source``, ``price_cents``, ``origin_note`` and ``at``
+        (B.8.10); a field that is ``None`` was not given.
         """
+        given = {
+            "source_type": source_type,
+            "source": source,
+            "price_cents": price_cents,
+            "note": origin_note,
+            "at": at,
+        }
+        origin = {name: value for name, value in given.items() if value is not None}
 
         async def change() -> dict[str, Any]:
             target = (
@@ -293,10 +340,17 @@ class WineInventory:
                 note=note,
                 entry_id=entry_id,
                 booked_by=booked_by,
+                origin=origin,
             )
-            logged = entry_id if quantity < previous else None
+            added = quantity > previous
             return await self._async_commit_booking(
-                draft, target, previous, quantity, user_id, consumption_id=logged
+                draft,
+                target,
+                previous,
+                quantity,
+                user_id,
+                consumption_id=None if added else entry_id,
+                acquisition_id=entry_id if added else None,
             )
 
         return await self._async_run_locked(change)
@@ -325,14 +379,24 @@ class WineInventory:
         user_id: str | None,
         *,
         consumption_id: str | None = None,
+        acquisition_id: str | None = None,
     ) -> dict[str, Any]:
         # Taken before the commit: ``self._stock`` is still the old state.
         reservation = self._stock.reservation(wine_id)
+        value_cents = self._stock.get(wine_id)["value_cents"]
         revision = await self._async_commit(draft)
         if user_id is not None:
             self._undo.record(
                 user_id,
-                UndoEntry(wine_id, previous, revision, consumption_id, reservation),
+                UndoEntry(
+                    wine_id,
+                    previous,
+                    revision,
+                    consumption_id,
+                    reservation,
+                    acquisition_id,
+                    value_cents,
+                ),
             )
         result = {
             "revision": revision,
@@ -342,6 +406,8 @@ class WineInventory:
         }
         if consumption_id is not None:
             result["consumption_id"] = consumption_id
+        if acquisition_id is not None:
+            result["acquisition_id"] = acquisition_id
         return result
 
     async def async_delete(
@@ -363,6 +429,17 @@ class WineInventory:
             "revision": self._stock.revision,
             "entries": self._stock.consumption_entries(wine_id),
         }
+
+    def acquisitions(self, wine_id: Any = None) -> dict[str, Any]:
+        """Return the acquisition log, newest first (B.8.10)."""
+        return {
+            "revision": self._stock.revision,
+            "entries": self._stock.acquisition_entries(wine_id),
+        }
+
+    def acquisition_sources(self) -> dict[str, list[str]]:
+        """Return the distinct sources per type, most recent first (B.8.10)."""
+        return self._stock.acquisition_sources()
 
     async def _async_user_names(self) -> dict[str, str | None]:
         """Return the names of Home Assistant's users by ID (B.8.9)."""
@@ -435,16 +512,103 @@ class WineInventory:
 
         return await self._async_run_locked(change)
 
+    async def async_acquisition_add(
+        self,
+        revision: Any,
+        wine_id: Any,
+        count: Any,
+        *,
+        source_type: Any,
+        source: Any = None,
+        price_cents: Any = None,
+        note: Any = None,
+        at: Any = None,
+        user_id: str,
+    ) -> dict[str, Any]:
+        """Record the origin of bottles already in stock (B.8.10)."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            entry_id = draft.add_acquisition(
+                wine_id,
+                count,
+                source_type=source_type,
+                source=source,
+                price_cents=price_cents,
+                note=note,
+                at=at,
+                now=_now(),
+                entry_id=str(uuid.uuid4()),
+                booked_by=user_id,
+            )
+            return {
+                "revision": await self._async_commit(draft),
+                "acquisition_id": entry_id,
+            }
+
+        return await self._async_run_locked(change)
+
+    async def async_acquisition_update(
+        self,
+        revision: Any,
+        entry_id: Any,
+        source_type: Any,
+        source: Any,
+        price_cents: Any,
+        note: Any,
+        *,
+        user_id: str,
+        at: Any = None,
+    ) -> dict[str, Any]:
+        """Change an acquisition entry; the user's undo stays possible."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            current = self._stock.revision
+            draft = self._stock.copy()
+            draft.update_acquisition(
+                entry_id, source_type, source, price_cents, note, at=at, now=_now()
+            )
+            new_revision = await self._async_commit(draft)
+            self._undo.carry_forward(user_id, entry_id, current, new_revision)
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
+    async def async_acquisition_delete(
+        self, revision: Any, entry_id: Any, *, user_id: str
+    ) -> dict[str, Any]:
+        """Delete an acquisition entry without changing the stock."""
+
+        async def change() -> dict[str, Any]:
+            self._stock.check_revision(revision)
+            draft = self._stock.copy()
+            draft.delete_acquisition(entry_id)
+            new_revision = await self._async_commit(draft)
+            self._undo.end_for_entry(user_id, entry_id)
+            return {"revision": new_revision}
+
+        return await self._async_run_locked(change)
+
     async def async_import(self, items: Any, *, user_id: str) -> dict[str, Any]:
         """Add to existing wines and create new ones in one change (B.8.3)."""
 
         async def change() -> dict[str, Any]:
             draft = self._stock.copy()
+            acquisition_ids: list[str] = []
             wine_ids, previous = draft.import_items(
-                items, now=_now(), new_id=lambda: str(uuid.uuid4())
+                items,
+                now=_now(),
+                new_id=lambda: str(uuid.uuid4()),
+                booked_by=user_id,
+                acquisition_ids=acquisition_ids,
             )
             new_revision = await self._async_commit(draft)
-            self._undo.record(user_id, ImportUndoEntry(previous, new_revision))
+            self._undo.record(
+                user_id,
+                ImportUndoEntry(previous, new_revision, tuple(acquisition_ids)),
+            )
             return {"revision": new_revision, "wine_ids": wine_ids, "undo": True}
 
         return await self._async_run_locked(change)
@@ -457,6 +621,8 @@ class WineInventory:
             draft = self._stock.copy()
             if isinstance(entry, ImportUndoEntry):
                 draft.revert(entry.previous, now=_now())
+                for acquisition_id in entry.acquisition_ids:
+                    draft.remove_acquisition(acquisition_id)
                 new_revision = await self._async_commit(draft)
                 self._undo.discard(user_id)
                 return {
@@ -470,6 +636,9 @@ class WineInventory:
             )
             if entry.consumption_id is not None:
                 draft.remove_consumption(entry.consumption_id)
+            if entry.acquisition_id is not None:
+                draft.remove_acquisition(entry.acquisition_id)
+                draft.restore_value(entry.wine_id, entry.value_cents)
             if entry.reservation is not None:
                 draft.restore_reservation(entry.wine_id, entry.reservation)
             new_revision = await self._async_commit(draft)
@@ -512,10 +681,12 @@ class WineInventory:
 
         async def change() -> dict[str, Any]:
             self._stock.check_revision(revision)
-            wines, consumption, archive = parse_export(text)
+            wines, consumption, archive, acquisitions = parse_export(text)
             await self._storage.async_save_pre_restore(self._stock)
             new_revision = await self._async_commit(
-                Inventory(self._stock.revision, wines, consumption, archive)
+                Inventory(
+                    self._stock.revision, wines, consumption, archive, acquisitions
+                )
             )
             self._undo.clear()
             return {"revision": new_revision}
@@ -557,6 +728,22 @@ def _whole_number(value: Any) -> int:
     raise vol.Invalid("expected a whole number")
 
 
+def _euros_to_cents(value: Any) -> int:
+    """Read a price in euros, 0 to 100,000 with at most two decimals, as cents."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        raise vol.Invalid("expected a price in euros")
+    try:
+        euros = Decimal(str(value).strip())
+    except InvalidOperation as err:
+        raise vol.Invalid("expected a price in euros") from err
+    cents = euros * 100
+    if not cents.is_finite() or cents != cents.to_integral_value():
+        raise vol.Invalid("at most two decimals")
+    if not 0 <= cents <= MAX_VALUE_CENTS:
+        raise vol.Invalid("price from 0 to 100000 euros")
+    return int(cents)
+
+
 def _narrowing_needs_name(data: dict[str, Any]) -> dict[str, Any]:
     for key in ("vintage", "location"):
         if key in data and "name" not in data:
@@ -574,6 +761,10 @@ ADJUST_SCHEMA: Final = vol.All(
             vol.Optional("location"): cv.string,
             vol.Optional("reason"): vol.In(CONSUMPTION_REASONS),
             vol.Optional("note"): cv.string,
+            vol.Optional("source_type"): vol.In(ACQUISITION_TYPES),
+            vol.Optional("source"): cv.string,
+            vol.Optional("price"): _euros_to_cents,
+            vol.Optional("origin_note"): cv.string,
         }
     ),
     cv.has_at_least_one_key("wine_id", "name"),
@@ -607,6 +798,10 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
             reason=call.data.get("reason"),
             note=call.data.get("note"),
             booked_by=call.context.user_id,
+            source_type=call.data.get("source_type"),
+            source=call.data.get("source"),
+            price_cents=call.data.get("price"),
+            origin_note=call.data.get("origin_note"),
         )
     except InventoryError as err:
         error = (
@@ -800,3 +995,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Keep the data (B.4); only drop the repair issues."""
     ir.async_delete_issue(hass, DOMAIN, ISSUE_DATA_UNAVAILABLE)
     ir.async_delete_issue(hass, DOMAIN, ISSUE_LOG_NEARLY_FULL)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_ACQUISITION_LOG_NEARLY_FULL)

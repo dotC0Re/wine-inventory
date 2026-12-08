@@ -90,7 +90,7 @@ async def test_export_and_restore_keep_the_place(entry, connect) -> None:
     wine_id = await panel.add(name="Placed", location="Cellar")
     exported = json.loads((await panel.ok("export"))["json"])
 
-    assert exported["format_version"] == 5
+    assert exported["format_version"] == 6
     assert exported["wines"][0]["location"] == "Cellar"
 
     await panel.ok("save", revision=1, wine_id=wine_id, fields={"location": None})
@@ -113,11 +113,11 @@ async def test_restore_of_an_older_export(entry, connect) -> None:
 
 
 async def test_unsupported_export_version(entry, connect, hass_storage) -> None:
-    """Any version other than 1 to 5 is refused and changes nothing."""
+    """Any version other than 1 to 6 is refused and changes nothing."""
     panel = await connect()
     await panel.add(name="Placed", location="Cellar")
     document = json.loads((await panel.ok("export"))["json"])
-    document["format_version"] = 6
+    document["format_version"] = 7
     before = stored(hass_storage)
 
     error = await panel.error_response(

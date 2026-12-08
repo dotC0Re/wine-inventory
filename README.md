@@ -177,13 +177,15 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Exports use format 5, which includes the storage place, the reservations, the
+Exports use format 6, which includes the storage place, the reservations, the
 consumption log (with the value per bottle, the rating and the user ID of every
-entry) and the archive of wines removed from the catalog. Older exports can
-still be restored: format 4 (0.7.x) without reservations and users, format 3
-(0.6.x) also without an archive, format 2 (0.5.x) without a log, format 1
-(0.4.x) also without storage places. Versions 0.5.0, 0.6.0, 0.7.0 and 0.8.0
-update the stored data on their first start, and going back to an older version
+entry), the acquisition log (where bottles came from: shop or winery, giver,
+price per bottle) and the archive of wines removed from the catalog. Older
+exports can still be restored: format 5 (0.8.x) without an acquisition log,
+format 4 (0.7.x) also without reservations and users, format 3 (0.6.x) also
+without an archive, format 2 (0.5.x) without a log, format 1 (0.4.x) also
+without storage places. Versions 0.5.0, 0.6.0, 0.7.0, 0.8.0 and 0.9.0 update
+the stored data on their first start, and going back to an older version
 afterwards is not supported: it does not start with the updated data. Make an
 export before updating.
 

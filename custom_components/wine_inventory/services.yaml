@@ -46,6 +46,36 @@ adjust:
       example: "for Anna"
       selector:
         text:
+    source_type:
+      required: false
+      example: "gift"
+      selector:
+        select:
+          translation_key: source_type
+          options:
+            - bought
+            - gift
+            - other
+    source:
+      required: false
+      example: "Example Winery"
+      selector:
+        text:
+    price:
+      required: false
+      example: 11.9
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 0.01
+          unit_of_measurement: "€"
+          mode: box
+    origin_note:
+      required: false
+      example: "birthday"
+      selector:
+        text:
 list:
   fields:
     status:
