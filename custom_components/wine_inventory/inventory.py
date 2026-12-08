@@ -1317,7 +1317,8 @@ class Inventory:
         """Write an acquisition entry for a wine of the catalog (B.8.10).
 
         A price on a bought entry becomes the wine's reference value when the
-        wine has none (the reference value rule).
+        wine has none (the reference value rule), unless the cap drops the
+        entry at once.
         """
         entry = {
             "id": entry_id or str(uuid.uuid4()),
@@ -1335,6 +1336,9 @@ class Inventory:
         if len(self.acquisitions) > MAX_ACQUISITIONS:
             del self.acquisitions[:-MAX_ACQUISITIONS]
             self._drop_unused_archive()
+            if not any(kept is entry for kept in self.acquisitions):
+                # Dropped at once, an entry too old for the cap sets nothing.
+                return entry
         self._take_reference_value(wine["id"], origin["price_cents"], now)
         return entry
 
