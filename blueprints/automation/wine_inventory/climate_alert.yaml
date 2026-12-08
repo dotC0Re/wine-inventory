@@ -4,7 +4,10 @@ blueprint:
     Sends a notification to a phone when the cellar climate leaves its range
     (too warm, too cold, too humid, too dry, or no data from the sensors), and
     optionally when it is back in range. Can repeat while the problem lasts,
-    also across a restart of Home Assistant.
+    also across a restart of Home Assistant. A problem that starts while Home
+    Assistant is down or starting is reported at startup. A problem that ends
+    during a restart sends no "back in range", because the automation cannot
+    tell afterwards whether it had reported that problem.
     Needs Wine Inventory 0.12.0 or newer.
   domain: automation
   source_url: https://github.com/dotC0Re/wine-inventory/blob/main/blueprints/automation/wine_inventory/climate_alert.yaml
@@ -33,7 +36,9 @@ blueprint:
         boolean:
     repeat_hours:
       name: Repeat every N hours while the problem lasts
-      description: 0 sends one notification only.
+      description: >-
+        0 sends one notification only. The repeat also reminds of a problem
+        that was still present when Home Assistant started.
       default: 0
       selector:
         number:
@@ -59,8 +64,13 @@ variables:
   repeat_hours: !input repeat_hours
   language: !input language
 
-# Only the transitions off -> on and on -> off count, so unavailable and
-# unknown never notify. The repeat does not rely on a running script: a time
+# A problem is reported when the entity turns on from off, or from
+# unavailable/unknown/no state (a start) when the problem began after the last
+# notification of this automation (its "since" is later than last_triggered);
+# so a problem that merely comes back after a restart is not announced twice.
+# A recovery needs the transition on -> off: after a restart the previous
+# problem state is unknown, and a "back in range" after every restart would be
+# false more often than right. The repeat does not rely on a running script: a time
 # pattern fires every ten minutes and the conditions below let a run through
 # only when the problem entity is still on and the last notification (the
 # automation's last_triggered, which Home Assistant keeps across restarts and
@@ -70,7 +80,6 @@ variables:
 triggers:
   - trigger: state
     entity_id: !input problem_entity
-    from: "off"
     to: "on"
     id: problem
   - trigger: state
@@ -85,8 +94,16 @@ triggers:
 conditions:
   - condition: or
     conditions:
-      - condition: trigger
-        id: problem
+      - condition: and
+        conditions:
+          - condition: trigger
+            id: problem
+          - condition: template
+            value_template: >-
+              {% set start = as_timestamp(trigger.to_state.attributes.get('since'), none) %}
+              {{ (trigger.from_state is not none and trigger.from_state.state == 'off')
+              or (start is none)
+              or start > as_timestamp(this.attributes.last_triggered, 0) }}
       - condition: and
         conditions:
           - condition: trigger
@@ -131,7 +148,10 @@ actions:
               {%- set reason = state_attr(problem_entity, 'reason') -%}
               {%- set t = state_attr(problem_entity, 'temperature') -%}
               {%- set h = state_attr(problem_entity, 'humidity') -%}
-              {%- set since = state_attr(problem_entity, 'since') -%}
+              {#- The start of the current reason; "since" is the start of the whole problem. -#}
+              {%- set started = (state_attr(problem_entity, 'active') or [])
+                | selectattr('reason', 'eq', reason) | map(attribute='since') | list -%}
+              {%- set since = started[0] if started else state_attr(problem_entity, 'since') -%}
               {%- set ts = as_timestamp(since, none) if since else none -%}
               {%- set texts = {
                 'temperature_high': 'Zu warm' if de else 'Too warm',
