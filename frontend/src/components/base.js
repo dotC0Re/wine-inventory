@@ -35,7 +35,8 @@ export class DialogContent extends LitElement {
 
   /**
    * Runs one request. Returns true on success; otherwise `onError` may handle
-   * the error and returns true if it did, else the error is shown.
+   * the error and returns true (or a promise of it) if it did, else the error
+   * is shown. The dialog stays busy until `onError` has finished.
    */
   async send(request, onError) {
     if (this._busy) return false;
@@ -47,7 +48,7 @@ export class DialogContent extends LitElement {
       return true;
     } catch (raw) {
       const error = toInventoryError(raw);
-      if (!onError?.(error)) this._error = error;
+      if (!(await onError?.(error))) this._error = error;
       return false;
     } finally {
       this._busy = false;

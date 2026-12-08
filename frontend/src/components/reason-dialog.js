@@ -37,6 +37,8 @@ class WineInventoryReasonDialog extends DialogContent {
     _dayError: { state: true },
     _rating: { state: true },
     _confirmDelete: { state: true },
+    _gone: { state: true },
+    _fresh: { state: true },
   };
 
   static styles = [
@@ -123,15 +125,19 @@ class WineInventoryReasonDialog extends DialogContent {
     this._confirmDelete = false;
     this._revision = null;
     this._ready = false;
+    this._gone = false;
+    /** The entry as last loaded from the server; replaces `entry` after a conflict. */
+    this._fresh = null;
+  }
+
+  get _entry() {
+    return this._fresh ?? this.entry;
   }
 
   willUpdate() {
-    if (this._ready || !this.entry) return;
+    if (this._ready || !this._entry) return;
     this._ready = true;
-    this._reason = isReason(this.entry.reason) ? this.entry.reason : DEFAULT_REASON;
-    this._note = this.entry.note ?? "";
-    this._day = this.entry.at ? entryDay(this.entry.at, this._zone) : "";
-    this._rating = isRating(this.entry.rating) ? this.entry.rating : null;
+    this._load(this._entry);
     this._revision = this.revision ?? this.data?.revision ?? null;
   }
 
@@ -144,20 +150,48 @@ class WineInventoryReasonDialog extends DialogContent {
     return this.data?.wines.find((wine) => wine.id === this.wineId);
   }
 
-  /** After a conflict: take over the current revision and keep the input. */
-  _onError(error) {
+  /**
+   * After a conflict: the entry is loaded again from the server and shown, and
+   * the input is dropped, so that a second save cannot bring back values
+   * another device has changed (F-156). Without a fresh copy the revision stays
+   * old and the next save is refused again.
+   */
+  async _onError(error) {
     if (error.code !== "conflict") return false;
-    this._revision = this.store.data.revision;
-    this._notice = this.t("conflict_notice");
+    try {
+      const log = await this.store.loadConsumption(this._entry.wine_id ?? this.wineId);
+      const fresh = log.entries.find((item) => item.id === this._entry.id);
+      this._confirmDelete = false;
+      this._revision = log.revision;
+      if (!fresh) {
+        this._gone = true;
+        return true;
+      }
+      this._fresh = { ...this._entry, ...fresh };
+      this._load(this._fresh);
+      this._notice = this.t("entry_conflict_notice");
+    } catch (failure) {
+      this._error = toInventoryError(failure);
+    }
     return true;
+  }
+
+  /** Puts the fields of the form to the values of an entry. */
+  _load(entry) {
+    this._reason = isReason(entry.reason) ? entry.reason : DEFAULT_REASON;
+    this._note = entry.note ?? "";
+    this._noteError = "";
+    this._day = entry.at ? entryDay(entry.at, this._zone) : "";
+    this._dayError = "";
+    this._rating = isRating(entry.rating) ? entry.rating : null;
   }
 
   async _save(event) {
     event.preventDefault();
-    if (!this.canWrite || !this.entry) return;
+    if (!this.canWrite || !this._entry) return;
     const { note, error } = parseNote(this._note);
     this._noteError = error ?? "";
-    const originalDay = this.entry.at ? entryDay(this.entry.at, this._zone) : "";
+    const originalDay = this._entry.at ? entryDay(this._entry.at, this._zone) : "";
     const dayChanged = this._day !== originalDay;
     let at;
     if (dayChanged) {
@@ -174,11 +208,11 @@ class WineInventoryReasonDialog extends DialogContent {
       this.focusLater("#reason-note");
       return;
     }
-    const originalRating = isRating(this.entry.rating) ? this.entry.rating : null;
+    const originalRating = isRating(this._entry.rating) ? this._entry.rating : null;
     const ratingChanged = this._rating !== originalRating;
     const unchanged =
-      this._reason === this.entry.reason &&
-      note === (this.entry.note ?? null) &&
+      this._reason === this._entry.reason &&
+      note === (this._entry.note ?? null) &&
       !dayChanged &&
       !ratingChanged;
     if (unchanged) {
@@ -190,16 +224,16 @@ class WineInventoryReasonDialog extends DialogContent {
     if (ratingChanged) extra.rating = this._rating;
     const done = await this.send(
       () =>
-        this.store.updateConsumption(this._revision, this.entry.id, this._reason, note, extra),
+        this.store.updateConsumption(this._revision, this._entry.id, this._reason, note, extra),
       (failure) => this._onError(failure),
     );
     if (done) this.close();
   }
 
   async _delete() {
-    if (!this.canWrite || !this.entry) return;
+    if (!this.canWrite || !this._entry) return;
     const done = await this.send(
-      () => this.store.deleteConsumption(this._revision, this.entry.id),
+      () => this.store.deleteConsumption(this._revision, this._entry.id),
       (failure) => this._onError(failure),
     );
     if (done) this.close();
@@ -252,7 +286,7 @@ class WineInventoryReasonDialog extends DialogContent {
   _renderWine() {
     const wine = this._wine;
     if (wine) return this.renderWineLine(wine);
-    const known = this.entry.wine;
+    const known = this._entry.wine;
     if (!known) return nothing;
     return this.renderWineLine(
       { ...known, status: null },
@@ -267,7 +301,7 @@ class WineInventoryReasonDialog extends DialogContent {
 
   _renderDate() {
     const t = this.t;
-    if (!this.entry.at) return nothing;
+    if (!this._entry.at) return nothing;
     return html`<div class="field">
       <label for="reason-date">${t("reason_date")}</label>
       <input
@@ -336,19 +370,19 @@ class WineInventoryReasonDialog extends DialogContent {
 
   render() {
     const t = this.t;
-    if (!this.entry) {
+    if (this._gone || !this._entry) {
       return this.renderFrame(
         t("reason_title"),
         html`<p class="notice error" role="alert">${t("exc_consumption_not_found")}</p>`,
       );
     }
     if (this._confirmDelete) return this.renderFrame(t("reason_delete_title"), this._renderConfirm());
-    const line = this.entry.at
+    const line = this._entry.at
       ? t("reason_entry_line", {
-          count: this.entry.count,
-          date: formatEntryDate(this.entry.at, localeFor(t.lang)),
+          count: this._entry.count,
+          date: formatEntryDate(this._entry.at, localeFor(t.lang), this._zone),
         })
-      : t.count("bottles", this.entry.count);
+      : t.count("bottles", this._entry.count);
     const linkable = this.linkable && Boolean(this._wine);
     return this.renderFrame(
       t("reason_title"),

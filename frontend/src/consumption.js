@@ -27,13 +27,16 @@ export function parseNote(text) {
   return { note: trimmed };
 }
 
-/** Entries newest first; equal timestamps keep their given order reversed. */
+/**
+ * Entries newest first; equal timestamps keep the order the server gave, which
+ * is already newest first (B.8.7, B.8.10, F-152).
+ */
 export function sortEntries(entries) {
   return entries
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => {
       if (a.entry.at !== b.entry.at) return a.entry.at < b.entry.at ? 1 : -1;
-      return b.index - a.index;
+      return a.index - b.index;
     })
     .map(({ entry }) => entry);
 }
@@ -54,11 +57,15 @@ export function summaryText(t, entries) {
     .join(" · ");
 }
 
-/** Local date of a UTC timestamp, e.g. "06/12/2026" or "06.12.2026". */
-export function formatEntryDate(at, locale) {
+/**
+ * Date of a UTC timestamp, e.g. "06/12/2026" or "06.12.2026", in `timeZone`
+ * (Home Assistant's, F-47; undefined: the browser's).
+ */
+export function formatEntryDate(at, locale, timeZone) {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(locale, {
+    timeZone,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
 import { define } from "../define.js";
-import { formatSize, parseInteger } from "../format.js";
+import { formatSize, parseEuro, parseInteger } from "../format.js";
 import { today } from "../history.js";
 import { ICONS, icon } from "../look.js";
 import {
@@ -14,7 +14,13 @@ import {
 } from "../logic.js";
 import { wineLabel } from "../store.js";
 import { describeVariant } from "../text.js";
-import { firstOriginError, loadOriginSources, originStyles, renderOriginFields } from "./origin-fields.js";
+import {
+  firstOriginError,
+  loadOriginSources,
+  originStyles,
+  referencePriceHint,
+  renderOriginFields,
+} from "./origin-fields.js";
 import { WineFormContent } from "./wine-form.js";
 
 class WineInventoryAddDialog extends WineFormContent {
@@ -182,6 +188,12 @@ class WineInventoryAddDialog extends WineFormContent {
     `;
   }
 
+  /** The reference value typed into the form, or null (F-158). */
+  _formValueCents() {
+    const parsed = parseEuro(this._form.value);
+    return parsed.error ? null : parsed.cents;
+  }
+
   /** The origin of the first bottles; only while there are some (B.8.10). */
   _renderOrigin() {
     const t = this.t;
@@ -198,6 +210,7 @@ class WineInventoryAddDialog extends WineFormContent {
           form: this._origin,
           errors: this._originErrors,
           disabled: this._busy,
+          priceHint: referencePriceHint(t, this._origin.type, this._formValueCents()),
           timeZone: this.store?.timeZone,
           onChange: (field, value) => {
             this._origin = updateOrigin(this._origin, field, value);

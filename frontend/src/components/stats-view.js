@@ -33,6 +33,7 @@ class WineInventoryStatsView extends LitElement {
     this._runway = null;
     /** "revision|today" the runway was requested for. */
     this._runwayFor = null;
+    this._runwayFailed = false;
     this._request = 0;
   }
 
@@ -41,8 +42,10 @@ class WineInventoryStatsView extends LitElement {
     super.disconnectedCallback();
   }
 
-  updated() {
+  updated(changed) {
     if (!this.active || !this.connected || !this.store || !this.data) return;
+    // A runway that failed is asked for again after a lost connection (F-160).
+    if (this._runwayFailed && changed.has("connected")) this._runwayFor = null;
     const key = `${this.data.revision}|${today(this.store.timeZone)}`;
     if (key !== this._runwayFor) this._loadRunway(key);
   }
@@ -54,9 +57,15 @@ class WineInventoryStatsView extends LitElement {
     const request = this._request;
     try {
       const stats = await this.store.historyStats({});
-      if (request === this._request) this._runway = stats.runway;
+      if (request === this._request) {
+        this._runway = stats.runway;
+        this._runwayFailed = false;
+      }
     } catch {
-      if (request === this._request) this._runway = null;
+      if (request === this._request) {
+        this._runway = null;
+        this._runwayFailed = true;
+      }
     }
   }
 

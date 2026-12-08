@@ -40,11 +40,12 @@ test("summary counts bottles per reason, in fixed order", () => {
   assert.equal(summaryText(translator("en"), []), "");
 });
 
-test("entries are sorted newest first, ties by later position first", () => {
+test("entries are sorted newest first, equal times keep the server's order", () => {
+  // The server sends newest first; of two entries with the same time the first stays first.
   const sorted = sortEntries([
-    entry("2026-01-01T10:00:00Z", 1, "drunk"),
-    entry("2026-03-01T10:00:00Z", 1, "drunk"),
     entry("2026-03-01T10:00:00Z", 2, "gifted"),
+    entry("2026-03-01T10:00:00Z", 1, "drunk"),
+    entry("2026-01-01T10:00:00Z", 1, "drunk"),
     entry("2026-02-01T10:00:00Z", 1, "other"),
   ]);
   assert.deepEqual(
@@ -71,6 +72,9 @@ test("note: trimmed, empty is null, one line, at most 500 characters", () => {
 test("dates are shown in the local format of the language", () => {
   assert.match(formatEntryDate("2026-12-06T12:00:00Z", "de-DE"), /^0[5-7]\.12\.2026$/);
   assert.equal(formatEntryDate("nonsense", "en-GB"), "");
+  // The day counts in Home Assistant's zone, not the browser's (F-47, F-155).
+  assert.equal(formatEntryDate("2026-12-06T23:30:00Z", "de-DE", "Europe/Berlin"), "07.12.2026");
+  assert.equal(formatEntryDate("2026-12-06T23:30:00Z", "de-DE", "America/New_York"), "06.12.2026");
 });
 
 test("every new text exists in both languages, and the new server errors are translated", () => {

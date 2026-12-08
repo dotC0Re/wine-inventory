@@ -33,11 +33,12 @@ export function completeWine(wine) {
 /**
  * The origin block of the preview (B.8.10): {form, read}. The form is filled
  * from the first item with a `shop` and the first with an `order_date`;
- * `read` says that the text named at least one. A photo names none, and the
- * fields stay empty (the day is today).
+ * `read` says that the text named at least one. A photo names none, whatever a
+ * server sent (`kind` "photo", F-153), and the fields stay empty (the day is
+ * today).
  */
-export function importOriginDefaults(items, timeZone, now = new Date()) {
-  const list = Array.isArray(items) ? items : [];
+export function importOriginDefaults(items, timeZone, now = new Date(), kind = "text") {
+  const list = kind === "photo" ? [] : Array.isArray(items) ? items : [];
   const shop = list.find((item) => typeof item?.shop === "string" && item.shop.trim() !== "")?.shop;
   const date = list.find(
     (item) => typeof item?.order_date === "string" && isDay(item.order_date),

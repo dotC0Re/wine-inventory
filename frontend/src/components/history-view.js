@@ -341,7 +341,10 @@ class WineInventoryHistoryView extends LitElement {
     this._loadedFor = null;
   }
 
-  updated() {
+  updated(changed) {
+    // After a lost connection the banner goes and the view loads again by
+    // itself, keeping the length of the list (F-160); -1 matches no revision.
+    if (this._error && changed.has("connected") && this.connected) this._loadedFor = -1;
     // `_loadedFor` is null after a new filter, else a change signal reloads.
     if (this._wantsLoad()) this._reload({ keep: this._result !== null && this._loadedFor !== null });
     this._observeMore();

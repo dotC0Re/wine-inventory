@@ -229,3 +229,18 @@ export function entryLine(t, entry, formatPrice) {
 export function sourceLabelKey(type) {
   return `origin_source_${isOriginType(type) ? type : DEFAULT_ORIGIN_TYPE}`;
 }
+
+/**
+ * Whether the open editor may take the wine's new state over without a
+ * conflict notice after an origin was saved (F-119, narrowed in F-157): the
+ * wine had no reference value before, it has now exactly the price of the
+ * entry just saved, and nothing but that value and the time of change differ.
+ * Any other change of the value is somebody else's and takes the normal way.
+ */
+export function takesBookedValue(before, now, priceCents) {
+  if (!Number.isInteger(priceCents)) return false;
+  if (before?.value_cents !== null || now?.value_cents !== priceCents) return false;
+  const { value_cents: _a, updated_at: _b, ...rest } = before;
+  const { value_cents: _c, updated_at: _d, ...current } = now;
+  return JSON.stringify(rest) === JSON.stringify(current);
+}

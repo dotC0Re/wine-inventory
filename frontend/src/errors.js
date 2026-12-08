@@ -99,8 +99,20 @@ function translatedText(t, error) {
   const text = t(key, params);
   const position = error.placeholders.position;
   return position !== undefined && !OWN_POSITION.has(error.key)
-    ? t("exc_in_wine", { position, text })
+    ? t(positionKey(error.detail), { position, text })
     : text;
+}
+
+/**
+ * Which list a position counts in. The key of the error is the one of the
+ * field, so the server's English message tells: "Consumption entry 3: ...",
+ * "Acquisition entry 3: ...", "Archived wine 3: ...", else a wine (F-164).
+ */
+function positionKey(detail) {
+  if (/^Consumption entry \d/.test(detail)) return "exc_in_consumption";
+  if (/^Acquisition entry \d/.test(detail)) return "exc_in_acquisition";
+  if (/^Archived wine \d/.test(detail)) return "exc_in_archived";
+  return "exc_in_wine";
 }
 
 /**

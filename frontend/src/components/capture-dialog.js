@@ -233,6 +233,7 @@ class WineInventoryCaptureDialog extends DialogContent {
           type: "import",
           payload: {
             items,
+            kind: this.kind,
             skipped: Number.isInteger(result.skipped) ? result.skipped : 0,
             entity: entityName(this.hass, result.entity_id ?? ""),
           },
