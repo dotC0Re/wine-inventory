@@ -81,7 +81,7 @@ drinking maturity) and R-07 (fast on a phone).
    - 0.10.0: V-18 calendar and V-19 sensors, `docs/calendar-sensors-concept.md`, decided (E-17);
    - 0.11.0 (decided, E-18): V-20 tags and V-22 opened bottle with how long it has been open,
      `docs/tags-opened-concept.md`;
-   - 0.12.0 (concept, not decided yet): V-23 cellar climate and V-24 diagnostics, `docs/climate-diagnostics-concept.md`.
+   - 0.12.0 (decided, E-19): V-23 cellar climate and V-24 diagnostics, `docs/climate-diagnostics-concept.md`.
 4. Later, on request: V-12 shopping list, V-16 Assist, V-21, V-25.
 
 ## 5 Sources

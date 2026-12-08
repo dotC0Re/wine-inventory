@@ -1,10 +1,9 @@
 # Cellar climate and diagnostics – concept (draft, 2026-12-08)
 
-Status: proposal for the client, nothing decided. It covers V-23 (*cellar climate*) and V-24
-(*diagnostics*) of `docs/feature-ideas.md`, planned as 0.12.0. V-23 lifts a non-goal of the
-specification (B.1, see 4.1.1), so a decision (E-19) and a contract in the specification
-(B.8.13) follow once the client agrees. No mockup yet; one for the panel block and the card
-line should come before stage C2.
+Status: decided by the client on 2026-12-08 (E-19) with the recommendations K-1 to K-13 and two
+changes: the climate warning can be switched on and off (K-4), and the chart offers 24 hours
+and 7 days from the start (K-10). The binding contract is B.8.13 of the specification, which
+wins where this draft differs. Planned as 0.12.0.
 
 ## 1 Goal
 

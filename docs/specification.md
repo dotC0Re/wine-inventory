@@ -89,7 +89,7 @@ or with AI from pasted text or a label photo.
 
 **Non-goals:** shelf plan and shelf view, several storage places per variant, single bottles, price
 history (the consumption log came with E-13, B.8.7), ratings and tasting notes, wish and shopping lists, minimum stock,
-comparison with Vivino or CellarTracker, market prices, storage climate, mail account access,
+comparison with Vivino or CellarTracker, market prices, storage climate (in part lifted by E-19: reading, showing and warning, B.8.13), mail account access,
 barcode, storing photos, a local text parser of its own.
 
 ### B.2 Stages
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Chosen on 2026-12-08 for 0.10.0: drinking windows as a calendar and more drinking sensors (E-17, B.8.11). Chosen on 2026-12-08 for 0.11.0: tags and opened bottles (E-18, B.8.12). Planned on 2026-12-08, concept written but not decided: 0.12.0 cellar climate and diagnostics (V-23, V-24, `docs/climate-diagnostics-concept.md`). |
+| **3 – May** (0.3.x) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), queries through Assist, small dashboard card, CSV export. | Only on concrete need. Chosen on 2026-12-05: "Complete with AI" (E-07 widened), V-08 and the dashboard card (B.8.4). Added on 2026-12-06: the storage place (E-09, B.8.5), released as 0.5.0; the wine knowledge (E-12, B.8.6) and the consumption log (E-13, B.8.7), released as 0.6.0. Added on 2026-12-07: the consumption history (E-14, B.8.8), released as 0.7.0. Chosen on 2026-12-07 for 0.8.0: statistics, reservations and who took a bottle (E-15, B.8.9), released as 0.8.0. Chosen on 2026-12-08 for 0.9.0: the acquisition log with the origin of bottles (E-16, B.8.10), released as 0.9.0. Chosen on 2026-12-08 for 0.10.0: drinking windows as a calendar and more drinking sensors (E-17, B.8.11). Chosen on 2026-12-08 for 0.11.0: tags and opened bottles (E-18, B.8.12). Chosen on 2026-12-08 for 0.12.0: cellar climate and diagnostics (E-19, B.8.13). |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -574,7 +574,7 @@ Each item in `items` is a suggestion, never stored:
 | F-17 | No cropping in the photo dialog, only rotating and removing. | Rotation covers the common case; cropping adds much UI for little gain on a phone. |
 | F-18 | "Overwrite master data" on an addition sends only recognized values that differ: type, value, drinking window, region and grape; never name, producer, vintage, size or note, and an empty value never clears a known one. | Identity fields define the variant (B.5.2); the AI must not erase what the user entered. |
 | F-19 | The panel offers the fallback after `ai_unavailable` and after `ai_answer_unusable`, always with confirmation naming the entity (E-03). | An unusable answer from the local model is the typical reason to try the second one. |
-| F-20 | The options apply on the next command without reloading the entry. | A reload would discard the undo entries. |
+| F-20 | The options apply on the next command without reloading the entry (exception: switching the cellar climate on or off, B.8.13). | A reload would discard the undo entries. |
 
 **Privacy notes:** the integration never logs text or image data. Home Assistant itself
 logs every incoming WebSocket message, purchase text included, when debug logging for
@@ -1671,6 +1671,97 @@ and "notify on the last day too".
 - **B.8:** `bottles` of the open-bottles sensor is a second list attribute, never
   recorded, like `most_urgent` (B.8.11).
 
+#### B.8.13 Contract for the cellar climate and diagnostics (E-19, fixed 2026-12-08)
+
+Decided by the client on 2026-12-08 (E-19, with the recommendations K-1 to K-13 of
+`docs/climate-diagnostics-concept.md` and two changes: the climate warning can be switched
+on and off, and the chart offers *24 hours* and *7 days* from the start): V-23 *Cellar
+climate* and V-24 *Diagnostics* together as 0.12.0, diagnostics first (D1), then the
+climate (C1 to C3). Nothing is stored: `Store` minor version and export format stay as
+0.11.0 left them. Where this contract is silent, section 4 of the concept applies.
+
+**Scope of the climate (lifts the non-goal "storage climate" of B.1 in part):** the
+integration reads existing sensors, shows them and warns. Still non-goals: controlling
+climate devices, storing own measurements, a climate per wine, per bottle or per storage
+place, drinking windows derived from the climate.
+
+**Configuration:** the options flow becomes a menu *AI capture* / *Cellar climate*
+(*Kellerklima*); each step merges into the options instead of replacing them.
+
+| Option | Default | Rule |
+|:--|:--|:--|
+| `climate_temperature_entity` | none | sensor with device class temperature; the climate is off while empty |
+| `climate_humidity_entity` | none | optional, sensor with device class humidity; only with a temperature sensor |
+| `climate_temperature_min`, `_max` | 10 / 15 °C | stored in °C, entered and shown in Home Assistant's unit; min < max; 0–30 °C |
+| `climate_humidity_min`, `_max` | 50 / 80 % | 0–100, min < max |
+| `climate_delay_minutes` | 30 | 0–240 |
+
+One sensor per kind; several probes go through a `min_max` helper. Switching the climate
+from not configured to configured or back reloads the entry, which discards the undo
+entries once; the options text says so. This is the one exception to F-20. All other
+changes apply live.
+
+**Rule** (pure class in `climate.py`): values come from state changes of the chosen
+entities (no polling), converted to °C by their unit; readings outside −30…60 °C or
+0…100 % and other units count as no data. A value outside the range must stay outside for
+the delay before the problem starts; it ends only when the value is back inside by 0.5 K
+or 2 percentage points. An unavailable or unknown sensor counts as a problem with reason
+`no_data` after 60 minutes. No warning for the daily swing.
+
+**Entities** (only while the climate is configured; on the existing device):
+
+- `binary_sensor.wine_inventory_climate_problem` (*Climate out of range* / *Klima außerhalb
+  des Bereichs*), device class `problem`, state restored after a restart. Attributes
+  `reason` (`temperature_high`, `temperature_low`, `humidity_high`, `humidity_low`,
+  `no_data`), `since`, `temperature`, `humidity` (last valid values in °C and %), and
+  `warning` (whether the warning is on). It is on only while the warning is on.
+- `switch.wine_inventory_climate_warning` (*Climate warning* / *Klimawarnung*), on by
+  default, state restored. Off: the problem entity stays off (so no automation and no
+  blueprint fires) and the Stock banner is hidden; the values, ranges and the chart stay
+  visible, with "Warning off" (*Warnung aus*) in the climate block. Turning it on while a
+  value is outside starts the delay anew. The switch can be used from dashboards and
+  automations (for example while the cellar is aired); the panel's climate block has the
+  same switch for every user allowed to book.
+- No mirror sensors of the chosen entities.
+
+**Panel and card:** a new command `wine_inventory/climate` (permission as `list`) returns
+whether the climate is configured, the entity IDs, the ranges in the user's unit, the delay
+and the IDs of the two entities; live values come from `hass.states`.
+
+- **Statistics view**, block *Cellar climate* at the top, only when configured: tiles for
+  temperature and humidity now with range and state (*In range*, *Too warm*, *Too cold*,
+  *Too humid*, *Too dry*, *No data*; always with the word), the minimum and maximum of the
+  chosen period, a small SVG chart with the target band, a switch *24 hours* / *7 days*
+  (*24 Stunden* / *7 Tage*; default 24 hours, remembered per device), "Out of range since
+  {time}" while the problem is on, and the warning switch.
+- The history comes from Home Assistant's history WebSocket command (exact command checked
+  against the HA frontend in the dev instance), with `minimal_response` and no attributes;
+  7 days are reduced in the panel to the minimum and maximum per hour before drawing. When
+  the recorder keeps fewer days, the chart shows what exists and says from when; without
+  history the block shows the current values and "No history available".
+- **Stock view:** a thin banner above the list only while the problem is on ("Cellar
+  climate: too warm since 14:20"); a tap opens the Statistics view.
+- **Card:** an optional line "Cellar 12.8 °C · 64 %" (`show_climate`, default `true`,
+  shown only when configured), in the attention colour while the problem is on.
+
+**Warning paths:** the problem entity is the base; a blueprint `climate_alert.yaml`
+(trigger `from: off` `to: on`, inputs entity, phone, notify on recovery, repeat every N
+hours while still on, language) is the ready-made notification and can be enabled and
+disabled like every automation. A repair issue `climate_entity_missing` only when a chosen
+entity no longer exists; never for a cellar that is too warm.
+
+**Diagnostics** (`diagnostics.py`, `async_get_config_entry_diagnostics`): an allowlist of
+versions, the store minor version expected and found, the export format, counts and limits,
+the stored size, which options are set (yes/no), per AI entity configured, platform, state
+and photo support, the climate configuration as numbers and states without entity IDs,
+active issue IDs, the integration's entity registry entries, the last 10 error codes
+without message text, and load and save timings. Entity IDs are redacted; names, producers,
+regions, grapes, notes, places, sources, values, prices, ratings, user IDs, entry IDs and
+times, AI texts and photos are never read. A new field is private until it is added to the
+allowlist; a test with sentinel values proves nothing private appears. README section
+*Reporting a problem* and an issue template `.github/ISSUE_TEMPLATE/bug_report.yml` with a
+checkbox for the diagnostics file.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1894,6 +1985,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-16 | Record where bottles come from: a purchase log with shop and price, gifts with the giver, other ways (V-17 widened)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-7 of `docs/acquisition-concept.md`; labels *Gekauft*, *Geschenkt*, *Anderweitig* chosen by the client. Contract in B.8.10, planned as 0.9.0. |
 | E-17 | Show the drinking windows as a calendar and add drinking sensors (V-18, V-19)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-9 of `docs/calendar-sensors-concept.md`: grouped all-day events at the status changes, three sensors per status without a "peak", a calendar blueprint, no change to panel and card. Contract in B.8.11, planned as 0.10.0. |
 | E-18 | Tags and opened bottles with the time they have been open (V-20, V-22)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/tags-opened-concept.md`: free tags (at most 8, 24 characters, *Tags* in both languages, AND filter, *Manage tags*), an opened bottle as an independent short-lived record that by default takes the bottle out of the stock, the keeping table of B.8.12, sensors and a blueprint. Contract in B.8.12, planned as 0.11.0; a mockup comes first. |
+| E-19 | Show the cellar climate from existing sensors and warn, and offer a diagnostics download (V-23, V-24)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/climate-diagnostics-concept.md` and two changes: the climate warning can be switched on and off (a switch entity, also in the panel), and the chart has *24 hours* and *7 days* from the start. Contract in B.8.13, planned as 0.12.0. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 
