@@ -16,11 +16,18 @@ import voluptuous as vol
 from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import advice, ai
-from .const import DOMAIN, SIGNAL_CHANGED
+from .climate import ClimateConfig, climate_configured, from_celsius
+from .const import (
+    CLIMATE_PROBLEM_UNIQUE_ID,
+    CLIMATE_WARNING_UNIQUE_ID,
+    DOMAIN,
+    SIGNAL_CHANGED,
+)
 from .inventory import KEEP, InventoryError
 from .knowledge import language_code
 
@@ -526,6 +533,87 @@ async def ws_settings(
     return ai.settings(inventory.hass)
 
 
+def _climate_entry(inventory: WineInventory) -> Any:
+    entries = inventory.hass.config_entries.async_loaded_entries(DOMAIN)
+    return entries[0] if entries else None
+
+
+@_command("climate")
+async def ws_climate(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the cellar climate setup, ranges in the unit of the user (B.8.13)."""
+    hass = inventory.hass
+    entry = _climate_entry(inventory)
+    options = entry.options if entry else {}
+    config = ClimateConfig.from_options(options)
+    configured = climate_configured(options)
+    unit = hass.config.units.temperature_unit
+    registry = er.async_get(hass)
+
+    def shown(value: float) -> float:
+        return round(from_celsius(value, unit), 1)
+
+    return {
+        "configured": configured,
+        "temperature_entity": config.temperature_entity,
+        "humidity_entity": config.humidity_entity,
+        "temperature_min": shown(config.temperature_min),
+        "temperature_max": shown(config.temperature_max),
+        "temperature_unit": unit,
+        "humidity_min": config.humidity_min,
+        "humidity_max": config.humidity_max,
+        "delay_minutes": config.delay_minutes,
+        "problem_entity": registry.async_get_entity_id(
+            "binary_sensor", DOMAIN, CLIMATE_PROBLEM_UNIQUE_ID
+        )
+        if configured
+        else None,
+        "warning_entity": registry.async_get_entity_id(
+            "switch", DOMAIN, CLIMATE_WARNING_UNIQUE_ID
+        )
+        if configured
+        else None,
+    }
+
+
+@_command("climate_warning", "on", write=True)
+async def ws_climate_warning(
+    inventory: WineInventory, user: User, msg: dict[str, Any]
+) -> dict[str, Any]:
+    """Switch the warning of the cellar climate on or off (B.8.13)."""
+    if not isinstance(msg.get("on"), bool):
+        raise InventoryError(
+            "invalid_input",
+            "on: boolean required.",
+            key="flag_required",
+            placeholders={"field": "on"},
+        )
+    hass = inventory.hass
+    entry = _climate_entry(inventory)
+    entity_id = (
+        er.async_get(hass).async_get_entity_id(
+            "switch", DOMAIN, CLIMATE_WARNING_UNIQUE_ID
+        )
+        if entry and climate_configured(entry.options)
+        else None
+    )
+    if entity_id is None:
+        raise InventoryError(
+            "not_found",
+            "The cellar climate is not set up.",
+            key="climate_not_configured",
+        )
+    await hass.services.async_call(
+        "switch",
+        "turn_on" if msg["on"] else "turn_off",
+        {"entity_id": entity_id},
+        blocking=True,
+        context=Context(user_id=user.id),
+    )
+    return {"on": msg["on"]}
+
+
 @_command("analyze", "text", "images", "ai_entity", write=True)
 async def ws_analyze(
     inventory: WineInventory, user: User, msg: dict[str, Any]
@@ -643,6 +731,8 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_export,
         ws_restore,
         ws_settings,
+        ws_climate,
+        ws_climate_warning,
         ws_analyze,
         ws_import,
         ws_enrich,

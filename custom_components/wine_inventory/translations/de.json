@@ -17,6 +17,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Optionen Weinkeller",
+        "menu_options": {
+          "ai": "KI-Erfassung",
+          "climate": "Kellerklima"
+        }
+      },
+      "ai": {
         "title": "KI-Erfassung",
         "description": "Wähle die KI-Aufgaben-Entität, die Kauftexte und Etikettenfotos liest. Die Ersatz-Entität wird nur nach einer Bestätigung pro Anfrage verwendet, zum Beispiel wenn der Rechner der ersten ausgeschaltet ist.",
         "data": {
@@ -27,11 +34,36 @@
           "ai_entity": "Ohne sie bietet das Panel keine Erfassung aus Text oder Foto an.",
           "ai_fallback_entity": "Optional, eine andere Entität, typischerweise ein Cloud-Dienst."
         }
+      },
+      "climate": {
+        "title": "Kellerklima",
+        "description": "Wähle vorhandene Sensoren, um das Kellerklima anzuzeigen und zu warnen, wenn es den Bereich verlässt. Die Integration liest sie nur. Für mehrere Fühler nimm einen min_max-Helfer. Die Bereiche gibst du in der Einheit von Home Assistant ein. Das Ein- oder Ausschalten des Klimas lädt die Integration neu und verwirft einmalig die Rückgängig-Einträge; alle anderen Änderungen gelten sofort. Leere den Temperatursensor, um das Klima auszuschalten.",
+        "data": {
+          "climate_temperature_entity": "Temperatursensor",
+          "climate_humidity_entity": "Luftfeuchtigkeitssensor",
+          "climate_temperature_min": "Niedrigste Temperatur",
+          "climate_temperature_max": "Höchste Temperatur",
+          "climate_humidity_min": "Niedrigste Luftfeuchtigkeit",
+          "climate_humidity_max": "Höchste Luftfeuchtigkeit",
+          "climate_delay_minutes": "Verzögerung"
+        },
+        "data_description": {
+          "climate_temperature_entity": "Sensor mit Geräteklasse Temperatur. Leer: das Klima ist aus.",
+          "climate_humidity_entity": "Optional, nur zusammen mit einem Temperatursensor.",
+          "climate_temperature_min": "0 bis 30 °C.",
+          "climate_temperature_max": "0 bis 30 °C, über dem niedrigsten Wert.",
+          "climate_humidity_min": "0 bis 100 %.",
+          "climate_humidity_max": "0 bis 100 %, über dem niedrigsten Wert.",
+          "climate_delay_minutes": "Minuten, die ein Wert außerhalb des Bereichs bleiben muss, bevor er zählt, 0 bis 240."
+        }
       }
     },
     "error": {
       "fallback_without_primary": "Wähle zuerst die KI-Aufgaben-Entität.",
-      "same_entity": "Die Ersatz-Entität muss eine andere Entität sein."
+      "same_entity": "Die Ersatz-Entität muss eine andere Entität sein.",
+      "climate_range_invalid": "Der niedrigste Wert muss unter dem höchsten liegen.",
+      "climate_humidity_without_temperature": "Wähle zuerst einen Temperatursensor.",
+      "climate_value_out_of_bounds": "Der Wert liegt außerhalb des Erlaubten."
     }
   },
   "entity": {
@@ -64,6 +96,40 @@
     "calendar": {
       "drinking_windows": {
         "name": "Trinkfenster"
+      }
+    },
+    "binary_sensor": {
+      "climate_problem": {
+        "name": "Klima außerhalb des Bereichs",
+        "state_attributes": {
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "temperature_high": "Zu warm",
+              "temperature_low": "Zu kalt",
+              "humidity_high": "Zu feucht",
+              "humidity_low": "Zu trocken",
+              "no_data": "Keine Daten"
+            }
+          },
+          "since": {
+            "name": "Seit"
+          },
+          "temperature": {
+            "name": "Temperatur"
+          },
+          "humidity": {
+            "name": "Luftfeuchtigkeit"
+          },
+          "warning": {
+            "name": "Warnung an"
+          }
+        }
+      }
+    },
+    "switch": {
+      "climate_warning": {
+        "name": "Klimawarnung"
       }
     }
   },
@@ -124,6 +190,9 @@
     },
     "backup_unsupported_version": {
       "message": "Sicherung: Diese Formatversion wird nicht unterstützt."
+    },
+    "climate_not_configured": {
+      "message": "Das Kellerklima ist nicht eingerichtet."
     },
     "conflict": {
       "message": "Der Bestand wurde inzwischen geändert. Bitte prüfen und erneut bestätigen."
@@ -369,6 +438,10 @@
     "acquisition_log_nearly_full": {
       "title": "Zugangshistorie ist fast voll",
       "description": "Die Zugangshistorie enthält {count} Einträge; es werden höchstens {maximum} aufbewahrt. Ist sie voll, fällt bei jedem neuen Zugang der älteste Eintrag weg. Um die alten Einträge zu behalten, lade vorher im Panel einen Export herunter. Gelöschte Einträge schaffen wieder Platz."
+    },
+    "climate_entity_missing": {
+      "title": "Ein Sensor des Kellerklimas fehlt",
+      "description": "Ein für das Kellerklima gewählter Sensor existiert nicht mehr. Öffne die Optionen von Wine Inventory und wähle den Sensor erneut, oder leere den Temperatursensor, um das Klima auszuschalten."
     }
   },
   "services": {

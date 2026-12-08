@@ -1,0 +1,266 @@
+"""The cellar climate problem sensor (B.8.13)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+)
+from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
+
+from . import WineInventoryConfigEntry
+from .climate import (
+    HUMIDITY,
+    TEMPERATURE,
+    ClimateConfig,
+    ClimateRule,
+    climate_configured,
+    parse_reading,
+)
+from .const import (
+    CLIMATE_PROBLEM_UNIQUE_ID,
+    CLIMATE_WARNING_DATA,
+    DOMAIN,
+    ISSUE_CLIMATE_ENTITY_MISSING,
+    NAME,
+    SIGNAL_CLIMATE_OPTIONS,
+    SIGNAL_CLIMATE_WARNING,
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: WineInventoryConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    """Add the problem sensor, only while the climate is configured."""
+    if climate_configured(entry.options):
+        async_add_entities([ClimateProblemBinarySensor(entry)])
+
+
+class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
+    """On while the cellar is out of range or a sensor has no data."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_translation_key = "climate_problem"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _unrecorded_attributes = frozenset({"since"})
+
+    def __init__(self, entry: WineInventoryConfigEntry) -> None:
+        """Describe the sensor."""
+        self._entry = entry
+        self.entity_id = f"binary_sensor.{CLIMATE_PROBLEM_UNIQUE_ID}"
+        self._attr_unique_id = CLIMATE_PROBLEM_UNIQUE_ID
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, DOMAIN)},
+            name=NAME,
+            entry_type=DeviceEntryType.SERVICE,
+        )
+        self._rule: ClimateRule | None = None
+        self._reason: str | None = None
+        self._since: datetime | None = None
+        self._unsubscribe: Callable[[], None] | None = None
+        self._cancel_timer: Callable[[], None] | None = None
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether there is a problem and the warning is on."""
+        return self._reason is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the reason, the start and the last valid values."""
+        rule = self._rule
+        temperature = rule.temperature if rule else None
+        humidity = rule.humidity if rule else None
+        return {
+            "reason": self._reason,
+            "since": self._since.isoformat() if self._since else None,
+            "temperature": None if temperature is None else round(temperature, 1),
+            "humidity": None if humidity is None else round(humidity, 1),
+            "warning": rule.warning if rule else True,
+        }
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the state, read the sensors and follow them."""
+        now = dt_util.utcnow()
+        config = ClimateConfig.from_options(self._entry.options)
+        warning = self.hass.data.get(CLIMATE_WARNING_DATA, True)
+        self._rule = ClimateRule(config, now, warning)
+        if (last := await self.async_get_last_state()) is not None:
+            since = dt_util.parse_datetime(last.attributes.get("since") or "")
+            if last.state == "on":
+                self._rule.restore(last.attributes.get("reason"), since)
+        self._subscribe(config)
+        self._read_all(now)
+        self._update(now)
+
+        @callback
+        def warning_changed(on: bool) -> None:
+            self._at(lambda rule, now: rule.set_warning(on, now))
+
+        @callback
+        def options_changed() -> None:
+            self._options_changed()
+
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_CLIMATE_WARNING, warning_changed)
+        )
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_CLIMATE_OPTIONS, options_changed)
+        )
+        self.async_on_remove(self._release)
+        async_at_started(self.hass, self._started)
+        self.async_on_remove(
+            self.hass.bus.async_listen(
+                er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated
+            )
+        )
+
+    @callback
+    def _release(self) -> None:
+        if self._unsubscribe:
+            self._unsubscribe()
+            self._unsubscribe = None
+        if self._cancel_timer:
+            self._cancel_timer()
+            self._cancel_timer = None
+
+    def _entity_ids(self, config: ClimateConfig) -> list[str]:
+        return [e for e in (config.temperature_entity, config.humidity_entity) if e]
+
+    def _subscribe(self, config: ClimateConfig) -> None:
+        if self._unsubscribe:
+            self._unsubscribe()
+        self._unsubscribe = async_track_state_change_event(
+            self.hass, self._entity_ids(config), self._state_changed
+        )
+
+    def _read(self, kind: str, entity_id: str | None, now: datetime) -> None:
+        if self._rule is None or entity_id is None:
+            return
+        state = self.hass.states.get(entity_id)
+        value = (
+            parse_reading(
+                kind, state.state, state.attributes.get("unit_of_measurement")
+            )
+            if state
+            else None
+        )
+        self._rule.feed(kind, value, now)
+
+    def _read_all(self, now: datetime) -> None:
+        config = self._rule.config  # type: ignore[union-attr]
+        self._read(TEMPERATURE, config.temperature_entity, now)
+        self._read(HUMIDITY, config.humidity_entity, now)
+
+    @callback
+    def _state_changed(self, event: Event) -> None:
+        if self._rule is None:
+            return
+        entity_id = event.data["entity_id"]
+        config = self._rule.config
+        kind = TEMPERATURE if entity_id == config.temperature_entity else HUMIDITY
+        self._at(lambda rule, now: self._read(kind, entity_id, now))
+        self._check_missing()
+
+    @callback
+    def _at(self, change: Callable[[ClimateRule, datetime], None]) -> None:
+        """Apply a change to the rule, then update the state once."""
+        if self._rule is None:
+            return
+        now = dt_util.utcnow()
+        change(self._rule, now)
+        self._update(now)
+
+    @callback
+    def _update(self, now: datetime) -> None:
+        """Evaluate, schedule the next check and write the state."""
+        rule = self._rule
+        assert rule is not None
+        status = rule.evaluate(now)
+        self._reason, self._since = status.reason, status.since
+        if self._cancel_timer:
+            self._cancel_timer()
+            self._cancel_timer = None
+        if (when := rule.next_check(now)) is not None:
+            self._cancel_timer = async_track_point_in_utc_time(
+                self.hass, self._timer, when
+            )
+        if self.hass is not None and self.platform is not None:
+            self.async_write_ha_state()
+
+    @callback
+    def _timer(self, now: datetime) -> None:
+        self._cancel_timer = None
+        self._update(dt_util.utcnow())
+
+    @callback
+    def _options_changed(self) -> None:
+        """Apply new ranges, delay and sensors without a reload."""
+        rule = self._rule
+        if rule is None:
+            return
+        config = ClimateConfig.from_options(self._entry.options)
+        now = dt_util.utcnow()
+        old = rule.config
+        if (old.temperature_entity, old.humidity_entity) != (
+            config.temperature_entity,
+            config.humidity_entity,
+        ):
+            self._rule = ClimateRule(config, now, rule.warning)
+            self._subscribe(config)
+            self._read_all(now)
+        else:
+            rule.set_config(config, now)
+        self._update(now)
+        self._check_missing()
+
+    @callback
+    def _started(self, hass: HomeAssistant) -> None:
+        self._check_missing()
+
+    @callback
+    def _registry_updated(self, event: Event) -> None:
+        self._check_missing()
+
+    @callback
+    def _check_missing(self) -> None:
+        """Raise the repair issue while a chosen entity no longer exists."""
+        if self._rule is None or not self.hass.is_running:
+            return
+        registry = er.async_get(self.hass)
+        missing = [
+            entity_id
+            for entity_id in self._entity_ids(self._rule.config)
+            if self.hass.states.get(entity_id) is None
+            and registry.async_get(entity_id) is None
+        ]
+        if missing:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                ISSUE_CLIMATE_ENTITY_MISSING,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=ISSUE_CLIMATE_ENTITY_MISSING,
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_CLIMATE_ENTITY_MISSING)
