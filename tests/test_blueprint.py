@@ -1,5 +1,6 @@
 """The blueprint drinking_reminder.yaml (B.12, V-04)."""
 
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHE
 from homeassistant.components.blueprint.models import Blueprint
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.template import Template
+from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml
 
 PATH = (
@@ -320,7 +322,7 @@ PROBLEM = "binary_sensor.wine_inventory_climate_problem"
 
 def climate_notify() -> dict[str, Any]:
     actions = load_yaml(CLIMATE_PATH)["actions"]
-    return actions[0]["choose"][0]["sequence"][0]["repeat"]["sequence"][0]
+    return actions[0]["choose"][0]["sequence"][0]
 
 
 def test_climate_blueprint_is_valid() -> None:
@@ -351,8 +353,13 @@ def test_climate_blueprint_defaults_and_triggers() -> None:
     options = inputs["language"]["selector"]["select"]["options"]
     assert [option["value"] for option in options] == ["en", "de"]
     assert "0.12.0" in data["blueprint"]["description"]
-    assert data["mode"] == "restart"
-    problem, recovery = data["triggers"]
+    assert data["mode"] == "queued"
+    problem, recovery, repeat = data["triggers"]
+    assert (repeat["trigger"], repeat["minutes"], repeat["id"]) == (
+        "time_pattern",
+        "/10",
+        "repeat",
+    )
     assert (problem["from"], problem["to"], problem["id"]) == ("off", "on", "problem")
     assert (recovery["from"], recovery["to"], recovery["id"]) == (
         "on",
@@ -370,17 +377,52 @@ def test_climate_blueprint_source_url() -> None:
 
 
 def test_climate_blueprint_logic_structure() -> None:
-    # Unavailable and unknown never match from off / to on or from on / to off,
-    # recovery is gated by its input, and the repeat ends when the entity is off.
+    # Unavailable and unknown never match from off / to on or from on / to off.
+    # The conditions gate the whole run (so last_triggered only moves when a
+    # notification is sent); no script runs for a long time (M-11).
     data = load_yaml(CLIMATE_PATH)
-    alert, recovery = data["actions"][0]["choose"]
+    problem, recovery, repeat = data["conditions"][0]["conditions"]
+    assert problem == {"condition": "trigger", "id": "problem"}
+    assert recovery["conditions"][0]["id"] == "recovery"
     assert recovery["conditions"][1]["value_template"] == "{{ notify_recovery }}"
     # Switching the warning off is no recovery.
     assert "'warning'" in recovery["conditions"][2]["value_template"]
-    loop = alert["sequence"][0]["repeat"]
-    assert loop["until"][0]["conditions"][0]["state"] == "on"
-    assert loop["sequence"][1]["then"] == [{"stop": "No repeat wanted"}]
-    assert "repeat_hours" in loop["sequence"][2]["delay"]["hours"]
+    assert repeat["conditions"][0]["id"] == "repeat"
+    assert repeat["conditions"][1]["state"] == "on"
+    assert "repeat_hours" in repeat["conditions"][2]["value_template"]
+    assert "last_triggered" in repeat["conditions"][3]["value_template"]
+    text = CLIMATE_PATH.read_text(encoding="utf-8")
+    assert "delay:" not in text
+    assert "repeat:\n" not in text.split("actions:")[1]
+    alert, recovery_branch = data["actions"][0]["choose"]
+    assert alert["conditions"][0]["id"] == ["problem", "repeat"]
+    assert recovery_branch["conditions"][0]["id"] == "recovery"
+
+
+def repeat_condition() -> str:
+    conditions = load_yaml(CLIMATE_PATH)["conditions"][0]["conditions"][2]
+    return conditions["conditions"][3]["value_template"]
+
+
+@pytest.mark.parametrize(
+    ("last", "expected"),
+    [
+        (timedelta(hours=2), True),
+        (timedelta(hours=1, seconds=-30), True),
+        (timedelta(minutes=50), False),
+        (timedelta(minutes=1), False),
+        (None, True),
+    ],
+)
+async def test_climate_blueprint_repeat_interval(
+    hass: HomeAssistant, last: timedelta | None, expected: bool
+) -> None:
+    """The repeat counts from the automation's last run, not from a loop."""
+    attributes = {"last_triggered": dt_util.utcnow() - last if last else None}
+    hass.states.async_set("automation.climate", "on", attributes)
+    variables = {"this": hass.states.get("automation.climate"), "repeat_hours": 1}
+    rendered = Template(repeat_condition(), hass).async_render(variables)
+    assert rendered is expected
 
 
 @pytest.mark.parametrize(
