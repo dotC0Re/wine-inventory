@@ -2136,6 +2136,9 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-19 | Show the cellar climate from existing sensors and warn, and offer a diagnostics download (V-23, V-24)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/climate-diagnostics-concept.md` and two changes: the climate warning can be switched on and off (a switch entity, also in the panel), and the chart has *24 hours* and *7 days* from the start. Contract in B.8.13, planned as 0.12.0. |
 | E-20 | Keep migrating and restoring the data of every earlier release before 1.0.0? | **No**, decided by the client on 2026-12-09: the client is the only user and the production instance already runs storage minor version 7. Format 7 (`Store` minor version 7, export format 7, since 0.11.0) is the oldest supported version; an older stored file is refused like a newer one (repair issue, the file stays untouched) and an older export is `backup_too_old` (`version`). The upgrade chain stays: until 1.0.0 every schema change adds a step from 7 on. With 1.0.0 the schema is declared stable and the steps before it may go; from then on every migration stays. An export of an older format can still be restored with 0.12.5 and exported again. |
 
+Open: E-21, the proposals V-26, V-27, V-29 and V-30 (`docs/shelf-concept.md`, questions K-1
+to K-13), not decided yet.
+
 ### B.12 Proposals from the market comparison (2026-12-01)
 
 Reviewed: HA projects (Cork Dork, Tessvine, Wine Tracker, kedube, Local Wine Cellar,

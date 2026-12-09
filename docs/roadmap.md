@@ -33,6 +33,9 @@ S = a day or less, M = a few days, L = more. Where an idea comes from: `feature-
 
 ### 2.1 Proposed on 2026-12-09
 
+V-26, V-27, V-29 and V-30 are worked out in `shelf-concept.md` (draft of 2026-12-09) with the
+questions K-1 to K-13 for the client's decision (E-21).
+
 | No. | Idea | Value | Effort | Note |
 |:--|:--|:--|:--|:--|
 | V-26 | **Scan to take:** in the cellar, a photo of the label finds the wine in the stock and offers *Take one* or *Open*, with the stock shown. Several matches: a short choice; none: *Add* with the recognized data. | high | M | Uses the AI capture and the wine resolver (`identity.py`, 0.12.5) as they are; no new data. The fastest way to book at the shelf (R-07). Needs an AI Task entity; without one the button is hidden. |
