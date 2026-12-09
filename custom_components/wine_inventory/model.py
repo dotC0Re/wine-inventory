@@ -1,4 +1,10 @@
-"""Limits, enums, field lists and type aliases of the stock (B.3, B.8)."""
+"""Limits, enums, field lists and type aliases of the stock (B.3, B.8).
+
+Only data lives here, no logic and no imports from the package, so that every
+module may import it. Some limits, enums and the keeping table are mirrored in
+the frontend; ``tests/test_frontend_parity.py`` fails when the two drift apart,
+so change both together. Changing a stored field list also needs a step in ``upgrade``.
+"""
 
 from __future__ import annotations
 
@@ -173,6 +179,9 @@ HISTORY_WINE_FIELDS: Final = (
     "location",
 )
 
+# "Not given" for the narrowing of a lookup by name (B.8.5). ``None`` cannot
+# serve: a wine without vintage or without place is something one can look
+# for. Compare with ``is``.
 ANY_VINTAGE: Final = object()
 ANY_LOCATION: Final = object()
 
@@ -181,6 +190,7 @@ ConsumptionEntry = dict[str, Any]
 AcquisitionEntry = dict[str, Any]
 OpenedRecord = dict[str, Any]
 # Marks an optional value that was not sent, as opposed to ``None`` (clear).
+# Compare with ``is``; it never reaches storage or the wire.
 KEEP: Final = object()
 
 # How long an opened bottle usually keeps, in whole days (B.8.12): the lower and

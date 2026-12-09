@@ -2,7 +2,13 @@
 
 ``WineInventory`` is the facade between Home Assistant and the domain: reading
 is direct; every change runs alone under one lock (check, apply to a copy, raise
-the revision, save, keep the copy, notify)."""
+the revision, save, keep the copy, notify).
+
+This module owns the concurrency rules (B.4): the lock, the revision, the
+shielded save, the undo book and the repair issues. It holds no domain rule;
+those live in ``inventory`` and ``validation``. It does not know the WebSocket
+or the action layer either: ``websocket_api`` and ``services`` call into it.
+"""
 
 from __future__ import annotations
 
@@ -80,7 +86,10 @@ class WineInventory:
         # day and time zone (N-4).
         self._aggregates: dict[str, Any] = {}
         self._aggregates_for: tuple[Any, ...] | None = None
+        # Serializes every change (B.4). Reads never take it: they see either
+        # the old or the new ``_stock``, never a half-applied change.
         self._lock = asyncio.Lock()
+        # Held in memory only; a restart or a reload of the entry drops it (B.5.5).
         self._undo = UndoBook()
         self._closed = False
         # For the diagnostics download (B.8.13): error codes, never messages.
@@ -166,10 +175,18 @@ class WineInventory:
 
         A caller that is cancelled, for example by a stopped script, must not
         interrupt the step between saving and keeping the saved state.
+
+        The change runs as its own task and the caller only awaits it through
+        ``asyncio.shield``. Cancelling the caller then leaves the task running,
+        so the lock is released only after the commit has finished: without
+        this, a cancel between ``async_save`` and ``self._stock = draft`` would
+        leave the disk ahead of the memory.
         """
 
         async def locked() -> T:
             async with self._lock:
+                # ``async_close`` takes the lock too, so once it has run, a
+                # change that was waiting behind it ends up here.
                 if self._closed:
                     raise InventoryError(
                         "not_found",
@@ -196,6 +213,11 @@ class WineInventory:
         ``apply`` changes the copy and returns the fields to add to the answer.
         ``after`` runs under the lock once the change is kept, with the revision
         before and after it.
+
+        The revision check comes first, inside the lock: it compares with the
+        stock as it is when this change gets its turn, not as it was when the
+        request arrived (B.4). A failure in ``apply`` leaves ``self._stock``
+        untouched, because only the copy was changed.
         """
 
         async def change() -> dict[str, Any]:
@@ -236,12 +258,19 @@ class WineInventory:
         }
 
     async def _async_commit(self, draft: Inventory) -> int:
-        """Save a changed copy and make it the current stock."""
+        """Save a changed copy and make it the current stock.
+
+        Must be called with the lock held. The draft becomes ``self._stock``
+        only after the write succeeded, so memory never runs ahead of the disk.
+        Raises the ``storage_error`` of the storage layer if the write failed.
+        """
         draft.revision += 1
         started = time.perf_counter()
         try:
             await self._storage.async_save(draft)
         except InventoryError:
+            # The write may or may not have reached the disk: take over what
+            # is stored, so that memory and disk agree again (B.4).
             await self._async_reload()
             raise
         self.save_ms.append((time.perf_counter() - started) * 1000)
@@ -284,7 +313,11 @@ class WineInventory:
                 ir.async_delete_issue(self._hass, DOMAIN, issue)
 
     async def _async_reload(self) -> None:
-        """Return to what is stored after a failed write."""
+        """Return to what is stored after a failed write.
+
+        Never raises: if the stored state cannot be read, the last state in
+        memory stays, so that the integration keeps answering.
+        """
         try:
             stored = await self._storage.async_load()
         except StorageUnreadableError as err:
@@ -293,6 +326,8 @@ class WineInventory:
         if stored is None:
             _LOGGER.error("Stored stock is gone, keeping the last state")
         elif stored != self._stock:
+            # The write did land after all (or the stock differs otherwise):
+            # clients must learn the revision that is really stored.
             self._stock = stored
             self.sync_log_issue()
             self._notify()
@@ -309,7 +344,11 @@ class WineInventory:
         origin: Any = None,
         booked_by: str | None = None,
     ) -> dict[str, Any]:
-        """Add a new wine variant; its bottles are an acquisition (B.8.10)."""
+        """Add a new wine variant; its bottles are an acquisition (B.8.10).
+
+        Needs no revision: a new wine cannot overwrite anything. It cannot be
+        undone (B.5.5).
+        """
 
         async def change() -> dict[str, Any]:
             draft = self._stock.copy()
@@ -374,6 +413,11 @@ class WineInventory:
         ID of its entry. An addition is logged with the origin given by
         ``source_type``, ``source``, ``price_cents``, ``origin_note`` and ``at``
         (B.8.10); a field that is ``None`` was not given.
+
+        ``user_id`` and ``booked_by`` differ on purpose: ``user_id`` decides
+        whether an undo entry is kept, ``booked_by`` is only the name written
+        into the log. The actions pass ``booked_by`` alone, so they leave no
+        undo (F-04).
         """
         given = {
             "source_type": source_type,
@@ -385,6 +429,7 @@ class WineInventory:
         origin = {name: value for name, value in given.items() if value is not None}
 
         async def change() -> dict[str, Any]:
+            # The name is resolved inside the lock, against the current stock.
             target = (
                 wine_id
                 if name is None
@@ -586,6 +631,14 @@ class WineInventory:
         acquisition_id: str | None = None,
         opened_id: str | None = None,
     ) -> dict[str, Any]:
+        """Commit a quantity change and remember how to take it back (B.5.5).
+
+        The undo entry names the log entries the booking wrote, so that the
+        undo removes exactly those, and it keeps the reservation and the
+        reference value the booking may have changed. It is recorded only
+        for a ``user_id``, and only after the commit, so a failed save leaves
+        no entry behind. Must be called with the lock held.
+        """
         # Taken before the commit: ``self._stock`` is still the old state.
         reservation = self._stock.reservation(wine_id)
         value_cents = self._stock.get(wine_id)["value_cents"]
@@ -684,7 +737,8 @@ class WineInventory:
     ) -> dict[str, Any]:
         """Change reason, note and optionally time and rating of an entry.
 
-        The user's undo stays possible.
+        The user's undo stays possible: it moves to the new revision, but only
+        if this entry is the one that booking wrote (B.8.7).
         """
 
         def apply(draft: Inventory) -> None:
@@ -780,7 +834,12 @@ class WineInventory:
         return await self._async_change(revision, apply, after=after)
 
     async def async_import(self, items: Any, *, user_id: str) -> dict[str, Any]:
-        """Add to existing wines and create new ones in one change (B.8.3)."""
+        """Add to existing wines and create new ones in one change (B.8.3).
+
+        All or nothing: an item that fails aborts before anything is saved.
+        Needs no revision, as it only adds. One undo entry covers the whole
+        import (B.5.5).
+        """
 
         async def change() -> dict[str, Any]:
             draft = self._stock.copy()
@@ -807,7 +866,12 @@ class WineInventory:
         return await self._async_run_locked(change)
 
     async def async_undo(self, revision: Any, *, user_id: str) -> dict[str, Any]:
-        """Take back the user's last booking (B.5.5)."""
+        """Take back the user's last booking (B.5.5).
+
+        Raises ``undo_unavailable`` unless the entry, the revision the client
+        sent and the current revision are all equal, that is, nothing at all
+        has changed since the booking, by anyone.
+        """
 
         async def change() -> dict[str, Any]:
             entry = self._undo.lookup(user_id, revision, self._stock.revision)
@@ -831,6 +895,12 @@ class WineInventory:
 
         The export comes as ``text`` or, for large ones, as ``json_gzip``:
         base64 of the gzip-compressed text (B.8.8, H3). Exactly one is needed.
+
+        Raises ``invalid_input`` (``restore_unconfirmed``,
+        ``restore_payload_required``) before anything is touched, and
+        ``conflict`` on an outdated revision. The stock it replaces is saved
+        first under its own storage key. It cannot be undone and drops every
+        undo entry (B.5.5).
         """
         if confirmed is not True:
             raise InventoryError(
@@ -859,6 +929,8 @@ class WineInventory:
                 opened,
             ) = await self.hass.async_add_executor_job(parse_export, text)
             await self._storage.async_save_pre_restore(self._stock)
+            # The export's own revision is ignored: the numbering continues
+            # from the current stock, so clients see a change, never a step back.
             new_revision = await self._async_commit(
                 Inventory(
                     self._stock.revision,
@@ -875,7 +947,11 @@ class WineInventory:
         return await self._async_run_locked(change)
 
     async def async_close(self) -> None:
-        """Finish the running change and refuse all later ones."""
+        """Finish the running change and refuse all later ones.
+
+        Taking the lock waits for the change in progress; the flag makes every
+        change queued behind it fail with ``not_loaded``.
+        """
         async with self._lock:
             self._closed = True
 

@@ -101,7 +101,14 @@ class Inventory:
 
     The methods change the object in place and leave the revision to the
     caller, which works on a copy and keeps it only once it has been saved.
-    A method that raises has changed nothing.
+    A method that raises has changed nothing, with one exception: a bulk
+    method such as ``import_items`` may have applied the first items before an
+    item failed. That is safe only because the caller drops the whole copy
+    after any error (B.4, B.8.3).
+
+    Nothing here is ``async`` and nothing takes a lock; the lock lives in
+    ``runtime``. Every ``now`` is passed in as an ISO text, so the domain never
+    reads the clock and stays testable.
     """
 
     revision: int = 0
@@ -116,7 +123,13 @@ class Inventory:
     opened: list[OpenedRecord] = field(default_factory=list)
 
     def copy(self) -> Inventory:
-        """Return an independent copy to apply a change to."""
+        """Return an independent copy to apply a change to.
+
+        One level deep: every wine and entry is a new dict, but the lists in
+        it (``tags``) are shared with the original. Code that changes a
+        stored wine must therefore assign a new list, never mutate one in
+        place, or it would change the live stock before the save.
+        """
         return Inventory(
             self.revision,
             {key: dict(wine) for key, wine in self.wines.items()},
@@ -139,7 +152,13 @@ class Inventory:
 
     @classmethod
     def from_dict(cls, data: Any) -> Inventory:
-        """Read a stored object, rejecting anything that is not fully valid."""
+        """Read a stored object, rejecting anything that is not fully valid.
+
+        Expects the current layout only; older ones are brought up to it by
+        the upgrade chain before this runs. Raises ``invalid_input``; storage
+        turns that into "unreadable", and the setup then stops instead of
+        starting with an empty stock (B.4).
+        """
         keys = (
             "revision",
             "wines",
@@ -171,7 +190,10 @@ class Inventory:
         )
 
     def check_revision(self, revision: Any) -> None:
-        """Reject a change that is based on outdated data."""
+        """Reject a change that is based on outdated data (B.4).
+
+        Raises ``conflict`` unless ``revision`` equals the current one.
+        """
         if validate_revision(revision) != self.revision:
             raise InventoryError(
                 "conflict",
@@ -181,7 +203,12 @@ class Inventory:
             )
 
     def get(self, wine_id: Any) -> Wine:
-        """Return a wine by ID."""
+        """Return a wine of the catalog by ID, not an archived one.
+
+        Raises ``invalid_input`` for a non-text ID and ``not_found``
+        (``wine_not_found``) otherwise. Writers use this on purpose: an
+        archived wine cannot be changed. Use ``lookup`` to read history.
+        """
         if not isinstance(wine_id, str):
             raise _field_invalid("text_required", "text required.", "wine_id")
         if (wine := self.wines.get(wine_id)) is None:
@@ -249,7 +276,11 @@ class Inventory:
         Its bottles are an acquisition (B.8.10): an entry with the optional
         ``origin`` (default *bought*), under ``acquisition_id`` if given and
         with the user ``booked_by``.
+
+        Raises ``duplicate`` if the duplicate key (B.5.2) exists, unless
+        ``confirm_duplicate`` is set, and ``too_many_wines`` at the limit.
         """
+        # All checks come before the first write, so a refusal changes nothing.
         fields, quantity = new_wine_fields(payload)
         checked_origin = _origin(origin, now)
         booked_by = _user_id(booked_by)
@@ -257,6 +288,7 @@ class Inventory:
             raise _too_many_wines()
         if not confirm_duplicate:
             self._check_duplicate(fields, None)
+        # A new wine never starts reserved: only ``save`` sets a reservation (F-74).
         record = {
             **fields,
             "id": wine_id,
@@ -286,9 +318,18 @@ class Inventory:
         now: str,
         confirm_duplicate: bool = False,
     ) -> Wine:
-        """Change master data and the reservation; the quantity is never touched."""
+        """Change master data and the reservation; the quantity is never touched.
+
+        ``changes`` may name any subset of the fields; a missing key keeps its
+        value (F-74). A change of the duplicate key (B.5.2) is refused with
+        ``duplicate`` unless ``confirm_duplicate`` is set; a change of other
+        fields is never checked against other wines.
+        """
         wine = self.get(wine_id)
         require_known_keys(changes, SAVE_FIELDS, "change")
+        # ``wine`` is passed as the stored state, so that values that are
+        # unchanged follow the loading rules (F-134) and only new input is
+        # held to the strict ones.
         fields = validate_fields({**wine, **changes}, wine)
         merged = {**wine, **changes}
         reservation = _reservation(
@@ -323,6 +364,12 @@ class Inventory:
         records an acquisition entry (B.8.10) with the fields of ``origin``
         (``source_type``, ``source``, ``price_cents``, ``note``, ``at``); a
         missing one takes its default.
+
+        This is the one relative booking: it needs no revision, so two devices
+        can book at once and both count (B.4). It raises ``quantity_below_zero``
+        rather than going negative, and ``quantity_above_maximum`` above the
+        limit. A reservation that the new stock can no longer cover is lowered
+        by ``_set_stock``; the undo restores it (B.5.5).
         """
         delta = validate_delta(delta)
         if delta > 0 and (reason is not None or note is not None):
@@ -357,6 +404,9 @@ class Inventory:
                 maximum=MAX_QUANTITY,
             )
         _set_stock(wine, quantity, now)
+        # A withdrawal is history of what left (B.8.7); an addition is history
+        # of where it came from (B.8.10). Both share ``entry_id``, so that the
+        # undo can find the entry the booking wrote.
         if delta < 0:
             self.consumption = _insert_by_time(
                 self.consumption,
@@ -385,7 +435,11 @@ class Inventory:
         return previous, quantity
 
     def _trim_log(self) -> None:
-        """Drop the oldest entries beyond the limit, and archived wines they leave."""
+        """Drop the oldest entries beyond the limit, and archived wines they leave.
+
+        The log is a ring: when it is full, a new booking silently pushes the
+        oldest entry out (B.8.8). A repair issue warns well before that.
+        """
         if len(self.consumption) > MAX_CONSUMPTION:
             del self.consumption[:-MAX_CONSUMPTION]
             self._drop_unused_archive()
@@ -406,6 +460,10 @@ class Inventory:
         A price on a bought entry becomes the wine's reference value when the
         wine has none (the reference value rule), unless the cap drops the
         entry at once.
+
+        ``stock_neutral`` marks an entry recorded for bottles that were
+        already in stock (``add_acquisition``), as opposed to one that added
+        them.
         """
         entry = {
             "id": entry_id or str(uuid.uuid4()),
@@ -450,7 +508,11 @@ class Inventory:
             }
 
     def set_quantity(self, wine_id: Any, quantity: Any, *, now: str) -> tuple[int, int]:
-        """Set the quantity to a counted value; return old and new."""
+        """Set the quantity to a counted value; return old and new.
+
+        A correction after counting, not a booking: it writes no log entry
+        (B.8.7) and the caller checks the revision first (B.4).
+        """
         quantity = validate_quantity(quantity)
         wine = self.get(wine_id)
         previous = wine["quantity"]
@@ -480,6 +542,8 @@ class Inventory:
 
         A wine with entries in either log moves to the archive and keeps them,
         unless ``with_history`` removes the entries of both logs (B.8.8, B.8.10).
+
+        Raises ``invalid_input`` (``delete_needs_empty``) while bottles remain.
         """
         if self.get(wine_id)["quantity"] > 0:
             raise _invalid(
@@ -554,6 +618,7 @@ class Inventory:
         note = check_unchanged(_consumption_note, note, entry["note"])
         new_at = None if at is None else _validated_at(at, now)
         new_rating = entry["rating"] if rating is KEEP else _rating(rating)
+        # Validation is complete; from here on nothing can raise.
         entry.update(reason=reason, note=note, rating=new_rating)
         if new_at is not None and new_at != entry["at"]:
             entry["at"] = new_at
@@ -566,7 +631,9 @@ class Inventory:
     def remove_consumption(self, entry_id: str) -> None:
         """Remove an entry if it exists, for example on undo.
 
-        An archived wine that has no entry left goes with it (B.8.8).
+        An archived wine that has no entry left goes with it (B.8.8). Unlike
+        ``delete_consumption`` it does not raise for an unknown ID: an undo
+        must succeed even if the entry is gone.
         """
         self.consumption = [e for e in self.consumption if e["id"] != entry_id]
         self._drop_unused_archive()
@@ -588,7 +655,8 @@ class Inventory:
         """Return the position of an entry in the acquisition or consumption log.
 
         The position counts from the oldest entry, as the history reads the log.
-        An unknown ID is ``not_found``.
+        An unknown ID is ``not_found``; it is used to page the history with
+        ``before`` (B.8.8).
         """
         entry = (
             self._acquisition_entry(entry_id)
@@ -726,7 +794,11 @@ class Inventory:
     # --- Tags (B.8.12) ---
 
     def _tag_holders(self) -> Iterable[Wine]:
-        """Return every wine that can carry tags: the catalog and the archive."""
+        """Return every wine that can carry tags: the catalog and the archive.
+
+        Archived wines are included so that a tag is renamed or deleted
+        everywhere, and does not come back with a wine in the history.
+        """
         return (*self.wines.values(), *self.archive.values())
 
     def _holders_of(self, tag: Any) -> tuple[str, list[Wine]]:
@@ -801,6 +873,9 @@ class Inventory:
         With ``withdraw`` one bottle leaves the stock like a withdrawal of -1
         with the reason *drunk*, under ``entry_id`` (B.8.12). Without it only the
         record is written and the stock stays.
+
+        The limit and the other checks come before ``adjust``, so a refusal
+        never leaves a withdrawal without its record.
         """
         withdraw = _boolean(withdraw, "withdraw")
         preservation = (
@@ -954,6 +1029,10 @@ class Inventory:
         A failing item is reported with its number, counted from 1. Every item
         writes an acquisition entry for ``booked_by`` (B.8.10); its ID is
         appended to ``acquisition_ids``.
+
+        "All or nothing" holds only because the caller works on a copy and
+        drops it on an error: items already applied are not rolled back here.
+        The returned states are what the undo of the import restores (B.5.5).
         """
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_IMPORT_ITEMS:
             raise _invalid(
@@ -999,6 +1078,9 @@ class Inventory:
         """Apply one import item; remember the state before the first touch.
 
         The item may carry an ``origin`` for its acquisition entry (B.8.10).
+        Two shapes: ``wine`` creates a variant; ``wine_id`` and ``add`` add
+        bottles to an existing one. ``seen`` keeps the first state of a wine
+        only, so that two items for one wine still undo to the original.
         """
         if (
             isinstance(item, Mapping)
@@ -1049,7 +1131,12 @@ class Inventory:
         return wine_id
 
     def revert(self, previous: Mapping[str, Wine | None], *, now: str) -> None:
-        """Put wines back to an earlier state; ``None`` removes a wine."""
+        """Put wines back to an earlier state; ``None`` removes a wine.
+
+        The undo of an import (B.5.5). It restores whole wine records, so it
+        is only right while nothing else has changed since, which the undo
+        book guarantees by comparing revisions.
+        """
         for wine_id, wine in previous.items():
             if wine is None:
                 self.wines.pop(wine_id, None)
@@ -1063,6 +1150,9 @@ class Inventory:
 
         ``location`` is compared like a name (B.5.2); an empty text matches
         the wines without a storage place (B.8.5).
+
+        Raises ``name_not_found`` (``not_found``) or ``name_ambiguous``
+        (``invalid_input``); it never guesses between variants.
         """
         if not isinstance(name, str) or not normalize_text(name):
             raise _invalid("invalid_target", "Name: text required.")

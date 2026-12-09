@@ -4,6 +4,11 @@ The schemas only name the keys. Values are checked by the domain logic, so
 that every bad value is answered with ``invalid_input`` and an English
 message. Every error also names a translation (key and placeholders) that
 clients use to show the message in the language of the user.
+
+A handler here only unpacks the payload, adds the identity of the caller and
+calls ``WineInventory``. It holds no domain rule and takes no lock; both belong
+to ``runtime`` and ``inventory``. Permissions are decided in ``_command``, once
+for all commands.
 """
 
 from __future__ import annotations
@@ -42,7 +47,11 @@ type Handler = Callable[
 
 
 def can_write(user: User) -> bool:
-    """Everyone who is signed in may write, except read-only users (B.8)."""
+    """Everyone who is signed in may write, except read-only users (B.8, E-02).
+
+    Also used by the actions, so both interfaces agree on who may book.
+    A user who is in the read-only group and in any other group may write.
+    """
     return user.is_admin or any(group.id != GROUP_ID_READ_ONLY for group in user.groups)
 
 
@@ -97,6 +106,12 @@ def _command(
 
     The handler gets the declared ``keys`` that the message carries as one
     ``payload`` dict, and nothing else.
+
+    ``write`` refuses read-only users and ``admin`` refuses everyone but
+    administrators (E-02). Both answer ``forbidden``. The permission is
+    checked before the stock is looked up, so a refused call never reaches the
+    domain. The schema accepts any value for a key (``object``): the domain
+    checks the values and so answers every bad one with the same error shape.
     """
 
     def decorate(handler: Handler) -> websocket_api.const.WebSocketCommandHandler:
@@ -109,6 +124,8 @@ def _command(
             msg: dict[str, Any],
         ) -> None:
             user = connection.user
+            # Permission first: a refused call is recorded for the
+            # diagnostics (code only) but never touches the stock.
             if (write and not can_write(user)) or (admin and not user.is_admin):
                 denied = InventoryError(
                     "forbidden",
@@ -210,7 +227,11 @@ async def ws_save(
 async def ws_adjust(
     inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Add or remove bottles; both are logged (B.8.7, B.8.10)."""
+    """Add or remove bottles; both are logged (B.8.7, B.8.10).
+
+    Unlike the action of the same name, the panel passes ``user_id``, so this
+    booking can be undone by the user (B.5.5, F-04).
+    """
     return await inventory.async_adjust(
         payload.get("delta"),
         wine_id=payload.get("wine_id"),
@@ -499,7 +520,10 @@ async def ws_delete(
 async def ws_undo(
     inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Take back the own last booking."""
+    """Take back the own last booking.
+
+    Answers ``undo_unavailable`` once anyone has changed anything since (B.5.5).
+    """
     return await inventory.async_undo(payload.get("revision"), user_id=user.id)
 
 
@@ -507,7 +531,10 @@ async def ws_undo(
 async def ws_export(
     inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Return a backup of the stock."""
+    """Return a backup of the stock.
+
+    It only reads, so read-only users may export too.
+    """
     return inventory.export()
 
 
@@ -517,7 +544,7 @@ async def ws_export(
 async def ws_restore(
     inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Replace the stock with a backup."""
+    """Replace the stock with a backup; administrators only (E-02, B.4)."""
     return await inventory.async_restore(
         payload.get("revision"),
         payload.get("json"),
@@ -535,6 +562,7 @@ async def ws_settings(
 
 
 def _climate_entry(inventory: WineInventory) -> Any:
+    """Return the loaded config entry, which holds the options, or ``None``."""
     entries = inventory.hass.config_entries.async_loaded_entries(DOMAIN)
     return entries[0] if entries else None
 
@@ -543,7 +571,12 @@ def _climate_entry(inventory: WineInventory) -> Any:
 async def ws_climate(
     inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Return the cellar climate setup, ranges in the unit of the user (B.8.13)."""
+    """Return the cellar climate setup, ranges in the unit of the user (B.8.13).
+
+    The ranges are stored in °C and converted here, so that the panel shows
+    them in the unit Home Assistant is set to. The entity IDs are looked up by
+    unique ID, because the user may have renamed the entities.
+    """
     hass = inventory.hass
     entry = _climate_entry(inventory)
     options = entry.options if entry else {}
@@ -582,7 +615,11 @@ async def ws_climate(
 async def ws_climate_warning(
     inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
-    """Switch the warning of the cellar climate on or off (B.8.13)."""
+    """Switch the warning of the cellar climate on or off (B.8.13).
+
+    The call goes through the switch entity, with the context of the user, so
+    that the logbook shows who did it and the entity's own rules apply.
+    """
     if not isinstance(payload.get("on"), bool):
         raise InventoryError(
             "invalid_input",
@@ -692,6 +729,7 @@ def ws_subscribe(
     """Send ``{revision}`` after every change.
 
     The subscription is independent of the config entry and survives a reload.
+    The revision is only a signal: clients load the data again with ``list``.
     """
     if _loaded_inventory(hass, connection, msg["id"]) is None:
         return
@@ -710,7 +748,11 @@ def ws_subscribe(
 
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
-    """Register all commands of stages 1 to 3."""
+    """Register every command once; called from ``async_setup``.
+
+    Registration is per Home Assistant run, not per config entry. A command
+    that arrives while no entry is loaded is answered with ``not_loaded``.
+    """
     for command in (
         ws_list,
         ws_subscribe,
