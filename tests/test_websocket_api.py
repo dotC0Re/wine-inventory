@@ -559,7 +559,16 @@ async def test_restore_needs_the_safety_copy(entry, connect, hass_storage) -> No
     """Without the copy of the old stock nothing is restored."""
     panel = await connect()
     await panel.add()
-    text = '{"format_version": 1, "wines": []}'
+    text = json.dumps(
+        {
+            "format_version": 7,
+            "wines": [],
+            "consumption": [],
+            "archive": [],
+            "acquisitions": [],
+            "opened": [],
+        }
+    )
     before = stored(hass_storage)
 
     with patch(WRITE, side_effect=WriteError("disk full")):
@@ -687,6 +696,10 @@ async def test_a_thousand_variants(
             "region": "Example Region",
             "grape": "Example Grape",
             "note": None,
+            "location": None,
+            "tags": [],
+            "reserved": 0,
+            "reserved_note": None,
             "added_at": "2026-12-01T10:00:00+00:00",
             "updated_at": "2026-12-01T10:00:00+00:00",
         }
@@ -694,9 +707,16 @@ async def test_a_thousand_variants(
     ]
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 1,
+        "minor_version": 7,
         "key": "wine_inventory.data",
-        "data": {"revision": 1, "wines": wines},
+        "data": {
+            "revision": 1,
+            "wines": wines,
+            "consumption": [],
+            "archive": [],
+            "acquisitions": [],
+            "opened": [],
+        },
     }
     config_entry = MockConfigEntry(domain="wine_inventory", data={})
     config_entry.add_to_hass(hass)

@@ -14,13 +14,14 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.wine_inventory.const import CONF_CREATE_EMPTY, DOMAIN
 
 STATIC_URL = "/wine_inventory/static/wine-inventory-panel.js"
+SECTIONS = {"consumption": [], "archive": [], "acquisitions": [], "opened": []}
 
 
-def envelope(data: Any, version: int = 1) -> dict[str, Any]:
+def envelope(data: Any, version: int = 1, minor: int = 7) -> dict[str, Any]:
     """Wrap data the way a Store file does."""
     return {
         "version": version,
-        "minor_version": 1,
+        "minor_version": minor,
         "key": "wine_inventory.data",
         "data": data,
     }
@@ -62,7 +63,9 @@ async def test_missing_data_stops_the_setup_until_it_is_back(
     assert hass.states.get("sensor.wine_inventory_bottles") is None
     assert "wine-inventory" not in hass.data.get("frontend_panels", {})
 
-    hass_storage["wine_inventory.data"] = envelope({"revision": 4, "wines": []})
+    hass_storage["wine_inventory.data"] = envelope(
+        {"revision": 4, "wines": [], **SECTIONS}
+    )
     assert await hass.config_entries.async_reload(entry.entry_id)
 
     assert entry.state is ConfigEntryState.LOADED
@@ -76,8 +79,11 @@ async def test_missing_data_stops_the_setup_until_it_is_back(
         envelope({"wines": []}),
         envelope({"revision": 1, "wines": [{"id": "broken"}]}),
         envelope({"revision": 1, "wines": []}, version=2),
+        envelope(
+            {"revision": 1, "wines": [], "consumption": [], "archive": []}, minor=6
+        ),
     ],
-    ids=["list", "no revision", "bad wine", "newer version"],
+    ids=["list", "no revision", "bad wine", "newer version", "before the baseline"],
 )
 async def test_unreadable_data_stops_even_a_first_setup(
     hass: HomeAssistant, hass_storage, content
@@ -100,7 +106,9 @@ async def test_first_setup_keeps_existing_data(
     hass: HomeAssistant, hass_storage
 ) -> None:
     """A leftover first-setup marker never overwrites stored data."""
-    hass_storage["wine_inventory.data"] = envelope({"revision": 4, "wines": []})
+    hass_storage["wine_inventory.data"] = envelope(
+        {"revision": 4, "wines": [], **SECTIONS}
+    )
 
     entry = await set_up(hass, {CONF_CREATE_EMPTY: True})
 

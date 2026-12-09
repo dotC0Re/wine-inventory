@@ -270,7 +270,7 @@ test("the additions as CSV, with the columns of the contract", async () => {
   assert.match(german.csv, /;6;Gekauft;/);
 });
 
-test("export format 7 carries the log; restore accepts 7 and the older formats", async () => {
+test("export format 7 carries the log; restore accepts 7 and refuses older ones", async () => {
   await store.adjust(wine().id, 2, "Test", { origin: origin({ source: "Shop" }) });
   const { json } = await store.export();
   const document = JSON.parse(json);
@@ -280,12 +280,12 @@ test("export format 7 carries the log; restore accepts 7 and the older formats",
   await store.restore(store.data.revision, { json });
   await settle();
   assert.equal(server.acquisitions.length, 1);
-  // An older format gets an empty log.
-  const { acquisitions: _log, opened: _opened, ...rest } = document;
-  const old = { ...rest, format_version: 5, wines: document.wines.map(({ tags: _tags, ...wine }) => wine) };
-  await store.restore(store.data.revision, { json: JSON.stringify(old) });
-  await settle();
-  assert.equal(server.acquisitions.length, 0);
+  // An older format is refused and leaves the stock as it is.
+  await assert.rejects(
+    store.restore(store.data.revision, { json: JSON.stringify({ ...document, format_version: 5 }) }),
+    (error) => error.key === "backup_too_old" && error.placeholders.version === 5,
+  );
+  assert.equal(server.acquisitions.length, 1);
   await assert.rejects(
     store.restore(store.data.revision, {
       json: JSON.stringify({ ...document, acquisitions: [{ ...document.acquisitions[0], wine_id: "x" }] }),

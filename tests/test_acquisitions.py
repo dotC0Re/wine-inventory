@@ -28,7 +28,7 @@ from custom_components.wine_inventory.validation import validate_acquisition_ent
 
 from .test_action_and_sensors import act
 from .test_history import book
-from .test_inventory import LATER, NOW, add, downgrade, rejected
+from .test_inventory import LATER, NOW, add, rejected
 from .test_websocket_api import stored, token_for
 
 # --- Entries ---------------------------------------------------------------
@@ -950,28 +950,8 @@ def test_export_format_7_round_trip() -> None:
     )
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6, 7])
-def test_restore_of_every_format(version: int) -> None:
-    """Formats 1 to 5 give an empty acquisition log; 6 and 7 keep it."""
-    stock = sample(archived=version >= 4)
-    document = downgrade(json.loads(export_json(stock)), version)
-
-    wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
-
-    assert acquisitions == (stock.acquisitions if version >= 6 else [])
-    assert len(wines) == len(stock.wines)
-    assert len(consumption) == (0 if version < 3 else len(stock.consumption))
-    assert len(archive) == (1 if version >= 4 else 0)
-
-
-def test_older_formats_know_no_acquisitions() -> None:
-    """A key that belongs to format 6 is not allowed before, and is required in 6."""
-    for version in (1, 2, 3, 4, 5):
-        document = downgrade(json.loads(export_json(sample())), version)
-        document["acquisitions"] = []
-        error = rejected("invalid_input", parse_export, json.dumps(document))
-        assert error.key == "backup_unknown_format", version
-
+def test_the_acquisition_log_is_required_and_the_format_is_checked() -> None:
+    """The key is part of the baseline; a newer format is not supported."""
     document = json.loads(export_json(sample()))
     del document["acquisitions"]
     error = rejected("invalid_input", parse_export, json.dumps(document))
@@ -1408,7 +1388,7 @@ async def test_permissions(hass: HomeAssistant, entry, connect) -> None:
 
 
 async def test_restore_through_the_server(entry, connect) -> None:
-    """An export brings the log back; an older one empties it."""
+    """An export brings the log back; an older one is refused and changes nothing."""
     panel = await connect()
     wine_id = await panel.add(quantity=2)
     await panel.ok("adjust", wine_id=wine_id, delta=1, source="Shop", price_cents=500)
@@ -1425,14 +1405,15 @@ async def test_restore_through_the_server(entry, connect) -> None:
     )
     assert (await panel.ok("acquisitions"))["entries"] == log
 
-    document = downgrade(json.loads(exported["json"]), 5)
-    await panel.ok(
+    document = {**json.loads(exported["json"]), "format_version": 5}
+    await panel.error(
+        "invalid_input",
         "restore",
         revision=await panel.revision(),
         json=json.dumps(document),
         confirmed=True,
     )
-    assert (await panel.ok("acquisitions"))["entries"] == []
+    assert (await panel.ok("acquisitions"))["entries"] == log
     assert (await panel.wine(wine_id))["quantity"] == 3
 
 
