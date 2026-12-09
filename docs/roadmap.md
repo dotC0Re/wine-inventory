@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-09 · current release **0.14.0**
+As of 2026-12-09 · current release **0.15.0**
 
 The one place for what is released, what is proposed and what is not planned. Decisions
 (E-xx) and contracts stay in `specification.md`: a proposal is built only after the client's
@@ -26,6 +26,7 @@ comparison and of where each idea comes from.
 | 0.12.1 – 0.12.5 | 2026-12-08/09 | Three independent reviews and their fixes; server and panel split into small modules; tolerant match of scanned wines; shared contract tests for the server and the panel's stand-in server; leaner tests | – |
 | 0.13.0 | 2026-12-09 | Format 7 is the oldest supported storage and export version; comments throughout the code | E-20 |
 | 0.14.0 | 2026-12-09 | *What shall we open?* with the action `suggest`, serving hints | E-21; V-27, V-30 |
+| 0.15.0 | 2026-12-09 | *Scan a bottle*: a label photo finds the wine in the stock and offers *Take one*, *Open* and *Details* | E-21; V-26 |
 
 ## 2 Open proposals
 
@@ -36,7 +37,7 @@ S = a day or less, M = a few days, L = more. Where an idea comes from: `feature-
 
 **Decided on 2026-12-09 (E-21, contract `specification.md` B.8.14, concept `shelf-concept.md`):**
 V-27 and V-30 as 0.14.0, V-26 as 0.15.0, V-29 as 0.16.0. V-28 and V-31 stay open.
-V-27 and V-30 are released in 0.14.0. V-26 is built on `main` (2026-12-09) and waits for the release of 0.15.0.
+V-27 and V-30 are released in 0.14.0. V-26 is released in 0.15.0.
 
 | No. | Idea | Value | Effort | Note |
 |:--|:--|:--|:--|:--|
