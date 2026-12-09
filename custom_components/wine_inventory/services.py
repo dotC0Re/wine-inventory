@@ -1,4 +1,4 @@
-"""The actions adjust, open, finish and list (B.12, V-03).
+"""The actions adjust, open, finish, list and suggest (B.12, V-03, V-27).
 
 The actions are the interface for automations, scripts and Assist, next to the
 WebSocket commands of the panel. They validate the shape of the call with
@@ -28,7 +28,14 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import config_validation as cv
 
 from . import websocket_api
-from .const import DOMAIN, SERVICE_ADJUST, SERVICE_FINISH, SERVICE_LIST, SERVICE_OPEN
+from .const import (
+    DOMAIN,
+    SERVICE_ADJUST,
+    SERVICE_FINISH,
+    SERVICE_LIST,
+    SERVICE_OPEN,
+    SERVICE_SUGGEST,
+)
 from .errors import InventoryError
 from .identity import normalize_text
 from .model import (
@@ -278,12 +285,48 @@ async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
     }
 
 
+# --- Action wine_inventory.suggest (B.8.14, V-27) ----------------------------------
+
+SUGGEST_SCHEMA: Final = vol.Schema(
+    {
+        vol.Optional("count"): _whole_number,
+        vol.Optional("wine_type"): vol.In(WINE_TYPES),
+        vol.Optional("tags"): vol.All(cv.ensure_list, [cv.string]),
+        # Compared like a name (B.5.2); empty means the wines without a place.
+        vol.Optional("location"): cv.string,
+        vol.Optional("exclude"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+
+
+async def _async_handle_suggest(call: ServiceCall) -> ServiceResponse:
+    """Return the wines to open now and the open bottles; reading is open to all.
+
+    The rules are those of the panel's command; the answer also names the wines.
+    """
+    if (inventory := async_get_inventory(call.hass)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="not_loaded"
+        )
+    fields = {
+        key: call.data[key]
+        for key in ("count", "wine_type", "tags", "exclude")
+        if key in call.data
+    }
+    if "location" in call.data:
+        fields["location"] = call.data["location"]
+    try:
+        return inventory.suggest(details=True, **fields)
+    except InventoryError as err:
+        raise _service_error(err) from err
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions once per Home Assistant run.
 
     They are registered in ``async_setup``, not per config entry, so that an
     automation sees them even while the entry reloads; a call then answers
-    ``not_loaded``. ``list`` is the only one that returns data
+    ``not_loaded``. ``list`` and ``suggest`` return data
     (``SupportsResponse.ONLY``).
     """
     hass.services.async_register(
@@ -300,5 +343,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_LIST,
         _async_handle_list,
         schema=LIST_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SUGGEST,
+        _async_handle_suggest,
+        schema=SUGGEST_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )

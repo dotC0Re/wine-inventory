@@ -86,6 +86,16 @@ PRESERVATIONS: Final = ("standard", "gas")
 # The state of an opened bottle for its keeping time (B.8.12).
 OPEN_STATES: Final = ("fresh", "last_day", "past")
 
+# What shall we open? (B.8.14): the count of suggestions, the excluded wines and
+# the days in which a drunk bottle counts as recent.
+SUGGEST_DEFAULT_COUNT: Final = 3
+SUGGEST_MAX_COUNT: Final = 5
+SUGGEST_MAX_EXCLUDE: Final = 50
+SUGGEST_RECENT_DAYS: Final = 30
+SUGGEST_RECENT_GRAPE_DAYS: Final = 7
+# Reserve this many free bottles before "bottles" is named as a reason.
+SUGGEST_MANY_BOTTLES: Final = 3
+
 # Drinking status, listed in priority order (B.5.3).
 STATUSES: Final = ("past_window", "due_soon", "ready", "too_early", "unknown")
 PRIORITY_STATUSES: Final = frozenset({"past_window", "due_soon"})

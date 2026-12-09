@@ -1898,6 +1898,15 @@ sections 3 to 6 of the concept apply. All new texts in English and German.
   *Show others* sends the shown IDs as `exclude`; with no more candidates "That is all that
   is ready." A tap on a suggestion opens the wine sheet of V-26 (*Take one*, *Open*,
   *Details*); until 0.15.0 the editor. The card is unchanged.
+- **Settled while building (0.14.0):** "in the last 30 days" and "in the last 7 days" include
+  the day 30 and 7 days back (local calendar days, as the open-bottle days). A reason is an
+  object `{code, ...}` with its number under `drink_until`, `drink_from`, `days` (for
+  `last_drunk`) or `count` (for `bottles`); it lists the status reason, then `last_drunk` or
+  `never_drunk`, then `bottles`. An item of `open` is `{wine_id, id, opened_at, preservation,
+  note, keeps_min_days, keeps_max_days}`, the action adds `name`. The filters leave `open`
+  unchanged. A request with more than 50 `exclude` IDs answers `invalid_input` with the key
+  `too_many_wines` (`maximum` 50), and a bad `exclude` names the field `wine_id`, so the panel
+  needs no new text.
 
 **Serving hints (V-30, 0.14.0):**
 
@@ -2039,6 +2048,7 @@ custom_components/wine_inventory/
   identity.py        name folding, duplicate key, the wine resolver
   upgrade.py         one upgrade chain for storage versions and export formats
   drinking.py        drinking windows, opened bottles
+  suggest.py         what shall we open: candidates, order, variety, reasons
   history.py         history, statistics, CSV
   backup.py          export and restore parsing
   undo.py            undo of the last booking per user

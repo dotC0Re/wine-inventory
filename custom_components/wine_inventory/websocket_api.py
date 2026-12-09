@@ -185,6 +185,22 @@ async def ws_list(
     return inventory.view()
 
 
+@_command("suggest", "count", "wine_type", "tags", "location", "exclude")
+async def ws_suggest(
+    inventory: WineInventory, user: User, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the wines to open now and the open bottles; nothing is stored."""
+    # A missing ``location`` is "any place"; ``null`` or an empty text is "no place".
+    place = {"location": payload["location"]} if "location" in payload else {}
+    return inventory.suggest(
+        count=payload.get("count"),
+        wine_type=payload.get("wine_type"),
+        tags=payload.get("tags"),
+        exclude=payload.get("exclude"),
+        **place,
+    )
+
+
 @_command("create", "wine", "confirm_duplicate", "origin", write=True)
 async def ws_create(
     inventory: WineInventory, user: User, payload: dict[str, Any]
@@ -755,6 +771,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     """
     for command in (
         ws_list,
+        ws_suggest,
         ws_subscribe,
         ws_create,
         ws_save,
