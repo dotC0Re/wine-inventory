@@ -1,4 +1,6 @@
-"""Constants for Wine Inventory."""
+"""Constants for Wine Inventory: names, keys, signals and climate defaults.
+
+The limits and enums of the stock are in ``model``, not here."""
 
 from typing import Final
 
@@ -8,7 +10,8 @@ NAME: Final = "Wine Inventory"
 # Dispatcher signal sent with the new revision after every change.
 SIGNAL_CHANGED: Final = f"{DOMAIN}_changed"
 
-# Marks a first setup: only then may an empty stock be created.
+# Marks a first setup: only then may an empty stock be created (B.4). The
+# setup removes it from the entry once it has been used.
 CONF_CREATE_EMPTY: Final = "create_empty"
 
 ISSUE_DATA_UNAVAILABLE: Final = "data_unavailable"
@@ -65,7 +68,10 @@ MIN_HUMIDITY_RANGE: Final = 4.0
 # Entities and signals of the cellar climate.
 CLIMATE_PROBLEM_UNIQUE_ID: Final = f"{DOMAIN}_climate_problem"
 CLIMATE_WARNING_UNIQUE_ID: Final = f"{DOMAIN}_climate_warning"
+# Key in ``hass.data`` for the state of the warning switch, which the problem
+# sensor reads. It is a data key, not an entity ID or unique ID.
 CLIMATE_WARNING_DATA: Final = f"{DOMAIN}_climate_warning"
 SIGNAL_CLIMATE_WARNING: Final = f"{DOMAIN}_climate_warning_changed"
+# Sent when climate options change without a reload (F-20, B.8.13).
 SIGNAL_CLIMATE_OPTIONS: Final = f"{DOMAIN}_climate_options_changed"
 ISSUE_CLIMATE_ENTITY_MISSING: Final = "climate_entity_missing"

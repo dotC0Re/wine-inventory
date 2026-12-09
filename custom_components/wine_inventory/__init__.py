@@ -3,6 +3,11 @@
 The behaviour is specified in docs/specification.md. This module sets the
 integration up: the panel, the card, the actions and the config entry. The
 loaded stock and the only path that changes it are in ``runtime``.
+
+Two levels of setup: ``async_setup`` runs once per Home Assistant run and
+registers what does not depend on the entry (WebSocket commands, actions,
+static files). ``async_setup_entry`` runs per entry and may run again on a
+reload, which discards the undo entries (F-20).
 """
 
 from __future__ import annotations
@@ -55,7 +60,9 @@ from .storage import InventoryStorage, StorageUnreadableError
 
 _LOGGER = logging.getLogger(__name__)
 
-# The names of the package root: setup, the facade and what tests patch.
+# The names Home Assistant looks up here (setup, schema, platforms) plus the
+# few that tests patch through the package root. Everything else is imported
+# from its own module.
 __all__ = [
     "BUNDLE_PATH",
     "CARD_BUNDLE_PATH",
@@ -89,6 +96,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_commands(hass)
     async_setup_services(hass)
     # The URL changes with the content, so browsers may cache the file.
+    # The panel and the dashboard card are two separate bundles (B.8.4).
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(STATIC_URL, str(BUNDLE_PATH), True),
@@ -99,7 +107,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 def _data_unavailable(hass: HomeAssistant) -> ConfigEntryError:
-    """Raise a repair issue and return the error that stops the setup."""
+    """Create the repair issue and return the error that stops the setup.
+
+    The caller raises the returned error. The issue stays until a later setup
+    succeeds (B.4): the stored data is never replaced by an empty stock.
+    """
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -116,7 +128,13 @@ def _data_unavailable(hass: HomeAssistant) -> ConfigEntryError:
 async def _async_load_or_create(
     hass: HomeAssistant, entry: ConfigEntry, storage: InventoryStorage
 ) -> Inventory:
-    """Load the stock; create an empty one on the very first setup only."""
+    """Load the stock; create an empty one on the very first setup only.
+
+    A missing or unreadable store stops the setup with a repair issue (B.4).
+    Only the config flow of a first setup sets ``CONF_CREATE_EMPTY``, so a store
+    that went missing later can never start as an empty stock. The marker is
+    removed once it has been used.
+    """
     try:
         stock = await storage.async_load()
     except StorageUnreadableError as err:
@@ -143,6 +161,11 @@ async def _async_load_or_create(
 
 
 def _bundle_hash(path: Path) -> str | None:
+    """Return a short hash of a bundle for its URL, or ``None`` if it is missing.
+
+    Reads a file, so it runs in the executor. The hash in the URL lets the
+    browser cache the file for good and still load a new one after an update.
+    """
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
     except FileNotFoundError:
@@ -150,6 +173,12 @@ def _bundle_hash(path: Path) -> str | None:
 
 
 async def _async_register_panel(hass: HomeAssistant) -> None:
+    """Add the sidebar panel for every user; a missing bundle only logs.
+
+    ``require_admin`` is off: read-only users may open the panel, and the
+    commands decide what each user may do (E-02). The title is chosen once,
+    from the language of Home Assistant, when the panel is registered.
+    """
     digest = await hass.async_add_executor_job(_bundle_hash, BUNDLE_PATH)
     if digest is None:
         _LOGGER.error("Panel not registered, bundle is missing: %s", BUNDLE_PATH)
@@ -194,7 +223,12 @@ def _remove_climate_entities(hass: HomeAssistant) -> None:
 def _watch_climate_options(
     hass: HomeAssistant, entry: WineInventoryConfigEntry
 ) -> None:
-    """Reload only when the climate is switched on or off; apply the rest live."""
+    """Reload only when the climate is switched on or off; apply the rest live.
+
+    A reload discards the undo entries (F-20), so it is the one exception;
+    every other option is read on the next command or signalled to the climate
+    entities (B.8.13).
+    """
     configured = climate_configured(entry.options)
 
     async def options_updated(
@@ -211,7 +245,13 @@ def _watch_climate_options(
 async def async_setup_entry(
     hass: HomeAssistant, entry: WineInventoryConfigEntry
 ) -> bool:
-    """Set up Wine Inventory from a config entry."""
+    """Set up Wine Inventory from a config entry.
+
+    Order matters: the stock is loaded before anything else, so that an
+    unreadable store stops the setup before a single entity or panel exists.
+    The platforms are forwarded after ``runtime_data`` is set, because they read
+    the stock while they are being added.
+    """
     storage = InventoryStorage(hass)
     started = time.perf_counter()
     stock = await _async_load_or_create(hass, entry, storage)
@@ -239,7 +279,12 @@ async def async_setup_entry(
 async def async_unload_entry(
     hass: HomeAssistant, entry: WineInventoryConfigEntry
 ) -> bool:
-    """Unload a config entry."""
+    """Unload a config entry.
+
+    ``async_close`` waits for a change in progress and refuses later ones, so
+    an unload never cuts a save in half. The card is removed by the callback
+    registered at setup.
+    """
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)

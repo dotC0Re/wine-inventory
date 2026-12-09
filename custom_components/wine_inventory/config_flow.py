@@ -1,4 +1,10 @@
-"""Config flow for Wine Inventory."""
+"""Config flow for Wine Inventory.
+
+The flow sets up the single instance and asks before taking over existing data
+(B.4). The options flow chooses the AI Task entities (B.8.3) and the cellar
+climate (B.8.13). It checks the form only; what the options mean is decided by
+``climate`` and ``ai``.
+"""
 
 from __future__ import annotations
 
@@ -88,7 +94,12 @@ class WineInventoryConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Confirm the first setup, or ask about data that already exists."""
+        """Confirm the first setup, or ask about data that already exists.
+
+        ``CONF_CREATE_EMPTY`` in the entry is the only permission to start with
+        an empty stock; the setup refuses a missing store without it (B.4).
+        Only one entry is possible, so a second call aborts in Home Assistant.
+        """
         if await InventoryStorage(self.hass).async_has_data():
             return await self.async_step_takeover()
         if user_input is not None:
@@ -124,7 +135,12 @@ class WineInventoryOptionsFlow(OptionsFlow):
     async def async_step_ai(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and check the AI form."""
+        """Show and check the AI form.
+
+        A fallback needs a primary and must differ from it (E-03). The step
+        replaces only the AI keys and keeps the other options, such as the
+        climate ones; a cleared field is removed, not stored empty.
+        """
         errors: dict[str, str] = {}
         if user_input is not None:
             primary = user_input.get(CONF_AI_ENTITY)
@@ -154,7 +170,12 @@ class WineInventoryOptionsFlow(OptionsFlow):
     async def async_step_climate(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show and check the cellar climate form."""
+        """Show and check the cellar climate form.
+
+        The user enters ranges in the unit of Home Assistant; they are stored
+        in °C (B.8.13). The fields keep the user's input after an error, so a
+        wrong number does not cost the rest of the form.
+        """
         unit = self.hass.config.units.temperature_unit
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -236,7 +257,14 @@ class WineInventoryOptionsFlow(OptionsFlow):
         return None if value is None else to_celsius(float(value), unit)
 
     def _climate_errors(self, user_input: dict[str, Any], unit: str) -> dict[str, str]:
-        """Check the form; every key names the field of its error."""
+        """Check the form; every key names the field of its error.
+
+        Temperatures are checked in °C, after conversion, against 0 to 30 °C.
+        The tolerance of 0.01 absorbs the rounding of the one-decimal inputs
+        in °F, so the displayed limit itself is accepted. The range errors go
+        on the upper field, and only if that field has no error of its own.
+        The shortest range is twice the hysteresis of the rule (B.8.13).
+        """
         errors: dict[str, str] = {}
         low = self._temperature_c(user_input, CONF_CLIMATE_TEMPERATURE_MIN, unit)
         high = self._temperature_c(user_input, CONF_CLIMATE_TEMPERATURE_MAX, unit)
@@ -297,6 +325,8 @@ class WineInventoryOptionsFlow(OptionsFlow):
             for key, value in self.config_entry.options.items()
             if key not in _CLIMATE_KEYS
         }
+        # The options are rebuilt from the old ones without the climate keys,
+        # so a field that was left out is cleared, not kept.
         # Clearing the temperature sensor switches the climate off, and the
         # humidity sensor goes with it.
         if user_input.get(CONF_CLIMATE_TEMPERATURE_ENTITY):

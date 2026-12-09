@@ -1,4 +1,12 @@
-"""The actions adjust, open, finish and list (B.12)."""
+"""The actions adjust, open, finish and list (B.12, V-03).
+
+The actions are the interface for automations, scripts and Assist, next to the
+WebSocket commands of the panel. They validate the shape of the call with
+voluptuous, check the caller and hand over to ``WineInventory``; the rules are
+the same as for the panel and live in ``inventory``. Differences: the actions
+need no revision (they are relative or read-only) and their bookings leave no
+undo entry (F-04).
+"""
 
 from __future__ import annotations
 
@@ -56,6 +64,11 @@ def _euros_to_cents(value: Any) -> int:
 
 
 def _narrowing_needs_name(data: dict[str, Any]) -> dict[str, Any]:
+    """Allow ``vintage`` and ``location`` only to narrow a lookup by name.
+
+    With a ``wine_id`` there is nothing to narrow, and a silently ignored key
+    would hide a mistake in the automation.
+    """
     for key in ("vintage", "location"):
         if key in data and "name" not in data:
             raise vol.Invalid(f"{key} can only be used together with name")
@@ -117,7 +130,12 @@ FINISH_SCHEMA: Final = vol.All(
 
 
 async def _async_check_caller(hass: HomeAssistant, context: Context) -> None:
-    """Refuse read-only users; automations have no user and may book."""
+    """Refuse read-only users; automations have no user and may book.
+
+    A call without ``user_id`` comes from an automation, a script or the
+    system and is trusted like one: Home Assistant already decided who may
+    edit those. The same ``can_write`` as in the panel applies otherwise (E-02).
+    """
     if context.user_id is None:
         return
     user = await hass.auth.async_get_user(context.user_id)
@@ -126,6 +144,8 @@ async def _async_check_caller(hass: HomeAssistant, context: Context) -> None:
 
 
 async def _async_handle_adjust(call: ServiceCall) -> None:
+    # ``booked_by`` only names the person in the log. ``user_id`` is left out
+    # on purpose: an action books no undo entry (F-04).
     await _async_check_caller(call.hass, call.context)
     if (inventory := async_get_inventory(call.hass)) is None:
         raise ServiceValidationError(
@@ -151,7 +171,13 @@ async def _async_handle_adjust(call: ServiceCall) -> None:
 
 
 def _service_error(err: InventoryError) -> HomeAssistantError:
-    """Turn a rejected request into the error of an action."""
+    """Turn a rejected request into the error of an action.
+
+    A failed save is a fault of the system (``HomeAssistantError``, logged).
+    Everything else is the caller's input or state, and
+    ``ServiceValidationError`` shows it in the automation trace without a
+    stack trace in the log. The text comes from ``translations/`` by key.
+    """
     error = (
         HomeAssistantError if err.code == "storage_error" else ServiceValidationError
     )
@@ -219,7 +245,12 @@ LIST_SCHEMA: Final = vol.Schema(
 
 
 async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
-    """Return wines in priority order; reading is open to every user."""
+    """Return wines in priority order; reading is open to every user.
+
+    The filters are cumulative. The text filters compare like names (B.5.2),
+    so case and spacing do not matter. ``in_stock`` defaults to true
+    and leaves out empty wines.
+    """
     if (inventory := async_get_inventory(call.hass)) is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_loaded"
@@ -248,7 +279,13 @@ async def _async_handle_list(call: ServiceCall) -> ServiceResponse:
 
 
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the actions once per Home Assistant run."""
+    """Register the actions once per Home Assistant run.
+
+    They are registered in ``async_setup``, not per config entry, so that an
+    automation sees them even while the entry reloads; a call then answers
+    ``not_loaded``. ``list`` is the only one that returns data
+    (``SupportsResponse.ONLY``).
+    """
     hass.services.async_register(
         DOMAIN, SERVICE_ADJUST, _async_handle_adjust, schema=ADJUST_SCHEMA
     )

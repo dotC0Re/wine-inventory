@@ -3,6 +3,10 @@
 Everything is built from explicit accessors that return numbers, booleans,
 ``None`` and fixed words. The stored objects are never walked: a new field is
 private until someone adds it here.
+
+The same rule holds for text that comes from outside: an entity ID, a unit or
+a reason is reported only if it is on a fixed list, otherwise as ``other`` or
+``None``. The error codes it reports are collected by ``runtime``.
 """
 
 from __future__ import annotations
@@ -76,6 +80,9 @@ OPTION_KEYS: Final = (
     *(key for key, _ in CLIMATE_RANGES.values()),
 )
 
+# Second line of defence: the entity entries are copied by an allow-list
+# (``ENTITY_KEYS``) and then redacted again, so an entity ID that slips into a
+# kept field is still hidden.
 TO_REDACT: Final = {
     CONF_AI_ENTITY,
     CONF_AI_FALLBACK_ENTITY,
@@ -102,6 +109,7 @@ ENTITY_KEYS: Final = (
 
 
 def _number(value: Any) -> int | float | None:
+    """Return a number, or ``None`` for anything else; ``bool`` is no number."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return value
@@ -151,6 +159,11 @@ def _sensor_info(hass: HomeAssistant, entity_id: str | None) -> dict[str, Any] |
 
 
 def _climate(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    """Describe the cellar climate: setup, state words and the reason (B.8.13).
+
+    The entities are found by unique ID, so renamed ones are still found. The
+    ranges are reported only while the climate is configured.
+    """
     options = entry.options
     temperature = options.get(CLIMATE_TEMPERATURE_ENTITY)
     humidity = options.get(CLIMATE_HUMIDITY_ENTITY)
@@ -186,6 +199,7 @@ def _climate(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
 
 
 def _ai(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+    """Describe the AI entities without their IDs: platform, state, photo support."""
     registry = er.async_get(hass)
     result: dict[str, Any] = {}
     for name, key in (
@@ -205,6 +219,10 @@ def _ai(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
 
 
 def _entities(hass: HomeAssistant, entry: ConfigEntry) -> list[dict[str, Any]]:
+    """Return the registry entries of this integration, reduced and redacted.
+
+    Enum values are turned into their text, as the download is JSON.
+    """
     registry = er.async_get(hass)
     entries = []
     for item in er.async_entries_for_config_entry(registry, entry.entry_id):
@@ -231,7 +249,12 @@ def _issues(hass: HomeAssistant) -> list[str]:
 
 
 def _stored_facts(path: Path) -> tuple[int | None, int | None]:
-    """Return the size of the file and the minor version written in it."""
+    """Return the size of the file and the minor version written in it.
+
+    Blocking file access: call it in the executor. A missing or damaged file
+    gives ``(None, None)``, so the download still works when the store is the
+    very thing that is broken. The minor version is the export format.
+    """
     try:
         size = path.stat().st_size
         with path.open(encoding="utf-8") as handle:
@@ -242,6 +265,7 @@ def _stored_facts(path: Path) -> tuple[int | None, int | None]:
 
 
 def _timings(facts: dict[str, Any]) -> dict[str, Any]:
+    """Return rounded milliseconds of the setup and of the last saves."""
     saves = facts["save_ms"]
     return {
         "storage_load": round(facts["setup_ms"].get("storage_load", 0)),
@@ -255,7 +279,12 @@ def _timings(facts: dict[str, Any]) -> dict[str, Any]:
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
-    """Return what a bug report needs and nothing the household owns."""
+    """Return what a bug report needs and nothing the household owns.
+
+    Works for an entry that failed to load: ``runtime_data`` is then missing
+    and the parts that depend on it are ``None``, which is when a report is
+    needed most.
+    """
     integration = await async_get_integration(hass, DOMAIN)
     size, found_minor = await hass.async_add_executor_job(
         _stored_facts, Path(hass.config.path(STORAGE_DIR, STORAGE_KEY))

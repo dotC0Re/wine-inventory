@@ -1,4 +1,11 @@
-"""The error of a rejected request and the texts that name its subject."""
+"""The error of a rejected request and the texts that name its subject.
+
+Every refusal of the domain is an ``InventoryError``. Its ``code`` is the
+coarse category of the contract (B.8) that clients branch on; its ``key``
+and placeholders select the translated text. The two are independent: many
+keys share one code. This module imports nothing from the package, so every
+other module can use it without a cycle.
+"""
 
 from __future__ import annotations
 
@@ -78,6 +85,7 @@ class InventoryError(Exception):
 
 
 def _invalid(key: str, message: str, **placeholders: Any) -> InventoryError:
+    """Build an ``invalid_input`` error; ``key`` also names its translation."""
     return InventoryError(
         "invalid_input", message, key=key, placeholders=placeholders or None
     )
@@ -90,6 +98,8 @@ def _field_invalid(
     return _invalid(key, f"{_LABELS[name]}: {message}", field=name, **placeholders)
 
 
+# What an object is called in the message of ``object_required`` and
+# ``unknown_fields``; the placeholder carries the key, not the text.
 _SUBJECTS: Final = {
     "wine": "Wine",
     "change": "Change",
