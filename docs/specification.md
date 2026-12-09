@@ -1984,6 +1984,14 @@ sections 3 to 6 of the concept apply. All new texts in English and German.
   *Add* (the import preview with the recognized item, as *Photo*) and *Search* (closes the
   sheet and fills the search field with the recognized name). Nothing is booked without a
   tap.
+- **Settled while building (0.15.0):** `partial` compares the words of the recognized *name*
+  only (not its producer) with the words of name and producer of the wine, after the same
+  word reduction as `similar_words` (no generic producer words); a name without words has no
+  `partial`. `same_vintage` compares `vintage_kind`: `true` for two `known` equal vintages or
+  two `non_vintage`; an `unknown` kind on either side is `false`, also when the duplicate key
+  matches (so an `exact` candidate can have `same_vintage: false`). The ranking is
+  `identity.rank_candidates`; the list is built on the server's catalog only, `match_wine_id`
+  and `match_kind` come from `match_wine` unchanged.
 
 **Stocktake (V-29, 0.16.0):**
 

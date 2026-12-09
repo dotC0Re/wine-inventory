@@ -149,6 +149,59 @@ const ENRICH_FIELDS = [
 const AI_COMMANDS = ["analyze", "enrich", "pair"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+const GENERIC_PRODUCER_WORDS = new Set([
+  "azienda", "agricola", "bodega", "bodegas", "cantina", "cantine", "domaine", "estate",
+  "tenuta", "weinbau", "weingut", "weinhaus", "weinkellerei", "winery",
+  "winzergenossenschaft", "winzerhof",
+]);
+
+/** The words of name and producer for the tolerant match, as `similar_words` of the server. */
+function similarWords(wine) {
+  const text = foldSearch(`${wine.name ?? ""} ${wine.producer ?? ""}`);
+  const words = text.replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
+  return [...new Set(words)].filter((word) => !GENERIC_PRODUCER_WORDS.has(word)).sort();
+}
+
+/** The existing wine a recognized wine most likely is, and how (B.8.3, `match_wine`). */
+function matchWine(wines, wine) {
+  const exact = wines.find((w) => identityKey(w) === identityKey(wine));
+  if (exact) return [exact.id, "exact"];
+  const words = similarWords(wine).join(" ");
+  const similar = wines.filter(
+    (w) =>
+      words !== "" &&
+      w.bottle_size_ml === wine.bottle_size_ml &&
+      (wine.vintage_kind === "unknown" || w.vintage === wine.vintage) &&
+      similarWords(w).join(" ") === words,
+  );
+  return similar.length === 1 ? [similar[0].id, "similar"] : [null, null];
+}
+
+/** The catalog wines a photographed wine may be, best first (B.8.14, `rank_candidates`). */
+function rankCandidates(wines, wine) {
+  const words = similarWords(wine);
+  const nameWords = similarWords({ name: wine.name });
+  const sameVintage = (w) =>
+    w.vintage_kind === wine.vintage_kind &&
+    (w.vintage_kind === "known" ? w.vintage === wine.vintage : w.vintage_kind === "non_vintage");
+  const ranked = [];
+  wines.forEach((w, position) => {
+    const have = similarWords(w);
+    let rank;
+    if (identityKey(w) === identityKey(wine)) rank = 0;
+    else if (words.length && have.join(" ") === words.join(" ")) rank = 1;
+    else if (nameWords.length && nameWords.every((word) => have.includes(word))) rank = 2;
+    else return;
+    ranked.push({ rank, other: !sameVintage(w), empty: !(w.quantity > 0), position, w });
+  });
+  ranked.sort((a, b) => a.rank - b.rank || a.other - b.other || a.empty - b.empty || a.position - b.position);
+  return ranked.slice(0, 5).map(({ rank, other, w }) => ({
+    wine_id: w.id,
+    kind: ["exact", "similar", "partial"][rank],
+    same_vintage: !other,
+  }));
+}
+
 /** The texts of the CSV files, as in history.py of the server. */
 const CSV_TEXTS = {
   en: {
@@ -925,15 +978,20 @@ export class MockServer {
     const { items, skipped } = this.suggest({ text, images, attempt });
     return {
       entity_id: entity,
-      items: items.map((item) => ({
-        // A photo gives no origin (B.8.10); a text may name shop and order date.
-        shop: null,
-        order_date: null,
-        ...item,
-        ...(text === undefined ? { shop: null, order_date: null } : {}),
-        match_wine_id:
-          this.wines.find((wine) => identityKey(wine) === identityKey(item.wine))?.id ?? null,
-      })),
+      items: items.map((item) => {
+        const [matchId, matchKind] = matchWine(this.wines, item.wine);
+        return {
+          // A photo gives no origin (B.8.10); a text may name shop and order date.
+          shop: null,
+          order_date: null,
+          ...item,
+          ...(text === undefined ? { shop: null, order_date: null } : {}),
+          match_wine_id: matchId,
+          match_kind: matchKind,
+          // Scan to take (B.8.14): only a photo names the wines it may be.
+          ...(text === undefined ? { candidates: rankCandidates(this.wines, item.wine) } : {}),
+        };
+      }),
       skipped,
     };
   }
