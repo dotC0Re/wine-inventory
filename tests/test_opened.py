@@ -15,20 +15,21 @@ from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from custom_components.wine_inventory.const import DOMAIN, OPEN_KEEPING_DAYS
-from custom_components.wine_inventory.inventory import (
-    MAX_OPENED,
-    OPENED_FIELDS,
-    Inventory,
-    InventoryError,
-    UndoBook,
-    UndoEntry,
-    export_json,
+from custom_components.wine_inventory.backup import export_json, parse_export
+from custom_components.wine_inventory.const import DOMAIN
+from custom_components.wine_inventory.drinking import (
     keeping_days,
     open_days,
     open_state,
-    parse_export,
 )
+from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import (
+    MAX_OPENED,
+    OPEN_KEEPING_DAYS,
+    OPENED_FIELDS,
+)
+from custom_components.wine_inventory.undo import UndoBook, UndoEntry
 
 from .conftest import set_up_first_entry
 from .test_action_and_sensors import add as add_wine

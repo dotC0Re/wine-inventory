@@ -44,7 +44,7 @@ from .const import (
     DEFAULT_CLIMATE_TEMPERATURE_MIN,
     DOMAIN,
 )
-from .inventory import (
+from .model import (
     EXPORT_FORMAT_VERSION,
     MAX_ACQUISITIONS,
     MAX_CONSUMPTION,

@@ -9,15 +9,11 @@ from homeassistant.auth.const import GROUP_ID_READ_ONLY, GROUP_ID_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
-from custom_components.wine_inventory.inventory import (
-    CONSUMPTION_FIELDS,
-    MAX_CONSUMPTION,
-    Inventory,
-    UndoBook,
-    UndoEntry,
-    validate_consumption_entry,
-)
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import CONSUMPTION_FIELDS, MAX_CONSUMPTION
 from custom_components.wine_inventory.services import ADJUST_SCHEMA
+from custom_components.wine_inventory.undo import UndoBook, UndoEntry
+from custom_components.wine_inventory.validation import validate_consumption_entry
 
 from .test_action_and_sensors import act
 from .test_action_and_sensors import add as add_wine

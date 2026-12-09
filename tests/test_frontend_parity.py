@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from custom_components.wine_inventory import model as server
-from custom_components.wine_inventory.const import OPEN_KEEPING_DAYS
+from custom_components.wine_inventory.model import OPEN_KEEPING_DAYS
 
 SRC = Path(__file__).parent.parent / "frontend" / "src"
 

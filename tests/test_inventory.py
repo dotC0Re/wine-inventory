@@ -6,18 +6,12 @@ from typing import Any
 
 import pytest
 
-from custom_components.wine_inventory.inventory import (
-    MAX_WINES,
-    STORED_FIELDS,
-    Inventory,
-    InventoryError,
-    UndoBook,
-    UndoEntry,
-    drinking_status,
-    export_json,
-    normalize_text,
-    parse_export,
-)
+from custom_components.wine_inventory.backup import export_json, parse_export
+from custom_components.wine_inventory.drinking import drinking_status, normalize_text
+from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import MAX_WINES, STORED_FIELDS
+from custom_components.wine_inventory.undo import UndoBook, UndoEntry
 
 NOW = "2026-12-01T10:00:00+00:00"
 LATER = "2026-12-02T10:00:00+00:00"

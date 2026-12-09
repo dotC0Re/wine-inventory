@@ -31,7 +31,7 @@ from .capture import (
     structure,
 )
 from .const import CONF_AI_ENTITY, CONF_AI_FALLBACK_ENTITY, DOMAIN
-from .inventory import MAX_IMPORT_ITEMS
+from .model import MAX_IMPORT_ITEMS
 
 if TYPE_CHECKING:
     from .runtime import WineInventory

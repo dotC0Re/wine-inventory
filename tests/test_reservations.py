@@ -8,11 +8,8 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.wine_inventory import advice_rules
-from custom_components.wine_inventory.inventory import (
-    Inventory,
-    export_json,
-    parse_export,
-)
+from custom_components.wine_inventory.backup import export_json, parse_export
+from custom_components.wine_inventory.inventory import Inventory
 
 from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected
 from .test_list_action import call_list

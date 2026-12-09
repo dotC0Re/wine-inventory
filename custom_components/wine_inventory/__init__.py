@@ -46,7 +46,8 @@ from .const import (
     SIGNAL_CLIMATE_OPTIONS,
     STATIC_URL,
 )
-from .inventory import Inventory, InventoryError
+from .errors import InventoryError
+from .inventory import Inventory
 from .knowledge import KNOWLEDGE_DIR, LOCAL_DB_RELATIVE, load_knowledge
 from .runtime import WineInventory, WineInventoryConfigEntry, async_get_inventory
 from .services import async_setup_services

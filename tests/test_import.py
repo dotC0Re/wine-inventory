@@ -11,7 +11,8 @@ from typing import Any
 
 import pytest
 
-from custom_components.wine_inventory.inventory import Inventory, InventoryError
+from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.inventory import Inventory
 
 from .test_websocket_api import stored
 

@@ -8,14 +8,10 @@ import pytest
 from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import HomeAssistant
 
+from custom_components.wine_inventory.backup import export_json, parse_export
 from custom_components.wine_inventory.const import DOMAIN
-from custom_components.wine_inventory.inventory import (
-    IMPORT_FIELDS,
-    STORED_FIELDS,
-    Inventory,
-    export_json,
-    parse_export,
-)
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import IMPORT_FIELDS, STORED_FIELDS
 
 from .test_action_and_sensors import add as add_wine
 from .test_inventory import LATER, NOW, add, downgrade, rejected

@@ -12,7 +12,9 @@ from typing import Any, Final
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .inventory import Inventory, InventoryError, fill_entry_values
+from .errors import InventoryError
+from .inventory import Inventory
+from .validation import fill_entry_values
 
 STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"

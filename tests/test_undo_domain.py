@@ -6,12 +6,8 @@ import uuid
 from datetime import UTC
 from zoneinfo import ZoneInfo
 
-from custom_components.wine_inventory.inventory import (
-    ImportUndoEntry,
-    Inventory,
-    UndoEntry,
-    apply_undo,
-)
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.undo import ImportUndoEntry, UndoEntry, apply_undo
 
 NOW = "2026-12-01T10:00:00+00:00"
 LATER = "2026-12-02T10:00:00+00:00"
