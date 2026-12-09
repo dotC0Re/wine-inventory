@@ -33,6 +33,7 @@ import {
   recordView,
   stateWord,
 } from "../opened.js";
+import { servingText, temperatureUnitOf } from "../serving.js";
 import { wineLabel } from "../store.js";
 import { DialogContent } from "./base.js";
 import { originStyles } from "./origin-fields.js";
@@ -40,6 +41,7 @@ import { originStyles } from "./origin-fields.js";
 class WineInventoryOpenDialog extends DialogContent {
   static properties = {
     wineId: { attribute: false },
+    hass: { attribute: false },
     /** The record being changed, or nothing for a new opening. */
     entry: { attribute: false },
     /** Revision the record was shown with; defaults to the current one. */
@@ -332,6 +334,12 @@ class WineInventoryOpenDialog extends DialogContent {
       form.preservation,
       this._record?.preservation === form.preservation ? this._record : null,
     );
+    const serving = servingText(
+      t,
+      wine,
+      this.data?.as_of_year ?? Number(String(this.today ?? "").slice(0, 4)),
+      temperatureUnitOf(this.hass),
+    );
     return this.renderFrame(
       title,
       html`
@@ -362,6 +370,7 @@ class WineInventoryOpenDialog extends DialogContent {
           </div>
           ${this._renderPreservation()}
           ${hint ? html`<p class="hint open-hint" aria-live="polite">${hint}</p>` : nothing}
+          ${serving ? html`<p class="hint serving-hint">${serving}</p>` : nothing}
           <div class="field">
             <label for="open-note">${t("open_note")}</label>
             <input

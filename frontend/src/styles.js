@@ -192,6 +192,12 @@ export const formStyles = css`
     color: var(--wi-text-2);
   }
 
+  /* The serving line (B.8.14) wraps instead of widening the dialog at 375 px. */
+  .serving-hint {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
   .columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
