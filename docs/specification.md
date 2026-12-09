@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.15.0; decisions E-01 to E-21 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
+As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.16.0; decisions E-01 to E-21 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19, E-21) and a contract (B.8.4 to B.8.14); released as 0.3.0 to 0.15.0. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
+| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19, E-21) and a contract (B.8.4 to B.8.14); released as 0.3.0 to 0.16.0. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -2331,6 +2331,7 @@ LICENSE              MIT
 | Automated | pytest (`tests/test_count.py`, `tests/test_upgrade.py` and others): `counted_at` in the stored fields, the step 7 → 8 for storage and restore, a format 7 document with `counted_at` refused, minor version 9 refused, `count` unchanged and corrected, `count_changed` changing nothing, the reservation lowered, the undo bringing back quantity, reservation and the earlier `counted_at`, `save`, `import` and `enrich` refusing the field, `wines_counted` in the diagnostics; nine mutations of these rules each fail a test. Shared contract case `count.json` against server and stand-in server. Frontend (`stocktake.test.js`): the place list with age, *not fully counted* and the 180-day mark, *Without place* and *All places*, the rows with *Show empty ones too*, when a row counts as counted, the summary. 1324 Python and 440 frontend tests pass |
 | Development instance | HA 2026.11.3: the stored data went from minor version 7 to 8 on the first start, every wine with `counted_at: null`, no repair issue. In the panel (German): ⋮ → *Inventur*, the places marked "nicht vollständig gezählt", *Keller* counted (Barolo 3 → 2 ✓, Spätburgunder 8 ✓), a count against a stale stock showed "Inzwischen geändert: jetzt 8." and booked nothing, *Abschließen* showed "2 von 2 gezählt · 1 korrigiert (−1, +0 Flaschen)"; the undo of a count brought `counted_at` back to `null`; *Details* and *Wein hinzufügen* (place filled in) came back to the count list; the count list at 375 px |
 | Open | Going back to 0.15.0 after the upgrade (refused by design, only covered by tests), a stocktake with many wines |
+| Release | 0.16.0 released on 2026-12-09 with the client's yes |
 
 
 ### B.11 Decisions
