@@ -1,9 +1,8 @@
 # At the shelf: scan to take, what to open, stocktake, serving hints – concept (draft, 2026-12-09)
 
-Status: draft for the client's decision. Covers the proposals V-26, V-27, V-29 and V-30 of
-`roadmap.md` (section 2.1). Nothing here is decided; the questions are in section 8. Once the
-client decides, the result becomes decision E-21 and a contract B.8.14 in the specification,
-which then wins where this draft differs.
+Status: decided by the client on 2026-12-09 (E-21) with the recommendations K-1 to K-13. The
+binding contract is B.8.14 of the specification, which wins where this draft differs.
+Planned as 0.14.0 (V-27, V-30), 0.15.0 (V-26) and 0.16.0 (V-29).
 
 ## 1 Goal
 
@@ -236,8 +235,10 @@ they agree on the order (sparkling coldest, then whites, light reds, full reds) 
 2–4 K at the edges. Light whites (7–10 °C), full reds (16–18 °C) and sparkling (6–8 °C, within
 6–10 °C) match; full whites (10–13 °C) are at the cool end (Jancis Robinson: 12–16 °C); light
 reds (14–16 °C) follow Liebherr (about 14 °C, Spätburgunder 16 °C), Jancis Robinson serves them
-cooler (10–12 °C). Fortified, Fino and dessert wines were not covered by these sources and are
-still to be checked. The client confirms or changes the numbers (section 8).
+cooler (10–12 °C). A second check the same day covered the rest: Fino 4–10 °C depending on the
+source (7–9 °C kept), Sauternes and other sweet wines 6–11 °C (8–11 °C kept), ruby and vintage
+port 15–18 °C (the fortified row raised to 15–18 °C), tawny 13–16 °C (a row of its own in the
+contract). The client confirms or changes the numbers (section 8).
 
 ### 6.3 Where it is computed
 
@@ -315,6 +316,12 @@ and age bound, °C and °F; German texts; no horizontal overflow at 375 px.
   reds about 14 °C, Spätburgunder 16 °C, structured reds 18 °C, dry whites and Champagne 8 °C);
   winefolly.com/tutorial/white-red-wine-temperature/ (reds 15–20 °C). Read as search
   summaries on 2026-12-09.
+- Fortified and sweet wines: thedrinksbusiness.com/?p=727892 (Fino 4–7 °C);
+  decanter.com/learn/serve-fortified-wines-sweet-wines-449410/;
+  thewinesociety.com/discover/wine-basics/serve-store-taste/does-serving-temperature-matter
+  (Sauternes 8–10 °C); winewithseth.com/winewiki/serving-temperature-by-wine-type/ and
+  invintory.com/blog/wine-serving-temperature-guide-by-style/ (Fino 7–9 °C, vintage and ruby
+  port 15–18 °C, tawny 13–16 °C, Sauternes 6–11 °C). Read as search summaries on 2026-12-09.
 - Internal: `docs/specification.md` (B.3 to B.6, B.7, B.8.3, B.8.7, B.8.9, B.8.10, B.8.12,
   E-03, E-04, E-07, E-20, F-16, F-19, F-25, F-146), `docs/roadmap.md` (V-26 to V-30),
   `identity.py`, `ai.py`, `drinking.py`, `model.py`.

@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.13.0; decisions E-01 to E-20 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
+As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.13.0; decisions E-01 to E-21 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -1849,6 +1849,169 @@ When the switch of the climate warning cannot be turned, the command
   keys as one payload; the sensors share one computation per revision and day; the shared
   contract cases also cover export, restore, CSV and settings.
 
+#### B.8.14 Contract for the suggestion, serving hints, scan to take and stocktake (E-21, fixed 2026-12-09)
+
+Decided by the client on 2026-12-09 (E-21, with the recommendations K-1 to K-13 of
+`docs/shelf-concept.md`): V-27 *What shall we open?* and V-30 *Serving hints* as 0.14.0,
+V-26 *Scan to take* as 0.15.0, V-29 *Stocktake* as 0.16.0. Where this contract is silent,
+sections 3 to 6 of the concept apply. All new texts in English and German.
+
+**What shall we open? (V-27, 0.14.0):**
+
+- **Candidates:** wines with at least one bottle that is not reserved (`quantity` −
+  `reserved` ≥ 1), status `past_window`, `due_soon`, `ready` or `unknown`, and no open-bottle
+  record (B.8.12). `too_early` is never suggested.
+- **Order**, each step breaking the ties of the one before:
+  1. status: `past_window`, `due_soon`, `ready`, `unknown`;
+  2. *recent* last within its status: a bottle of the wine taken with reason `drunk` in the
+     last 30 days, or a bottle of a wine with the same `wine_type` and the same grape
+     (compared as in B.5.2, both not empty) taken with reason `drunk` in the last 7 days;
+     days counted in Home Assistant's time zone, archived wines included in the log;
+  3. earliest `drink_until`, no window last;
+  4. more free bottles first;
+  5. name as in the priority order (B.5.3), then the wine ID.
+- **Variety:** the result is taken from this order, skipping a wine with the same `wine_type`
+  and grape as one already chosen while other candidates are left; when none is left, the
+  skipped ones fill up in their order. A wine without a grape is never skipped for variety.
+- **Reasons** per suggestion, as codes with numbers: `past_window` (`drink_until`),
+  `due_soon` (`drink_until`), `ready` (`drink_from`), `no_window`, `last_drunk` (days since
+  the last `drunk` withdrawal of the wine) or `never_drunk`, `bottles` (free bottles, only from
+  3). The panel words them ("Past its window since 2024", "Window ends 2026", "Ready since
+  2021", "No drinking window", "Last opened 5 months ago", "Not opened yet", "6 bottles
+  left").
+- **WebSocket `suggest`** (read permission, as `list`): `count` 1–5 (default 3); optional
+  `wine_type` (one of B.3), `tags` (list, all must match, compared as tags), `location`
+  (compared as in B.8.5; empty text means without a place), `exclude` (0–50 wine IDs, unknown
+  IDs ignored). Result `{as_of_year, open, suggestions}`: `open` are the open-bottle records
+  in state `fresh` or `last_day` as in `list`, longest open first; each suggestion
+  `{wine_id, status, drink_from, drink_until, free_bottles, last_drunk_at, reasons}`. Errors:
+  `invalid_input` with the existing field keys; an empty list is a valid answer.
+- **Action `wine_inventory.suggest`** with the same fields and `SupportsResponse.ONLY`; every
+  suggestion also carries `name`, `producer`, `vintage`, `vintage_kind`, `wine_type` and
+  `location`, and `open` carries the wine's name. Read-only users may call it.
+- The rules live in a pure module `suggest.py` without Home Assistant imports. No AI.
+- **Panel:** a button *What shall we open?* (*Was machen wir auf?*) next to *What goes with
+  …?* below the summary, shown while a bottle is in stock, with or without an AI entity. A
+  sheet with the open bottles first ("Still open: {wine}, {days}"), then the suggestions
+  with vintage, producer, place, bottles, status, serving hint and at most two reasons;
+  chips for the wine types in stock and the tags in use (one type, any number of tags);
+  *Show others* sends the shown IDs as `exclude`; with no more candidates "That is all that
+  is ready." A tap on a suggestion opens the wine sheet of V-26 (*Take one*, *Open*,
+  *Details*); until 0.15.0 the editor. The card is unchanged.
+
+**Serving hints (V-30, 0.14.0):**
+
+- A pure panel module `frontend/src/serving.js`; nothing is stored, sent to the server or
+  to the AI, and `list` is unchanged. Shown in the editor's drinking section, in the open
+  dialog, in the suggestion sheet and in the wine sheet of V-26, marked as a rule of thumb.
+  Temperatures in °C, or in °F (rounded to whole degrees) when Home Assistant's unit system
+  uses °F.
+- **Style:** the first matching row. Grapes match when the grape field, compared as in B.5.2
+  without accents, contains the grape name as a whole word or phrase; the name field is used
+  for the fortified keywords. **Age** = local year − `vintage`, only for `vintage_kind`
+  `known`.
+
+| Style | Rule | Temperature | Glass |
+|:--|:--|:--|:--|
+| `sparkling_aged` | `sparkling`, age ≥ 8 | 8–10 °C | Tulip or white wine glass |
+| `sparkling` | `sparkling` | 6–8 °C | Tulip or white wine glass |
+| `fino` | `fortified`, name contains "fino" or "manzanilla" | 7–9 °C | Small sherry glass |
+| `tawny` | `fortified`, name contains "tawny" | 13–16 °C | Small port glass |
+| `fortified` | `fortified` | 15–18 °C | Small port glass |
+| `dessert` | `dessert` | 8–11 °C | Small dessert wine glass |
+| `rose` | `rose` | 8–10 °C | White wine glass |
+| `orange` | `orange` | 12–14 °C | Large white wine glass |
+| `white_full` | `white`, a full grape or age ≥ 8 | 10–13 °C | Large white wine glass |
+| `white_light` | `white`, a light grape | 7–10 °C | White wine glass |
+| `white` | `white` | 8–11 °C | White wine glass |
+| `red_light` | `red`, a light grape | 14–16 °C | Burgundy glass |
+| `red_full` | `red`, a full grape | 16–18 °C | Bordeaux glass |
+| `red` | `red` | 15–17 °C | Red wine glass |
+| – | `other`, `unknown` | no hint | – |
+
+- Grape lists (`serving.js`, extended only by a release): light white *Riesling, Sauvignon
+  Blanc, Silvaner, Sylvaner, Müller-Thurgau, Rivaner, Grüner Veltliner, Albariño, Muscadet,
+  Melon de Bourgogne, Pinot Grigio, Vermentino, Picpoul, Kerner, Scheurebe, Bacchus*; full white
+  *Chardonnay, Viognier, Weißburgunder, Pinot Blanc, Grauburgunder, Pinot Gris, Sémillon,
+  Marsanne, Roussanne, Chenin Blanc, Gewürztraminer*; light red *Pinot Noir, Spätburgunder,
+  Frühburgunder, Gamay, Trollinger, Vernatsch, Schiava, St. Laurent, Zweigelt, Cinsault*; full
+  red *Cabernet Sauvignon, Syrah, Shiraz, Nebbiolo, Malbec, Tempranillo, Aglianico, Tannat,
+  Mourvèdre, Monastrell, Primitivo, Zinfandel, Petite Sirah, Sagrantino, Touriga Nacional*. A
+  blend matching both a light and a full grape counts as full.
+- **Decanting**, the first matching row: `red_full` younger than 8 years "Decant about 1 hour
+  before"; `red_full`, `red` or `red_light` 15 years or older, or `fortified` with "vintage"
+  in the name, "Decant shortly before serving and leave the sediment"; `red_full` or `red`
+  8–14 years "Open about 30 minutes before"; otherwise none.
+- Numbers checked against published guidance (`docs/shelf-concept.md` section 10). Changing a
+  number is a release change with its test.
+
+**Scan to take (V-26, 0.15.0):**
+
+- **`analyze` with `images`:** the one item additionally carries `candidates`, 0–5
+  `{wine_id, kind, same_vintage}` from the catalog (never the archive). Kinds, best first:
+  `exact` (duplicate key), `similar` (the same words in name and producer as in B.8.3, any
+  vintage, any bottle size), `partial` (all words of the recognized name in name and producer
+  of the wine, as the actions' partial mode). A wine appears once, with its best kind.
+  Within a kind: `same_vintage` first (`true` when both vintages are known and equal, or both
+  are non-vintage), then stock > 0, then the catalog order. `match_wine_id` and `match_kind`
+  are unchanged; the capture (*Photo*) ignores `candidates`. For `text`, items carry no
+  `candidates`.
+- **Panel:** a camera button in the search field (*Scan a bottle*, *Flasche scannen*) and an
+  entry in the AI menu, both only while the primary AI entity reads photos
+  (`settings.photo.primary`) and the user may book. One photo of the front label through
+  the photo pipeline of F-16 (no second photo, no rotation step). While waiting: "Looking for
+  this wine …" with *Cancel* (the answer is then ignored). Errors and the fallback as for
+  *Photo* (E-03, F-19).
+- **Wine sheet:** with one candidate in stock, that wine: name, vintage, producer, place,
+  bottles, status, open bottles, serving hint, buttons *Take one* (`adjust` −1, reason
+  `drunk`, the usual toast with *Undo*, *Reason* and *Mark as open*), *Open* (the open
+  dialog), *Details* (the editor). With several candidates, or one at zero stock among
+  others, a list of them (vintage, place, bottles, "other vintage" when `same_vintage` is
+  false); a tap shows the wine sheet. With no candidate in stock: "Not in your stock." with
+  *Add* (the import preview with the recognized item, as *Photo*) and *Search* (closes the
+  sheet and fills the search field with the recognized name). Nothing is booked without a
+  tap.
+
+**Stocktake (V-29, 0.16.0):**
+
+- **Data (`Store` minor version 8, export format 8):** wine field `counted_at`, `null` or UTC
+  time not later than now, after `updated_at` in `STORED_FIELDS`, in `wines` and `archive`;
+  set only by `count`; `create`, `import` and *Add as new vintage* start with `null`; `save`,
+  `import` and `enrich` refuse it. Upgrade step 7 → 8 (`upgrade.py`) adds `counted_at: null`
+  to every wine and archived wine, for storage and restore alike; a format 7 document with
+  `counted_at` is refused (F-74). Restore reads 7 and 8 (panel `RESTORE_FORMATS` `[7, 8]`),
+  export writes 8. 0.13.x to 0.15.x refuse minor version 8 with the repair issue and leave the
+  file untouched; going back is not supported and the release notes say so.
+- **WebSocket `count`** (write permission): `wine_id`, `quantity` (0–1,000), `expected`
+  (0–1,000). When the stock is not `expected`: `conflict` with key `count_changed` and
+  placeholder `quantity` (the stock now), nothing changes. Otherwise one change under the
+  lock: the quantity is set, `counted_at` is now, `updated_at` follows only when the quantity
+  changed, a reservation above the new stock is clamped (B.8.9). No log entry (B.8.7,
+  B.8.10). Result `{revision, wine_id, quantity, counted_at, undo: true}`. The undo restores
+  quantity, reservation and the earlier `counted_at` under the rules of B.5.5. Deviation from
+  B.4: `expected` replaces the revision check, so a booking of another wine does not stop the
+  count.
+- `list` carries `counted_at`; the diagnostics add `wines_counted` (count, no times).
+- **Panel:** ⋮ → *Stocktake* (*Inventur*) for users who may book. Place list: every place in
+  use, *Without place* and *All places*, each with its wines in stock and "counted {age} ago"
+  (the oldest `counted_at` of its wines in stock) or "not fully counted"; places not counted
+  for more than 180 days, or not fully counted, are marked. Count list: the place's wines in
+  stock by name (switch *Show empty ones too*), each with the expected bottles, a stepper
+  preset to them and ✓; ✓ sends `count` at once and marks the row ("6 ✓", "6 → 5 ✓"); on
+  `count_changed` the row shows the new stock and waits. *Add a wine* opens the add dialog
+  with the place filled in; *Details* opens the editor. *Finish* shows "{n} of {m} counted ·
+  {k} corrected (−{a}, +{b} bottles)". No notification, no sensor.
+
+**Deviations from earlier rules (decided with E-21):**
+
+- **B.4:** `count` checks the expected quantity instead of the revision.
+- **B.3:** new field `counted_at`; format 8 is the first upgrade step after E-20.
+- **B.6:** a camera button in the search field, *What shall we open?* below the summary,
+  *Stocktake* in ⋮.
+- **B.8.3:** `analyze` with photos returns `candidates`.
+- **E-07** ("no local rule engine") concerns drinking windows; the suggestion rules and the
+  serving table are local rules that store nothing and set no field.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -2135,9 +2298,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-18 | Tags and opened bottles with the time they have been open (V-20, V-22)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/tags-opened-concept.md`: free tags (at most 8, 24 characters, *Tags* in both languages, AND filter, *Manage tags*), an opened bottle as an independent short-lived record that by default takes the bottle out of the stock, the keeping table of B.8.12, sensors and a blueprint. Contract in B.8.12, planned as 0.11.0; a mockup comes first. |
 | E-19 | Show the cellar climate from existing sensors and warn, and offer a diagnostics download (V-23, V-24)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/climate-diagnostics-concept.md` and two changes: the climate warning can be switched on and off (a switch entity, also in the panel), and the chart has *24 hours* and *7 days* from the start. Contract in B.8.13, planned as 0.12.0. |
 | E-20 | Keep migrating and restoring the data of every earlier release before 1.0.0? | **No**, decided by the client on 2026-12-09: the client is the only user and the production instance already runs storage minor version 7. Format 7 (`Store` minor version 7, export format 7, since 0.11.0) is the oldest supported version; an older stored file is refused like a newer one (repair issue, the file stays untouched) and an older export is `backup_too_old` (`version`). The upgrade chain stays: until 1.0.0 every schema change adds a step from 7 on. With 1.0.0 the schema is declared stable and the steps before it may go; from then on every migration stays. An export of an older format can still be restored with 0.12.5 and exported again. |
-
-Open: E-21, the proposals V-26, V-27, V-29 and V-30 (`docs/shelf-concept.md`, questions K-1
-to K-13), not decided yet.
+| E-21 | Build *What shall we open?*, serving hints, *Scan to take* and a stocktake (V-27, V-30, V-26, V-29)? | **Yes**, decided by the client on 2026-12-09 with the recommendations K-1 to K-13 of `docs/shelf-concept.md`: suggestions and serving hints by local rules without AI (0.14.0), a label scan that offers the wines found and books only on a tap (0.15.0), a stocktake per storage place with `counted_at` per wine and a count checked against the expected quantity (0.16.0, `Store` minor version and export format 8). Contract in B.8.14. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 

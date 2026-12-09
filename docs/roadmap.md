@@ -33,8 +33,8 @@ S = a day or less, M = a few days, L = more. Where an idea comes from: `feature-
 
 ### 2.1 Proposed on 2026-12-09
 
-V-26, V-27, V-29 and V-30 are worked out in `shelf-concept.md` (draft of 2026-12-09) with the
-questions K-1 to K-13 for the client's decision (E-21).
+**Decided on 2026-12-09 (E-21, contract `specification.md` B.8.14, concept `shelf-concept.md`):**
+V-27 and V-30 as 0.14.0, V-26 as 0.15.0, V-29 as 0.16.0. V-28 and V-31 stay open.
 
 | No. | Idea | Value | Effort | Note |
 |:--|:--|:--|:--|:--|
@@ -56,18 +56,18 @@ questions K-1 to K-13 for the client's decision (E-21).
 
 ### 2.3 Suggested order
 
-1. **V-26 and V-27** together: the two most frequent moments at the shelf, *which one?* and *take it*, without typing. Both build on what exists.
-2. **V-16** on top of V-27's action: voice for the same questions.
+1. **Decided (E-21):** 0.14.0 *What shall we open?* and serving hints, 0.15.0 *Scan to take*,
+   0.16.0 stocktake with format 8.
+2. **V-16** on top of the action `suggest`: voice for the same questions.
 3. **V-28, then V-12:** ratings first, so *Buy again* can be offered for well-rated wines.
-4. **V-29** before 1.0.0, as it is the last proposal that changes the stored data.
-5. V-30 and V-31 at any time, as small additions; V-21 and V-25 only on request.
+4. V-31 at any time, as a small addition; V-21 and V-25 only on request.
 
 ## 3 Path to 1.0.0
 
 1.0.0 declares the stored format stable (E-20): from then on every migration stays, and the
 steps before 1.0.0 may go. Proposed conditions:
 
-- The proposals that change the stored data are built or set aside: V-29, and V-12 if its
+- The proposals that change the stored data are built or set aside: V-29 (0.16.0), and V-12 if its
   list is kept by this integration rather than in an existing to-do list of Home Assistant.
 - The open acceptance tests of section 4 are watched, at least the phone (T-24) and the AI
   capture with real texts and labels (T-40).
