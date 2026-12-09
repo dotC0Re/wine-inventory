@@ -285,6 +285,24 @@ export const panelStyles = css`
     border-radius: 22px;
   }
 
+  /* The scan button sits inside the search field, at its end (B.8.14). */
+  .search-field .scan {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    color: var(--wi-text-2);
+  }
+
+  .search-field:has(.scan) .search {
+    padding-right: 44px;
+  }
+
+  .search-field .scan .wi-icon {
+    position: static;
+    transform: none;
+  }
+
   .filter {
     border: 1px solid var(--wi-divider);
     background: var(--wi-card);

@@ -2,10 +2,11 @@
 // rules, no AI. The server picks them (`suggest`); the sheet shows the open
 // bottles first, then the suggestions with status, serving hint and reasons.
 // Chips narrow by wine type and tags; "Show others" asks again without the
-// wines already shown. Nothing is booked here: a tap opens the wine's editor.
+// wines already shown. Nothing is booked here: a tap opens the wine sheet
+// (*Take one*, *Open*, *Details*, B.8.14).
 //
 // Inputs: the common ones and `hass` (the temperature unit of the serving
-// hint). Output: `wi-open` {type: "edit", wineId}. `_request` counts the
+// hint). Output: `wi-open` {type: "take", wineId}. `_request` counts the
 // requests, so an answer that arrives after a newer request is ignored.
 
 import { css, html, nothing } from "lit";
@@ -171,7 +172,7 @@ class WineInventorySuggestDialog extends DialogContent {
       new CustomEvent("wi-open", {
         bubbles: true,
         composed: true,
-        detail: { type: "edit", wineId },
+        detail: { type: "take", wineId },
       }),
     );
   }

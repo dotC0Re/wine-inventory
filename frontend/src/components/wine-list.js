@@ -21,6 +21,7 @@ import { ICONS, bottle, icon, openedPill, statusLabel } from "../look.js";
 import { priorityWineCount, scopeCounts, sheetChanged, visibleScopes } from "../main-view.js";
 import { fullHint, openedLabel, openedOf, oldestRecord, sortLongestOpen, wineOpenView } from "../opened.js";
 import { reservedOf } from "../reservation.js";
+import { canScan } from "../scan.js";
 import { canSuggest } from "../suggest.js";
 import { wineLabel } from "../store.js";
 import { tagsText, toggleTag } from "../tags.js";
@@ -161,6 +162,7 @@ class WineInventoryWineList extends LitElement {
             .value=${this.state.query}
             @input=${(event) => this._filter({ query: event.target.value })}
           />
+          ${this._renderScan()}
         </div>
         <button
           type="button"
@@ -424,6 +426,35 @@ class WineInventoryWineList extends LitElement {
         ${icon(ICONS.plus)}<span>${t("add")}</span>
       </button>
     </div>`;
+  }
+
+  /**
+   * The camera button in the search field (B.8.14): it opens the phone camera
+   * at once, from the tap itself, and hands the photo to the scan dialog.
+   */
+  _renderScan() {
+    if (!canScan(this.store.settings) || !this.store.writable) return nothing;
+    const t = this.t;
+    return html`<button
+        type="button"
+        class="icon-button scan"
+        aria-label=${t("scan_button")}
+        title=${t("scan_button")}
+        @click=${(event) => event.currentTarget.nextElementSibling.click()}
+      >
+        ${icon(ICONS.camera)}
+      </button>
+      <input
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        @change=${(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) this._open("scan", null, { file });
+        }}
+      />`;
   }
 
   /** "What shall we open?" below the summary while a bottle is in stock (B.8.14). */

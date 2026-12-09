@@ -33,7 +33,9 @@ import "./components/message-bar.js";
 import "./components/open-dialog.js";
 import "./components/origin-dialog.js";
 import "./components/pair-dialog.js";
+import "./components/scan-dialog.js";
 import "./components/suggest-dialog.js";
+import "./components/take-dialog.js";
 import "./components/quantity-dialog.js";
 import "./components/reason-dialog.js";
 import "./components/review-view.js";
@@ -509,6 +511,27 @@ class WineInventoryPanel extends LitElement {
           .connected=${connected}
           .hass=${this._hass}
         ></wine-inventory-suggest-dialog>`,
+      scan: () =>
+        html`<wine-inventory-scan-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .settings=${store.settings}
+          .hass=${this._hass}
+          .file=${payload?.file ?? null}
+        ></wine-inventory-scan-dialog>`,
+      take: () =>
+        html`<wine-inventory-take-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .wineId=${wineId}
+          .hass=${this._hass}
+        ></wine-inventory-take-dialog>`,
       text: () => this._renderCapture("text"),
       photo: () => this._renderCapture("photo"),
       import: () =>
@@ -556,6 +579,7 @@ class WineInventoryPanel extends LitElement {
     return html`<div
       class="dialog-host"
       @wi-close=${this._closeDialog}
+      @wi-list-filter=${this._onListFilter}
       @wi-open=${(event) =>
         this._openDialog(event.detail.type, event.detail.wineId, event.detail.payload)}
       @wi-show-history=${(event) => this._showHistory(event.detail.wineId, event.detail.label)}

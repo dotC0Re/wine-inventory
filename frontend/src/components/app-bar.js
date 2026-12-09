@@ -16,6 +16,7 @@ import { captureModes } from "../capture.js";
 import { define } from "../define.js";
 import { ICONS, icon } from "../look.js";
 import { moreEntries } from "../main-view.js";
+import { canScan } from "../scan.js";
 import { menuKey } from "../menu.js";
 
 /** The integration's page in the Home Assistant settings, for its options. */
@@ -102,6 +103,7 @@ class WineInventoryAppBar extends LitElement {
     const entries = [];
     if (modes.text) entries.push({ type: "text", path: ICONS.text, label: t("capture_text") });
     if (modes.photo) entries.push({ type: "photo", path: ICONS.camera, label: t("capture_photo") });
+    if (canScan(store.settings)) entries.push({ type: "scan", path: ICONS.camera, label: t("scan_button") });
     if (store.data && canPair(store.settings, store.data.wines)) {
       entries.push({ type: "pair", path: ICONS.glass, label: t("pair_button") });
     }
