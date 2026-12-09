@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/dotC0Re/wine-inventory/main/custom_components/wine_inventory/brand/dark_logo.png">
+    <img alt="Wine Inventory" src="https://raw.githubusercontent.com/dotC0Re/wine-inventory/main/custom_components/wine_inventory/brand/logo.png" width="420">
+  </picture>
+</p>
+
 # Wine Inventory for Home Assistant
 
 A small, local wine inventory for a household: what is in stock, how many
