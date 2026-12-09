@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.13.0; decisions E-01 to E-21 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
+As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.14.0; decisions E-01 to E-21 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19) and a contract (B.8.4 to B.8.13); released as 0.3.0 to 0.13.0. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
+| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19, E-21) and a contract (B.8.4 to B.8.14); released as 0.3.0 to 0.14.0. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -2292,6 +2292,7 @@ LICENSE              MIT
 | Automated | pytest (`tests/test_suggest.py`, 52 tests): each step of the order alone, the 30- and 7-day bounds in a non-UTC zone, the variety rule with fill-up and with two variants of one wine, reserved, `too_early` and open wines left out, filters, `exclude`, the command and the action with names; each rule seen to fail under its removal. The shared contract case `suggest.json` runs against the server and the stand-in server. Frontend (`serving.test.js`, `suggest.test.js`): every style row and age bound, blends, accents, the fortified keywords, °C and °F, German texts; the request, the join with the wines, the reason texts and the time since the last bottle. 1257 Python and 421 frontend tests pass |
 | Development instance | HA 2026.11.3: `suggest` over WebSocket and the action `wine_inventory.suggest` from a script with `count` 2 and `wine_type` red; the first run suggested the same Barolo in two places, which led to the ruling on variants (B.8.14). The sheet in German at desktop width and 375 px: the open bottle first, chips *Unbekannt*, *Rot*, *für Gäste*, three wines with status, reasons and the serving hint ("Servieren bei 15–17 °C · etwa 30 Minuten vorher öffnen · Rotweinglas"), *Weitere zeigen* shows the next two |
 | Open | The serving hint in a °F instance and the empty states ("That is all that is ready.", *Start again*) only covered by tests |
+| Release | 0.14.0 released on 2026-12-09 with the client's yes |
 
 
 ### B.11 Decisions
