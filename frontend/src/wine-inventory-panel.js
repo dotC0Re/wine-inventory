@@ -33,6 +33,7 @@ import "./components/message-bar.js";
 import "./components/open-dialog.js";
 import "./components/origin-dialog.js";
 import "./components/pair-dialog.js";
+import "./components/suggest-dialog.js";
 import "./components/quantity-dialog.js";
 import "./components/reason-dialog.js";
 import "./components/review-view.js";
@@ -499,6 +500,15 @@ class WineInventoryPanel extends LitElement {
           .settings=${store.settings}
           .hass=${this._hass}
         ></wine-inventory-pair-dialog>`,
+      suggest: () =>
+        html`<wine-inventory-suggest-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .hass=${this._hass}
+        ></wine-inventory-suggest-dialog>`,
       text: () => this._renderCapture("text"),
       photo: () => this._renderCapture("photo"),
       import: () =>

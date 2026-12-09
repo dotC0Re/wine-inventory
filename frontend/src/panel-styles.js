@@ -180,6 +180,12 @@ export const panelStyles = css`
     }
   }
 
+  /* "What shall we open?" (B.8.14): one quiet full-width button below the tiles. */
+  .suggest-open {
+    justify-content: center;
+    width: 100%;
+  }
+
   /* Summary: three tiles; the value tile gets the most room. */
   .summary {
     display: grid;

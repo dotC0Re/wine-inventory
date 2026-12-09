@@ -21,6 +21,7 @@ import { ICONS, bottle, icon, openedPill, statusLabel } from "../look.js";
 import { priorityWineCount, scopeCounts, sheetChanged, visibleScopes } from "../main-view.js";
 import { fullHint, openedLabel, openedOf, oldestRecord, sortLongestOpen, wineOpenView } from "../opened.js";
 import { reservedOf } from "../reservation.js";
+import { canSuggest } from "../suggest.js";
 import { wineLabel } from "../store.js";
 import { tagsText, toggleTag } from "../tags.js";
 import { describeVariant, statusText, windowText } from "../text.js";
@@ -425,8 +426,16 @@ class WineInventoryWineList extends LitElement {
     </div>`;
   }
 
+  /** "What shall we open?" below the summary while a bottle is in stock (B.8.14). */
+  _renderSuggest() {
+    if (!canSuggest(this.store.data)) return nothing;
+    return html`<button type="button" class="btn suggest-open" @click=${() => this._open("suggest")}>
+      ${icon(ICONS.glass)} ${this.t("suggest_button")}
+    </button>`;
+  }
+
   render() {
-    return html`${this._renderSummary()}
+    return html`${this._renderSummary()} ${this._renderSuggest()}
     ${this.store.data.wines.length > 0 ? this._renderControls() : nothing} ${this._renderList()}`;
   }
 }

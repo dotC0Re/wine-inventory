@@ -822,6 +822,11 @@ export class InventoryStore {
     return this._send("pair", payload);
   }
 
+  /** Asks which wines to open, by local rules without AI (B.8.14). Changes nothing. */
+  async suggest(payload) {
+    return this._send("suggest", payload);
+  }
+
   /** Imports the confirmed items in one change; offers undo like a booking. */
   async importItems(items, bottles) {
     const result = await this._change("import", { items });
