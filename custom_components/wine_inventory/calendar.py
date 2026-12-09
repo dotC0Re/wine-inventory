@@ -1,4 +1,10 @@
-"""Read-only calendar with the drinking windows (B.8.11)."""
+"""Read-only calendar with the drinking windows (B.8.11).
+
+The events are computed from the stock on every request and never stored; the
+rules for which wines make an event, and the privacy limits on the text, are in
+``drinking.py``. Only all-day events on 1 January exist, so the time zone
+matters for one thing: where "today" and the edges of a query fall.
+"""
 
 from __future__ import annotations
 
@@ -62,7 +68,12 @@ class WineInventoryCalendar(CalendarEntity):
 
     @property
     def event(self) -> CalendarEvent | None:
-        """Return the running event of today or the next one."""
+        """Return the running event of today or the next one.
+
+        ``end`` of an all-day event is exclusive, so the event of 1 January is
+        over on 2 January; ``_events`` is sorted by year, so the first hit is
+        the right one.
+        """
         today = dt_util.now().date()
         for event in self._events():
             if event.end > today:

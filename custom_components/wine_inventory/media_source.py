@@ -3,6 +3,10 @@
 It serves only the images of a running `image_attachments` block (see
 `attachments.py`), under random identifiers and as a path for `ai_task`. There
 is nothing to browse and no URL to play.
+
+This is not a general media provider and must stay without an HTTP view: the
+photos are private, and the random identifier plus the short life of the entry
+are the whole access control. Storing the photos is out of scope (E-04).
 """
 
 from __future__ import annotations
@@ -40,6 +44,9 @@ class WineInventoryMediaSource(MediaSource):
         """Resolve an identifier to the path of the image.
 
         Only `ai_task` needs this; media players get nothing.
+
+        A missing identifier and a request for a media player are refused the
+        same way, so an unknown identifier cannot be told from an expired one.
         """
         served = self.hass.data.get(DATA_SERVED_IMAGES, {}).get(item.identifier)
         if served is None or item.target_media_player is not None:

@@ -4,6 +4,17 @@ Nothing here imports Home Assistant. ``advice.py`` calls the AI Task; this
 module builds the instructions and structures and checks the answers. The
 answer is untrusted: every suggested value passes the rules of B.3, and every
 suggested wine must be one of the wines that were sent.
+
+How the prompts resist injection. The data that enters an instruction (the
+wine, the dish, the own entries, the knowledge records) comes from the user's
+own stock, a label or a public list, so none of it is trusted. Every value is
+inserted as JSON (``_json``), which escapes line breaks and quotes: a text can
+therefore never put a marker line (``----- END WINE -----``) on a line of its
+own and continue as instructions. Each block is also introduced with a note
+that it is data. The model gets no tool, so the worst a hostile text can do is
+produce a wrong suggestion, and the checks below drop anything that is not a
+valid value, or not a wine that was sent. The instruction templates are
+filled with ``str.format``: a literal brace in them must be doubled.
 """
 
 from __future__ import annotations
@@ -199,6 +210,8 @@ def _block(note: str, title: str, lines: list[str]) -> str:
 
 
 def _json(value: Any) -> str:
+    # One line per value, with line breaks escaped: the block format and the
+    # marker lines depend on it (see the module docstring).
     return json.dumps(value, ensure_ascii=False, separators=(", ", ": "))
 
 
@@ -207,7 +220,12 @@ def _empty(value: Any) -> bool:
 
 
 def _reason(value: Any) -> str | None:
-    """Return one line of at most MAX_REASON characters, or None."""
+    """Return one line of at most MAX_REASON characters, or None.
+
+    The reason is free text of the model that the panel shows. Control and
+    format characters (for example bidi overrides) are removed so that it
+    cannot disguise itself, the same characters F-134 refuses in new input.
+    """
     if not isinstance(value, str):
         return None
     text = "".join(
@@ -227,7 +245,9 @@ def parse_wine(payload: Any) -> dict[str, Any]:
     """Validate the wine of ``enrich`` with the rules of B.3.
 
     Only the fields of ENRICH_INPUT_FIELDS are allowed; ``name`` is required.
-    A missing or null optional field counts as not known.
+    A missing or null optional field counts as not known. Note, value, quantity
+    and storage place are not accepted keys, so they cannot reach the prompt
+    even from a modified client (``unknown_fields``).
     """
     require_known_keys(payload, ENRICH_INPUT_FIELDS, "wine")
     wine: dict[str, Any] = {"name": validate_field("name", payload.get("name"))}
@@ -298,6 +318,8 @@ def enrich_instructions(
     """Return the fixed instruction with the wine and the knowledge as data.
 
     Every knowledge block is a separate marked block; empty ones are left out.
+    The model is told that the blocks can be wrong: they give consistency and
+    plausibility, but E-07 holds, no value is filled from them alone.
     """
     records = records or {}
     return (
@@ -456,7 +478,14 @@ def window_hint(
     suggestions: Mapping[str, Any],
     language: str,
 ) -> dict[str, Any] | None:
-    """Return the rule-of-thumb hint, or None without a match or vintage."""
+    """Return the rule-of-thumb hint, or None without a match or vintage.
+
+    The hint only helps the user judge the AI's window; it never changes it.
+    ``fits`` is True when the suggested window overlaps the rule's window and
+    does not end more than ``HINT_TOLERANCE`` years after it: a long-lived
+    wine may legitimately end later, but not by decades. None means the AI gave
+    no window.
+    """
     vintage = wine["vintage"] if wine["vintage_kind"] == "known" else None
     if vintage is None:
         return None
@@ -516,6 +545,13 @@ def sanitize_enrichment(
 
     Empty answers mean "not known" and are not listed in ``dropped``; a value
     that fails the rules becomes None and is listed.
+
+    The order is deliberate: each value is checked on its own (B.3), then the
+    script guard and the canonical spelling are applied to region and grape,
+    then the window is checked as a pair. A suggestion of ``unknown`` for the
+    type means the same as empty. Raises ``ai_unavailable`` (unusable answer)
+    when no known field is present, and ``no_suggestions`` when nothing is left.
+    The ``reason`` is shown only together with a window it explains.
     """
     if not any(name in data for name in (*SUGGESTION_FIELDS, "reason")):
         raise answer_unusable()
@@ -625,7 +661,9 @@ def parse_dish(value: Any) -> str:
 def pair_wines(wines: list[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
     """Give the open wines, in priority order and at most 300, a reference.
 
-    A wine whose bottles are all reserved is not offered (B.8.9).
+    A wine whose bottles are all reserved is not offered (B.8.9). ``wines`` is
+    already in priority order (B.5.3), so the cut at 300 keeps the wines that
+    most need drinking.
     """
     active = [wine for wine in wines if wine["quantity"] > wine["reserved"]][
         :MAX_PAIR_WINES
@@ -683,7 +721,12 @@ def pair_instructions(
 def sanitize_pairings(
     data: Mapping[str, Any], refs: Mapping[str, Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Map the answered references back to wine IDs; unknown and repeats drop."""
+    """Map the answered references back to wine IDs; unknown and repeats drop.
+
+    The model only ever sees the short refs (``w1``), never the wine IDs, and
+    anything that is not a ref of this request is discarded. So a wine that was
+    not sent, or one invented by the model, cannot appear in the result.
+    """
     answered = data.get("suggestions")
     if not isinstance(answered, list):
         raise answer_unusable()

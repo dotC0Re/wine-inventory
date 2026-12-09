@@ -1,4 +1,12 @@
-"""The cellar climate problem sensor (B.8.13)."""
+"""The cellar climate problem sensor (B.8.13).
+
+The monitor around ``ClimateRule`` (``climate.py``): it follows the chosen
+sensors by state changes (no polling), asks the rule for the status and sets
+one timer for the next time the status can change without a reading. It owns
+everything that touches Home Assistant (restore after a restart, renamed
+entities, the repair issue); the decisions about ranges, delays and hysteresis
+are made in the rule.
+"""
 
 from __future__ import annotations
 
@@ -58,7 +66,11 @@ async def async_setup_entry(
 
 
 def _restored_active(raw: Any) -> dict[str, datetime]:
-    """Read the ``active`` attribute of a stored state; bad items are skipped."""
+    """Read the ``active`` attribute of a stored state; bad items are skipped.
+
+    The attribute comes back from the state machine's storage, which an older
+    release or a user may have changed, so nothing in it is trusted.
+    """
     result: dict[str, datetime] = {}
     if not isinstance(raw, list):
         return result
@@ -79,6 +91,8 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
     _attr_should_poll = False
     _attr_translation_key = "climate_problem"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    # The start times change only with the state and would only add rows to
+    # the recorder; ``since`` is not part of the history (B.8.13).
     _unrecorded_attributes = frozenset({"since", "active"})
 
     def __init__(self, entry: WineInventoryConfigEntry) -> None:
@@ -127,14 +141,18 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         """Restore the state, read the sensors and follow them."""
         now = dt_util.utcnow()
         config = ClimateConfig.from_options(self._entry.options)
+        # The switch publishes its state here; it may not exist yet (default on).
         warning = self.hass.data.get(CLIMATE_WARNING_DATA, True)
         self._rule = ClimateRule(config, now, warning)
+        # Restore comes before the first reading: ``restore`` must run before
+        # ``feed``, so a running problem keeps its start across a restart.
         if (last := await self.async_get_last_state()) is not None:
             since = dt_util.parse_datetime(last.attributes.get("since") or "")
             enabled = dt_util.parse_datetime(
                 str(self._entry.options.get(CONF_CLIMATE_ENABLED_AT) or "")
             )
-            # A problem from before the climate was last switched on is over.
+            # A problem from before the climate was last switched on is over
+            # (``climate_enabled_at``): the sensors or the ranges may be new.
             fresh = enabled is None or last.last_updated >= enabled
             if last.state == "on" and fresh:
                 self._rule.restore(
@@ -165,6 +183,8 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         if (on := self.hass.data.get(CLIMATE_WARNING_DATA, True)) != self._rule.warning:
             warning_changed(on)
         self.async_on_remove(self._release)
+        # At boot the source sensors of other integrations may not exist yet;
+        # looking for missing ones earlier would raise a false repair issue.
         self.async_on_remove(async_at_started(self.hass, self._started))
         self.async_on_remove(
             self.hass.bus.async_listen(
@@ -230,7 +250,12 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
 
     @callback
     def _update(self, now: datetime) -> None:
-        """Evaluate, schedule the next check and write the state."""
+        """Evaluate, schedule the next check and write the state.
+
+        The single place that evaluates the rule. The timer is replaced on
+        every call, so there is at most one pending; it is what turns a value
+        that stayed outside into a problem when no new reading arrives.
+        """
         rule = self._rule
         assert rule is not None
         status = rule.evaluate(now)
@@ -253,7 +278,12 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
 
     @callback
     def _options_changed(self) -> None:
-        """Apply new ranges, delay and sensors without a reload."""
+        """Apply new ranges, delay and sensors without a reload.
+
+        Changing only a range, the delay or one of two sensors keeps a running
+        problem and its start (B.8.13). Only switching the climate on or off
+        reloads the entry (the one exception to F-20).
+        """
         rule = self._rule
         if rule is None:
             return
@@ -300,6 +330,9 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
         """Store the new ID of a renamed source sensor in the options.
 
         The options listener applies it live and keeps a running problem.
+        ``_renames`` tells ``_options_changed`` that the changed ID is the
+        same sensor, so its state is kept instead of starting empty. Returns
+        whether the rename concerned a chosen sensor.
         """
         options = dict(self._entry.options)
         changed = False
@@ -315,7 +348,12 @@ class ClimateProblemBinarySensor(RestoreEntity, BinarySensorEntity):
 
     @callback
     def _check_missing(self) -> None:
-        """Raise the repair issue while a chosen entity no longer exists."""
+        """Raise the repair issue while a chosen entity no longer exists.
+
+        Missing means: no state and no registry entry. A sensor that is only
+        unavailable is not missing; that is the ``no_data`` problem. The issue
+        carries no entity ID, because placeholders are not translated (B.8.13).
+        """
         if self._rule is None or not self.hass.is_running:
             return
         registry = er.async_get(self.hass)

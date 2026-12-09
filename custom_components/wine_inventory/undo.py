@@ -49,7 +49,13 @@ class ImportUndoEntry:
 
 
 class UndoBook:
-    """Remember each user's last quantity booking, in memory only (B.5.5)."""
+    """Remember each user's last quantity booking, in memory only (B.5.5).
+
+    One entry per user, so a second booking replaces the first. Nothing is
+    stored: a restart, a restore and a reload of the config entry end every
+    undo. The book decides *whether* an undo is allowed; ``apply_undo`` does
+    the work on a draft, and the caller commits it under the inventory lock.
+    """
 
     def __init__(self) -> None:
         """Start without any entries."""
@@ -62,7 +68,15 @@ class UndoBook:
     def lookup(
         self, user_id: str, sent_revision: Any, current_revision: int
     ) -> UndoEntry | ImportUndoEntry:
-        """Return the entry if nothing has changed since that booking."""
+        """Return the entry if nothing has changed since that booking.
+
+        Three revisions must be equal: the entry's, the one the client sent and
+        the current one. Any other change in between (by anyone) makes an undo
+        unsafe, because it would overwrite that change. Raises
+        ``undo_unavailable`` for a missing entry and for any mismatch alike,
+        so the client cannot tell the two apart; ``invalid_revision`` for a
+        malformed revision.
+        """
         sent_revision = validate_revision(sent_revision)
         entry = self._entries.get(user_id)
         if entry is None or not entry.revision == sent_revision == current_revision:
@@ -90,6 +104,8 @@ class UndoBook:
         """Move the user's undo to a new revision after its entry was edited.
 
         Only a booking that is still the last change qualifies (B.8.7, B.8.10).
+        Editing the note or time of a log entry changes the revision but not the
+        stock, so the undo of the booking that wrote it stays valid.
         """
         entry = self._entries.get(user_id)
         if (
@@ -121,6 +137,13 @@ def apply_undo(
 
     The caller has checked that the entry is still the last change, commits the
     draft and adds the new revision.
+
+    The stock goes back first, then the log entries the booking wrote are
+    removed and the value and reservation it changed are restored, so that the
+    draft ends in the state from before the booking. The removals ignore an
+    entry that is already gone. ``end_for_entry`` still forgets the undo when
+    its entry was deleted or finished on purpose, so the stock is not rolled
+    back for a booking whose record the user has since ended.
     """
     if isinstance(entry, ImportUndoEntry):
         draft.revert(entry.previous, now=now)

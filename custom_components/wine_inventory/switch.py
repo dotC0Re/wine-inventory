@@ -1,4 +1,10 @@
-"""The warning switch of the cellar climate (B.8.13)."""
+"""The warning switch of the cellar climate (B.8.13).
+
+The switch holds no logic of its own. It keeps its state in ``hass.data`` and
+sends a signal, and the problem sensor (``binary_sensor.py``) applies it to the
+rule. The state goes out twice (data and signal) because either entity can
+finish loading first.
+"""
 
 from __future__ import annotations
 
@@ -52,12 +58,18 @@ class ClimateWarningSwitch(RestoreEntity, SwitchEntity):
         )
 
     async def async_added_to_hass(self) -> None:
-        """Restore the state and tell the problem sensor."""
+        """Restore the state and tell the problem sensor.
+
+        Anything but ``off`` restores to on, so an unavailable or unknown last
+        state (and a first start) leaves the warning on, the safe default.
+        """
         if (last := await self.async_get_last_state()) is not None:
             self._attr_is_on = last.state != "off"
         self._publish()
 
     def _publish(self) -> None:
+        # Both ways: the data for a sensor that loads later, the signal for one
+        # that is already listening.
         self.hass.data[CLIMATE_WARNING_DATA] = bool(self._attr_is_on)
         async_dispatcher_send(self.hass, SIGNAL_CLIMATE_WARNING, self._attr_is_on)
 

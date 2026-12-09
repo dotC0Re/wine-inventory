@@ -16,7 +16,12 @@ from .model import ANY_LOCATION, ANY_VINTAGE
 
 
 def normalize_text(value: str | None) -> str:
-    """Normalize a name or producer for comparison (B.5.2)."""
+    """Normalize a name or producer for comparison (B.5.2).
+
+    NFC and ``casefold`` (so that ß equals ss), whitespace collapsed. Accents
+    are kept: "Rosé" and "Rose" are different wines here. The panel does the
+    same in ``frontend/src/identity.js``; change both together.
+    """
     folded = unicodedata.normalize("NFC", value or "").casefold()
     return " ".join(unicodedata.normalize("NFC", folded).split())
 
@@ -32,7 +37,13 @@ def fold_search(value: str | None) -> str:
 
 
 def duplicate_key(wine: Mapping[str, Any]) -> tuple[str, str, int | None, int]:
-    """Return what makes two entries the same wine variant."""
+    """Return what makes two entries the same wine variant (B.5.2).
+
+    The vintage and bottle size are compared exactly. The storage place is
+    deliberately not part of the key (B.8.5, E-09): an invoice or label names
+    no place. The same wine in a second place is made through the duplicate
+    dialog as a separate variant (``confirm_duplicate``).
+    """
     return (
         normalize_text(wine["name"]),
         normalize_text(wine["producer"]),
