@@ -1,13 +1,18 @@
 """The sensor for the bottles consumed this year (B.8.8, H3)."""
 
 from typing import Any
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
+from custom_components.wine_inventory.drinking import drinking_overview
+from custom_components.wine_inventory.inventory import Inventory
+
 from .conftest import set_up_first_entry
 from .test_action_and_sensors import add
 
+consumed_in_year = Inventory.consumed_in_year
 CONSUMED = "sensor.wine_inventory_consumed_this_year"
 
 
@@ -80,3 +85,48 @@ async def test_new_year_resets_by_daily_update(hass: HomeAssistant, freezer) -> 
     await entry.runtime_data.async_adjust(-2, wine_id=wine_id)
     await hass.async_block_till_done()
     assert read(hass)[0] == "2"
+
+
+async def test_sensors_share_one_computation_per_change_and_day(
+    hass: HomeAssistant, freezer
+) -> None:
+    """N-4: the aggregates are computed once per revision and local day."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    freezer.move_to("2026-06-01T10:00:00+00:00")
+    entry = await set_up_first_entry(hass)
+    inventory = entry.runtime_data
+    wine_id = await add(entry, quantity=10)
+    await hass.async_block_till_done()
+
+    with (
+        patch(
+            "custom_components.wine_inventory.runtime.drinking_overview",
+            wraps=drinking_overview,
+        ) as drinking,
+        patch.object(
+            Inventory, "consumed_in_year", autospec=True, side_effect=consumed_in_year
+        ) as consumed,
+    ):
+        await inventory.async_adjust(-2, wine_id=wine_id)
+        await hass.async_block_till_done()
+        # Three drinking sensors, one consumed sensor, each reading twice.
+        assert drinking.call_count == 1
+        assert consumed.call_count == 1
+        assert read(hass)[0] == "2"
+
+        # Reading again without a change computes nothing.
+        read(hass)
+        inventory.consumed_this_year()
+        assert consumed.call_count == 1
+
+        # A booking gives fresh values.
+        await inventory.async_adjust(-1, wine_id=wine_id)
+        await hass.async_block_till_done()
+        assert (drinking.call_count, consumed.call_count) == (2, 2)
+        assert read(hass)[0] == "3"
+
+        # The turn of the local day gives fresh values without a change.
+        freezer.move_to("2026-06-01T22:00:02+00:00")  # 00:00:02 local
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert (drinking.call_count, consumed.call_count) == (3, 3)
