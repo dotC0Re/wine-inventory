@@ -287,7 +287,7 @@ def _csv_text(cell: str | None) -> str:
     """Guard a text cell against formulas in a spreadsheet (B.8.8, H3)."""
     if not cell:
         return ""
-    return f"'{cell}" if cell[0] in "=+-@" else cell
+    return f"'{cell}" if cell[0] in "=+-@\t\r" else cell
 
 
 def _filtered(
@@ -385,7 +385,6 @@ def history_view(
     belongs to, ``names`` are the known users by ID (B.8.9).
     """
     inbound = _direction(direction) == "in"
-    log = inventory.acquisitions if inbound else inventory.consumption
     matches, any_kind, years = _filtered(
         inventory,
         tz,
@@ -401,12 +400,7 @@ def history_view(
     )
     before_index = None
     if before is not None:
-        before_entry = (
-            inventory._acquisition_entry(before)
-            if inbound
-            else inventory._consumption_entry(before)
-        )
-        before_index = next(i for i, e in enumerate(log) if e is before_entry)
+        before_index = inventory.entry_position(inbound, before)
     limit = (
         DEFAULT_HISTORY_LIMIT
         if limit is None

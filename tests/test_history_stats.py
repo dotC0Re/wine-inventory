@@ -123,6 +123,16 @@ def test_csv_has_the_person_after_the_reason(language: str, delimiter: str) -> N
     assert [row[8] for row in rows(only["csv"], delimiter)[1:]] == ["Anna"]
 
 
+def test_csv_guards_a_person_that_starts_with_a_tab_or_return() -> None:
+    """N-1: spreadsheets that trim a leading tab or return still see a formula."""
+    stock, _ = users_stock()
+    names = {"anna": "\t=1+1", "ben": "\r=1+1"}
+
+    table = rows(stock.history_csv(BERLIN, "en", TODAY, names=names)["csv"], ",")
+
+    assert [row[8] for row in table[1:]] == ["", "", "'\r=1+1", "'\t=1+1"]
+
+
 async def test_user_of_websocket_and_action(
     hass: HomeAssistant, entry: MockConfigEntry, connect, hass_storage
 ) -> None:

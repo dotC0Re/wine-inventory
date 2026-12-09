@@ -105,6 +105,14 @@ def _loading[**P, R](check: Callable[P, R]) -> Callable[P, R]:
     return checked
 
 
+def check_unchanged[T](check: Callable[[Any], T], value: Any, stored: Any) -> T:
+    """Check ``value``; one equal to the ``stored`` one follows the loading rules.
+
+    A stored text from before F-134 does not block changing something else.
+    """
+    return _loading(check)(value) if value == stored else check(value)
+
+
 def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str | None:
     """Trim optional text; empty becomes None."""
     if value is None:
@@ -189,13 +197,18 @@ def _boolean(value: Any, name: str) -> bool:
     return value
 
 
-def _reservation(reserved: Any, note: Any, quantity: int) -> Wine:
+def _reservation(
+    reserved: Any, note: Any, quantity: int, stored_note: Any = None
+) -> Wine:
     """Check the reserved bottles of a wine with ``quantity`` bottles (B.8.9).
 
-    A note needs at least one reserved bottle and is dropped without.
+    A note needs at least one reserved bottle and is dropped without. A note
+    equal to ``stored_note`` follows the loading rules (F-134).
     """
     reserved = _int_in_range(reserved, 0, MAX_QUANTITY, "reserved")
-    note = _text(note, "reserved_note", MAX_TEXT)
+    note = check_unchanged(
+        lambda v: _text(v, "reserved_note", MAX_TEXT), note, stored_note
+    )
     if reserved > quantity:
         raise _invalid(
             "reserved_above_quantity",
@@ -908,20 +921,23 @@ def _origin_values(
     now: str,
     *,
     default_type: bool = True,
+    stored: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Check the origin of an addition and return it normalized (B.8.10).
 
     A missing type is *bought* when ``default_type`` is set; a missing ``at``
-    is ``now``.
+    is ``now``. A source or note equal to the one in ``stored`` follows the
+    loading rules (F-134).
     """
+    stored = stored or {}
     if source_type is None and default_type:
         source_type = ACQUISITION_TYPES[0]
     source_type = _acquisition_type(source_type)
     return {
         "source_type": source_type,
-        "source": _source(source),
+        "source": check_unchanged(_source, source, stored.get("source", ...)),
         "price_cents": _price(price_cents, source_type),
-        "note": _acquisition_note(note),
+        "note": check_unchanged(_acquisition_note, note, stored.get("note", ...)),
         "at": now if at is None else _validated_at(at, now),
     }
 

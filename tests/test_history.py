@@ -962,3 +962,17 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     short = export_json(Inventory.from_dict({**full_log(5), "archive": []}))
     await inventory.async_restore(inventory.view()["revision"], short, confirmed=True)
     assert issue(hass) is None
+
+
+def test_entry_position_counts_from_the_oldest_and_refuses_unknown_ids() -> None:
+    """M-5: the public lookup the history pages with."""
+    stock, ids = history_stock()
+    first, last = stock.consumption[0]["id"], stock.consumption[-1]["id"]
+
+    assert stock.entry_position(False, first) == 0
+    assert stock.entry_position(False, last) == len(stock.consumption) - 1
+    assert stock.entry_position(True, stock.acquisitions[0]["id"]) == 0
+    for inbound in (False, True):
+        error = rejected("not_found", stock.entry_position, inbound, "nope")
+        assert error.key
+    rejected("not_found", stock.entry_position, True, last)
