@@ -4,7 +4,8 @@
   `wine_inventory`, installable through the Marketplace. Never commit personal
   data, wine stocks, purchase texts, tokens or internal addresses.
 * `docs/specification.md` is authoritative (specification 0.03, decisions
-  E-01 to E-11). Build only the scope of the current stage; record deviations
+  in B.11). `docs/roadmap.md` holds what is released, proposed and not
+  planned. Build only the scope of the current stage; record deviations
   there with a reason.
 * Develop and test only here and in the separate development instance
   (`compose.yaml`), never on the production Home Assistant.

@@ -1,7 +1,7 @@
 # Feature ideas – second market comparison (2026-12-07)
 
-Status (2026-12-08): V-13 to V-15 and V-17 to V-24 are built (0.8.0 to 0.12.0); V-12, V-16,
-V-21 and V-25 are open. The current status and order are kept in [roadmap.md](roadmap.md); this
+Status (2026-12-09): V-13 to V-15 and V-17 to V-24 are built (0.8.0 to 0.12.0); V-12, V-16,
+V-21 and V-25 are open, and V-26 to V-31 were added on 2026-12-09 (section 3.4). The current status and order are kept in [roadmap.md](roadmap.md); this
 document is the record of the comparison. A chosen idea gets a decision (E-xx) and a
 contract in the specification before it is built. Numbers continue the proposals of B.12
 (V-01 to V-11).
@@ -72,6 +72,20 @@ drinking maturity) and R-07 (fast on a phone).
 | Storing label photos | Storage and privacy (P-10); the photo is only AI input. |
 | Several cellars as a separate level | The storage place covers it. |
 | Value history | Needs market values (see above). |
+
+### 3.4 Added on 2026-12-09
+
+Not from a new market comparison, but from the use of the released features: what is still
+slow or forgotten at the shelf, and what the data collected since 0.6.0 make possible.
+
+| No. | Idea | Seen at | Value | Effort | Note |
+|:--|:--|:--|:--|:--|:--|
+| V-26 | **Scan to take:** a label photo finds the wine and offers *Take one* or *Open*. | Vivino, InVintory (label scan) | high | M | AI capture and the wine resolver exist. |
+| V-27 | **What shall we open?** Three wines from windows, priority and variety, without a dish; action with a response. | CellarTracker (ready to drink) | medium–high | S–M | Base for V-16. |
+| V-28 | **Rating reminder** as an actionable notification the morning after. | – (own idea) | medium | S–M | Ratings feed *Best rated* and V-12. |
+| V-29 | **Stocktake** per storage place with a "last checked" date. | Grocy (inventory) | medium | M | Changes the stored data: before 1.0.0 (E-20). |
+| V-30 | **Serving hints:** temperature, decanting, glass. | – (own idea) | low–medium | S | Local rules like the keeping hints. |
+| V-31 | **Monthly digest** blueprint. | – (own idea) | medium | S | Existing sensors, calendar and statistics. |
 
 ## 4 Suggested order
 
