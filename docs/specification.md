@@ -2302,6 +2302,14 @@ LICENSE              MIT
 | Open | The serving hint in a °F instance and the empty states ("That is all that is ready.", *Start again*) only covered by tests |
 | Release | 0.14.0 released on 2026-12-09 with the client's yes |
 
+#### B.10.14 Evidence for scan to take (as of 2026-12-09)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_identity.py`, `tests/test_ai.py`): every kind of candidate, a wine once with its best kind, other vintages and sizes, the archive left out, the order by kind, vintage and stock, the limit of 5, non-vintage, a text without `candidates`, `match_wine_id` unchanged; removing the vintage order, the stock order, the partial kind or the limit each fails a test. The stand-in server ranks the same way. Frontend (`scan.test.js`): when the scan is offered, the join with the wines, the three outcomes (one wine, list, not in stock), the search text and *Take one*. 1266 Python and 429 frontend tests pass |
+| Development instance | HA 2026.11.3 with Ollama: a synthetic front label "Cantina Esempio, Barolo Riserva 2016" was read in 14 s and gave both variants (cellar, fridge) as `exact` with the same vintage. In the panel (German): the camera button in the search field, the list of the two, the wine sheet with place, status, serving hint and *Eine entnehmen* / *Öffnen* / *Details*; *Eine entnehmen* booked −1 with the usual toast; a tap in *Was machen wir auf?* opens the same sheet |
+| Open | A real label photo from the phone camera (T-24, T-40), the cloud fallback for a scan, *Add* and *Search* only covered by tests |
+
 
 ### B.11 Decisions
 

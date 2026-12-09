@@ -167,6 +167,24 @@ your stock, without AI and without a dish:
 - Chips narrow by wine type and tags (for example "for guests"); *Show others*
   shows the next ones. Open bottles that still keep are listed first.
 
+### Scan a bottle
+
+With an AI entity that reads photos, a camera button in the search field (and
+*Scan a bottle* in the AI menu) opens the phone camera. Take a photo of the
+front label; the AI reads it and the wine is looked up in your stock:
+
+- one match: the wine with its place, bottles, status and serving hint, and
+  *Take one* (one bottle out as *Drunk*, with the usual *Undo*), *Open* and
+  *Details*;
+- several matches (other vintages, places or sizes): a short list, the same
+  vintage first;
+- no match in stock: *Add* opens the import preview with what was read,
+  *Search* fills the search field with the recognized name.
+
+Nothing is booked without a tap. The photo goes to the AI only and is not
+stored, as for *Photo*. A tap on a wine in *What shall we open?* opens the same
+sheet.
+
 ### Serving hints
 
 The editor, the open dialog and the suggestions show a serving hint: the
