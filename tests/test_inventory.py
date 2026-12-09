@@ -31,31 +31,6 @@ def add(stock: Inventory, confirm_duplicate: bool = False, **payload: Any) -> st
     return wine_id
 
 
-def downgrade(document: dict[str, Any], version: int) -> dict[str, Any]:
-    """Turn an export document into one of an older format."""
-    document["format_version"] = version
-    if version < 7:
-        document.pop("opened", None)
-        for wine in [*document["wines"], *document.get("archive", [])]:
-            del wine["tags"]
-    if version < 6:
-        document.pop("acquisitions", None)
-    if version < 5:
-        for wine in [*document["wines"], *document.get("archive", [])]:
-            del wine["reserved"], wine["reserved_note"]
-            if version == 1:
-                del wine["location"]
-        for entry in document.get("consumption", []):
-            del entry["user_id"]
-    if version < 4:
-        document.pop("archive", None)
-        for entry in document.get("consumption", []):
-            del entry["value_cents"], entry["rating"]
-    if version < 3:
-        document.pop("consumption", None)
-    return document
-
-
 def rejected(code: str, function, *args, **kwargs) -> InventoryError:
     """Expect a rejection with this error code."""
     with pytest.raises(InventoryError) as caught:
@@ -640,13 +615,13 @@ def test_invalid_backups_are_rejected(mutate) -> None:
         "not json",
         "[]",
         "null",
-        '{"format_version": 1, "wines": [NaN]}',
+        '{"format_version": 7, "wines": [NaN]}',
         "[" * 100_000,
-        '{"format_version": 1, "wines": ' + "9" * 5000 + "}",
+        '{"format_version": 7, "wines": ' + "9" * 5000 + "}",
     ],
 )
 def test_unreadable_backups_are_rejected(text: Any) -> None:
-    """T-16: anything that is not a JSON document in format 1."""
+    """T-16: anything that is not a JSON document in format 7."""
     rejected("invalid_input", parse_export, text)
 
 
@@ -767,37 +742,58 @@ def test_find_by_name_with_location() -> None:
     rejected("invalid_input", stock.find_by_name, "twin", location=5)
 
 
-def _format_1(stock: Inventory) -> dict[str, Any]:
-    """Write the stock the way 0.4.x exported it."""
-    return downgrade(json.loads(export_json(stock)), 1)
-
-
-def test_restore_of_format_1() -> None:
-    """B.8.5: an older export is read and every wine gets no place."""
-    stock = sample_stock()
-    document = _format_1(stock)
-
-    wines, consumption, archive, acquisitions, opened = parse_export(
-        json.dumps(document)
-    )
-
-    assert (consumption, archive, acquisitions, opened) == ([], {}, [], [])
-    assert all(tuple(wine) == STORED_FIELDS for wine in wines.values())
-    assert all(wine["location"] is None for wine in wines.values())
-    assert {key: {**wine, "location": None} for key, wine in stock.wines.items()} == (
-        wines
-    )
-    assert all(wine["reserved"] == 0 for wine in wines.values())
-
-
-def test_format_1_knows_no_location() -> None:
-    """A place in a format 1 document is an unknown field."""
-    document = _format_1(sample_stock())
-    document["wines"][1]["location"] = None
+@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
+def test_restore_refuses_a_format_before_the_baseline(version: int) -> None:
+    """B.8.12: formats 1 to 6 can no longer be restored; the key names the version."""
+    document = json.loads(export_json(sample_stock()))
+    document["format_version"] = version
 
     error = rejected("invalid_input", parse_export, json.dumps(document))
-    assert error.key == "unknown_fields"
-    assert error.placeholders["position"] == 2
+
+    assert error.key == "backup_too_old"
+    assert error.placeholders == {"version": version}
+    assert f"format {version}" in error.message
+    assert "0.12.5" in error.message
+
+
+def test_a_document_of_the_first_format_is_too_old_not_unknown() -> None:
+    """The shape of a format 1 file (wines only) is checked first, then its age."""
+    wines = json.loads(export_json(sample_stock()))["wines"]
+
+    error = rejected(
+        "invalid_input",
+        parse_export,
+        json.dumps({"format_version": 1, "wines": wines}),
+    )
+
+    assert error.key == "backup_too_old"
+    assert error.placeholders == {"version": 1}
+    # Unknown top-level keys are still the format error, whatever the version.
+    error = rejected(
+        "invalid_input",
+        parse_export,
+        json.dumps({"format_version": 1, "wines": [], "revision": 1}),
+    )
+    assert error.key == "backup_unknown_format"
+
+
+def test_format_7_is_restored_with_every_section() -> None:
+    """The baseline needs no step and keeps every section."""
+    stock = sample_stock()
+    document = json.loads(export_json(stock))
+    assert document["format_version"] == 7
+
+    assert parse_export(json.dumps(document)) == (
+        stock.wines,
+        stock.consumption,
+        stock.archive,
+        stock.acquisitions,
+        stock.opened,
+    )
+    for section in ("consumption", "archive", "acquisitions", "opened"):
+        broken = {key: value for key, value in document.items() if key != section}
+        error = rejected("invalid_input", parse_export, json.dumps(broken))
+        assert error.key == "backup_unknown_format", section
 
 
 # --- Format characters (F-134) ------------------------------------------------

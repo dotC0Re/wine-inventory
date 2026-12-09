@@ -14,7 +14,7 @@ from custom_components.wine_inventory.inventory import Inventory
 from custom_components.wine_inventory.model import IMPORT_FIELDS, STORED_FIELDS
 
 from .test_action_and_sensors import add as add_wine
-from .test_inventory import LATER, NOW, add, downgrade, rejected
+from .test_inventory import LATER, NOW, add, rejected
 from .test_websocket_api import token_for
 
 # --- Rules in the domain ---------------------------------------------------------
@@ -183,22 +183,6 @@ def test_tags_survive_storage_and_export() -> None:
     assert document["wines"][0]["tags"] == ["A", "b"]
     wines = parse_export(json.dumps(document))[0]
     assert wines[wine_id]["tags"] == ["A", "b"]
-
-
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
-def test_older_formats_get_empty_tags_and_refuse_the_key(version: int) -> None:
-    stock = Inventory()
-    add(stock, tags=["x"])
-    document = downgrade(json.loads(export_json(stock)), version)
-
-    wines, *_, opened = parse_export(json.dumps(document))
-
-    assert [wine["tags"] for wine in wines.values()] == [[]]
-    assert opened == []
-    document["wines"][0]["tags"] = ["x"]
-    error = rejected("invalid_input", parse_export, json.dumps(document))
-    assert error.key == "unknown_fields"
-    assert error.placeholders["position"] == 1
 
 
 def test_tags_of_an_archived_wine_need_to_be_valid() -> None:

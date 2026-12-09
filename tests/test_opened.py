@@ -32,7 +32,7 @@ from custom_components.wine_inventory.undo import UndoBook, UndoEntry
 
 from .conftest import set_up_first_entry
 from .test_action_and_sensors import add as add_wine
-from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected
+from .test_inventory import LATER, NOW, YEAR, add, rejected
 from .test_websocket_api import token_for
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -388,17 +388,6 @@ def test_storage_and_export_round_trip() -> None:
     assert [tuple(record) for record in document["opened"]] == [OPENED_FIELDS]
     wines, _, _, _, opened = parse_export(json.dumps(document))
     assert (wines, opened) == (stock.wines, stock.opened)
-
-
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
-def test_older_formats_have_no_opened_bottles(version: int) -> None:
-    stock, _, _ = exported()
-    document = downgrade(json.loads(export_json(stock)), version)
-
-    assert parse_export(json.dumps(document))[4] == []
-    document["opened"] = []
-    error = rejected("invalid_input", parse_export, json.dumps(document))
-    assert error.key == "backup_unknown_format"
 
 
 def test_format_7_requires_the_key() -> None:

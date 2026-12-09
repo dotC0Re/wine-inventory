@@ -11,7 +11,7 @@ from custom_components.wine_inventory import advice_rules
 from custom_components.wine_inventory.backup import export_json, parse_export
 from custom_components.wine_inventory.inventory import Inventory
 
-from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected
+from .test_inventory import LATER, NOW, YEAR, add, rejected
 from .test_list_action import call_list
 from .test_websocket_api import stored
 
@@ -225,39 +225,24 @@ def test_an_archived_wine_with_a_reservation_is_refused() -> None:
     assert error.key == "reserved_above_quantity"
 
 
-@pytest.mark.parametrize("version", [1, 2, 3, 4, 5, 6])
-def test_restore_of_every_format(version: int) -> None:
-    """Older exports get no reservation and no user; 5 and 6 keep both."""
+def test_restore_of_format_7_keeps_reservation_and_user() -> None:
+    """The baseline carries the reservation of a wine and the user of an entry."""
     stock, wine_id = reserved_wine(value_cents=700, location="Cellar")
     stock.adjust(wine_id, -1, now=LATER, booked_by="anna")
-    document = downgrade(json.loads(export_json(stock)), version)
+    document = json.loads(export_json(stock))
+    assert document["format_version"] == 7
 
     wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 
     assert archive == {}
-    assert (len(acquisitions) == 1) == (version >= 6)
+    assert len(acquisitions) == 1
     assert wines[wine_id]["quantity"] == 4
     assert (wines[wine_id]["reserved"], wines[wine_id]["reserved_note"]) == (
-        (3, "for Christmas") if version >= 5 else (0, None)
+        3,
+        "for Christmas",
     )
-    assert wines[wine_id]["location"] == (None if version == 1 else "Cellar")
-    assert [entry["user_id"] for entry in consumption] == (
-        [] if version < 3 else ["anna" if version >= 5 else None]
-    )
-
-
-@pytest.mark.parametrize("version", [3, 4])
-def test_older_formats_know_no_new_fields(version: int) -> None:
-    """A reservation or a user in an older export is an unknown field."""
-    stock, wine_id = reserved_wine()
-    stock.adjust(wine_id, -1, now=LATER)
-    for target, field in (("wines", "reserved"), ("consumption", "user_id")):
-        document = downgrade(json.loads(export_json(stock)), version)
-        document[target][0][field] = None
-
-        error = rejected("invalid_input", parse_export, json.dumps(document))
-
-        assert error.key == "unknown_fields", field
+    assert wines[wine_id]["location"] == "Cellar"
+    assert [entry["user_id"] for entry in consumption] == ["anna"]
 
 
 # --- Server ----------------------------------------------------------------------

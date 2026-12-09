@@ -42,12 +42,11 @@ test("values and sizes are formatted for the language", () => {
   assert.equal(formatSize(375, "en"), "0.375 l");
 });
 
-test("exports in formats 1 to 7 are offered for restore", () => {
-  for (const version of [1, 2, 3, 4, 5, 6, 7]) {
-    const text = JSON.stringify({ format_version: version, wines: [{ quantity: 2 }, { quantity: 0 }] });
-    assert.deepEqual(inspectExport(text), { wines: 2, bottles: 2 }, String(version));
-  }
-  for (const bad of ["", "[]", "null", '{"format_version":8,"wines":[]}', '{"format_version":1}']) {
+test("only exports in format 7 are offered for restore", () => {
+  const text = JSON.stringify({ format_version: 7, wines: [{ quantity: 2 }, { quantity: 0 }] });
+  assert.deepEqual(inspectExport(text), { wines: 2, bottles: 2 });
+  const old = ['{"format_version":6,"wines":[]}', '{"format_version":1,"wines":[]}'];
+  for (const bad of ["", "[]", "null", '{"format_version":8,"wines":[]}', '{"format_version":7}', ...old]) {
     assert.equal(inspectExport(bad), null, bad);
   }
 });

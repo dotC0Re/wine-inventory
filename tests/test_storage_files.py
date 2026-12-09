@@ -166,8 +166,10 @@ async def test_flow_leaves_a_corrupt_file_alone(
     assert data_file.read_text(encoding="utf-8") == "{ not json"
 
 
-# --- Storage place (B.8.5) ---------------------------------------------------
+# --- Files of other versions (B.8.12) ----------------------------------------
 
+# A wine without the fields that came after format 1: only a file below the
+# baseline can have this shape, so it must never be read.
 OLD_WINE = {
     "id": "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b",
     "name": "Old Red",
@@ -204,210 +206,35 @@ def write_file(data_file: Path, version: int, minor_version: int, data: Any) -> 
     return text
 
 
-async def test_minor_version_1_is_migrated(
+# --- The baseline: storage minor version 7 (B.8.12) --------------------------------
+
+# What a file of the baseline stores for the wine above.
+UNRESERVED = {"reserved": 0, "reserved_note": None}
+UNTAGGED = {"tags": []}
+BASELINE_WINE = {**OLD_WINE, "location": None, **UNRESERVED, **UNTAGGED}
+BASELINE = {
+    "revision": 7,
+    "wines": [BASELINE_WINE],
+    "consumption": [],
+    "archive": [],
+    "acquisitions": [],
+    "opened": [],
+}
+
+
+async def test_minor_version_7_is_loaded_and_not_rewritten(
     hass: HomeAssistant, data_file: Path
 ) -> None:
-    """Every wine gets no place; nothing else changes, the revision included."""
-    write_file(data_file, 1, 1, {"revision": 7, "wines": [OLD_WINE]})
+    """The baseline needs no step: the file is read as it is."""
+    text = write_file(data_file, 1, 7, BASELINE)
 
     entry = await set_up(hass, {})
 
     assert entry.state is ConfigEntryState.LOADED
-    content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 7)
-    assert content["data"] == {
-        "revision": 7,
-        "wines": [{**OLD_WINE, "location": None, **UNRESERVED, **UNTAGGED}],
-        "consumption": [],
-        "archive": [],
-        "acquisitions": [],
-        "opened": [],
-    }
+    assert data_file.read_text(encoding="utf-8") == text
     view = entry.runtime_data.view()
     assert view["revision"] == 7
-    assert view["wines"][0]["location"] is None
     assert view["wines"][0]["note"] == "Kept"
-
-
-# --- Consumption log (B.8.7) ---------------------------------------------------------
-
-ENTRY = {
-    "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b10",
-    "wine_id": OLD_WINE["id"],
-    "at": "2026-12-05T20:00:00+00:00",
-    "count": 1,
-    "value_cents": 1250,
-    "reason": "gifted",
-    "note": "for Anna",
-    "rating": 4,
-}
-CURRENT_ENTRY = {**ENTRY, "user_id": "abc123"}
-# What 1.5 adds to every wine and archived wine.
-UNRESERVED = {"reserved": 0, "reserved_note": None}
-# What 1.7 adds to every wine and archived wine.
-UNTAGGED = {"tags": []}
-# What a 1.3 file has: no value and no rating yet.
-FORMAT_3_FIELDS = ("id", "wine_id", "at", "count", "reason", "note")
-
-
-async def test_minor_version_2_is_migrated(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """From 1.2 the empty log and the empty archive are added."""
-    wine = {**OLD_WINE, "location": "Cellar"}
-    write_file(data_file, 1, 2, {"revision": 3, "wines": [wine]})
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.LOADED
-    content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 7)
-    assert content["data"] == {
-        "revision": 3,
-        "wines": [{**wine, **UNRESERVED, **UNTAGGED}],
-        "consumption": [],
-        "archive": [],
-        "acquisitions": [],
-        "opened": [],
-    }
-    assert entry.runtime_data.view()["wines"][0]["location"] == "Cellar"
-    assert entry.runtime_data.consumption() == {"revision": 3, "entries": []}
-
-
-async def test_minor_version_3_is_migrated(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """From 1.3 the archive is added and every entry gets its wine's value."""
-    wine = {**OLD_WINE, "location": None, "value_cents": 1999}
-    other = {
-        **wine,
-        "id": "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4c",
-        "name": "No Value",
-        "value_cents": None,
-    }
-    old_entry = {k: v for k, v in ENTRY.items() if k in FORMAT_3_FIELDS}
-    second = {**old_entry, "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b11"}
-    third = {**old_entry, "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b12"}
-    write_file(
-        data_file,
-        1,
-        3,
-        {
-            "revision": 5,
-            "wines": [wine, other],
-            "consumption": [old_entry, {**second, "wine_id": other["id"]}, third],
-        },
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.LOADED
-    content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 7)
-    assert content["data"]["archive"] == []
-    assert content["data"]["acquisitions"] == []
-    assert content["data"]["opened"] == []
-    assert content["data"]["revision"] == 5
-    assert content["data"]["wines"] == [
-        {**wine, **UNRESERVED, **UNTAGGED},
-        {**other, **UNRESERVED, **UNTAGGED},
-    ]
-    assert [e["value_cents"] for e in content["data"]["consumption"]] == [
-        1999,
-        None,
-        1999,
-    ]
-    assert [e["note"] for e in content["data"]["consumption"]] == ["for Anna"] * 3
-    assert [e["rating"] for e in content["data"]["consumption"]] == [None] * 3
-    assert [e["user_id"] for e in content["data"]["consumption"]] == [None] * 3
-    assert entry.runtime_data.view()["revision"] == 5
-
-
-# What 1.4 has: no reservation and no user yet.
-FORMAT_4_WINE = {**OLD_WINE, "location": None, "value_cents": 1250}
-ARCHIVED_WINE = {
-    **FORMAT_4_WINE,
-    "id": "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4c",
-    "name": "Archived",
-    "quantity": 0,
-}
-ARCHIVED_ENTRY = {
-    **ENTRY,
-    "id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b11",
-    "wine_id": ARCHIVED_WINE["id"],
-}
-
-
-async def test_minor_version_4_is_migrated_to_5(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """Wines and archive get no reservation, entries no user; nothing else."""
-    write_file(
-        data_file,
-        1,
-        4,
-        {
-            "revision": 9,
-            "wines": [FORMAT_4_WINE],
-            "consumption": [ENTRY, ARCHIVED_ENTRY],
-            "archive": [ARCHIVED_WINE],
-        },
-    )
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.LOADED
-    content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 7)
-    assert content["data"] == {
-        "revision": 9,
-        "wines": [{**FORMAT_4_WINE, **UNRESERVED, **UNTAGGED}],
-        "consumption": [
-            {**ENTRY, "user_id": None},
-            {**ARCHIVED_ENTRY, "user_id": None},
-        ],
-        "archive": [{**ARCHIVED_WINE, **UNRESERVED, **UNTAGGED}],
-        "acquisitions": [],
-        "opened": [],
-    }
-    assert entry.runtime_data.view()["summary"]["reserved_bottles"] == 0
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    assert len(entry.runtime_data.consumption()["entries"]) == 2
-
-
-async def test_minor_version_5_is_migrated_to_6(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """The acquisition log is added empty; nothing else changes (B.8.10)."""
-    wine = {**FORMAT_4_WINE, **UNRESERVED}
-    archived = {**ARCHIVED_WINE, **UNRESERVED}
-    entries = [
-        {**ENTRY, "user_id": "abc123"},
-        {**ARCHIVED_ENTRY, "user_id": None},
-    ]
-    document = {
-        "revision": 11,
-        "wines": [wine],
-        "consumption": entries,
-        "archive": [archived],
-    }
-    write_file(data_file, 1, 5, document)
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.LOADED
-    content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 7)
-    assert content["data"] == {
-        **document,
-        "wines": [{**wine, **UNTAGGED}],
-        "archive": [{**archived, **UNTAGGED}],
-        "acquisitions": [],
-        "opened": [],
-    }
-    assert entry.runtime_data.acquisitions() == {"revision": 11, "entries": []}
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    assert len(entry.runtime_data.consumption()["entries"]) == 2
 
 
 async def test_loading_and_restoring_check_the_data_off_the_event_loop(
@@ -466,147 +293,38 @@ async def test_a_change_while_stopping_is_written_before_it_is_reported(
     hass.set_state(CoreState.running)
 
 
-async def test_minor_version_6_is_migrated_to_7(
-    hass: HomeAssistant, data_file: Path
-) -> None:
-    """Every wine and archived wine gets no tags, and there are no open bottles."""
-    wine = {**FORMAT_4_WINE, **UNRESERVED}
-    archived = {**ARCHIVED_WINE, **UNRESERVED}
-    document = {
-        "revision": 12,
-        "wines": [wine],
-        "consumption": [
-            {**ENTRY, "user_id": "abc123"},
-            {**ARCHIVED_ENTRY, "user_id": None},
-        ],
-        "archive": [archived],
-        "acquisitions": [],
-    }
-    write_file(data_file, 1, 6, document)
-
-    entry = await set_up(hass, {})
-
-    assert entry.state is ConfigEntryState.LOADED
-    content = json.loads(data_file.read_text(encoding="utf-8"))
-    assert (content["version"], content["minor_version"]) == (1, 7)
-    assert content["data"] == {
-        **document,
-        "wines": [{**wine, **UNTAGGED}],
-        "archive": [{**archived, **UNTAGGED}],
-        "opened": [],
-    }
-    view = entry.runtime_data.view()
-    assert view["revision"] == 12
-    assert view["wines"][0]["tags"] == []
-    assert view["wines"][0]["open_bottles"] == []
-    assert (view["summary"]["open_bottles"], view["summary"]["open_overdue"]) == (0, 0)
-
-
 # --- Unusable files ----------------------------------------------------------------
-
-# A wine of a 1.5 or 1.6 file, and the wine every log entry below belongs to.
-FORMAT_5_WINE = {**OLD_WINE, "location": None, **UNRESERVED}
-LOGS = {"consumption": [], "archive": []}
 
 
 @pytest.mark.parametrize(
     ("version", "minor_version", "data"),
     [
         (2, 1, {"revision": 1, "wines": []}),
-        (1, 8, {"revision": 1, "wines": [], **LOGS, "acquisitions": [], "opened": []}),
-        (1, 1, {"revision": 1, "wines": [{**OLD_WINE, "quantity": -1}]}),
-        (
-            1,
-            3,
-            {
-                "revision": 2,
-                "wines": [{**OLD_WINE, "location": None}],
-                "consumption": [
-                    {
-                        **{k: v for k, v in ENTRY.items() if k in FORMAT_3_FIELDS},
-                        "wine_id": "0b6b1f6e-2f5c-4e0e-9a43-3f1c7d2a9b99",
-                    }
-                ],
-            },
-        ),
-        (
-            1,
-            4,
-            {
-                "revision": 2,
-                "wines": [FORMAT_4_WINE],
-                "consumption": [{**ENTRY, "rating": 6}],
-                "archive": [],
-            },
-        ),
-        (1, 4, {"revision": 2, "wines": [], "consumption": [], "archive": {}}),
-        (
-            1,
-            5,
-            {"revision": 2, "wines": [{**FORMAT_5_WINE, "reserved": 5}], **LOGS},
-        ),
-        (
-            1,
-            5,
-            {"revision": 2, "wines": [FORMAT_5_WINE], **LOGS, "consumption": [ENTRY]},
-        ),
-        (
-            1,
-            5,
-            {
-                "revision": 2,
-                "wines": [FORMAT_5_WINE],
-                **LOGS,
-                "consumption": [
-                    {k: v for k, v in CURRENT_ENTRY.items() if k != "rating"}
-                ],
-            },
-        ),
-        (
-            1,
-            6,
-            {
-                "revision": 1,
-                "wines": [{**FORMAT_5_WINE, "quantity": -1}],
-                **LOGS,
-                "acquisitions": [],
-            },
-        ),
-        (
-            1,
-            7,
-            {
-                "revision": 1,
-                "wines": [{**FORMAT_5_WINE, **UNTAGGED, "quantity": -1}],
-                **LOGS,
-                "acquisitions": [],
-                "opened": [],
-            },
-        ),
+        (1, 8, BASELINE),
+        # Older than the baseline: the steps were dropped, the file is not guessed.
+        (1, 6, {"revision": 1, "wines": [], "consumption": [], "archive": []}),
+        (1, 1, {"revision": 1, "wines": [OLD_WINE]}),
+        (1, 0, BASELINE),
+        (1, 7, {**BASELINE, "wines": [{**BASELINE_WINE, "quantity": -1}]}),
     ],
     ids=[
         "newer major",
         "newer minor",
-        "1.1 invalid wine",
-        "1.3 entry of an unknown wine",
-        "1.4 invalid entry",
-        "1.4 archive not a list",
-        "1.5 more reserved than stored",
-        "1.5 entry without user",
-        "1.5 entry without rating",
-        "1.6 invalid wine",
-        "1.7 invalid wine",
+        "minor 6 before the baseline",
+        "minor 1 before the baseline",
+        "minor 0",
+        "minor 7 invalid wine",
     ],
 )
 async def test_unusable_file_is_left_alone(
     hass: HomeAssistant, data_file: Path, version: int, minor_version: int, data: Any
 ) -> None:
-    """A newer or invalid file stops the setup and is not rewritten.
+    """A newer, older or invalid file stops the setup and is not rewritten.
 
-    The migration checks its result before Home Assistant writes it, and it
-    never fills a field that the file's own version already had to carry. The
-    single rules of a valid stock are covered by the domain tests of
-    ``Inventory.from_dict``; one case per version is enough here.
+    The migration checks the version and the data before Home Assistant writes
+    its result, so the file stays as it was found and the repair issue
+    ``data_unavailable`` is raised, never an empty stock. The single rules of a
+    valid stock are covered by the domain tests of ``Inventory.from_dict``.
     """
     text = write_file(data_file, version, minor_version, data)
 
@@ -615,3 +333,23 @@ async def test_unusable_file_is_left_alone(
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert ir.async_get(hass).async_get_issue(DOMAIN, "data_unavailable")
     assert data_file.read_text(encoding="utf-8") == text
+
+
+async def test_an_older_minor_version_is_named_in_the_error(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """The log says which version was found and where to restore it."""
+    from custom_components.wine_inventory.storage import (
+        STORAGE_MINOR_VERSION,
+        InventoryStorage,
+        StorageUnreadableError,
+    )
+
+    write_file(data_file, 1, 6, {"revision": 1, "wines": []})
+
+    with pytest.raises(StorageUnreadableError) as caught:
+        await InventoryStorage(hass).async_load()
+
+    assert "1.6" in str(caught.value)
+    assert "0.12.5" in str(caught.value)
+    assert STORAGE_MINOR_VERSION == 7

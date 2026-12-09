@@ -20,7 +20,7 @@ from custom_components.wine_inventory.inventory import Inventory
 from custom_components.wine_inventory.model import CONSUMPTION_WARN, MAX_CONSUMPTION
 
 from .test_consumption import entry_of
-from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected
+from .test_inventory import LATER, NOW, YEAR, add, rejected
 from .test_websocket_api import stored, token_for
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -546,8 +546,8 @@ def test_entry_value_is_validated() -> None:
     assert Inventory.from_dict(data).consumption[0]["value_cents"] == 10_000_000
 
 
-def test_export_round_trip_and_older_formats() -> None:
-    """The export carries log, archive, values and ratings; formats 1 and 2 none."""
+def test_export_round_trip() -> None:
+    """The export carries log, archive, values and ratings."""
     stock, kept, gone = archived_stock()
     stock.consumption[0]["rating"] = 5
     stock.consumption[0]["reason"] = "gifted"
@@ -574,28 +574,6 @@ def test_export_round_trip_and_older_formats() -> None:
         stock.acquisitions,
         stock.opened,
     )
-    format_2 = downgrade(json.loads(export_json(stock)), 2)
-    assert parse_export(json.dumps(format_2)) == (stock.wines, [], {}, [], [])
-    format_1 = downgrade(json.loads(export_json(stock)), 1)
-    assert parse_export(json.dumps(format_1))[1:3] == ([], {})
-
-
-def test_restore_of_format_3_fills_the_values() -> None:
-    """Entries get the wine's current value, like the migration, and no rating."""
-    stock, kept, gone = archived_stock()
-    stock.wines[kept]["value_cents"] = 900
-    stock.wines.update({gone: {**stock.archive.pop(gone), "quantity": 0}})
-    document = downgrade(json.loads(export_json(stock)), 3)
-
-    wines, consumption, archive, *_ = parse_export(json.dumps(document))
-
-    assert archive == {}
-    assert {e["wine_id"]: e["value_cents"] for e in consumption} == {
-        kept: 900,
-        gone: 1000,
-    }
-    assert [e["at"] for e in consumption] == [NOW, LATER, LATER]
-    assert [e["rating"] for e in consumption] == [None, None, None]
 
 
 def _document() -> dict[str, Any]:
@@ -642,9 +620,8 @@ def _document() -> dict[str, Any]:
         ),
         (lambda d: d.__setitem__("consumption", {}), "consumption_list_required"),
         (lambda d: d.pop("consumption"), "backup_unknown_format"),
-        (lambda d: d.__setitem__("format_version", 1), "backup_unknown_format"),
-        (lambda d: d.__setitem__("format_version", 2), "backup_unknown_format"),
-        (lambda d: d.__setitem__("format_version", 3), "backup_unknown_format"),
+        (lambda d: d.__setitem__("format_version", 1), "backup_too_old"),
+        (lambda d: d.__setitem__("format_version", 6), "backup_too_old"),
         (lambda d: d.__setitem__("format_version", 8), "backup_unsupported_version"),
     ],
 )
@@ -656,15 +633,6 @@ def test_restore_rejects_a_bad_archive(mutate: Any, key: str) -> None:
     error = rejected("invalid_input", parse_export, json.dumps(document))
 
     assert error.key == key
-
-
-def test_restore_of_older_formats_has_no_archive() -> None:
-    """Formats 1 and 2 give an empty log and archive."""
-    document = {"format_version": 2, "wines": []}
-
-    assert parse_export(json.dumps(document)) == ({}, [], {}, [], [])
-    document["archive"] = []
-    rejected("invalid_input", parse_export, json.dumps(document))
 
 
 # --- WebSocket and repair issue ----------------------------------------------------
@@ -892,15 +860,15 @@ async def test_export_and_restore_round_trip(entry, connect, hass_storage) -> No
     )
     assert (await panel.ok("history"))["entries"] == log
 
-    downgrade(document, 2)
-    await panel.ok(
+    document["format_version"] = 6
+    await panel.error(
+        "invalid_input",
         "restore",
         revision=await panel.revision(),
         json=json.dumps(document),
         confirmed=True,
     )
-    assert (await panel.ok("consumption"))["entries"] == []
-    assert stored(hass_storage)["archive"] == []
+    assert (await panel.ok("history"))["entries"] == log
 
 
 def full_log(count: int) -> dict[str, Any]:

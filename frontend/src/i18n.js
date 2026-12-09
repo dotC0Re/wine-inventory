@@ -349,6 +349,8 @@ export const STRINGS = {
     exc_backup_not_json: "Backup: not valid JSON.",
     exc_backup_not_text: "Backup: JSON text required.",
     exc_backup_unknown_format: "Backup: unknown format.",
+    exc_backup_too_old:
+      "Backup: format {version} comes from a version before 0.11.0 and can no longer be restored. Restore it with release 0.12.5 and export again.",
     exc_backup_unsupported_version: "Backup: this format version is not supported.",
     exc_context_invalid: "Choose the knowledge from own, profile, rules, producer and records.",
     exc_control_characters: "{field}: control characters are not allowed.",
@@ -1212,6 +1214,8 @@ export const STRINGS = {
     exc_backup_not_json: "Sicherung: kein gültiges JSON.",
     exc_backup_not_text: "Sicherung: JSON-Text erforderlich.",
     exc_backup_unknown_format: "Sicherung: unbekanntes Format.",
+    exc_backup_too_old:
+      "Sicherung: Das Format {version} stammt aus einer Version vor 0.11.0 und kann nicht mehr wiederhergestellt werden. Stelle es mit dem Release 0.12.5 wieder her und exportiere erneut.",
     exc_backup_unsupported_version: "Sicherung: Diese Formatversion wird nicht unterstützt.",
     exc_context_invalid: "Wähle das Wissen aus own, profile, rules, producer und records.",
     exc_control_characters: "{field}: Steuerzeichen sind nicht erlaubt.",

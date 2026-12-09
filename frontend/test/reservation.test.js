@@ -223,24 +223,16 @@ test("pairing offers only wines with an unreserved bottle", async () => {
   );
 });
 
-test("an export in format 7 keeps the reservation; older formats get none", async () => {
+test("an export in format 7 keeps the reservation through a restore", async () => {
   await store.save(store.data.revision, wine("Due").id, { reserved: 1, reserved_note: "gift" }, "Due");
   await settle();
   const { json } = await store.export();
   const document = JSON.parse(json);
   assert.equal(document.format_version, 7);
   assert.equal(document.wines.find((item) => item.name === "Due").reserved, 1);
-  const { acquisitions: _log, opened: _opened, ...rest } = document;
-  const old = {
-    ...rest,
-    format_version: 4,
-    wines: document.wines.map(
-      ({ tags: _tags, reserved: _reserved, reserved_note: _note, ...wine }) => wine,
-    ),
-  };
-  await store.restore(store.data.revision, { json: JSON.stringify(old) });
+  await store.restore(store.data.revision, { json });
   await settle();
-  assert.equal(wine("Due").reserved, 0);
+  assert.equal(wine("Due").reserved, 1);
 });
 
 test("undo of a withdrawal brings the reservation back (F-73)", async () => {

@@ -178,12 +178,9 @@ const STORED_WINE_FIELDS = [
   ...["value_cents", "drink_from", "drink_until", "maturity_source", "region", "grape", "note"],
   ...["location", "tags", "reserved", "reserved_note", "added_at", "updated_at"],
 ];
-// The ladder of export formats, as in the server's upgrade chain: the first format
-// that has each wine field and each section of a document, and what an older
-// document gets for a wine field it lacks (B.8.5 to B.8.12).
-const WINE_FIELD_SINCE = { location: 2, reserved: 5, reserved_note: 5, tags: 7 };
-const WINE_DEFAULTS = { location: null, reserved: 0, reserved_note: null, tags: [] };
-const SECTION_SINCE = { consumption: 3, archive: 4, acquisitions: 6, opened: 7 };
+// The baseline of the export formats, as in the server's upgrade chain (B.8.12):
+// format 7 is the oldest one that is restored, an older one is refused.
+const OLDEST_FORMAT = 7;
 const VOCABULARY = {
   en: {
     grapes: ["Chardonnay", "Pinot Noir", "Riesling", "Sauvignon Blanc", "Spätburgunder"],
@@ -2029,10 +2026,18 @@ export class MockServer {
     if (!Number.isInteger(version) || version < 1 || version > 7) {
       fail("invalid_input", "Backup: this format version is not supported.", "backup_unsupported_version");
     }
-    // Each section exists exactly from the format that brought it (B.8.12).
-    if (sections.some((name) => (name in document) !== version >= SECTION_SINCE[name])) unknownFormat();
+    if (version < OLDEST_FORMAT) {
+      fail(
+        "invalid_input",
+        `Backup: format ${version} comes from a version before 0.11.0 and can no longer be restored. Restore it with release 0.12.5 and export again.`,
+        "backup_too_old",
+        { version },
+      );
+    }
+    // Every section of the baseline is there (B.8.12).
+    if (sections.some((name) => !(name in document))) unknownFormat();
     if (!Array.isArray(document.wines)) fail("invalid_input", "Wine list: list required.", "list_required");
-    const known = STORED_WINE_FIELDS.filter((name) => (WINE_FIELD_SINCE[name] ?? 1) <= version);
+    const known = STORED_WINE_FIELDS;
     const checkFields = (wines, log) =>
       wines.forEach((wine, index) => {
         const at = { position: index + 1, log };
@@ -2048,16 +2053,7 @@ export class MockServer {
       });
     checkFields(document.wines, "wine");
     if (Array.isArray(document.archive)) checkFields(document.archive, "archive");
-    // An older format gets the default of every field it lacked.
-    const added = Object.keys(WINE_DEFAULTS).filter((name) => WINE_FIELD_SINCE[name] > version);
-    for (const wine of [...document.wines, ...(Array.isArray(document.archive) ? document.archive : [])]) {
-      for (const name of added) wine[name] = structuredClone(WINE_DEFAULTS[name]);
-    }
-    const section = (name) => (version >= SECTION_SINCE[name] ? document[name] : []);
-    const consumption = section("consumption");
-    const archive = section("archive");
-    const acquisitions = section("acquisitions");
-    const opened = section("opened");
+    const { consumption, archive, acquisitions, opened } = document;
     if (!Array.isArray(acquisitions)) {
       fail("invalid_input", "Acquisition log: list required.", "acquisition_list_required");
     }
@@ -2080,7 +2076,7 @@ export class MockServer {
     }
     const ids = new Set();
     for (const wine of [...document.wines, ...archive]) {
-      if (version >= 7) wine.tags = normalizeTags(wine.tags);
+      wine.tags = normalizeTags(wine.tags);
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {
         fail("invalid_input", "Duplicate or missing ID.", "duplicate_wine_id", {
@@ -2089,14 +2085,11 @@ export class MockServer {
       }
       ids.add(wine.id);
     }
-    const values = new Map(document.wines.map((wine) => [wine.id, wine.value_cents]));
     consumption.forEach((entry, index) => {
       if (!ids.has(entry?.wine_id)) {
         fail("invalid_input", "Unknown wine.", "consumption_wine_unknown", { position: index + 1 });
       }
-      if (version === 3) entry.value_cents = values.get(entry.wine_id) ?? null;
       entry.rating ??= null;
-      if (version < 5) entry.user_id = null;
     });
     const acquisitionIds = new Set();
     acquisitions.forEach((entry, index) => {

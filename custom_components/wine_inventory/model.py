@@ -50,8 +50,13 @@ DEFAULT_HISTORY_LIMIT: Final = 100
 STATS_TOP: Final = 5
 RUNWAY_DAYS: Final = 365
 
-# Export writes format 7 (tags and opened bottles); restore also reads 1 to 6
-# (B.8.5, B.8.7, B.8.8, B.8.9, B.8.10, B.8.12).
+# Storage minor version and export format are one ladder (B.8.12). Export writes
+# the newest format, restore and the storage migration read every format from
+# the oldest one on. Format 7 is the baseline: older documents are refused, the
+# data of a production stock was already at 7. Until 1.0.0 every schema change
+# adds a step to ``upgrade`` and raises the newest version. From 1.0.0 on the
+# schema is stable and the steps are kept for good.
+OLDEST_FORMAT_VERSION: Final = 7
 EXPORT_FORMAT_VERSION: Final = 7
 # A restore may be sent gzip-compressed; the text is at most 64 MiB (B.8.8, H3).
 MAX_RESTORE_BYTES: Final = 64 * 2**20
