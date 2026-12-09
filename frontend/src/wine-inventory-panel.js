@@ -412,6 +412,7 @@ class WineInventoryPanel extends LitElement {
       add: () =>
         html`<wine-inventory-add-dialog
           .templateWineId=${wineId}
+          .hass=${this._hass}
           .store=${store}
           .t=${t}
           .data=${data}
@@ -440,6 +441,7 @@ class WineInventoryPanel extends LitElement {
           .wineId=${wineId}
           .entry=${payload?.entry}
           .today=${store.today}
+          .hass=${this._hass}
         ></wine-inventory-open-dialog>`,
       tags: () =>
         html`<wine-inventory-tags-dialog

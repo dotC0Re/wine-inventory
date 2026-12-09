@@ -30,6 +30,7 @@ class WineInventoryAddDialog extends WineFormContent {
   static properties = {
     /** The wine to take the master data from (V-01), or null for an empty form. */
     templateWineId: { attribute: false },
+    hass: { attribute: false },
     /** The wine the server rejected as a duplicate, or null. */
     _duplicate: { state: true },
     /** The origin of the first bottles (B.8.10), collapsed until opened. */

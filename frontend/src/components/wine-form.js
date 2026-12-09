@@ -17,6 +17,7 @@ import {
   usedValues,
 } from "../logic.js";
 import { MAX_TAGS, addTag, removeTag, suggestTags, takeTags, usedTags } from "../tags.js";
+import { servingText, temperatureUnitOf, wineOfForm } from "../serving.js";
 import { COMMON_SIZES_ML, CUSTOM_SIZE, updateForm } from "../wine-form.js";
 import { DialogContent } from "./base.js";
 
@@ -232,6 +233,18 @@ export class WineFormContent extends DialogContent {
         ${this._errorFor(field)}
       </div>
     `;
+  }
+
+  /** The serving hint of the form's current type, grape and vintage (B.8.14); nothing without one. */
+  renderServing() {
+    const year = this.data?.as_of_year ?? Number(String(this.today ?? "").slice(0, 4));
+    const line = servingText(
+      this.t,
+      wineOfForm(this._form),
+      year,
+      temperatureUnitOf(this.hass),
+    );
+    return line ? html`<span class="hint serving-hint">${line}</span>` : nothing;
   }
 
   renderVintage(asOfYear, { autofocus = false } = {}) {
@@ -472,6 +485,7 @@ export class WineFormContent extends DialogContent {
               })}
             </div>
             ${windowHint ? html`<span class="hint window-hint">${windowHint}</span>` : nothing}
+            ${this.renderServing()}
           </fieldset>
           ${this.renderInput("value", t("field_value"), { inputmode: "decimal" })}
           ${valueExtra}
