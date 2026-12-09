@@ -14,12 +14,16 @@ export const MAX_PAYLOAD_BYTES = MAX_RESTORE_BYTES;
 
 /**
  * Export formats the server restores, from the baseline (7) to the current one
- * (B.8.12). An older file is not offered here; the server refuses it as
- * `backup_too_old`. The parity test keeps this list in step.
+ * (B.8.12, E-20). An older file is not offered here; the server would refuse it
+ * as `backup_too_old`. The parity test keeps this list in step.
  */
 export const RESTORE_FORMATS = [7];
 
-/** Returns {wines, bottles} for an export the server reads, otherwise null. */
+/**
+ * Returns {wines, bottles} for an export the server reads, {tooOld: version} for
+ * an export of a format before the baseline (E-20), so that the panel can say
+ * how to bring it over, otherwise null.
+ */
 export function inspectExport(text) {
   let document;
   try {
@@ -27,9 +31,12 @@ export function inspectExport(text) {
   } catch {
     return null;
   }
-  if (!RESTORE_FORMATS.includes(document?.format_version) || !Array.isArray(document.wines)) {
-    return null;
+  const version = document?.format_version;
+  if (!Array.isArray(document?.wines)) return null;
+  if (Number.isInteger(version) && version >= 1 && version < RESTORE_FORMATS[0]) {
+    return { tooOld: version };
   }
+  if (!RESTORE_FORMATS.includes(version)) return null;
   const bottles = document.wines.reduce(
     (sum, wine) => sum + (Number.isInteger(wine?.quantity) ? wine.quantity : 0),
     0,

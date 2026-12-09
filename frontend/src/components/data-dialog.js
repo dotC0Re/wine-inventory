@@ -69,6 +69,11 @@ class WineInventoryDataDialog extends DialogContent {
         this._fileError = this.t("restore_bad_file");
         return;
       }
+      if (content.tooOld) {
+        // The same text the server gives for such a file (E-20).
+        this._fileError = this.t("exc_backup_too_old", { version: content.tooOld });
+        return;
+      }
       const payload = await restorePayload(text);
       if (!payload) {
         tooLarge();

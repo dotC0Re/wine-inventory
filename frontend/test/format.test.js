@@ -45,8 +45,12 @@ test("values and sizes are formatted for the language", () => {
 test("only exports in format 7 are offered for restore", () => {
   const text = JSON.stringify({ format_version: 7, wines: [{ quantity: 2 }, { quantity: 0 }] });
   assert.deepEqual(inspectExport(text), { wines: 2, bottles: 2 });
-  const old = ['{"format_version":6,"wines":[]}', '{"format_version":1,"wines":[]}'];
-  for (const bad of ["", "[]", "null", '{"format_version":8,"wines":[]}', '{"format_version":7}', ...old]) {
+  for (const bad of ["", "[]", "null", '{"format_version":8,"wines":[]}', '{"format_version":7}']) {
     assert.equal(inspectExport(bad), null, bad);
   }
+  // An export from before the baseline (E-20) is named, so the panel can say what to do.
+  assert.deepEqual(inspectExport('{"format_version":6,"wines":[]}'), { tooOld: 6 });
+  assert.deepEqual(inspectExport('{"format_version":1,"wines":[]}'), { tooOld: 1 });
+  assert.equal(inspectExport('{"format_version":0,"wines":[]}'), null);
+  assert.equal(inspectExport('{"format_version":6}'), null);
 });
