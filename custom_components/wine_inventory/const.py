@@ -22,6 +22,7 @@ SERVICE_ADJUST: Final = "adjust"
 SERVICE_LIST: Final = "list"
 SERVICE_OPEN: Final = "open"
 SERVICE_FINISH: Final = "finish"
+SERVICE_SUGGEST: Final = "suggest"
 
 # Panel contract, see docs/specification.md B.8.1.
 PANEL_URL_PATH: Final = "wine-inventory"

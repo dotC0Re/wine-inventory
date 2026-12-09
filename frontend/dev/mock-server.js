@@ -9,7 +9,7 @@
 // against a contract that no longer exists. It is a double, not a second
 // implementation: it keeps everything in memory.
 
-import { entryDay, entryMonth, isDay, zonedParts } from "../src/dates.js";
+import { entryDay, entryMonth, isDay, today as localDay, zonedParts } from "../src/dates.js";
 import { daysOpen, keepingDays, openedState } from "../src/opened.js";
 import { WINE_TYPES } from "../src/logic.js";
 import { foldSearch, identityKey, normalizeIdentity } from "../src/identity.js";
@@ -56,6 +56,7 @@ const SOURCES = ["unknown", "manual", "source_text", "ai_estimate"];
 /** [required keys, optional keys] per command. */
 const SCHEMAS = {
   list: [[], []],
+  suggest: [[], ["count", "wine_type", "tags", "location", "exclude"]],
   subscribe: [[], []],
   create: [["wine"], ["confirm_duplicate", "origin"]],
   save: [["revision", "wine_id", "fields"], ["confirm_duplicate"]],
@@ -400,6 +401,69 @@ export function statusFor(wine, year) {
   return "ready";
 }
 
+const SUGGEST_STATUSES = ["past_window", "due_soon", "ready", "unknown"];
+const SUGGEST_RECENT_DAYS = 30;
+const SUGGEST_RECENT_GRAPE_DAYS = 7;
+const SUGGEST_MAX_EXCLUDE = 50;
+
+const dayNumber = (day) => {
+  const [year, month, date] = day.split("-").map(Number);
+  return Math.round(Date.UTC(year, month - 1, date) / 86_400_000);
+};
+
+/** The comparison key of wine type and grape, or null without a grape (B.8.14). */
+function grapeKey(wine) {
+  const grape = normalizeIdentity(wine.grape);
+  return grape ? `${wine.wine_type}\u0000${grape}` : null;
+}
+
+/** The checks of the fields of `suggest`, as `parse_request` in `suggest.py`. */
+function parseSuggestRequest({ count, wine_type: type, tags, location, exclude }) {
+  if (count !== undefined && count !== null) checkInt(count, 1, 5, "count");
+  if (type !== undefined && type !== null) checkChoice(type, WINE_TYPES, "wine_type");
+  const wanted = new Set();
+  if (tags !== undefined && tags !== null) {
+    if (!Array.isArray(tags)) {
+      fail("invalid_input", "Tags: list required.", "tags_list_required", { field: "tags" });
+    }
+    for (const tag of tags) {
+      validateTags([typeof tag === "string" ? tag.trim() : tag]);
+      wanted.add(normalizeIdentity(tag));
+    }
+    if (wanted.size > MAX_TAGS) {
+      fail("invalid_input", "Too many tags.", "too_many_tags", { field: "tags", maximum: MAX_TAGS });
+    }
+  }
+  if (location !== undefined && location !== null) {
+    checkText(typeof location === "string" ? location.trim() : location, "location", 60);
+  }
+  const excluded = new Set();
+  if (exclude !== undefined && exclude !== null) {
+    if (!Array.isArray(exclude)) {
+      fail("invalid_input", "Wine ID: list required.", "tags_list_required", { field: "wine_id" });
+    }
+    if (exclude.length > SUGGEST_MAX_EXCLUDE) {
+      fail("invalid_input", "Too many excluded wines.", "too_many_wines", {
+        maximum: SUGGEST_MAX_EXCLUDE,
+      });
+    }
+    for (const id of exclude) {
+      if (typeof id !== "string") {
+        fail("invalid_input", "Wine ID: text required.", "text_required", { field: "wine_id" });
+      }
+      excluded.add(id);
+    }
+  }
+  return {
+    count: count ?? 3,
+    wineType: type ?? null,
+    tags: wanted,
+    // undefined: any place; null or empty text: the wines without one.
+    place: location === undefined ? undefined : normalizeIdentity(location),
+    excluded,
+  };
+}
+
 /** Invented Home Assistant users (B.8.9): ID to name. */
 export const SAMPLE_USERS = {
   dev: "Alex Muster",
@@ -656,6 +720,100 @@ export class MockServer {
 
   _cmd_list() {
     return this._list();
+  }
+
+  /** What shall we open? (B.8.14): the rules of `suggest.py`, on the mock's data. */
+  _cmd_suggest(payload) {
+    const request = parseSuggestRequest(payload);
+    const now = this.now();
+    const todayDay = dayNumber(localDay(this.timeZone, now));
+    const daysSince = (at) => Math.max(0, todayDay - dayNumber(entryDay(at, this.timeZone)));
+    const openIds = new Set(this.opened.map((record) => record.wine_id));
+
+    const lastDrunk = new Map();
+    const recentGrapes = new Set();
+    for (const entry of this.consumption) {
+      if (entry.reason !== "drunk") continue;
+      const known = lastDrunk.get(entry.wine_id);
+      if (!known || new Date(entry.at) > new Date(known.at)) lastDrunk.set(entry.wine_id, entry);
+      if (daysSince(entry.at) <= SUGGEST_RECENT_GRAPE_DAYS) {
+        const wine = [...this.wines, ...this.archive].find((item) => item.id === entry.wine_id);
+        const key = wine ? grapeKey(wine) : null;
+        if (key) recentGrapes.add(key);
+      }
+    }
+
+    const ranked = [];
+    for (const wine of this.wines) {
+      const free = wine.quantity - wine.reserved;
+      const status = statusFor(wine, this.year);
+      if (free < 1 || !SUGGEST_STATUSES.includes(status) || openIds.has(wine.id)) continue;
+      if (request.excluded.has(wine.id)) continue;
+      if (request.wineType !== null && wine.wine_type !== request.wineType) continue;
+      if (request.place !== undefined && normalizeIdentity(wine.location) !== request.place) continue;
+      const have = new Set(wine.tags.map(normalizeIdentity));
+      if ([...request.tags].some((tag) => !have.has(tag))) continue;
+      const last = lastDrunk.get(wine.id);
+      const days = last ? daysSince(last.at) : null;
+      const key = grapeKey(wine);
+      const recent =
+        (days !== null && days <= SUGGEST_RECENT_DAYS) || (key !== null && recentGrapes.has(key));
+      ranked.push({ wine, status, free, days, last, key, recent });
+    }
+    const text = (item) => normalizeIdentity(item.wine.name);
+    ranked.sort(
+      (a, b) =>
+        SUGGEST_STATUSES.indexOf(a.status) - SUGGEST_STATUSES.indexOf(b.status) ||
+        Number(a.recent) - Number(b.recent) ||
+        (a.wine.drink_until ?? Infinity) - (b.wine.drink_until ?? Infinity) ||
+        b.free - a.free ||
+        (text(a) < text(b) ? -1 : text(a) > text(b) ? 1 : 0) ||
+        (a.wine.id < b.wine.id ? -1 : a.wine.id > b.wine.id ? 1 : 0),
+    );
+
+    // Variety: skip a kind that is already chosen while others are left, then fill up.
+    const chosen = [];
+    const skipped = [];
+    const kinds = new Set();
+    for (const item of ranked) {
+      if (chosen.length >= request.count) break;
+      if (item.key !== null && kinds.has(item.key)) {
+        skipped.push(item);
+        continue;
+      }
+      if (item.key !== null) kinds.add(item.key);
+      chosen.push(item);
+    }
+    chosen.push(...skipped.slice(0, request.count - chosen.length));
+
+    const suggestions = chosen.map(({ wine, status, free, days, last }) => {
+      const reasons = [];
+      if (status === "past_window" || status === "due_soon") {
+        reasons.push({ code: status, drink_until: wine.drink_until });
+      } else if (status === "ready") reasons.push({ code: "ready", drink_from: wine.drink_from });
+      else reasons.push({ code: "no_window" });
+      reasons.push(days === null ? { code: "never_drunk" } : { code: "last_drunk", days });
+      if (free >= 3) reasons.push({ code: "bottles", count: free });
+      return {
+        wine_id: wine.id,
+        status,
+        drink_from: wine.drink_from,
+        drink_until: wine.drink_until,
+        free_bottles: free,
+        last_drunk_at: last ? last.at : null,
+        reasons,
+      };
+    });
+    const open = [];
+    for (const record of this.opened) {
+      const wine = this.wines.find((item) => item.id === record.wine_id);
+      if (!wine) continue;
+      const keeps = keepingDays(wine.wine_type, record.preservation);
+      if (openedState(daysOpen(record.opened_at, this.timeZone, now), keeps.max) === "past") continue;
+      const { user_id: _user, ...rest } = record;
+      open.push({ ...rest, keeps_min_days: keeps.min, keeps_max_days: keeps.max });
+    }
+    return { as_of_year: this.year, open, suggestions };
   }
 
   _cmd_settings() {

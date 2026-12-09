@@ -534,6 +534,32 @@
         }
       }
     },
+    "suggest": {
+      "name": "What shall we open?",
+      "description": "Returns the open bottles that still keep and up to five wines to open now, with reasons. Local rules, no AI; nothing is booked. For notifications, scripts and Assist.",
+      "fields": {
+        "count": {
+          "name": "Number of wines",
+          "description": "How many wines to suggest, 1 to 5. Default: 3."
+        },
+        "wine_type": {
+          "name": "Wine type",
+          "description": "Only wines of this type."
+        },
+        "location": {
+          "name": "Storage place",
+          "description": "Only wines in this storage place; empty text for wines without a place. Leave out for all."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Only wines that have all of these tags."
+        },
+        "exclude": {
+          "name": "Wines to leave out",
+          "description": "IDs of wines not to suggest, up to 50, for example the ones already shown."
+        }
+      }
+    },
     "open": {
       "name": "Open a bottle",
       "description": "Records an opened bottle of one wine and, by default, takes one bottle out of the stock as drunk. Give either the wine ID or a name that matches exactly one wine.",

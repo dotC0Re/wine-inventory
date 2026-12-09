@@ -116,6 +116,16 @@ class WineInventory:
             _local_year(), dt_util.now().date(), dt_util.get_default_time_zone()
         )
 
+    def suggest(self, *, details: bool = False, **fields: Any) -> dict[str, Any]:
+        """Return the wines to open now (B.8.14); nothing is stored."""
+        return self._stock.suggest(
+            _local_year(),
+            dt_util.now().date(),
+            dt_util.get_default_time_zone(),
+            details=details,
+            **fields,
+        )
+
     def _aggregate[T](self, name: str, compute: Callable[[], T]) -> T:
         """Return a whole-log aggregate, computed once per stock and day (N-4).
 

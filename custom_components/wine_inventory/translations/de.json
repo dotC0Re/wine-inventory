@@ -534,6 +534,32 @@
         }
       }
     },
+    "suggest": {
+      "name": "Was machen wir auf?",
+      "description": "Gibt die geöffneten Flaschen, die noch halten, und bis zu fünf Weine zurück, die jetzt geöffnet werden sollten, mit Gründen. Lokale Regeln, ohne KI; es wird nichts gebucht. Für Benachrichtigungen, Skripte und Assist.",
+      "fields": {
+        "count": {
+          "name": "Anzahl der Weine",
+          "description": "Wie viele Weine vorgeschlagen werden, 1 bis 5. Standard: 3."
+        },
+        "wine_type": {
+          "name": "Weinart",
+          "description": "Nur Weine dieser Art."
+        },
+        "location": {
+          "name": "Lagerort",
+          "description": "Nur Weine an diesem Lagerort; leerer Text für Weine ohne Lagerort. Weglassen für alle."
+        },
+        "tags": {
+          "name": "Tags",
+          "description": "Nur Weine, die alle diese Tags haben."
+        },
+        "exclude": {
+          "name": "Auszulassende Weine",
+          "description": "IDs von Weinen, die nicht vorgeschlagen werden sollen, bis zu 50, zum Beispiel die schon gezeigten."
+        }
+      }
+    },
     "open": {
       "name": "Flasche öffnen",
       "description": "Merkt eine geöffnete Flasche eines Weins und nimmt standardmäßig eine Flasche als getrunken aus dem Bestand. Anzugeben ist entweder die Wein-ID oder ein Name, der genau zu einem Wein passt.",

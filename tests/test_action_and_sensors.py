@@ -247,7 +247,13 @@ def test_translations_cover_the_same_keys(language: str) -> None:
     # Every key the action, the setup or the panel can be sent.
     assert set(load(language)["exceptions"]) == used_exception_keys(root)
     services = (root / "services.yaml").read_text(encoding="utf-8")
-    assert set(load(language)["services"]) == {"adjust", "list", "open", "finish"}
-    for service in ("adjust", "list", "open", "finish"):
+    assert set(load(language)["services"]) == {
+        "adjust",
+        "list",
+        "open",
+        "finish",
+        "suggest",
+    }
+    for service in ("adjust", "list", "open", "finish", "suggest"):
         for field in load(language)["services"][service]["fields"]:
             assert f"    {field}:" in services

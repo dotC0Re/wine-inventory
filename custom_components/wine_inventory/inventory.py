@@ -58,6 +58,8 @@ from .model import (
     OpenedRecord,
     Wine,
 )
+from .suggest import parse_request
+from .suggest import suggest as suggest_wines
 from .validation import (
     _boolean,
     _consumption_note,
@@ -1220,6 +1222,28 @@ class Inventory:
                 "open_overdue": overview["overdue"],
             },
         }
+
+    def suggest(
+        self,
+        year: int,
+        today: date,
+        tz: tzinfo,
+        *,
+        details: bool = False,
+        **fields: Any,
+    ) -> dict[str, Any]:
+        """Return the result of ``suggest`` (B.8.14); ``fields`` are checked here."""
+        return suggest_wines(
+            self.wines,
+            self.archive,
+            self.consumption,
+            self.opened,
+            year=year,
+            today=today,
+            tz=tz,
+            request=parse_request(**fields),
+            details=details,
+        )
 
     def summary(self, year: int) -> dict[str, int]:
         """Return the totals for a year."""
