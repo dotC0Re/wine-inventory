@@ -230,7 +230,14 @@ test("an export in format 7 keeps the reservation; older formats get none", asyn
   const document = JSON.parse(json);
   assert.equal(document.format_version, 7);
   assert.equal(document.wines.find((item) => item.name === "Due").reserved, 1);
-  const old = { ...document, format_version: 4 };
+  const { acquisitions: _log, opened: _opened, ...rest } = document;
+  const old = {
+    ...rest,
+    format_version: 4,
+    wines: document.wines.map(
+      ({ tags: _tags, reserved: _reserved, reserved_note: _note, ...wine }) => wine,
+    ),
+  };
   await store.restore(store.data.revision, { json: JSON.stringify(old) });
   await settle();
   assert.equal(wine("Due").reserved, 0);

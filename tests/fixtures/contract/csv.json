@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {"send": {"type": "create", "wine": {"name": "=Alpha", "producer": "P1", "vintage": 2018, "wine_type": "red", "value_cents": 1000, "quantity": 6}}, "bind": {"a": "wine_id"}},
+    {"send": {"type": "create", "wine": {"name": "Beta, Brut", "wine_type": "sparkling", "quantity": 3}}, "bind": {"b": "wine_id"}},
+    {"send": {"type": "adjust", "wine_id": "${a}", "delta": -1, "reason": "drunk", "note": "n1"}},
+    {"send": {"type": "adjust", "wine_id": "${b}", "delta": -1, "reason": "gifted"}},
+    {"send": {"type": "history_csv"}, "expect": {"result": {"filename": "<string>", "csv": "<string>"}, "result_contains": {"filename": ["wine-history-", ".csv"], "csv": ["﻿Date,Wine,Producer,Vintage,Wine type,Bottle size (ml),Count,Reason,Person,Value per bottle,Note,Rating,No longer in the catalog\r\n", ",'=Alpha,P1,2018,Red,750,1,Drunk,", ",10.00,n1,,no\r\n", ",\"Beta, Brut\",,,Sparkling,750,1,Gifted,", ",,,,no\r\n"]}}},
+    {"send": {"type": "history_csv", "language": "de"}, "expect": {"result_contains": {"filename": ["wine-history-", ".csv"], "csv": ["﻿Datum;Wein;Erzeuger;Jahrgang;Weinart;Flaschengröße (ml);Anzahl;Grund;Person;Wert pro Flasche;Notiz;Bewertung;Nicht mehr im Katalog\r\n", ";'=Alpha;P1;2018;Rot;750;1;Getrunken;", ";10,00;n1;;nein\r\n", ";Beta, Brut;;;Schaumwein;750;1;Verschenkt;"]}}},
+    {"send": {"type": "history_csv", "language": "de-AT"}, "expect": {"result_contains": {"csv": ["﻿Datum;Wein;"]}}},
+    {"send": {"type": "history_csv", "language": "fr"}, "expect": {"result_contains": {"csv": ["﻿Date,Wine,"]}}},
+    {"send": {"type": "history_csv", "direction": "in"}, "expect": {"result_contains": {"filename": ["wine-additions-", ".csv"], "csv": ["﻿Date,Wine,Producer,Vintage,Wine type,Bottle size (ml),Count,Type,Source,Price per bottle,Note,Person,Recorded afterwards,No longer in the catalog\r\n", ",'=Alpha,P1,2018,Red,750,6,"]}}},
+    {"send": {"type": "history_csv", "direction": "in", "language": "de"}, "expect": {"result_contains": {"csv": ["﻿Datum;Wein;Erzeuger;Jahrgang;Weinart;Flaschengröße (ml);Anzahl;Art;Quelle;Preis pro Flasche;Notiz;Person;Nachgetragen;Nicht mehr im Katalog\r\n"]}}},
+    {"send": {"type": "history_csv", "wine_id": "${b}"}, "expect": {"result_contains": {"csv": ["Beta, Brut"]}}},
+    {"send": {"type": "history_csv", "year": 2020}, "expect": {"result": {"csv": "﻿Date,Wine,Producer,Vintage,Wine type,Bottle size (ml),Count,Reason,Person,Value per bottle,Note,Rating,No longer in the catalog\r\n"}}},
+    {"send": {"type": "history_csv", "direction": "sideways"}, "expect": {"error": {"code": "invalid_input"}}}
+  ]
+}

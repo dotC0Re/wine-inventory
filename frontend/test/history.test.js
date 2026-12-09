@@ -340,7 +340,7 @@ test("the CSV export sends the filters and the language", async () => {
   assert.ok(csv.includes("'=1+1"));
   // The person follows the reason (B.8.9); "me" is not in the user list.
   assert.ok(csv.startsWith("﻿Datum;Wein;") && csv.includes(";Grund;Person;Wert pro Flasche;"));
-  assert.ok(csv.includes(";verschenkt;;10,00;"));
+  assert.ok(csv.includes(";Verschenkt;;10,00;"));
   const payload = sent("history_csv").at(-1);
   assert.equal(payload.reason, "gifted");
   assert.equal(payload.language, "de");

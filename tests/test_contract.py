@@ -10,7 +10,10 @@ optional ``bind`` (name to a path in the answer, kept for later steps) and
 ``expect`` (``result`` or ``error``, matched as a subset). A string ``${name}``,
 ``${name+1}`` or ``${name-1}`` is replaced by a bound value; ``revision`` is
 always the revision of the last answer. Expected strings ``<uuid>``,
-``<timestamp>``, ``<int>``, ``<string>`` and ``<any>`` match a kind of value.
+``<timestamp>``, ``<int>``, ``<number>``, ``<bool>``, ``<string>``, ``<list>``
+and ``<any>`` match a kind of value. ``expect.result_contains`` maps keys of the
+result to lists of substrings that the text under that key must contain, for
+answers like a CSV file, whose dates change.
 A step with ``event`` also waits for that event of a subscription.
 """
 
@@ -74,6 +77,7 @@ PLACEHOLDERS = {
     ),
     "<bool>": lambda value: isinstance(value, bool),
     "<string>": lambda value: isinstance(value, str),
+    "<list>": lambda value: isinstance(value, list),
     "<any>": lambda value: True,
 }
 
@@ -151,6 +155,10 @@ async def test_server_answers_as_the_contract_says(entry, connect, case: Path) -
             if "result" in expect:
                 found = mismatch(resolve(expect["result"], names), answer["result"])
                 assert found is None, f"{found}\n{where}"
+            for key, parts in expect.get("result_contains", {}).items():
+                for part in parts:
+                    text = answer["result"][key]
+                    assert part in text, f"{key} lacks {part!r}\n{where}"
             result = answer["result"]
             if isinstance(result, dict) and isinstance(result.get("revision"), int):
                 names["revision"] = result["revision"]

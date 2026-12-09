@@ -95,10 +95,10 @@ const SCHEMAS = {
   delete: [["revision", "wine_id"], ["with_history"]],
   undo: [["revision"], []],
   export: [[], []],
-  restore: [["revision", "confirmed"], ["json", "json_gzip"]],
+  restore: [[], ["revision", "confirmed", "json", "json_gzip"]],
   settings: [[], []],
   climate: [[], []],
-  climate_warning: [["on"], []],
+  climate_warning: [[], ["on"]],
   analyze: [["ai_entity"], ["text", "images"]],
   enrich: [["wine", "ai_entity"], ["language", "wine_id"]],
   vocabulary: [[], ["language"]],
@@ -142,6 +142,36 @@ const ENRICH_FIELDS = [
 const AI_COMMANDS = ["analyze", "enrich", "pair"];
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+/** The texts of the CSV files, as in history.py of the server. */
+const CSV_TEXTS = {
+  en: {
+    delimiter: ",",
+    decimal: ".",
+    yes: "yes",
+    no: "no",
+    headers: ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size (ml)", "Count", "Reason", "Person", "Value per bottle", "Note", "Rating", "No longer in the catalog"],
+    additions_headers: ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size (ml)", "Count", "Type", "Source", "Price per bottle", "Note", "Person", "Recorded afterwards", "No longer in the catalog"],
+    source_types: { bought: "Bought", gift: "Gift", other: "Other" },
+    reasons: { drunk: "Drunk", gifted: "Gifted", other: "Other" },
+    types: { unknown: "Unknown", red: "Red", white: "White", rose: "Rosé", sparkling: "Sparkling", dessert: "Dessert", fortified: "Fortified", orange: "Orange", other: "Other" },
+  },
+  de: {
+    delimiter: ";",
+    decimal: ",",
+    yes: "ja",
+    no: "nein",
+    headers: ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße (ml)", "Anzahl", "Grund", "Person", "Wert pro Flasche", "Notiz", "Bewertung", "Nicht mehr im Katalog"],
+    additions_headers: ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße (ml)", "Anzahl", "Art", "Quelle", "Preis pro Flasche", "Notiz", "Person", "Nachgetragen", "Nicht mehr im Katalog"],
+    source_types: { bought: "Gekauft", gift: "Geschenkt", other: "Anderweitig" },
+    reasons: { drunk: "Getrunken", gifted: "Verschenkt", other: "Anderweitig" },
+    types: { unknown: "Unbekannt", red: "Rot", white: "Weiß", rose: "Rosé", sparkling: "Schaumwein", dessert: "Süßwein", fortified: "Likörwein", orange: "Orange", other: "Sonstige" },
+  },
+};
+const STORED_WINE_FIELDS = [
+  ...["id", "name", "producer", "vintage", "vintage_kind", "wine_type", "bottle_size_ml", "quantity"],
+  ...["value_cents", "drink_from", "drink_until", "maturity_source", "region", "grape", "note"],
+  ...["location", "tags", "reserved", "reserved_note", "added_at", "updated_at"],
+];
 const VOCABULARY = {
   en: {
     grapes: ["Chardonnay", "Pinot Noir", "Riesling", "Sauvignon Blanc", "Spätburgunder"],
@@ -636,7 +666,9 @@ export class MockServer {
   }
 
   _cmd_climate_warning({ on }) {
-    if (typeof on !== "boolean") fail("invalid_format", "expected bool for dictionary value @ data['on']");
+    if (typeof on !== "boolean") {
+      fail("invalid_input", "on: boolean required.", "flag_required", { field: "on" });
+    }
     if (!this.climate.configured) fail("not_found", "Climate not set up.", "climate_not_configured");
     this.onClimateWarning?.(on);
     return { on };
@@ -1577,76 +1609,66 @@ export class MockServer {
     };
   }
 
-  /** The filtered history as CSV (H3). */
+  /** The filtered history as CSV (H3); the texts are those of the server (B.8.8). */
   _cmd_history_csv(payload) {
-    const { language = "en" } = payload;
-    if (!["en", "de"].includes(language)) {
-      fail("invalid_input", "Language.", "unknown_value", { field: "language" });
-    }
-    const de = language === "de";
+    // Like language_code of the server: de or en, anything else means English.
+    const code = String(typeof payload.language === "string" ? payload.language : "")
+      .trim()
+      .toLowerCase()
+      .replaceAll("_", "-")
+      .split("-")[0];
+    const text = CSV_TEXTS[code === "de" ? "de" : "en"];
     const incoming = payload.direction === "in";
-    const separator = de ? ";" : ",";
-    const headers = incoming
-      ? de
-        ? ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße ml", "Anzahl", "Art", "Quelle", "Preis pro Flasche", "Notiz", "Person", "Nachgetragen", "Archiviert"]
-        : ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size ml", "Count", "Type", "Source", "Price per bottle", "Note", "Person", "Recorded afterwards", "Archived"]
-      : de
-      ? ["Datum", "Wein", "Erzeuger", "Jahrgang", "Weinart", "Flaschengröße ml", "Anzahl", "Grund", "Person", "Wert pro Flasche", "Notiz", "Bewertung", "Archiviert"]
-      : ["Date", "Wine", "Producer", "Vintage", "Wine type", "Bottle size ml", "Count", "Reason", "Person", "Value per bottle", "Note", "Rating", "Archived"];
-    const reasons = de
-      ? { drunk: "getrunken", gifted: "verschenkt", other: "anderweitig" }
-      : { drunk: "drunk", gifted: "gifted", other: "other" };
+    const separator = text.delimiter;
     const cell = (value) => {
-      let text = value === null || value === undefined ? "" : String(value);
-      if (/^[=+\-@]/.test(text)) text = `'${text}`;
-      const quote = text.includes(separator) || /["\r\n]/.test(text);
-      return quote ? `"${text.replaceAll('"', '""')}"` : text;
+      let result = value === null || value === undefined ? "" : String(value);
+      if (/^[=+\-@]/.test(result)) result = `'${result}`;
+      const quote = result.includes(separator) || /["\r\n]/.test(result);
+      return quote ? `"${result.replaceAll('"', '""')}"` : result;
     };
     const money = (cents) => {
-      if (cents === null) return "";
-      const text = (cents / 100).toFixed(2);
-      return de ? text.replace(".", ",") : text;
+      if (cents === null || cents === undefined) return "";
+      const rest = String(cents % 100).padStart(2, "0");
+      return `${Math.floor(cents / 100)}${text.decimal}${rest}`;
     };
-    const yes = de ? "ja" : "yes";
-    const no = de ? "nein" : "no";
-    const types = de
-      ? { bought: "gekauft", gift: "geschenkt", other: "anderweitig" }
-      : { bought: "bought", gift: "gift", other: "other" };
-    const rows = this._historyMatches(payload).map(({ entry, wine }) =>
-      incoming
+    const rows = this._historyMatches(payload).map(({ entry, wine }) => {
+      let vintage = "";
+      if (wine.vintage_kind === "known") vintage = String(wine.vintage);
+      else if (wine.vintage_kind === "non_vintage") vintage = "NV";
+      const common = [
+        entryDay(entry.at, this.timeZone),
+        wine.name,
+        wine.producer,
+        vintage,
+        text.types[wine.wine_type],
+        wine.bottle_size_ml,
+        entry.count,
+      ];
+      const person = entry.user_id ? (this.users[entry.user_id] ?? "") : "";
+      const archived = this.archive.includes(wine) ? text.yes : text.no;
+      return incoming
         ? [
-            entryDay(entry.at, this.timeZone),
-            wine.name,
-            wine.producer,
-            wine.vintage,
-            wine.wine_type,
-            wine.bottle_size_ml,
-            entry.count,
-            types[entry.source_type],
+            ...common,
+            text.source_types[entry.source_type],
             entry.source,
             money(entry.price_cents),
             entry.note,
-            entry.user_id ? (this.users[entry.user_id] ?? "") : "",
-            entry.stock_neutral ? yes : no,
-            this.archive.includes(wine) ? yes : no,
+            person,
+            entry.stock_neutral ? text.yes : text.no,
+            archived,
           ]
         : [
-      entryDay(entry.at, this.timeZone),
-      wine.name,
-      wine.producer,
-      wine.vintage,
-      wine.wine_type,
-      wine.bottle_size_ml,
-      entry.count,
-      reasons[entry.reason],
-            entry.user_id ? (this.users[entry.user_id] ?? "") : "",
+            ...common,
+            text.reasons[entry.reason],
+            person,
             money(entry.value_cents),
             entry.note,
             entry.rating,
-            this.archive.includes(wine) ? yes : no,
-          ],
-    );
-    const csv = [headers, ...rows].map((row) => row.map(cell).join(separator)).join("\r\n");
+            archived,
+          ];
+    });
+    const header = incoming ? text.additions_headers : text.headers;
+    const csv = [header, ...rows].map((row) => row.map(cell).join(separator)).join("\r\n");
     return {
       filename: `wine-${incoming ? "additions" : "history"}-${entryDay(this.now(), this.timeZone)}.csv`,
       csv: `﻿${csv}\r\n`,
@@ -1955,12 +1977,15 @@ export class MockServer {
   }
 
   _cmd_restore({ revision, json, json_gzip: compressed, confirmed }) {
-    if ((json === undefined) === (compressed === undefined)) {
+    // The order of the server: confirmed, payload, unpacking, revision, parsing.
+    if (confirmed !== true) fail("invalid_input", "The restore must be confirmed.", "restore_unconfirmed");
+    if ((json == null) === (compressed == null)) {
       fail("invalid_input", "Send json or json_gzip.", "restore_payload_required");
     }
-    if (confirmed !== true) fail("invalid_input", "The restore must be confirmed.", "restore_unconfirmed");
-    this._checkRevision(revision);
-    if (compressed === undefined) return this._restoreText(json);
+    if (compressed == null) {
+      this._checkRevision(revision);
+      return this._restoreText(json);
+    }
     return this._gunzip(compressed).then((text) => {
       this._checkRevision(revision);
       return this._restoreText(text);
@@ -1968,16 +1993,54 @@ export class MockServer {
   }
 
   _restoreText(json) {
+    if (typeof json !== "string") fail("invalid_input", "Backup: JSON text required.", "backup_not_text");
     let document;
     try {
       document = JSON.parse(json);
     } catch {
       fail("invalid_input", "Backup: not valid JSON.", "backup_not_json");
     }
-    if (![1, 2, 3, 4, 5, 6, 7].includes(document?.format_version) || !Array.isArray(document.wines)) {
-      fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
+    const unknownFormat = () => fail("invalid_input", "Backup: unknown format.", "backup_unknown_format");
+    const sections = ["consumption", "archive", "acquisitions", "opened"];
+    const keys = document && typeof document === "object" ? Object.keys(document) : [];
+    if (
+      Array.isArray(document) ||
+      !keys.includes("format_version") ||
+      !keys.includes("wines") ||
+      keys.some((key) => !["format_version", "wines", ...sections].includes(key))
+    ) {
+      unknownFormat();
     }
     const version = document.format_version;
+    if (!Number.isInteger(version) || version < 1 || version > 7) {
+      fail("invalid_input", "Backup: this format version is not supported.", "backup_unsupported_version");
+    }
+    // Each section exists exactly from the format that brought it (B.8.12).
+    const since = { consumption: 3, archive: 4, acquisitions: 6, opened: 7 };
+    if (sections.some((name) => (name in document) !== version >= since[name])) unknownFormat();
+    if (!Array.isArray(document.wines)) fail("invalid_input", "Wine list: list required.", "list_required");
+    // The fields of a wine in this format: tags came with 7, reservations with 5, location with 2.
+    const known = STORED_WINE_FIELDS.filter(
+      (name) =>
+        (name !== "tags" || version >= 7) &&
+        (!["reserved", "reserved_note"].includes(name) || version >= 5) &&
+        (name !== "location" || version >= 2),
+    );
+    const checkFields = (wines, log) =>
+      wines.forEach((wine, index) => {
+        const at = { position: index + 1, log };
+        if (!wine || typeof wine !== "object" || Array.isArray(wine)) {
+          fail("invalid_input", "Wine: object required.", "object_required", { subject: "wine", ...at });
+        }
+        if (Object.keys(wine).some((name) => !known.includes(name))) {
+          fail("invalid_input", "Wine: unknown or disallowed fields.", "unknown_fields", { subject: "wine", ...at });
+        }
+        if (known.some((name) => !(name in wine))) {
+          fail("invalid_input", "Wine: fields are missing.", "fields_missing", at);
+        }
+      });
+    checkFields(document.wines, "wine");
+    if (Array.isArray(document.archive)) checkFields(document.archive, "archive");
     // Format 1 has no storage place (B.8.5).
     if (version === 1) {
       for (const wine of document.wines) wine.location ??= null;
