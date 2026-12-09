@@ -2082,7 +2082,7 @@ custom_components/wine_inventory/
   capture.py         AI capture: input, prompt, structure, answer rules
   advice_rules.py    AI advice: prompts, context blocks, answer rules
   translations/      de, en
-  brand/icon.png     integration icon (in the integration folder since HA 2026.3)
+  brand/             icon, logo and dark_ variants, 1x and @2x (since HA 2026.3; sources in docs/brand/)
   frontend/          built bundle (in the repository)
 frontend/            Lit sources, lockfile, build with Vite or Rollup
 hacs.json            {"name": "Wine Inventory", "homeassistant": "2026.10.0"}
