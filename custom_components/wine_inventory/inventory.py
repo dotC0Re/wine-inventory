@@ -596,6 +596,20 @@ class Inventory:
             if wine_id is None or entry["wine_id"] == wine_id
         ]
 
+    def entry_position(self, inbound: bool, entry_id: Any) -> int:
+        """Return the position of an entry in the acquisition or consumption log.
+
+        The position counts from the oldest entry, as the history reads the log.
+        An unknown ID is ``not_found``.
+        """
+        entry = (
+            self._acquisition_entry(entry_id)
+            if inbound
+            else self._consumption_entry(entry_id)
+        )
+        log = self.acquisitions if inbound else self.consumption
+        return next(i for i, e in enumerate(log) if e is entry)
+
     def _acquisition_entry(self, entry_id: Any) -> AcquisitionEntry:
         if not isinstance(entry_id, str):
             raise _field_invalid("text_required", "text required.", "entry_id")
