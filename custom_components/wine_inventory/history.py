@@ -287,7 +287,7 @@ def _csv_text(cell: str | None) -> str:
     """Guard a text cell against formulas in a spreadsheet (B.8.8, H3)."""
     if not cell:
         return ""
-    return f"'{cell}" if cell[0] in "=+-@" else cell
+    return f"'{cell}" if cell[0] in "=+-@\t\r" else cell
 
 
 def _filtered(
