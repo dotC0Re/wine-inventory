@@ -179,7 +179,7 @@ def test_tags_survive_storage_and_export() -> None:
     assert tags_of(restored, wine_id) == ["A", "b"]
 
     document = json.loads(export_json(stock))
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
     assert document["wines"][0]["tags"] == ["A", "b"]
     wines = parse_export(json.dumps(document))[0]
     assert wines[wine_id]["tags"] == ["A", "b"]

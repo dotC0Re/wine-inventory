@@ -42,10 +42,12 @@ test("values and sizes are formatted for the language", () => {
   assert.equal(formatSize(375, "en"), "0.375 l");
 });
 
-test("only exports in format 7 are offered for restore", () => {
-  const text = JSON.stringify({ format_version: 7, wines: [{ quantity: 2 }, { quantity: 0 }] });
-  assert.deepEqual(inspectExport(text), { wines: 2, bottles: 2 });
-  for (const bad of ["", "[]", "null", '{"format_version":8,"wines":[]}', '{"format_version":7}']) {
+test("only exports in format 7 and 8 are offered for restore", () => {
+  for (const version of [7, 8]) {
+    const text = JSON.stringify({ format_version: version, wines: [{ quantity: 2 }, { quantity: 0 }] });
+    assert.deepEqual(inspectExport(text), { wines: 2, bottles: 2 }, "format " + version);
+  }
+  for (const bad of ["", "[]", "null", '{"format_version":9,"wines":[]}', '{"format_version":8}']) {
     assert.equal(inspectExport(bad), null, bad);
   }
   // An export from before the baseline (E-20) is named, so the panel can say what to do.

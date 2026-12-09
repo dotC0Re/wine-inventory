@@ -108,6 +108,7 @@ async def test_create_and_list(
             "reserved_note": None,
             "added_at": "2027-06-01T12:00:00+00:00",
             "updated_at": "2027-06-01T12:00:00+00:00",
+            "counted_at": None,
             "status": "unknown",
             "open_bottles": [],
         }
@@ -471,7 +472,7 @@ async def test_export_and_restore(entry, connect, freezer, hass_storage) -> None
 
     assert set(exported) == {"json", "filename"}
     assert exported["filename"] == "wine-inventory-2027-03-05.json"
-    assert json.loads(exported["json"])["format_version"] == 7
+    assert json.loads(exported["json"])["format_version"] == 8
 
     await panel.add(name="Added later")
     booked = await panel.ok("adjust", wine_id=empty, delta=3)
@@ -506,7 +507,7 @@ async def test_invalid_restore_changes_nothing(entry, connect, hass_storage) -> 
     for kind in ("format", "duplicate_id", "limit", "syntax"):
         document = json.loads(exported)
         if kind == "format":
-            document["format_version"] = 8
+            document["format_version"] = 9
         elif kind == "duplicate_id":
             document["wines"][1]["id"] = document["wines"][0]["id"]
         elif kind == "limit":
@@ -619,6 +620,7 @@ async def test_read_only_user(
         ("save", {"revision": 1, "wine_id": wine_id, "fields": {"note": "no"}}),
         ("adjust", {"wine_id": wine_id, "delta": -1}),
         ("set_quantity", {"revision": 1, "wine_id": wine_id, "quantity": 0}),
+        ("count", {"wine_id": wine_id, "quantity": 0, "expected": 3}),
         ("delete", {"revision": 1, "wine_id": wine_id}),
         ("undo", {"revision": 1}),
         ("restore", {"revision": 1, "json": exported["json"], "confirmed": True}),

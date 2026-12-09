@@ -69,7 +69,7 @@ test("a compressed export is restored through the store, history included", asyn
     const wine = store.data.wines[0];
     await store.adjust(wine.id, -1, "Test", { reason: "gifted" });
     const { json } = await store.export();
-    assert.equal(JSON.parse(json).format_version, 7);
+    assert.equal(JSON.parse(json).format_version, 8);
     await store.adjust(wine.id, -2, "Test");
     const payload = await restorePayload(json, true);
     await store.restore(store.data.revision, payload);

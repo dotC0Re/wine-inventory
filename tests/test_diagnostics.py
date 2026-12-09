@@ -62,6 +62,7 @@ PRIVATE = {
     "reserved_note",
     "added_at",
     "updated_at",
+    "counted_at",
     "wine_id",
     "at",
     "reason",
@@ -100,6 +101,7 @@ KEY_TREE = {
         "wines_with_value",
         "wines_with_drinking_window",
         "wines_with_tags",
+        "wines_counted",
     },
     "limits": {
         "wines",
@@ -287,10 +289,12 @@ async def test_the_counts_follow_the_stock(hass: HomeAssistant) -> None:
     await inventory.async_adjust(-1, wine_id=gone)
     await inventory.async_delete(inventory.view()["revision"], gone)
     await inventory.async_open(wine_id=two, withdraw=False)
+    await inventory.async_count(two, 1, 1, user_id="someone")
 
     data = await diagnostics(hass, entry)
 
     counts = data["counts"]
+    assert counts["wines_counted"] == 1
     assert counts["wines"] == 3
     assert counts["wines_with_stock"] == 3
     assert counts["bottles"] == 5

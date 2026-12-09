@@ -7,6 +7,7 @@ corrupt file, and that a failed write is noticed although
 
 import json
 import threading
+import uuid
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -206,7 +207,7 @@ def write_file(data_file: Path, version: int, minor_version: int, data: Any) -> 
     return text
 
 
-# --- The baseline: storage minor version 7 (B.8.12) --------------------------------
+# --- Storage minor versions 7 (the baseline) and 8 (B.8.12, B.8.14) ----------------
 
 # What a file of the baseline stores for the wine above.
 UNRESERVED = {"reserved": 0, "reserved_note": None}
@@ -222,19 +223,59 @@ BASELINE = {
 }
 
 
-async def test_minor_version_7_is_loaded_and_not_rewritten(
+# What a file of the current version stores for the same wine: counted_at is new.
+COUNTED_WINE = {**BASELINE_WINE, "counted_at": "2026-12-02T10:00:00+00:00"}
+CURRENT = {**BASELINE, "wines": [{**BASELINE_WINE, "counted_at": None}]}
+
+
+async def test_minor_version_7_is_upgraded_to_8(
     hass: HomeAssistant, data_file: Path
 ) -> None:
-    """The baseline needs no step: the file is read as it is."""
-    text = write_file(data_file, 1, 7, BASELINE)
+    """The step 7 to 8 adds counted_at (null) to every wine, wines and archive."""
+    archived = {**BASELINE_WINE, "id": str(uuid.uuid4()), "quantity": 0}
+    entry_log = {
+        "id": str(uuid.uuid4()),
+        "wine_id": archived["id"],
+        "at": "2026-12-01T10:00:00+00:00",
+        "count": 1,
+        "value_cents": None,
+        "reason": "drunk",
+        "note": None,
+        "rating": None,
+        "user_id": None,
+    }
+    write_file(
+        data_file,
+        1,
+        7,
+        {**BASELINE, "archive": [archived], "consumption": [entry_log]},
+    )
+
+    entry = await set_up(hass, {})
+
+    assert entry.state is ConfigEntryState.LOADED
+    view = entry.runtime_data.view()
+    assert view["revision"] == 7
+    assert view["wines"][0]["note"] == "Kept"
+    assert view["wines"][0]["counted_at"] is None
+    stored = json.loads(data_file.read_text(encoding="utf-8"))
+    assert stored["minor_version"] == 8
+    assert stored["data"]["wines"][0]["counted_at"] is None
+    assert [wine["counted_at"] for wine in stored["data"]["archive"]] == [None]
+
+
+async def test_minor_version_8_is_loaded_and_not_rewritten(
+    hass: HomeAssistant, data_file: Path
+) -> None:
+    """The current version needs no step: the file is read as it is."""
+    text = write_file(data_file, 1, 8, {**BASELINE, "wines": [COUNTED_WINE]})
 
     entry = await set_up(hass, {})
 
     assert entry.state is ConfigEntryState.LOADED
     assert data_file.read_text(encoding="utf-8") == text
     view = entry.runtime_data.view()
-    assert view["revision"] == 7
-    assert view["wines"][0]["note"] == "Kept"
+    assert view["wines"][0]["counted_at"] == "2026-12-02T10:00:00+00:00"
 
 
 async def test_loading_and_restoring_check_the_data_off_the_event_loop(
@@ -300,12 +341,17 @@ async def test_a_change_while_stopping_is_written_before_it_is_reported(
     ("version", "minor_version", "data"),
     [
         (2, 1, {"revision": 1, "wines": []}),
-        (1, 8, BASELINE),
+        (1, 9, CURRENT),
         # Older than the baseline: the steps were dropped, the file is not guessed.
         (1, 6, {"revision": 1, "wines": [], "consumption": [], "archive": []}),
         (1, 1, {"revision": 1, "wines": [OLD_WINE]}),
         (1, 0, BASELINE),
         (1, 7, {**BASELINE, "wines": [{**BASELINE_WINE, "quantity": -1}]}),
+        # Format 7 has no counted_at: a file that has it is not guessed (F-74).
+        (1, 7, {**BASELINE, "wines": [COUNTED_WINE]}),
+        # Format 8 has it in every wine, also in the archive.
+        (1, 8, BASELINE),
+        (1, 8, {**CURRENT, "wines": [{**BASELINE_WINE, "counted_at": "yesterday"}]}),
     ],
     ids=[
         "newer major",
@@ -314,6 +360,9 @@ async def test_a_change_while_stopping_is_written_before_it_is_reported(
         "minor 1 before the baseline",
         "minor 0",
         "minor 7 invalid wine",
+        "minor 7 with counted_at",
+        "minor 8 without counted_at",
+        "minor 8 invalid counted_at",
     ],
 )
 async def test_unusable_file_is_left_alone(
@@ -352,4 +401,4 @@ async def test_an_older_minor_version_is_named_in_the_error(
 
     assert "1.6" in str(caught.value)
     assert "0.12.5" in str(caught.value)
-    assert STORAGE_MINOR_VERSION == 7
+    assert STORAGE_MINOR_VERSION == 8

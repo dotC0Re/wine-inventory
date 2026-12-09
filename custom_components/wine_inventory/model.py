@@ -57,7 +57,7 @@ RUNWAY_DAYS: Final = 365
 # adds a step to ``upgrade`` and raises the newest version. From 1.0.0 on the
 # schema is stable and the steps are kept for good.
 OLDEST_FORMAT_VERSION: Final = 7
-EXPORT_FORMAT_VERSION: Final = 7
+EXPORT_FORMAT_VERSION: Final = 8
 # A restore may be sent gzip-compressed; the text is at most 64 MiB (B.8.8, H3).
 MAX_RESTORE_BYTES: Final = 64 * 2**20
 RESTORE_CHUNK: Final = 1 * 2**20
@@ -145,6 +145,7 @@ STORED_FIELDS: Final = (
     "reserved_note",
     "added_at",
     "updated_at",
+    "counted_at",
 )
 # Fields of a consumption entry in storage and export (B.8.7).
 CONSUMPTION_FIELDS: Final = (

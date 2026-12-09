@@ -270,11 +270,11 @@ test("the additions as CSV, with the columns of the contract", async () => {
   assert.match(german.csv, /;6;Gekauft;/);
 });
 
-test("export format 7 carries the log; restore accepts 7 and refuses older ones", async () => {
+test("export format 8 carries the log; restore accepts 7 and 8 and refuses older ones", async () => {
   await store.adjust(wine().id, 2, "Test", { origin: origin({ source: "Shop" }) });
   const { json } = await store.export();
   const document = JSON.parse(json);
-  assert.equal(document.format_version, 7);
+  assert.equal(document.format_version, 8);
   assert.equal(document.acquisitions.length, 1);
   await store.adjust(wine().id, 1, "Test");
   await store.restore(store.data.revision, { json });

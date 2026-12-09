@@ -490,6 +490,32 @@ class WineInventory:
 
         return await self._async_run_locked(change)
 
+    async def async_count(
+        self, wine_id: Any, quantity: Any, expected: Any, *, user_id: str
+    ) -> dict[str, Any]:
+        """Record a stocktake of one wine; no revision check (B.8.14).
+
+        The stock must still be ``expected`` (``count_changed``), so a booking
+        of another wine does not stop the count. The undo brings back quantity,
+        reservation and the earlier ``counted_at`` (B.5.5).
+        """
+
+        async def change() -> dict[str, Any]:
+            draft = self._stock.copy()
+            now = _now()
+            previous, counted_at = draft.count(wine_id, quantity, expected, now=now)
+            result = await self._async_commit_booking(
+                draft,
+                wine_id,
+                previous,
+                draft.wines[wine_id]["quantity"],
+                user_id,
+                counted_at=counted_at,
+            )
+            return {**result, "counted_at": now}
+
+        return await self._async_run_locked(change)
+
     async def async_tag_rename(
         self, revision: Any, old: Any, new: Any
     ) -> dict[str, Any]:
@@ -645,6 +671,7 @@ class WineInventory:
         consumption_id: str | None = None,
         acquisition_id: str | None = None,
         opened_id: str | None = None,
+        counted_at: Any = KEEP,
     ) -> dict[str, Any]:
         """Commit a quantity change and remember how to take it back (B.5.5).
 
@@ -670,6 +697,7 @@ class WineInventory:
                     acquisition_id=acquisition_id,
                     value_cents=value_cents,
                     opened_id=opened_id,
+                    counted_at=counted_at,
                 ),
             )
         result = {

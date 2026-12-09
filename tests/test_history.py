@@ -555,7 +555,7 @@ def test_export_round_trip() -> None:
 
     document = json.loads(export_json(stock))
 
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
     assert list(document) == [
         "format_version",
         "wines",
@@ -622,7 +622,7 @@ def _document() -> dict[str, Any]:
         (lambda d: d.pop("consumption"), "backup_unknown_format"),
         (lambda d: d.__setitem__("format_version", 1), "backup_too_old"),
         (lambda d: d.__setitem__("format_version", 6), "backup_too_old"),
-        (lambda d: d.__setitem__("format_version", 8), "backup_unsupported_version"),
+        (lambda d: d.__setitem__("format_version", 9), "backup_unsupported_version"),
     ],
 )
 def test_restore_rejects_a_bad_archive(mutate: Any, key: str) -> None:
@@ -837,7 +837,7 @@ async def test_export_and_restore_round_trip(entry, connect, hass_storage) -> No
     await panel.ok("delete", revision=await panel.revision(), wine_id=gone)
     exported = await panel.ok("export")
     document = json.loads(exported["json"])
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
     assert [w["id"] for w in document["archive"]] == [gone]
     log = (await panel.ok("history"))["entries"]
     assert [e["wine"]["archived"] for e in log] == [True, False]
@@ -898,7 +898,7 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     """Raised at start from 18,000 entries, follows every change (B.8.8)."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 7,
+        "minor_version": 8,
         "key": "wine_inventory.data",
         "data": {**full_log(CONSUMPTION_WARN), "archive": []},
     }

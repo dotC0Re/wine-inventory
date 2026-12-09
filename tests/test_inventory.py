@@ -66,6 +66,7 @@ def test_create_with_name_and_quantity_only() -> None:
         "reserved_note": None,
         "added_at": NOW,
         "updated_at": NOW,
+        "counted_at": None,
     }
     assert tuple(stock.wines[wine_id]) == STORED_FIELDS
 
@@ -519,7 +520,7 @@ def test_export_round_trip() -> None:
     text = export_json(stock)
     document = json.loads(text)
 
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
     assert set(document) == {
         "format_version",
         "wines",
@@ -566,7 +567,7 @@ def _set(key: str, value: Any):
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda d: d.__setitem__("format_version", 8),
+        lambda d: d.__setitem__("format_version", 9),
         lambda d: d.__setitem__("format_version", 0),
         lambda d: d.__setitem__("format_version", "3"),
         lambda d: d.__setitem__("format_version", "1"),
@@ -599,6 +600,11 @@ def _set(key: str, value: Any):
         _set("added_at", "yesterday"),
         _set("added_at", "2026-12-01T10:00:00"),
         _set("updated_at", "2026-12-01T10:00:00+01:00"),
+        _set("counted_at", "yesterday"),
+        _set("counted_at", "2026-12-01T10:00:00"),
+        _set("counted_at", "2026-12-01T10:00:00+01:00"),
+        _set("counted_at", 5),
+        lambda d: d["wines"][0].pop("counted_at"),
     ],
 )
 def test_invalid_backups_are_rejected(mutate) -> None:
@@ -781,7 +787,7 @@ def test_format_7_is_restored_with_every_section() -> None:
     """The baseline needs no step and keeps every section."""
     stock = sample_stock()
     document = json.loads(export_json(stock))
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
 
     assert parse_export(json.dumps(document)) == (
         stock.wines,

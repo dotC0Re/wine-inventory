@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from .errors import InventoryError
-from .model import Wine
+from .model import KEEP, Wine
 from .validation import validate_revision
 
 if TYPE_CHECKING:
@@ -32,6 +32,9 @@ class UndoEntry:
     value_cents: int | None = None
     # The opened-bottle record of an opening, removed again by the undo (B.8.12).
     opened_id: str | None = None
+    # The time of the last count before a count, brought back with its undo
+    # (B.8.14). ``None`` is a value (never counted), so ``KEEP`` means "no count".
+    counted_at: Any = KEEP
 
 
 @dataclass(frozen=True)
@@ -160,4 +163,6 @@ def apply_undo(
         draft.restore_value(entry.wine_id, entry.value_cents)
     if entry.reservation is not None:
         draft.restore_reservation(entry.wine_id, entry.reservation)
+    if entry.counted_at is not KEEP:
+        draft.restore_counted(entry.wine_id, entry.counted_at)
     return {"wine_id": entry.wine_id, "quantity": quantity}
