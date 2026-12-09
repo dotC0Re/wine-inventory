@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-09 · current release **0.17.0**
+As of 2026-12-09 · current release **0.17.1**
 
 The one place for what is released, what is proposed and what is not planned. Decisions
 (E-xx) and contracts stay in `specification.md`: a proposal is built only after the client's
@@ -29,6 +29,7 @@ comparison and of where each idea comes from.
 | 0.15.0 | 2026-12-09 | *Scan a bottle*: a label photo finds the wine in the stock and offers *Take one*, *Open* and *Details* | E-21; V-26 |
 | 0.16.0 | 2026-12-09 | *Stocktake*: count a place and correct the stock without log entries; storage and export format 8 | E-21; V-29 |
 | 0.17.0 | 2026-12-09 | New icon and logo (light, dark, @2x), the logo in the panel's app bar, a README for users with a user guide, an automation reference and a privacy page | — |
+| 0.17.1 | 2026-12-09 | The filter *Taken* (the wines at 0) in place of *Catalog with zero stock*; the filter chips share one row and fit on a phone without scrolling | — |
 
 ## 2 Open proposals
 
