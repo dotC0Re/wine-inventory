@@ -1,6 +1,15 @@
 // Wine type, storage place and sort order of the main view (spec B.6, "Visual
 // design", B.8.5). A choice applies at once; the sheet only reports it with
 // `wi-filter`.
+//
+// Inputs: the current choices (`wineType`, `location`, `tags`, `sort`), the
+// lists they are chosen from (`locations`, `tagList`) and the usual dialog
+// properties. Output: `wi-filter` with the complete new choice as `detail`
+// ({wineType, location, tags, sort}), not only the part that changed. The panel
+// owns the filter state and passes it back in, so this sheet is stateless
+// between openings; it also assigns the new values to itself so that the radio
+// buttons answer at once, before the panel has rendered. There is no Apply
+// button: *Done* only closes.
 
 import { css, html, nothing } from "lit";
 import { define } from "../define.js";
@@ -124,6 +133,7 @@ class WineInventoryFilterSheet extends DialogContent {
     this.sort = DEFAULT_SORT;
   }
 
+  /** Applies one change on top of the current choice and reports the whole choice. */
   _emit(change) {
     const detail = {
       wineType: this.wineType,
@@ -139,6 +149,8 @@ class WineInventoryFilterSheet extends DialogContent {
     this.dispatchEvent(new CustomEvent("wi-filter", { detail, bubbles: true, composed: true }));
   }
 
+  // One radio of a group (`name` is "type", "location" or "sort"). The checked
+  // type radio takes the initial focus, so the sheet opens on a useful control.
   _option(name, value, checked, label, symbol) {
     return html`<label class="option">
       <input

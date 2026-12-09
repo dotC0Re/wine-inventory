@@ -1,5 +1,16 @@
 // Dashboard card `custom:wine-inventory-card` (spec B.8.4): the totals of the
 // panel header and the wines to drink soon. Read-only; a tap opens the panel.
+//
+// Config: `title`, `max_items` (0 to 10; 0 hides the list) and `show_climate`
+// (all optional, checked by `normalizeConfig`). Home Assistant sets `hass` on
+// every state change, so `set hass` only reacts to the language, a new
+// connection and the climate entities. Loading, the subscription, the retry and
+// the midnight timer live in `CardFeed`; this element only renders its result
+// and holds the optional climate setup next to it (B.8.13).
+//
+// The card does not use the panel's text table or styles: it carries its own
+// small texts (`card-logic.js`) and takes its colours from the theme, so the
+// card bundle stays small and works in the dashboard without the panel.
 
 import { css, html, LitElement, nothing } from "lit";
 import { sendCommand } from "../connection.js";
@@ -63,6 +74,9 @@ class WineInventoryCard extends LitElement {
     this._climate = null;
     this._climateStates = {};
     this._hass = null;
+    // The climate setup is read with its own `climate` command and only the
+    // entity states come from `hass`. `_climateStale` (set where it is used,
+    // not here) asks the next data to read the setup again.
     this._feed = new CardFeed({
       getTimeZone: () => this._hass?.config?.time_zone || undefined,
       onData: (data) => {
@@ -73,6 +87,7 @@ class WineInventoryCard extends LitElement {
         if (!this._climate || this._climateStale) this._loadClimate();
       },
       onReady: () => {
+        // After a reconnect the setup may have changed, e.g. a restart of Home Assistant.
         this._climateStale = true;
       },
       onError: (key) => {
@@ -174,6 +189,11 @@ class WineInventoryCard extends LitElement {
   // -------------------------------------------------------------------------
   // View
 
+  /**
+   * Opens the panel the way Home Assistant's own links do: push the path and
+   * announce `location-changed`, which the router listens for. The whole card
+   * acts as one link (`role="link"`, Enter and Space), see `render`.
+   */
   _open() {
     history.pushState(null, "", PANEL_PATH);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
@@ -205,6 +225,8 @@ class WineInventoryCard extends LitElement {
     `;
   }
 
+  // After the first data, a later load error shows its message below the old
+  // data instead of replacing it: the figures are still usable, only stale.
   _renderBody(t) {
     if (this._error === "not_loaded") return html`<p class="message">${t("not_loaded")}</p>`;
     if (!this._data) {
@@ -248,6 +270,7 @@ class WineInventoryCard extends LitElement {
 
   _renderDue(t) {
     if (this._config.max_items === 0) return nothing;
+    // "Nothing needs drinking soon." is the empty case, not an error (F-24).
     const wines = dueWines(this._data.wines, this._config.max_items, localeFor(t.lang));
     if (wines.length === 0) return html`<p class="message">${t("nothing_due")}</p>`;
     return html`

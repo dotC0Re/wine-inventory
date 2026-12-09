@@ -2,6 +2,14 @@
 // bottles (B.8.10), "Last paid" next to the value field and the dialogs that
 // change an entry. The functions take the editor as `host`; the entry dialogs
 // close into `host._followLogChange`, so a booking of the user is not a conflict.
+//
+// The host owns the state: `_log` and `_acquisitions` ({revision, entries}),
+// `_entry`, `_originEntry` and `_originAdd` (which dialog is open). The dialogs
+// are rendered next to the editor's own frame, not inside it, and stop their
+// `wi-close` so that closing them leaves the editor open. The event may carry
+// `detail.priceCents` (origin dialog), which the editor uses to take over a new
+// reference value (F-157). Whether another device changed the wine meanwhile is
+// decided in `followOwnBooking`, so closing without a change is harmless.
 
 import { html, nothing } from "lit";
 import { entryLine, lastPaid, originSummary } from "../acquisition.js";
@@ -58,7 +66,11 @@ export function renderConsumed(host) {
   `;
 }
 
-/** "Last paid: …" with a button, when the newest priced purchase differs from the field. */
+/**
+ * "Last paid: …" with a button, when the newest priced purchase differs from
+ * the value field. It only offers the price; the field (the reference value,
+ * B.5.4) changes on a press, never by itself.
+ */
 export function renderLastPaid(host) {
   const t = host.t;
   const paid = lastPaid(host._acquisitions?.entries);
@@ -139,6 +151,10 @@ export function renderOrigin(host, quantity) {
   `;
 }
 
+/**
+ * The origin dialog for one entry or for a new one (`_originAdd`). A new entry
+ * has no revision of its own to pass: it saves against the inventory's.
+ */
 export function renderOriginDialog(host) {
   if (!host._originEntry && !host._originAdd) return nothing;
   return html`<wine-inventory-origin-dialog
@@ -162,6 +178,11 @@ export function renderOriginDialog(host) {
   ></wine-inventory-origin-dialog>`;
 }
 
+/**
+ * The reason dialog for one consumption entry. It sits on top of the editor, so
+ * unsaved input stays (F-40); it offers *Delete entry* here but not *Go to wine*
+ * (F-52).
+ */
 export function renderEntryDialog(host) {
   if (!host._entry) return nothing;
   return html`<wine-inventory-reason-dialog

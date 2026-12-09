@@ -2,6 +2,17 @@
 // period choice, tiles, the stacked bars, the month chart, short ranked lists,
 // best rated and who. Plain SVG and CSS, no library. Render functions take
 // the translator and plain data; the views own loading and state.
+//
+// No element is defined here: these are functions that return templates, so
+// they render into the shadow root of the view that calls them and pick up its
+// styles (`insightStyles`, which each view includes). The `id` passed to a
+// section is its heading id for `aria-labelledby`, and must be unique within
+// one view. Charts are not interactive. Each month bar, and each stacked bar
+// as a whole, is an element with `role="img"` and a full text (period,
+// bottles, reasons); the drawn parts are `aria-hidden`, so a screen reader
+// hears one sentence per bar instead of a list of fragments. Colour is never
+// the only carrier (B.6): every legend and tooltip also names the reason, type
+// or status in words.
 
 import { css, html, nothing, svg } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -583,7 +594,10 @@ export function renderReasonTiles(t, totals, averageText) {
   </section>`;
 }
 
-/** "approx. €343", "unknown" or "–", as in the stock summary. */
+/**
+ * "approx. €343", "unknown" or "–", as in the stock summary (B.5.4). `format`
+ * lets the Statistics view pass its own rounding of the euro amount.
+ */
 export function valueText(t, totals, format = null) {
   const bottles = totals?.bottles ?? 0;
   const unvalued = totals?.unvalued ?? 0;
@@ -655,7 +669,9 @@ export function renderReasonChart(t, bars, { title, perYear = false }) {
 /**
  * One stacked bar with a legend: `items` are [{key, bottles}], `attribute`
  * the data attribute that picks the colour ("type" or "status"), `label` the
- * name of a key.
+ * name of a key. It reuses `typeBar`, which was written for wine types; that
+ * is why the key is passed on as `wine_type` and read back as `segment.wine_type`
+ * even for statuses. The segment widths are shares, not pixels.
  */
 export function renderStackBar(t, { id, title, items, attribute, label }) {
   const { segments } = typeBar(items.map((item) => ({ wine_type: item.key, bottles: item.bottles })));
@@ -693,7 +709,11 @@ export function renderStackBar(t, { id, title, items, attribute, label }) {
   </section>`;
 }
 
-/** A short list with bars: the name, the bottles and a bar relative to the first. */
+/**
+ * A short list with bars: the name, the bottles and a bar relative to the
+ * first. The number is shown and the meter is `aria-hidden`; a screen reader
+ * hears the bottle count in words instead. `tone` picks the bar colour.
+ */
 export function renderRanking(t, { id, title, items, key = "name", label = (v) => v, tone = "" }) {
   const rows = barList(items, key);
   if (rows.length === 0) return nothing;
@@ -799,7 +819,10 @@ export function renderAdditions(t, additions) {
   </section>`;
 }
 
-/** Bottles per person, once two people with a user appear (F-63, F-64). */
+/**
+ * Bottles per person, once the answer names two different people (F-63, F-64,
+ * F-79). Left out for one person, who would only repeat the total.
+ */
 export function renderWho(t, stats) {
   const byUser = stats?.by_user ?? [];
   const ids = byUser.map((item) => item.user_id).filter((id) => typeof id === "string");

@@ -1,6 +1,16 @@
 // Restore from an export, for administrators; the panel offers it only to them
 // and the server checks it again. The export itself is an entry of the panel's
 // "more" menu (spec B.6).
+//
+// Two steps in one dialog: choose a file, then confirm (`_file` set). The file
+// is read and compressed as soon as it is chosen (F-59), so that the size
+// limits are checked before the user confirms anything. The confirmation shows
+// the counts of the file next to the current stock, because a restore replaces
+// everything. It sends the revision from the moment the file was chosen, so a
+// change made on another device in the meantime gives `conflict`; the dialog
+// then takes the new revision and asks again instead of restoring over it.
+// Output: `wi-close` after a restore. The export formats the panel accepts are
+// decided in `backup.js` (F-46, F-70).
 
 import { css, html, nothing } from "lit";
 import { inspectExport, restoreFileLimit, restorePayload } from "../backup.js";
@@ -49,6 +59,8 @@ class WineInventoryDataDialog extends DialogContent {
       tooLarge();
       return;
     }
+    // Not `send()`: this is reading a local file, not a request. Busy still
+    // locks the dialog against closing while the file is processed.
     this._busy = true;
     try {
       const text = await file.text();

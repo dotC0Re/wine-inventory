@@ -4,6 +4,13 @@
 // styles apply as before. The filter values are the panel's: a change is
 // announced with `wi-list-filter` ({scope}, {query} or {tags}), and a dialog
 // is asked for with `wi-open`.
+//
+// Inputs: `store` (data, bookings, connection state), `t` and `state`. The list
+// keeps no state of its own, so a reload of the data or a new filter simply
+// renders again. Filtering and sorting are pure functions of `logic.js` and
+// `main-view.js`; the scopes and the search follow F-08. Rows are keyed by wine
+// id (`repeat`), so the focus stays on a stepper button while bookings change
+// the order of the list.
 
 import { LitElement, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -47,6 +54,10 @@ class WineInventoryWineList extends LitElement {
     );
   }
 
+  /**
+   * One tap on + or −: books at once and shows a toast with Undo (B.6), no
+   * dialog. A failure is shown in the toast, labelled with the wine.
+   */
   async _step(wine, delta) {
     if (!this.store.writable) return;
     const label = wineLabel(wine);
@@ -57,6 +68,8 @@ class WineInventoryWineList extends LitElement {
     }
   }
 
+  // The three tiles of the header. The value text follows B.5.4 and is the same
+  // rule as `valueText` of the card (kept apart there to keep the card bundle small).
   _renderSummary() {
     const t = this.t;
     const summary = this.store.data.summary;
@@ -244,6 +257,14 @@ class WineInventoryWineList extends LitElement {
     >`;
   }
 
+  /**
+   * One row. The row is two controls side by side: the info button (opens the
+   * editor, or the open dialog from the label of a single open bottle) and the
+   * stepper. The minus button counts removals still in flight
+   * (`pendingRemovals`), so quick taps cannot book below 0. In the scope
+   * "Open" the stepper gives way to "Finished", since the bottle is already out
+   * of the stock (B.8.12).
+   */
   _renderRow(wine) {
     const t = this.t;
     const store = this.store;

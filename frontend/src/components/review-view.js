@@ -2,6 +2,14 @@
 // `history_stats` with `start`/`end`. Tiles, bottles per month (or per year
 // for all time), by type, top lists, best rated and who. The period is the
 // panel's (kept in the address); a choice asks for another with `wi-period`.
+//
+// Inputs: `store`, `t`, `data`, `connected`, `active`, `dark` and `period`, all
+// set by the panel, which keeps the view in the page once opened and hides it
+// while another is shown (F-96). Output: `wi-period` {view: "review", period}.
+// Like the history view it loads only while `active`, and it loads again when
+// the inventory revision, the period or the day changes, which is `_key()`:
+// "Last 12 months" and "{year} to date" end today (F-92), so a new day moves them
+// without any signal from the server. `_request` drops answers of older loads.
 
 import { LitElement, html, nothing } from "lit";
 import { currentYear, today } from "../dates.js";
@@ -89,7 +97,8 @@ class WineInventoryReviewView extends LitElement {
     this._error = null;
     try {
       const [years, stats] = await Promise.all([
-        // The period choice needs the years; a failure leaves the earlier ones out.
+        // The period choice needs the years of both logs (F-159); a failure
+        // keeps the years known so far and does not fail the whole view.
         this.store.historyYears().catch(() => this._years),
         this.store.historyStats(periodRange(this.period, this._zone)),
       ]);

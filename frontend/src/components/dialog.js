@@ -1,5 +1,15 @@
 // Modal frame around the dialog contents, based on the native <dialog>, which
 // traps the focus and handles Escape. Full screen on phones.
+//
+// Inputs: `heading`, `closeLabel` and `locked`; the dialog content is slotted.
+// Output: `wi-close` (without a detail) when the user asks to close by the
+// X button, Escape or a browser close. The frame never removes itself: the
+// panel drops the element on `wi-close`, and `disconnectedCallback` then closes
+// the native dialog. That one path keeps focus return in one place
+// (`_closeDialog` in the panel).
+//
+// The content is slotted, so it keeps the styles of the component that renders
+// it, and `[data-autofocus]` in it is found with `this.querySelector`.
 
 import { LitElement, css, html } from "lit";
 import { define } from "../define.js";
@@ -121,6 +131,8 @@ class WineInventoryDialog extends LitElement {
     `,
   ];
 
+  // `firstUpdated`: the native dialog exists only after the first render, and
+  // `showModal` makes the page behind it inert and traps the focus.
   firstUpdated() {
     this._dialog.showModal();
     // Without a marked field, focus the dialog itself rather than "close".
@@ -141,18 +153,24 @@ class WineInventoryDialog extends LitElement {
     return this.renderRoot.querySelector("dialog");
   }
 
+  /**
+   * Asks the panel to close. Nothing closes here: while `locked` (a request
+   * runs) the answer is ignored, so a booking is never cut off from its result.
+   */
   _requestClose() {
     if (this.locked || !this.isConnected) return;
     this.dispatchEvent(new CustomEvent("wi-close", { bubbles: true, composed: true }));
   }
 
+  // Escape: the native dialog would close itself; the panel decides instead.
   _onCancel(event) {
     event.preventDefault();
     this._requestClose();
   }
 
   _onNativeClose() {
-    // Browsers may close on a repeated Escape without asking.
+    // Browsers may close on a repeated Escape without asking. While locked the
+    // dialog is opened again, which brings the focus trap back too.
     if (!this.isConnected || this._dialog.open) return;
     if (this.locked) this._dialog.showModal();
     else this._requestClose();

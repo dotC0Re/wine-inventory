@@ -1,7 +1,16 @@
 // The "Complete with AI" section of the editor (B.8.4): request, fallback offer,
 // the diff of suggestions and its application. The functions take the editor as
 // `host` and use its form, its steps and its state; nothing is saved here. The
-// decisions without a DOM are pure and exported for tests.
+// decisions without a DOM are pure and live in `../editor-enrich-view.js` and
+// `../assist.js`, where the tests reach them.
+//
+// Flow: the button asks (`askEnrich`, step "enriching"); a failure either
+// offers the second AI entity (step "enrich_fallback", only after confirmation
+// naming the entity, E-03, F-19) or returns to the form with the error; an answer
+// opens the diff (step "enrich"), where the user ticks the fields to take over.
+// `applyEnrich` writes them into the form only. A drinking window taken from the
+// AI is remembered in `host._aiWindow`, so that Save marks it `ai_estimate`
+// (E-07, B.8.4).
 
 import { css, html, nothing } from "lit";
 import { applyEnrichment, canEnrich, enrichPayload } from "../assist.js";
@@ -69,6 +78,11 @@ export function enrichEntity(host, attempt) {
   return id ? entityName(host.hass, id) : "";
 }
 
+/**
+ * Asks the AI for suggestions. `host._request` numbers the asks: "Cancel" and
+ * closing the editor raise it, so an answer that arrives later is ignored. The
+ * panel cannot abort the server call, only stop waiting for it.
+ */
 export async function askEnrich(host, attempt) {
   if (!host.canWrite) return;
   const { payload, errors } = enrichPayload(host._form, attempt, host.wineId);
@@ -136,6 +150,7 @@ export function renderEnrichButton(host) {
   </div>`;
 }
 
+/** The waiting step. It names the entity and says what is sent (E-03), and Cancel gets the focus. */
 export function renderEnriching(host) {
   const t = host.t;
   const entity = enrichEntity(host, host._enrichAttempt);

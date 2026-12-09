@@ -1,6 +1,28 @@
 // Editor for a wine's master data. It never changes the quantity. Everything it
 // sends carries the revision the form is based on (spec B.4). "Complete with AI"
 // (B.8.4) only fills the form; nothing is saved before Save.
+//
+// Inputs: the common ones of `DialogContent`, `wineId`, `settings` (AI entity
+// setup), `hass` (to list the AI entities) and `today` (the local day, so the
+// days of open bottles render again at midnight). Outputs: `wi-close` after a
+// save or delete, `wi-show-history` {wineId, label} and `wi-open` {type, wineId}
+// (quantity dialog of a duplicate, add dialog for a new vintage); the panel
+// closes this editor before it acts on them.
+//
+// The editor works on its own copy. `_base` ({revision, wine}) is what the user
+// looked at when the editor opened, `_baseForm` the form made from it, and
+// `_form` the user's input. Every write sends `_base.revision`, so another
+// device's change gives `conflict` instead of being overwritten (B.4). The pure
+// decisions (open a session, rebase after a conflict, follow the user's own
+// booking) live in `editor-session.js`; this class only holds the state.
+//
+// `_step` selects what the one dialog frame shows: the form or one of the
+// follow-up questions (window, duplicate, delete, the AI steps). The sections
+// below the form (`editor-opened.js`, `editor-logs.js`, `editor-enrich.js`) are
+// plain functions that take the editor as `host` and set its `_...` state; the
+// dialogs they ask for are rendered on top of the editor so unsaved input stays
+// (F-40). They stop the `wi-close` of those dialogs, which would otherwise
+// close the editor too.
 
 import { css, html, nothing } from "lit";
 import { keepsAiWindow, withWindowSource } from "../assist.js";
@@ -50,7 +72,10 @@ class WineInventoryEditorDialog extends WineFormContent {
     _enrich: { state: true },
     _enrichAttempt: { state: true },
     _enrichFailure: { state: true },
-    /** The consumption log of this wine, {revision, entries}, or null (B.8.7). */
+    /**
+     * The consumption log of this wine, {revision, entries}, or null (B.8.7).
+     * The log's own revision is what an entry dialog saves against.
+     */
     _log: { state: true },
     /** The log entry whose reason is being changed, or null. */
     _entry: { state: true },
@@ -187,6 +212,7 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._openedAdd = false;
     /** Revision of the list the log was last requested for. */
     this._logFor = null;
+    /** Counts log requests; an answer for an older one, or after closing, is dropped. */
     this._logRequest = 0;
     /** The window "Complete with AI" put into the form, {from, until}, or null. */
     this._aiWindow = null;
@@ -202,6 +228,11 @@ class WineInventoryEditorDialog extends WineFormContent {
     super.disconnectedCallback();
   }
 
+  // `willUpdate` because it only derives state before the render: the session is
+  // opened once, when the data is first there (`_base` stays until a conflict or
+  // a booking of the user moves it). Afterwards the form is only corrected when
+  // the stock falls below the reserved count; it is never replaced, so typing
+  // survives a reload caused by another device.
   willUpdate() {
     if (!this._base && this.data) {
       const wine = this.data.wines.find((entry) => entry.id === this.wineId);
@@ -219,6 +250,9 @@ class WineInventoryEditorDialog extends WineFormContent {
     }
   }
 
+  // `updated`, not `willUpdate`: loading starts a request, a side effect that
+  // must not run during the update. The log depends on the list revision, so a
+  // change of the inventory (also our own booking) loads it again.
   updated(changed) {
     // Loaded when the editor opens and again whenever the inventory changed.
     if (!this.store || !this.data || this._gone) return;
@@ -246,6 +280,7 @@ class WineInventoryEditorDialog extends WineFormContent {
         this._acquisitions = acquisitions;
       }
     } catch {
+      // -1 matches no revision, so the next change of the data tries again.
       if (request === this._logRequest) this._logFor = -1;
     }
   }
@@ -259,6 +294,7 @@ class WineInventoryEditorDialog extends WineFormContent {
     return wineLabel(this._base.wine);
   }
 
+  /** Switches the step and moves the focus into it once rendered; the old error does not follow. */
   _goTo(step, focus = "[data-autofocus]") {
     this._step = step;
     this._error = null;
@@ -300,6 +336,7 @@ class WineInventoryEditorDialog extends WineFormContent {
     this._notice = this.t("conflict_notice");
   }
 
+  /** `onError` of every write: a conflict (or a wine removed meanwhile) rebases, anything else is shown. */
   _handleChangeError(error) {
     if (error.code === "conflict" || error.code === "not_found") {
       this._rebase();
@@ -332,6 +369,12 @@ class WineInventoryEditorDialog extends WineFormContent {
     await this._save(fields, false);
   }
 
+  /**
+   * Saves only the changed field groups (F-01), so after a conflict the panel
+   * does not overwrite what another device changed in other groups. Nothing
+   * changed closes without a request. A `duplicate` answer opens the duplicate
+   * step; "Save anyway" repeats with `confirmDuplicate`.
+   */
   async _save(fields, confirmDuplicate) {
     const changes = {
       ...changedFields(this._base.wine, fields),
@@ -358,6 +401,12 @@ class WineInventoryEditorDialog extends WineFormContent {
     if (done) this.close();
   }
 
+  /**
+   * The answer to the window question (B.5.3): the identity or the wine type
+   * changed while the wine has a window the user left alone, so the user
+   * decides whether it still fits.
+   * `_windowAnswered` keeps the question from coming twice for one save.
+   */
   async _answerWindow(answer) {
     this._windowAnswered = true;
     if (answer === "change") {
@@ -373,6 +422,10 @@ class WineInventoryEditorDialog extends WineFormContent {
     await this._save(fields, false);
   }
 
+  /**
+   * Deletes a wine at stock 0. A wine with entries is archived unless
+   * `withHistory` asks to delete the history too (E-14, F-45, F-102).
+   */
   async _delete(withHistory = false) {
     if (!this.canWrite) return;
     const done = await this.send(

@@ -151,7 +151,11 @@ export function valueText(summary, t) {
   return { value, unvalued };
 }
 
-/** "not_loaded" when the integration is missing or not set up, else "load_failed". */
+/**
+ * "not_loaded" when the integration is missing or not set up, else "load_failed".
+ * The two differ because "not_loaded" is final (the card drops its data and does
+ * not claim a retry helps), while "load_failed" keeps the last data on screen.
+ */
 export function loadErrorKey(error) {
   const raw = error?.error ?? error;
   if (raw?.code === "unknown_command") return "not_loaded";
@@ -175,6 +179,7 @@ export function climateEntityIds(climate) {
   );
 }
 
+// A sensor that is unavailable, unknown or not a number shows a dash, never a stale or zero value.
 function climateNumber(state) {
   if (!state || state.state === "unavailable" || state.state === "unknown") return null;
   const value = Number.parseFloat(state.state);

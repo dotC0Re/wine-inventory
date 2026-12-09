@@ -2,6 +2,12 @@
 // (AI and More) with their keyboard model. It renders into its own element,
 // inside the panel's shadow root, so that the panel's styles apply as before.
 // It asks the panel to open a dialog with `wi-open`.
+//
+// Inputs: `store`, `t` and `state` {showMenu, isAdmin, hasTags}, which the panel
+// builds from `hass` and the loaded wines. Outputs: `wi-open` with
+// `detail: {type, wineId, payload}` (a dialog type of the panel) and
+// `hass-toggle-menu` for the sidebar of Home Assistant. Export and the
+// integration's settings are not dialogs: the bar runs them itself.
 
 import { LitElement, html, nothing } from "lit";
 import { canPair } from "../assist.js";
@@ -28,12 +34,17 @@ class WineInventoryAppBar extends LitElement {
   constructor() {
     super();
     this._menu = null;
+    // Closes the open menu on a press outside it. It listens on `window` in the
+    // capture phase, so a click that another element stops still closes the menu;
+    // `composedPath` is needed because the menu sits inside shadow roots.
     this._onOutsidePointer = (event) => {
       const host = this.renderRoot.querySelector(`.menu-host.${this._menu}`);
       if (!event.composedPath().includes(host)) this._menu = null;
     };
   }
 
+  // No shadow root of its own: the panel's styles (`panelStyles`) address the
+  // bar's markup, and `display: contents` keeps the element out of the layout.
   createRenderRoot() {
     return this;
   }
@@ -58,6 +69,8 @@ class WineInventoryAppBar extends LitElement {
   }
 
   updated(changed) {
+    // The outside listener exists only while a menu is open, so a closed bar
+    // costs no work on every pointer press of the page.
     if (changed.has("_menu")) {
       const method = this._menu ? "addEventListener" : "removeEventListener";
       window[method]("pointerdown", this._onOutsidePointer, true);
@@ -180,6 +193,11 @@ class WineInventoryAppBar extends LitElement {
     </div>`;
   }
 
+  /**
+   * Opens or closes a menu. After opening, the focus moves to the first (or,
+   * for ArrowUp, the last) entry once it has been rendered, as the menu button
+   * pattern asks.
+   */
   async _toggleMenu(name, focus = "first") {
     this._menu = this._menu === name ? null : name;
     if (this._menu !== name) return;

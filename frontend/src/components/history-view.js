@@ -4,6 +4,22 @@
 // of the store (a new revision in `data`) reloads as many entries as it showed.
 // The period is the panel's (kept in the address); a choice asks the panel
 // to change it with `wi-period`.
+//
+// Inputs: `store`, `t`, `data` (its `revision` is the change signal), `active`,
+// `dark`, `period`, `direction` and `wine` (all set by the panel), and
+// `writable`/`connected`. Outputs: `wi-period` {view, period}, `wi-direction`
+// {direction}, `wi-history-wine` (drop the wine chip) and `wi-open`
+// {type, wineId, payload} for the reason dialog (withdrawals) or the origin
+// dialog (additions). The panel keeps period, direction and wine, because they
+// are in the address and survive a view switch; the view keeps what is only a
+// filter of this screen (reason, origin type, search, person) and its result.
+//
+// The panel keeps this element in the page once opened and only hides it, so
+// filters and loaded entries survive a switch (F-58); `active` makes it load
+// only while shown. A reload caused by a change signal asks for as many entries
+// as are shown (`reloadLimits`), so the list does not shrink under the reader
+// (F-57). `_request` is raised by every new filter and by closing, so an answer
+// to an older request never replaces a newer result.
 
 import { LitElement, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -306,6 +322,10 @@ class WineInventoryHistoryView extends LitElement {
     return this.store?.timeZone;
   }
 
+  // Reacts to the three filters that come from the panel (wine, period,
+  // direction) before the render, so the old result is never shown with the new
+  // header. It only resets state and drops the pending request; the load itself
+  // starts in `updated` (a request is a side effect and must not run here).
   willUpdate() {
     const wineId = this.wine?.id ?? null;
     if (
@@ -327,7 +347,8 @@ class WineInventoryHistoryView extends LitElement {
       this._result = null;
     }
     if (newWine && wineId) {
-      // "Show in history" from the editor: this wine, all time (the panel sets the period).
+      // "Show in history" from the editor: this wine, all time (the panel sets
+      // the period), with every other filter cleared (F-56, F-67).
       this._reason = "";
       this._type = "";
       this._query = "";
@@ -350,7 +371,11 @@ class WineInventoryHistoryView extends LitElement {
     this._observeMore();
   }
 
-  /** Loads when shown and the inventory changed since the last load. */
+  /**
+   * Loads when shown and the inventory changed since the last load. After a
+   * failed load the same revision is not asked again in a loop: the error
+   * stays until the connection returns or the data changes.
+   */
   _wantsLoad() {
     if (!this.active || !this.connected || !this.store || !this.data) return false;
     if (this._loading) return false;
@@ -407,6 +432,11 @@ class WineInventoryHistoryView extends LitElement {
     }
   }
 
+  /**
+   * Appends the next page. It does not raise `_request`, so a filter change or
+   * a reload during the call is recognised (request or result differ) and the
+   * page is dropped instead of being appended to a different list.
+   */
   async _loadMore() {
     const result = this._result;
     if (!result?.next || this._loading || this._loadingMore || !this.connected) return;
@@ -436,7 +466,12 @@ class WineInventoryHistoryView extends LitElement {
     if (more && more.getBoundingClientRect().top < window.innerHeight + 400) this._loadMore();
   }
 
-  /** Loads older entries once the end of the list comes into view. */
+  /**
+   * Loads older entries once the end of the list comes into view, 400 px ahead
+   * (F-57). Called after every update because the "more" button comes and
+   * goes with the list; the observer follows the current one. Without
+   * `IntersectionObserver` the button still works by hand.
+   */
   _observeMore() {
     const target = this.renderRoot.querySelector(".more");
     if (target === this._observed) return;
@@ -503,6 +538,8 @@ class WineInventoryHistoryView extends LitElement {
     this._reload();
   }
 
+  // The text is kept at once, the request follows after a pause, and only if
+  // the trimmed text differs from the one last sent.
   _onSearch(value) {
     this._query = value;
     clearTimeout(this._searchTimer);
@@ -519,6 +556,8 @@ class WineInventoryHistoryView extends LitElement {
     );
   }
 
+  // The payload carries the log's revision the list was read at, so a save
+  // from the dialog gives `conflict` if the log changed since (F-156).
   _open(entry) {
     this._lastOpened = entry.id;
     this.dispatchEvent(
@@ -534,7 +573,11 @@ class WineInventoryHistoryView extends LitElement {
     );
   }
 
-  /** Called by the panel when a dialog opened from here closes. */
+  /**
+   * Called by the panel when a dialog opened from here closes (it checks for
+   * this method; see `_closeDialog`). The entry's row may have moved or gone,
+   * so the focus falls back to the first control of the view.
+   */
   restoreFocus() {
     const row = this._lastOpened
       ? this.renderRoot.querySelector(`.entry[data-id="${CSS.escape(this._lastOpened)}"]`)
@@ -559,7 +602,12 @@ class WineInventoryHistoryView extends LitElement {
   // -------------------------------------------------------------------------
   // Rendering
 
-  /** The person choice next to the year, once two people appear (B.8.9). */
+  /**
+   * The person choice next to the period, once the loaded data names two
+   * different people (F-63). It stays while a person is chosen, otherwise a
+   * filter could not be taken off again. The values "*" and "~" encode "all"
+   * and "unknown", since an option value cannot be null or an empty ID.
+   */
   _renderPerson() {
     const t = this.t;
     if (!showsPeople(this._people) && this._person === ALL_PEOPLE) return nothing;
@@ -763,6 +811,9 @@ class WineInventoryHistoryView extends LitElement {
     </li>`;
   }
 
+  // One row is one button. The visible text is split over several spans, so
+  // `aria-label` holds the whole entry as one sentence (day, wine, count and
+  // reason, person, rating, note) for screen readers.
   _renderEntry(entry) {
     if (this._incoming) return this._renderAddition(entry);
     const t = this.t;
@@ -813,6 +864,12 @@ class WineInventoryHistoryView extends LitElement {
     </li>`;
   }
 
+  /**
+   * Entries grouped by month in the time zone of Home Assistant (F-47). The
+   * month totals come from the server (`result.months`), not from the loaded
+   * entries, so the figure is right while only part of the month is loaded.
+   * Both lists are keyed, so rows keep their DOM (and focus) across reloads.
+   */
   _renderTimeline(result) {
     const t = this.t;
     const locale = localeFor(t.lang);
@@ -879,6 +936,8 @@ class WineInventoryHistoryView extends LitElement {
       return html`${direction}<p class="empty secondary">${t("history_loading")}</p>`;
     }
     const filters = this._filters();
+    // Without any entry in the log only the invitation shows: there is nothing
+    // to filter yet (F-55). A wine chip keeps the view, so it can be removed.
     if (result.years.length === 0 && !this.wine) {
       return html`${direction}${this._renderError()}
         <div class="invite history-empty">

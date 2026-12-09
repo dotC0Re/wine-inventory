@@ -2,6 +2,17 @@
 // bottle is kept, a note and, for a new opening, whether one bottle leaves the
 // stock. Opened from the editor, from the label in a row and from the toast.
 // A record ends with "Finished", which books nothing.
+//
+// Inputs: the common ones, `wineId`, `entry` (the record; none means a new
+// opening), `revision` and `today`. Output: `wi-close` with `detail.changed`
+// set after a request went through. The editor needs that flag: opening or
+// finishing a bottle changes the stock and the revision, so it follows its own
+// booking, while a cancelled dialog must not hide a change of another device
+// (see `editor-opened.js`).
+//
+// A record has no revision of its own: it is saved against the inventory's
+// (`_revision`, taken once like in the other dialogs). After a conflict the
+// record is read again from the loaded inventory and the input is dropped.
 
 import { css, html, nothing } from "lit";
 import { formatEntryDate } from "../consumption.js";
@@ -236,6 +247,11 @@ class WineInventoryOpenDialog extends DialogContent {
     if (done) this.close({ changed: true });
   }
 
+  /**
+   * The switch "takes one bottle out of the stock" (B.8.12). It is on by
+   * default, and off and disabled at stock 0, where there is no bottle to take;
+   * the hint says in words what the stock will be, since a switch alone does not.
+   */
   _renderSwitch(wine) {
     const t = this.t;
     const canWithdraw = wine.quantity > 0;
