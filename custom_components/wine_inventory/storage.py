@@ -2,6 +2,13 @@
 
 The data is part of every Home Assistant backup. It is written atomically and
 immediately, and it survives the removal of the integration.
+
+Version policy (B.8.12): the Store major version is 1 and never changes. The
+minor version is the export format, so storage and export share one ladder of
+steps (``upgrade``). Version 7 is the baseline: a file below it is refused, not
+guessed, and so is a file of a newer minor version. Both end in the repair
+issue ``data_unavailable`` and never in an empty stock; the file stays as it
+was. Until 1.0.0 a schema change adds a step; from 1.0.0 on the steps are kept.
 """
 
 from __future__ import annotations
@@ -26,7 +33,13 @@ STORAGE_MINOR_VERSION: Final = EXPORT_FORMAT_VERSION
 
 
 class StorageUnreadableError(Exception):
-    """Stored data exists but cannot be used."""
+    """Stored data exists but cannot be used.
+
+    Raised for a corrupt file, a foreign structure and a version outside the
+    ladder. The setup turns it into a repair issue (B.4), so an unreadable
+    store is never replaced by an empty one. The message goes to the log and
+    names the version that was found.
+    """
 
 
 def _write_failed() -> InventoryError:

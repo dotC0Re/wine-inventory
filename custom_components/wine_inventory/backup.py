@@ -82,6 +82,7 @@ def unpack_export(payload: Any) -> str:
 
 
 def _reject_constant(value: str) -> None:
+    # ``NaN`` and ``Infinity`` are no JSON; Python would accept them silently.
     raise ValueError(f"{value} is not valid JSON")
 
 
@@ -125,7 +126,8 @@ def parse_export(
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
-    # Below 1 is no format at all; 1 to 6 are known but refused in ``upgrade``.
+    # Below 1 is no format at all. 1 to 6 existed, but their steps were dropped:
+    # ``upgrade`` refuses them as ``backup_too_old``. A ``bool`` is no version.
     if not _is_int(version) or not 1 <= version <= EXPORT_FORMAT_VERSION:
         raise _invalid(
             "backup_unsupported_version",
