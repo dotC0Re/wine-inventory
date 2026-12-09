@@ -41,25 +41,29 @@ export const panelStyles = css`
     overflow-wrap: anywhere;
   }
 
-  /* The brand mark next to the title (docs/brand). */
+  /* The logo stands for the title (docs/brand); the title stays for screen readers. */
   .appbar h1 {
     display: flex;
     align-items: center;
-    gap: 10px;
   }
 
-  .brand-mark {
+  .brand-logo {
     flex: none;
-    width: 28px;
-    height: 32px;
+    width: auto;
+    height: 48px;
+    max-width: 100%;
   }
 
-  .brand-mark .wine {
+  .brand-logo .wine {
     fill: light-dark(#990d35, #ed7893);
   }
 
-  .brand-mark .wine-low {
+  .brand-logo .wine-low {
     fill: light-dark(#aa344e, #d96580);
+  }
+
+  .brand-logo .rule {
+    stroke: light-dark(#990d35, #ed7893);
   }
 
   .icon-button {

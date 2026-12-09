@@ -248,7 +248,7 @@ with the wine-type colours and bottle symbols of the direction "wine character";
 header colour, so the panel keeps following the HA theme. Shared building blocks are in
 `frontend/src/look.js`.
 
-- **Header:** title, *Add* as an icon button, one AI menu (sparkles icon) with *From
+- **Header:** the logo in place of the title (docs/brand; the title stays as text for screen readers), *Add* as an icon button, one AI menu (sparkles icon) with *From
   text*, *Photo* and *What goes with …?* (entries only as available), and a *More actions*
   menu (⋮) with *Download export* (everyone, downloads at once), *Restore from backup …*
   (administrators; opens the restore dialog) and *Integration settings* (administrators;
