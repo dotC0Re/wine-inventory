@@ -31,6 +31,9 @@ MAX_USER_ID: Final = 64
 # repair issue warns.
 MAX_ACQUISITIONS: Final = 10_000
 ACQUISITION_WARN: Final = 9_000
+# Every archived wine has an entry in one of the two logs (B.8.8), so the
+# archive is bounded by what the logs can hold, and a write cannot exceed it.
+MAX_ARCHIVE: Final = MAX_CONSUMPTION + MAX_ACQUISITIONS
 MAX_SOURCE: Final = 100
 MAX_ACQUISITION_NOTE: Final = 500
 MAX_SOURCES_LISTED: Final = 20
@@ -122,15 +125,6 @@ STORED_FIELDS: Final = (
     "added_at",
     "updated_at",
 )
-# Wine fields of export formats 5 and 6, written before the tags existed, of
-# formats 2 to 4, written before reservations existed, and of format 1, written
-# before the storage place existed.
-FORMAT_6_FIELDS: Final = tuple(name for name in STORED_FIELDS if name != "tags")
-FORMAT_4_FIELDS: Final = tuple(
-    name for name in FORMAT_6_FIELDS if name not in RESERVATION_FIELDS
-)
-FORMAT_1_FIELDS: Final = tuple(name for name in FORMAT_4_FIELDS if name != "location")
-
 # Fields of a consumption entry in storage and export (B.8.7).
 CONSUMPTION_FIELDS: Final = (
     "id",
@@ -142,10 +136,6 @@ CONSUMPTION_FIELDS: Final = (
     "note",
     "rating",
     "user_id",
-)
-# Entry fields of export formats 3 and 4, written before the user was kept.
-FORMAT_4_ENTRY_FIELDS: Final = tuple(
-    name for name in CONSUMPTION_FIELDS if name != "user_id"
 )
 # Fields of an acquisition entry in storage and export (B.8.10).
 ACQUISITION_FIELDS: Final = (

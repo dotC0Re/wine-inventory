@@ -80,6 +80,12 @@ def test_limit_matches_server(source: str, name: str) -> None:
     assert constants[name] == getattr(server, LIMITS[(source, name)])
 
 
+def test_restore_formats_are_every_format_up_to_the_export_format() -> None:
+    # The panel tells a file of a format the server reads from one it does not.
+    formats = js_constants("backup.js")["RESTORE_FORMATS"]
+    assert formats == list(range(1, server.EXPORT_FORMAT_VERSION + 1))
+
+
 def test_acquisition_note_has_the_consumption_note_limit() -> None:
     # The panel uses one note length for both logs.
     assert server.MAX_ACQUISITION_NOTE == server.MAX_CONSUMPTION_NOTE

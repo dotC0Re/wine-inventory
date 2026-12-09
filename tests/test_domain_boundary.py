@@ -15,6 +15,7 @@ DOMAIN_MODULES = (
     "knowledge.py",
     "undo.py",
     "backup.py",
+    "upgrade.py",
     "history.py",
     "model.py",
     "errors.py",

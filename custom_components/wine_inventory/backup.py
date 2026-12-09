@@ -17,7 +17,8 @@ from .model import (
     OpenedRecord,
     Wine,
 )
-from .validation import _is_int, _validate_wine_list, fill_entry_values, validate_log
+from .upgrade import upgrade
+from .validation import _is_int, _validate_wine_list, validate_log
 
 if TYPE_CHECKING:
     from .inventory import Inventory
@@ -93,12 +94,9 @@ def parse_export(
 
     Return wines, log, archive, acquisitions and opened bottles.
 
-    Formats 1 and 2 have no log and no archive, format 3 no archive and no
-    entry values: the log and the archive come back empty, or the values are
-    filled from the wines like in the migration (B.8.8). Formats before 5 have
-    no reservations and no users (B.8.9), formats before 6 no acquisition log
-    (B.8.10), formats before 7 no tags and no opened bottles (B.8.12): the
-    tags come back empty, the opened bottles as an empty list.
+    A document of an older format is upgraded first and then validated with the
+    current rules (``upgrade``): what the format lacked comes back empty or
+    with its default (B.8.5 to B.8.12).
     """
     if not isinstance(text, str):
         raise _invalid("backup_not_text", "Backup: JSON text required.")
@@ -125,25 +123,13 @@ def parse_export(
             "backup_unsupported_version",
             "Backup: this format version is not supported.",
         )
-    if (
-        ("consumption" in document) != (version >= 3)
-        or ("archive" in document) != (version >= 4)
-        or ("acquisitions" in document) != (version >= 6)
-        or ("opened" in document) != (version >= 7)
-    ):
-        raise _invalid("backup_unknown_format", "Backup: unknown format.")
-    wines = _validate_wine_list(document["wines"], version=version)
-    if version < 3:
-        return wines, [], {}, [], []
-    log = document["consumption"]
-    if version == 3:
-        log = fill_entry_values(log, {i: w["value_cents"] for i, w in wines.items()})
+    document = upgrade(document, version)
+    wines = _validate_wine_list(document["wines"])
     entries, archive, acquisitions, opened = validate_log(
         wines,
-        log,
-        document.get("archive", []),
-        document.get("acquisitions", []),
-        document.get("opened", []),
-        version=version,
+        document["consumption"],
+        document["archive"],
+        document["acquisitions"],
+        document["opened"],
     )
     return wines, entries, archive, acquisitions, opened

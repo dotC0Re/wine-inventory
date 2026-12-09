@@ -10,8 +10,8 @@ export const MAX_RESTORE_BYTES = 3 * 1024 * 1024;
 export const MAX_COMPRESSED_FILE_BYTES = 32 * 1024 * 1024;
 export const MAX_PAYLOAD_BYTES = MAX_RESTORE_BYTES;
 
-/** Export formats the server restores (B.8.5, B.8.7, B.8.8, B.8.9, B.8.10). */
-const RESTORE_FORMATS = [1, 2, 3, 4, 5, 6, 7];
+/** Export formats the server restores (B.8.5 to B.8.12); the parity test keeps this list in step. */
+export const RESTORE_FORMATS = [1, 2, 3, 4, 5, 6, 7];
 
 /** Returns {wines, bottles} for an export the server reads, otherwise null. */
 export function inspectExport(text) {

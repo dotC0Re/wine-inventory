@@ -930,7 +930,7 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     """Raised at start from 18,000 entries, follows every change (B.8.8)."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 5,
+        "minor_version": 7,
         "key": "wine_inventory.data",
         "data": {**full_log(CONSUMPTION_WARN), "archive": []},
     }
@@ -976,3 +976,35 @@ def test_entry_position_counts_from_the_oldest_and_refuses_unknown_ids() -> None
         error = rejected("not_found", stock.entry_position, inbound, "nope")
         assert error.key
     rejected("not_found", stock.entry_position, True, last)
+
+
+def test_an_archive_over_its_limit_says_so_in_a_backup_and_in_storage() -> None:
+    """N-2: the limit is what both logs can reference, with its own message."""
+    from custom_components.wine_inventory.model import MAX_ACQUISITIONS, MAX_ARCHIVE
+
+    assert MAX_ARCHIVE == MAX_CONSUMPTION + MAX_ACQUISITIONS
+    document = _document()
+    document["archive"] = [{}] * (MAX_ARCHIVE + 1)
+
+    error = rejected("invalid_input", parse_export, json.dumps(document))
+
+    assert error.key == "archive_too_large"
+    assert error.placeholders == {"maximum": MAX_ARCHIVE}
+    document.pop("format_version")
+    error = rejected("invalid_input", Inventory.from_dict, {**document, "revision": 1})
+    assert error.key == "archive_too_large"
+
+
+def test_every_archived_wine_needs_an_entry_so_the_logs_bound_the_archive() -> None:
+    """Why deleting needs no cap: a write cannot exceed the archive limit."""
+    stock = Inventory()
+    wine_id = add(stock, quantity=1)
+    stock.adjust(wine_id, -1, now=NOW, entry_id=str(uuid.uuid4()))
+    assert stock.delete(wine_id) is True
+    used = {entry["wine_id"] for entry in (*stock.consumption, *stock.acquisitions)}
+    assert set(stock.archive) <= used
+    # An archived wine whose last entry is gone leaves the archive with it.
+    stock.consumption.clear()
+    stock.acquisitions.clear()
+    stock.remove_consumption("none")
+    assert stock.archive == {}
