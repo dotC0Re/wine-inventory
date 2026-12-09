@@ -2324,6 +2324,14 @@ LICENSE              MIT
 | Open | A real label photo from the phone camera (T-24, T-40), the cloud fallback for a scan, *Add* and *Search* only covered by tests |
 | Release | 0.15.0 released on 2026-12-09 with the client's yes |
 
+#### B.10.15 Evidence for the stocktake (as of 2026-12-09)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_count.py`, `tests/test_upgrade.py` and others): `counted_at` in the stored fields, the step 7 → 8 for storage and restore, a format 7 document with `counted_at` refused, minor version 9 refused, `count` unchanged and corrected, `count_changed` changing nothing, the reservation lowered, the undo bringing back quantity, reservation and the earlier `counted_at`, `save`, `import` and `enrich` refusing the field, `wines_counted` in the diagnostics; nine mutations of these rules each fail a test. Shared contract case `count.json` against server and stand-in server. Frontend (`stocktake.test.js`): the place list with age, *not fully counted* and the 180-day mark, *Without place* and *All places*, the rows with *Show empty ones too*, when a row counts as counted, the summary. 1324 Python and 440 frontend tests pass |
+| Development instance | HA 2026.11.3: the stored data went from minor version 7 to 8 on the first start, every wine with `counted_at: null`, no repair issue. In the panel (German): ⋮ → *Inventur*, the places marked "nicht vollständig gezählt", *Keller* counted (Barolo 3 → 2 ✓, Spätburgunder 8 ✓), a count against a stale stock showed "Inzwischen geändert: jetzt 8." and booked nothing, *Abschließen* showed "2 von 2 gezählt · 1 korrigiert (−1, +0 Flaschen)"; the undo of a count brought `counted_at` back to `null`; *Details* and *Wein hinzufügen* (place filled in) came back to the count list; the count list at 375 px |
+| Open | Going back to 0.15.0 after the upgrade (refused by design, only covered by tests), a stocktake with many wines |
+
 
 ### B.11 Decisions
 

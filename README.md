@@ -193,6 +193,23 @@ decant about 1 hour · Bordeaux glass". It is a rule of thumb from the wine
 type, the grape and the age; in °F when Home Assistant uses °F. Other and
 unknown types get no hint. Nothing is stored or sent anywhere.
 
+### Stocktake
+
+⋮ → *Stocktake* lists every place with its wines and bottles in stock and how
+long ago it was counted; a place not counted for more than 180 days, or with a
+wine never counted, is marked. Choose a place, count its bottles and confirm
+each wine with ✓: the stepper starts at the stock, and the stock is corrected at
+once. The row shows "6 ✓" or "6 → 5 ✓"; a row can be counted again. If someone
+booked the wine in the meantime, the row shows the stock now and waits for a
+new count. *Add a wine* opens the add dialog with the place filled in, a tap on
+a name opens the editor, and both come back to the count list. *Finish* shows
+how many wines were counted and corrected.
+
+A count writes nothing into the consumption or acquisition log. It is recorded
+as `counted_at` on the wine. The command is `wine_inventory/count`
+(`wine_id`, `quantity`, `expected`): when the stock is no longer `expected`, it
+fails with `count_changed` and changes nothing.
+
 ## AI capture (stage 2)
 
 *From text* and *Photo* appear in the panel once an AI Task entity is chosen in
@@ -312,17 +329,19 @@ Removing the integration keeps the data; adding it again offers to take it
 over. If the data file is missing or unreadable, the integration does not start
 and shows a repair issue instead of creating an empty stock.
 
-Exports use format 7, which includes the storage place, the tags, the
-reservations, the consumption log (with the value per bottle, the rating and
-the user ID of every entry), the acquisition log (where bottles came from: shop
-or winery, giver, price per bottle), the opened bottles and the archive of
-wines removed from the catalog. Format 7 (since 0.11.0) is the oldest format
+Exports use format 8, which includes the storage place, the tags, the
+reservations, the time of the last count, the consumption log (with the value
+per bottle, the rating and the user ID of every entry), the acquisition log
+(where bottles came from: shop or winery, giver, price per bottle), the opened
+bottles and the archive of wines removed from the catalog. Format 8 is written
+since 0.16.0; format 7 (since 0.11.0) is still read and is the oldest format
 that can be restored. An export from an earlier version is refused; restore it
 with release 0.12.5 and export again. The same holds for the stored data: it
 must have been updated by 0.11.0 or later, otherwise the integration does not
 start and shows a repair issue. Until 1.0.0 a release may update the stored
 data on its first start, and going back to an older version afterwards is not
-supported. Make an export before updating.
+supported: 0.16.0 updates the stored data to version 8, which 0.15.x and
+earlier refuse. Make an export before updating.
 
 User IDs in an export are those of your Home Assistant. Names are not part of
 it; they are looked up when the history is shown or exported as CSV.
