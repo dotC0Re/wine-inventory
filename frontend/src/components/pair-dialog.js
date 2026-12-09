@@ -2,6 +2,15 @@
 // stock for a dish. Nothing is sent before "Suggest" and nothing is booked
 // here; tapping a wine opens its editor. While the AI works the dialog can be
 // closed; its answer is then ignored.
+//
+// Inputs: the common ones, `settings` (AI entities) and `hass` (their names).
+// Output: `wi-open` {type: "edit", wineId}, which makes the panel replace this
+// dialog with the editor of the chosen wine. `_step` runs input, asking,
+// fallback or result. The request is not made with `send()` and the dialog is
+// never `_busy`: the AI can take a long time, so closing stays possible, and
+// `_request` (raised by Cancel and by leaving) makes a late answer harmless.
+// The second AI entity is only used after the user confirmed it by name
+// (E-03, F-19).
 
 import { css, html, nothing } from "lit";
 import { MAX_DISH_CHARS, dishSendable, pairPayload, pairResults } from "../assist.js";

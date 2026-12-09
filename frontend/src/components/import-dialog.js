@@ -1,6 +1,24 @@
 // Editable preview of an AI result and the import of it in one change (spec
 // B.7, B.8.3). Each suggestion is a card: its recognised fields, and whether
 // the bottles go to an existing wine or make a new one.
+//
+// Inputs: the common ones and `result` ({items, kind, skipped, entity}) from the
+// capture dialog. Output: `wi-close` after the import. The AI result is only
+// input here: nothing is saved before *Import*, and the user may change or drop
+// every field (E-07, B.7). Everything the user edits lives in `_entries`
+// (a form per item, keyed by `entry.key`, which is stable across removals);
+// `_problems` holds the errors found by `buildImport`, per entry key, and the
+// key `null` for an error of the whole import.
+//
+// The import is one request, so it is all or nothing. Before sending, entries
+// that now match an existing wine (a duplicate the server would refuse) are
+// turned into additions to it (`_resolve`), once, and the user is told which
+// ones; only a second press sends. The server numbers the items it received,
+// but the cards number what is left, so error positions are translated back
+// through `keys`.
+//
+// The block *Origin for all* applies one origin to every item (B.8.10). It is
+// prefilled from a text, never from a photo (F-117, F-153).
 
 import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
@@ -183,6 +201,9 @@ class WineInventoryImportDialog extends DialogContent {
     loadOriginSources(this);
   }
 
+  // Both pieces are built once: the origin from the items (a read shop or date
+  // from a text), the entries as soon as the list is there to compare against.
+  // Later renders and reloads must not overwrite the user's edits.
   willUpdate() {
     if (this._origin === null && this.result) {
       const { form, read } = importOriginDefaults(
@@ -255,7 +276,11 @@ class WineInventoryImportDialog extends DialogContent {
     return this._entries.findIndex((entry) => entry.key === key) + 1;
   }
 
-  /** Turns duplicates into additions; true if any entry changed. */
+  /**
+   * Turns duplicates into additions; true if any entry changed. A change stops
+   * the import and asks the user to look again, because the result is a
+   * different booking from what the card showed (marked `turned`).
+   */
   _resolve(wines) {
     const { entries, changed } = resolveDuplicates(this._entries, wines);
     if (changed.length === 0) return false;
@@ -313,6 +338,9 @@ class WineInventoryImportDialog extends DialogContent {
   // -------------------------------------------------------------------------
   // Rendering
 
+  // `entry.dropped` holds the fields the server could not take from the AI
+  // (invalid or too long, B.8.3). They are marked in the label and the border,
+  // not only by colour, and the mark goes when the user types in the field.
   _label(entry, field, text) {
     const id = `e${entry.key}-${field}`;
     return html`<label for=${id}

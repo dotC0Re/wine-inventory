@@ -2,6 +2,14 @@
 // pencil to rename it everywhere (an existing name merges), a bin to remove it
 // from every wine. Both are bulk changes: they check the revision and need the
 // permission to book. Archived wines keep their tags and are changed too.
+//
+// Inputs: the common ones. Output: `wi-close` from *Done*. The list is derived
+// from `data.wines` on every render (`usedTags`), never stored, so it follows a
+// reload by itself: after a conflict the dialog only drops its local state (the
+// row being renamed, the question being asked) and shows the new list. Rename
+// and remove send the inventory's revision, since they change many wines at
+// once. Tags compare by `tagKey` (case and accents), which is what makes a
+// rename onto an existing name a merge, announced beforehand (B.8.12).
 
 import { css, html, nothing } from "lit";
 import { define } from "../define.js";
@@ -119,6 +127,7 @@ class WineInventoryTagsDialog extends DialogContent {
     this.focusLater("#rename-input");
   }
 
+  /** Ends the renaming and gives the focus back to the pencil of that row. */
   _cancelRename() {
     const tag = this._renaming;
     this._renaming = null;
@@ -179,7 +188,8 @@ class WineInventoryTagsDialog extends DialogContent {
   }
 
   _onRenameKey(event) {
-    // Escape ends the renaming, not the dialog.
+    // Escape ends the renaming, not the dialog: `preventDefault` stops the
+    // native dialog from cancelling, `stopPropagation` keeps it from the frame.
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();

@@ -2,6 +2,13 @@
 // field for the shop, the giver or the way, the price for bought bottles,
 // the date and a note. Shared by the origin dialog, the quantity dialog, the
 // add dialog and the preview of an AI import.
+//
+// Plain functions that take the host dialog, like `renderReasonFields`: the
+// host owns the form (`{type, source, price, day, note}` as text) and the
+// errors and gets every change through `onChange(field, value)`. `id` prefixes
+// all element ids (each host uses its own, for example "origin" or
+// "count-origin"), so that the labels and `aria-describedby` of one form can
+// never point into another form that is on screen at the same time.
 
 import { css, html, nothing } from "lit";
 import { ORIGIN_TYPES, sourceLabelKey, suggestionsFor } from "../acquisition.js";
@@ -93,6 +100,7 @@ export function renderOriginFields(host, state) {
   const showPrice = fields.price !== false && form.type === "bought";
   const showDay = fields.day !== false;
   const showNote = fields.note !== false;
+  // The suggestions depend on the chosen type (F-115); the source text itself is free.
   const names = suggestionsFor(host.store?.sources, form.type);
   const error = (field, text) =>
     text
@@ -204,6 +212,7 @@ export function renderOriginFields(host, state) {
 /**
  * Asks the store for the suggestions once and renders again when they are
  * there. Call from `connectedCallback` of a dialog that shows the fields.
+ * A failure shows no suggestions and nothing else (F-115).
  */
 export function loadOriginSources(host) {
   host.store?.loadSources().then((sources) => {

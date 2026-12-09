@@ -1,6 +1,12 @@
 // The open bottles of the editor (B.8.12): the collapsed list with each record,
 // its "Finished" button, and the dialog to open a bottle or change a record. The
 // functions take the editor as `host`; the pure part builds one record's words.
+//
+// The host owns `_openedRecord` (the record being changed) and `_openedAdd`
+// (a new bottle is being opened). An open bottle changes the stock and the
+// revision, so the editor must follow its own booking (`_followOpenedChange`),
+// or the next Save would report a conflict; a cancelled dialog books nothing
+// and is not followed.
 
 import { css, html, nothing } from "lit";
 import { isOpenedConflict, recordLine } from "../editor-opened-view.js";
@@ -32,6 +38,10 @@ export const openedStyles = css`
   }
 `;
 
+/**
+ * "Finished" on one record: ends it and leaves the stock alone (B.8.12). It
+ * saves against the inventory's revision, since the record has none of its own.
+ */
 export async function finishOpened(host, record) {
   if (!host.canWrite) return;
   const done = await host.send(
@@ -116,6 +126,10 @@ export function renderOpened(host, quantity) {
   `;
 }
 
+/**
+ * The open dialog on top of the editor. It is the one dialog that reports
+ * `detail.changed` in `wi-close` (see `DialogContent.close`).
+ */
 export function renderOpenedDialog(host) {
   if (!host._openedRecord && !host._openedAdd) return nothing;
   return html`<wine-inventory-open-dialog

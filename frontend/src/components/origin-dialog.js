@@ -1,6 +1,17 @@
 // Changes where the bottles of one acquisition entry came from, or records an
 // origin for bottles already in stock (spec B.8.10). Opened from the toast
 // after an addition, from the history of additions and from the editor.
+//
+// Inputs: the common ones, `wineId`, `entry`, `revision`, `deletable`,
+// `linkable` and `adding`. Outputs: `wi-close` with `detail.priceCents` (the
+// price just saved, or null) so that an open editor can take over a new
+// reference value (F-157), and `wi-open` for *Go to wine*. The buttons follow
+// the place it was opened from, as for the reason dialog (F-52).
+//
+// Two modes share the form. With an entry the dialog changes it and sends all
+// four fields on every change, so a field left empty is cleared (F-122). With
+// `adding` it records an origin for bottles already in stock (`acquisition_add`
+// with a count) and has no entry to protect.
 
 import { css, html, nothing } from "lit";
 import {
@@ -88,6 +99,9 @@ class WineInventoryOriginDialog extends DialogContent {
     return this.store?.timeZone;
   }
 
+  // Builds the form once, from the entry (or empty). `_original` is kept apart,
+  // so a save can tell an unchanged form (closes without a request) and an
+  // unchanged day (not sent, F-111) from real input.
   willUpdate() {
     if (this._form || !this.data) return;
     if (this.adding) {

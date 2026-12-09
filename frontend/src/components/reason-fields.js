@@ -1,5 +1,12 @@
 // The reason choice and the note field of the consumption log (spec B.8.7),
 // shared by the quantity dialog and the reason dialog.
+//
+// A plain function with a state object instead of a component: the host keeps
+// the values (`reason`, `note`) and the error, so they live and die with the
+// dialog's own state and are sent with its own request. The note limit is the
+// same everywhere (F-51); `maxlength` only helps while typing. The rule itself
+// (trim, length, no control characters) is `parseNote`, which every caller runs
+// before sending.
 
 import { css, html } from "lit";
 import { MAX_NOTE_LENGTH, REASONS } from "../consumption.js";

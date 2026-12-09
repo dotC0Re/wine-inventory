@@ -1,5 +1,18 @@
 // The Statistics view (spec B.8.9, revision): the current stock, computed in
 // the panel from `list`, plus the runway from `history_stats`. No period.
+//
+// Inputs: `store`, `t`, `data`, `connected`, `active`, `dark`, `hass` and
+// `climate` (the setup from the store). No outputs. The stock figures are pure
+// functions of `data.wines` (`stock-stats.js`), so they need no request and
+// follow every reload; only the runway and the climate chart are fetched, and
+// only while `active` (F-96). The view is kept in the page once opened.
+//
+// The cellar climate block (B.8.13) mixes two sources on purpose. The live
+// tiles and the warning come from `hass.states` (they must be current without
+// a request); the chart comes from the recorder history, fetched when the view
+// opens or the period or the sensors change, never on each `hass` update (which
+// is several times a second). The chosen period is kept per device in
+// `localStorage`, since a phone and a wall tablet may want different ones.
 
 import { LitElement, html, nothing, svg } from "lit";
 import {
@@ -85,7 +98,7 @@ class WineInventoryStatsView extends LitElement {
     if (key !== this._runwayFor) this._loadRunway(key);
   }
 
-  /** The runway is a side figure: a failure leaves its card out (F-90). */
+  /** The runway is a side figure: a failure leaves its card out, the rest stays (F-95). */
   async _loadRunway(key) {
     this._runwayFor = key;
     this._request += 1;
@@ -157,6 +170,11 @@ class WineInventoryStatsView extends LitElement {
     writeRange(globalThis.localStorage, range);
   }
 
+  /**
+   * Switches the climate warning (B.8.13). `_warningPending` shows the new
+   * position at once and blocks a second press until the answer is in, so the
+   * switch never flips back and forth while the entity state is on its way.
+   */
   async _toggleWarning(on) {
     if (this._warningPending !== null) return;
     this._warningPending = on;
@@ -172,6 +190,7 @@ class WineInventoryStatsView extends LitElement {
   _renderClimateTile(tile, live, context) {
     const t = this.t;
     const word = t(`climate_status_${tile.status}`);
+    // A symbol and a word besides the colour: status is never only a colour (B.6).
     const icons = { in_range: "✓", too_warm: "▲", too_humid: "▲", too_cold: "▼", too_dry: "▼", no_data: "?" };
     const kind = tile.status === "in_range" ? "ok" : tile.status === "no_data" ? "" : "out";
     return html`<div class="tile climate-tile ${tileAlert(tile, live.problem) ? "alert" : ""}">
@@ -186,6 +205,9 @@ class WineInventoryStatsView extends LitElement {
     </div>`;
   }
 
+  // The chart is an SVG with `role="img"`, so its text alternative is one
+  // sentence (period, minimum, maximum, target range) built in `aria-label`;
+  // the numbers below it repeat the extremes for everyone else.
   _renderClimateChart(live, context) {
     const t = this.t;
     const config = this.climate;
@@ -404,7 +426,12 @@ class WineInventoryStatsView extends LitElement {
   render() {
     const t = this.t;
     if (!t || !this.data) return nothing;
+    // Computed on every render. That is cheap enough because the panel renders
+    // again only when a value it shows has changed (`viewKey` in the panel),
+    // not on every state change of Home Assistant.
     const stats = stockStatistics(this.data.wines, localeFor(t.lang));
+    // Without bottles only the climate and the runway card show (F-95); the
+    // climate does not depend on the stock.
     if (stats.bottles === 0) {
       return html`${this._renderClimate()}
         <p class="empty-period">${t("stats_runway_empty")}</p>

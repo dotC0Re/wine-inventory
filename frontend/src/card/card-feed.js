@@ -1,6 +1,11 @@
 // What the dashboard card loads and how it keeps it up to date: the `list`
 // result, a subscription for changes and a retry like the panel's store
 // (F-161). No DOM access, so it can be tested without a browser.
+//
+// Three guards keep late answers out, and each one covers a different race:
+// the session (the card was stopped or got a new connection), the load counter
+// (a newer `list` is on its way) and the attempt counter (a subscription that
+// belongs to a dropped socket). Change one only together with its tests.
 
 import { RETRY_DELAYS_MS, Retry, Session, release, sendCommand, subscribeChanges } from "../connection.js";
 import { today } from "../dates.js";
@@ -33,7 +38,9 @@ export class CardFeed {
     this._onConnectionReady = onReady;
     this._onError = onError;
     this._connection = null;
+    // Ended by `stop()`, so every answer still in flight is recognised as stale.
     this._session = new Session();
+    // Number of the newest `list` request; an older answer must not overwrite a newer one.
     this._loads = 0;
     this._unsubscribe = null;
     this._subscribing = false;
@@ -59,6 +66,11 @@ export class CardFeed {
     return this._connection;
   }
 
+  /**
+   * Starts (or restarts) the feed on a connection. Calling it again first stops
+   * the old feed, so the card can follow a new `hass.connection`. Without a
+   * connection the feed stays stopped.
+   */
   start(connection) {
     this.stop();
     if (!connection) return;
@@ -72,7 +84,8 @@ export class CardFeed {
 
   /**
    * The server computes the statuses per local year and a new year sends no
-   * event: at midnight the card loads again.
+   * event: at midnight the card loads again. The timer re-arms itself after
+   * every run, and `unref` keeps a Node test process from waiting for it.
    */
   _armDayTimer() {
     clearTimeout(this._dayTimer);
@@ -89,6 +102,7 @@ export class CardFeed {
     this._dayTimer.unref?.();
   }
 
+  /** Ends the session, so answers still in flight are dropped, and releases everything held. */
   stop() {
     clearTimeout(this._dayTimer);
     this._dayTimer = null;
@@ -112,6 +126,11 @@ export class CardFeed {
     return this._load(session);
   }
 
+  /**
+   * Subscribes once; `_subscribing` and `_unsubscribe` stop a second request.
+   * A failure (the integration may not be ready after a restart of Home
+   * Assistant) schedules a retry instead of resubscribing automatically.
+   */
   async _subscribe(session) {
     const connection = this._connection;
     if (!connection || this._unsubscribe || this._subscribing) return;
@@ -135,6 +154,7 @@ export class CardFeed {
     try {
       const data = await sendCommand(this._connection, "list");
       if (!this._session.isCurrent(session) || load !== this._loads) return;
+      // Only a working subscription proves the connection, so only then the delays start over.
       if (this._unsubscribe) this._retry.reset();
       this._onData(data);
       // A subscription that failed meanwhile is tried again.

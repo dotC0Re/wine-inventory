@@ -2,6 +2,18 @@
 // how they were rated, or deletes the entry (spec B.8.7, B.8.8). Opened from
 // the toast after a withdrawal, from the history and from the list of consumed
 // bottles in the editor.
+//
+// Inputs: the common ones, `wineId`, `entry` ({id, count, reason, note, at?,
+// rating?, wine?}), `revision` (of the log the entry came from), `deletable`
+// and `linkable`. Outputs: `wi-close` after a save or delete, and `wi-open`
+// {type: "edit", wineId} for *Go to wine*. Which buttons exist depends on where
+// the dialog was opened (F-52): the toast has *Undo* instead of *Delete entry*,
+// and inside the editor *Go to wine* would lead nowhere.
+//
+// The dialog edits a copy (`_reason`, `_note`, `_day`, `_rating`) and saves
+// against `_revision`, the revision of the consumption log. Only changed values
+// are sent: the day only when it differs from the entry's own day, the rating
+// only when it changed (F-50, F-111), so an untouched entry is not rewritten.
 
 import { css, html, nothing } from "lit";
 import { DEFAULT_REASON, formatEntryDate, isReason, parseNote } from "../consumption.js";
@@ -128,10 +140,14 @@ class WineInventoryReasonDialog extends DialogContent {
     this._fresh = null;
   }
 
+  /** The entry as shown: the copy loaded after a conflict, else the one passed in. */
   get _entry() {
     return this._fresh ?? this.entry;
   }
 
+  // Runs once, when the entry is there: copies it into the form fields. Later
+  // renders (a reload of the list, a new `entry` object from the panel) must not
+  // overwrite what the user has typed.
   willUpdate() {
     if (this._ready || !this._entry) return;
     this._ready = true;
@@ -184,6 +200,12 @@ class WineInventoryReasonDialog extends DialogContent {
     this._rating = isRating(entry.rating) ? entry.rating : null;
   }
 
+  /**
+   * Validates the note and the day, then sends only what changed. A day that is
+   * unchanged is not sent, so the entry keeps its exact time; a changed day
+   * becomes 12:00 local time, or now if that is later (F-111). Nothing changed
+   * closes without a request.
+   */
   async _save(event) {
     event.preventDefault();
     if (!this.canWrite || !this._entry) return;
@@ -297,6 +319,8 @@ class WineInventoryReasonDialog extends DialogContent {
     );
   }
 
+  // A native date input from 1900-01-01 to today (F-49). Left out for an entry
+  // without a time, which cannot be moved to another day.
   _renderDate() {
     const t = this.t;
     if (!this._entry.at) return nothing;
@@ -323,6 +347,9 @@ class WineInventoryReasonDialog extends DialogContent {
     </div>`;
   }
 
+  // Five stars as a radio group, so the arrow keys and screen readers work
+  // without extra code; the stars are only drawn, the real inputs are hidden but
+  // focusable. *No rating* is a separate button while one is set (F-50).
   _renderRating() {
     const t = this.t;
     const stars = Array.from({ length: MAX_RATING }, (_, index) => index + 1);

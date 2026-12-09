@@ -1,4 +1,11 @@
 // The wine fields shared by the add dialog and the editor.
+//
+// `WineFormContent` extends `DialogContent` with the form state (`_form`, a
+// plain object of strings from `wine-form.js`, `_errors` keyed by field) and
+// the render helpers for the inputs, the tag box and the collapsed details.
+// Subclasses set `_form` themselves, parse it with `parseForm` on submit and
+// pass the errors to `showFieldErrors`. Text stays text until `parseForm`, so
+// half-typed numbers are never rewritten under the cursor.
 
 import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
@@ -150,7 +157,12 @@ export class WineFormContent extends DialogContent {
     }
   }
 
-  /** Shows validation errors and focuses the first invalid field. */
+  /**
+   * Shows validation errors and focuses the first invalid field. Returns true
+   * when there are errors. The collapsed "More details" opens first when an
+   * error sits inside it, otherwise the invalid field would be hidden and
+   * unreachable by focus.
+   */
   showFieldErrors(errors) {
     this._errors = errors;
     const fields = Object.keys(errors);
@@ -174,6 +186,12 @@ export class WineFormContent extends DialogContent {
       : nothing;
   }
 
+  /**
+   * A text input bound to `_form[field]`. `live()` writes the value back to the
+   * DOM property even when Lit thinks it is unchanged, so a form that is set
+   * from outside (a conflict, a take-over) shows the new text. `autofocus` marks
+   * the field the frame focuses when the dialog opens (`data-autofocus`).
+   */
   renderInput(field, label, { inputmode = "text", autofocus = false, hint = "", list = "" } = {}) {
     const invalid = Boolean(this._errors[field]);
     return html`
@@ -239,6 +257,7 @@ export class WineFormContent extends DialogContent {
   connectedCallback() {
     super.connectedCallback();
     // Names for grape and region suggestions, once per panel session (B.8.6).
+    // A render is requested only when they arrived and the dialog is still open.
     this.store?.loadVocabulary(this.t.lang).then((vocabulary) => {
       if (vocabulary && this.isConnected) this.requestUpdate();
     });
@@ -259,7 +278,11 @@ export class WineFormContent extends DialogContent {
     `;
   }
 
-  /** A change of the tags; an error of the field goes with the next input. */
+  /**
+   * A change of the tags and of the text still being typed. Tags are part of the
+   * form but the box has its own typing state (`tagInput`), which is not a wine
+   * field and is never sent. An error of the field goes with the next input.
+   */
   _setTags(tags, tagInput = "", error = "") {
     this._form = { ...this._form, tags, tagInput };
     const { tags: _removed, ...rest } = this._errors;
@@ -273,6 +296,8 @@ export class WineFormContent extends DialogContent {
     this.focusLater("#tagInput");
   }
 
+  // A comma commits every complete part at once (so pasted lists work); the
+  // rest stays in the box and is written back, since `live` would not do it.
   _onTagInput(event) {
     const value = event.target.value;
     if (!value.includes(",")) {
@@ -365,7 +390,7 @@ export class WineFormContent extends DialogContent {
     `;
   }
 
-  /** Storage place with the places already in use as suggestions (B.8.5). */
+  /** Storage place as free text with the places already in use as suggestions (E-09, B.8.5). */
   renderLocation() {
     const places = usedLocations(this.data?.wines ?? [], localeFor(this.t.lang));
     return html`

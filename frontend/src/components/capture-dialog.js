@@ -1,6 +1,21 @@
 // AI capture from pasted text or label photos (spec B.7, B.8.3). Nothing is
 // sent before "Analyze" (E-03). While the AI works the dialog can be closed;
 // its answer is then ignored. The result opens the import preview.
+//
+// Inputs: the common ones, `kind` ("text" or "photo"), `settings` and `hass`
+// (AI entities and their names). Outputs: `wi-open` {type: "import", payload:
+// {items, kind, skipped, entity}} with the answer, or {type: "add"} for
+// "add by hand" after `ai_unavailable`. Both replace this dialog in the panel,
+// so the preview is a separate dialog and this one is gone (with its photos)
+// when it opens.
+//
+// Photos are only AI input and are never stored (E-04): they live as decoded
+// bitmaps and object URLs inside this element and are released in
+// `disconnectedCallback` and as soon as the answer is there. Like the pair
+// dialog it does not use `send()` and is never `_busy`, so closing stays
+// possible while the AI works; `_request` makes a late answer harmless. A
+// second AI entity is tried only after the user confirmed it by name
+// (E-03, F-19).
 
 import { css, html, nothing } from "lit";
 import {
@@ -148,6 +163,12 @@ class WineInventoryCaptureDialog extends DialogContent {
     }
   }
 
+  /**
+   * Renders the bitmap, turned by `turns` quarter turns, into the image that is
+   * shown and later sent. The bitmap is kept so that turning renders again from
+   * the original instead of compounding losses. If the photo was removed or
+   * replaced while this ran, the result is discarded and its URL released.
+   */
   async _render(slot, { bitmap, turns }) {
     this._photos = { ...this._photos, [slot]: { bitmap, turns, busy: true } };
     try {
@@ -187,6 +208,12 @@ class WineInventoryCaptureDialog extends DialogContent {
     return { images };
   }
 
+  /**
+   * Sends the text or the photos to the AI. The three outcomes: a failure that
+   * offers the fallback entity, other failures shown on the input step (with a
+   * way to go on by hand after `ai_unavailable`), and an answer. An answer
+   * without items stays here with a hint; one with items opens the preview.
+   */
   async _analyze(attempt) {
     if (!this.writable || !this._ready) return;
     this._request += 1;

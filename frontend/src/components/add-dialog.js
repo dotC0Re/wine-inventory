@@ -1,3 +1,12 @@
+// The dialog "Add a wine" (spec B.6): the form of `WineFormContent` with an
+// optional origin of the first bottles (B.8.10), and the take-over of an
+// existing wine when the server (or the live check) finds a duplicate.
+//
+// Inputs: the common ones of `DialogContent` plus `templateWineId`, the wine
+// whose master data prefill a new vintage (V-01). Output: `wi-close` after a
+// wine was created or bottles were taken over. The store books and reloads;
+// nothing is kept here after closing.
+
 import { html, nothing } from "lit";
 import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
 import { today } from "../dates.js";
@@ -48,6 +57,9 @@ class WineInventoryAddDialog extends WineFormContent {
     loadOriginSources(this);
   }
 
+  // `willUpdate`, not the constructor: the date of the origin needs the store's
+  // time zone, and `data` may arrive after the dialog was created. The template
+  // wine is copied once (`_prefilled`), so a later reload cannot overwrite input.
   willUpdate() {
     this._origin ??= emptyOrigin(today(this.store?.timeZone));
     if (this._prefilled) return;
@@ -79,6 +91,12 @@ class WineInventoryAddDialog extends WineFormContent {
     await this._create({ ...fields, quantity }, false);
   }
 
+  /**
+   * Sends `create`. A `duplicate` answer is not an error: the dialog switches to
+   * the duplicate view (the store has reloaded the list, so the matches are
+   * current). "Create anyway" repeats the call with `confirmDuplicate`, and the
+   * origin parsed at the last submit goes with it.
+   */
   async _create(wine, confirmDuplicate) {
     const done = await this.send(
       () => this.store.create(wine, { confirmDuplicate, origin: this._parsedOrigin }),
@@ -93,7 +111,11 @@ class WineInventoryAddDialog extends WineFormContent {
     if (done) this.close();
   }
 
-  /** Books the entered quantity onto an existing wine instead. */
+  /**
+   * Books the entered quantity onto an existing wine instead. The origin goes
+   * with it, as it would with a new wine (F-123); only the quantity is checked
+   * here, since the rest of the form is not sent.
+   */
   async _takeOver(wine) {
     if (!this.canWrite) return;
     const quantity = parseInteger(this._form.quantity, 1, 1000);
@@ -188,7 +210,7 @@ class WineInventoryAddDialog extends WineFormContent {
     return parsed.error ? null : parsed.cents;
   }
 
-  /** The origin of the first bottles; only while there are some (B.8.10). */
+  /** The origin of the first bottles; only while there are some (B.8.10, F-123). */
   _renderOrigin() {
     const t = this.t;
     if (parseInteger(this._form.quantity, 1, 1000) === null) return nothing;

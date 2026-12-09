@@ -1,6 +1,21 @@
 // What all dialog contents share: sending with a busy state, error display,
 // moving the focus when the content changes and how a wine is shown (bottle
 // symbol, name, description and status label; spec B.6).
+//
+// Every dialog of the panel extends `DialogContent`. The panel sets the same
+// five properties on all of them: `store` (the one `InventoryStore`), `t`,
+// `data` (the loaded list, so a dialog renders again after a reload), `writable`
+// and `connected`. Dialogs never write to the panel; they talk to the store and
+// to the panel by events that bubble out of the shadow roots (`composed`):
+//   - `wi-close` ends the dialog. `detail` is open: `{changed}` from `close()`
+//     (only the open dialog reports it), `{priceCents}` from the origin dialog,
+//     nothing from the frame's X button or Escape.
+//   - `wi-open` `{type, wineId, payload}` asks the panel for another dialog.
+// A dialog inside the editor stops the `wi-close` it causes (see
+// `editor-logs.js`), because the same event would otherwise close the editor.
+//
+// `_busy` marks a running request. It locks the frame (no close, no Escape) and
+// is why every save goes through `send()`.
 
 import { LitElement, html, nothing } from "lit";
 import { errorText, toInventoryError } from "../errors.js";
@@ -29,6 +44,11 @@ export class DialogContent extends LitElement {
     this._notice = "";
   }
 
+  /**
+   * Whether a write button is usable: the user may write (not read-only, E-02),
+   * the connection is up (B.6: write buttons stay blocked until it is back) and
+   * no request runs.
+   */
   get canWrite() {
     return this.writable && !this._busy;
   }
@@ -62,12 +82,21 @@ export class DialogContent extends LitElement {
     );
   }
 
-  /** Focuses an element once the pending update has been rendered. */
+  /**
+   * Focuses an element once the pending update has been rendered. Use it after
+   * a step change or an error: the target may not exist before that render.
+   * Selectors are looked up in this dialog's own shadow root only.
+   */
   async focusLater(selector) {
     await this.updateComplete;
     this.renderRoot.querySelector(selector)?.focus();
   }
 
+  /**
+   * The connection notice and the error area. The error sits in a `role="alert"`
+   * region that stays in the page, so a new error is announced; the connection
+   * notice is a polite `status`.
+   */
   renderStatus() {
     return html`
       ${this.connected
@@ -106,6 +135,7 @@ export class DialogContent extends LitElement {
     `;
   }
 
+  /** Wraps the content in the modal frame, which is locked while a request runs. */
   renderFrame(heading, content) {
     return html`
       <wine-inventory-dialog

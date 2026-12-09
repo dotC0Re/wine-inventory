@@ -1,6 +1,14 @@
 // The toast after a change, with Undo and the follow-up buttons. It renders
 // into its own element, inside the panel's shadow root, so that the panel's
 // styles apply as before. It asks the panel to open a dialog with `wi-open`.
+//
+// Inputs: `store` (owns the message, its timer and Undo) and `t`. The bar keeps
+// no state of its own: what the toast says and offers comes from `store.message`
+// (`messages.js` builds the text). Output: `wi-open` with
+// `detail: {type, wineId, payload}` for *Reason* and *Origin*, which save
+// against the booking's revision carried in the payload, so a change in between
+// gives `conflict` (F-156 shows the entry again after it). F-52: the toast
+// offers no *Delete entry*, it has *Undo* instead.
 
 import { LitElement, html, nothing } from "lit";
 import { define } from "../define.js";
@@ -16,6 +24,7 @@ class WineInventoryMessageBar extends LitElement {
     state: { attribute: false },
   };
 
+  // Like the app bar, this renders into the panel's shadow root without a root of its own.
   createRenderRoot() {
     return this;
   }
@@ -31,7 +40,7 @@ class WineInventoryMessageBar extends LitElement {
     );
   }
 
-  /** Requests of "Mark as open" that are still running (double tap). */
+  /** Requests of "Mark as open" that are still running; `runOnce` makes a double tap harmless. */
   _pendingOpen() {
     this._pendingOpenKeys ??= new Set();
     return this._pendingOpenKeys;
@@ -57,6 +66,8 @@ class WineInventoryMessageBar extends LitElement {
     const store = this.store;
     const message = store.message;
     // The live region stays in the page, so that new messages are announced.
+    // Pointer and focus hold the auto-dismiss timer of the store, so a toast
+    // cannot vanish while someone reaches for Undo or reads it with the keyboard.
     return html`
       <div class="toast-area" role="status">
         ${

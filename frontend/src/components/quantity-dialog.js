@@ -1,4 +1,13 @@
 // Several bottles at once (relative) or setting the stock (absolute, spec B.5.1).
+//
+// Two forms in one dialog, with different guarantees. Adding or removing is a
+// relative booking (`adjust`): the server applies it to the stock it has, so it
+// sends no revision and cannot conflict. Setting the stock is absolute and is sent with the
+// revision the user has seen (`_revision`), so it can report a conflict; an
+// absolute correction is not logged as a consumption (E-13, B.8.7). The reason
+// and note apply to *Remove* only (F-39), the origin to *Add* only (B.8.10).
+//
+// Inputs: the common ones and `wineId`. Output: `wi-close` after a booking.
 
 import { css, html, nothing } from "lit";
 import { emptyOrigin, parseOrigin, updateOrigin } from "../acquisition.js";
@@ -69,6 +78,9 @@ class WineInventoryQuantityDialog extends DialogContent {
     loadOriginSources(this);
   }
 
+  // The revision is taken once, from the first data, and not updated by later
+  // reloads: it is the state the user's number refers to, and a newer one would
+  // hide a change made elsewhere.
   willUpdate() {
     if (this._revision === null && this.data) this._revision = this.data.revision;
     this._origin ??= emptyOrigin(today(this.store?.timeZone));
@@ -78,6 +90,12 @@ class WineInventoryQuantityDialog extends DialogContent {
     return this.data?.wines.find((entry) => entry.id === this.wineId);
   }
 
+  /**
+   * Books `sign * count` bottles. The limits (1 to 1000, not below 0) are
+   * checked here so the message can name the field; the server checks them too.
+   * Only the options of the chosen direction are sent: the origin on +, the
+   * reason and note on −.
+   */
   async _book(sign) {
     const wine = this._wine;
     if (!this.canWrite || !wine) return;
@@ -118,6 +136,11 @@ class WineInventoryQuantityDialog extends DialogContent {
     if (done) this.close();
   }
 
+  /**
+   * The actual-count correction. On `conflict` the dialog takes the new
+   * revision and keeps the input, so the user confirms against what is now
+   * there instead of losing the typed number.
+   */
   async _setQuantity(event) {
     event.preventDefault();
     const wine = this._wine;
