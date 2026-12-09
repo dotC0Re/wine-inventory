@@ -152,3 +152,63 @@ def _wine_kind(wine: Mapping[str, Any], candidate: Mapping[str, Any]) -> str | N
         return None
     words = similar_words(candidate)
     return "similar" if words and similar_words(wine) == words else None
+
+
+MAX_CANDIDATES: Final = 5
+
+
+def rank_candidates(
+    wines: Mapping[str, Mapping[str, Any]],
+    recognized: Mapping[str, Any],
+    *,
+    limit: int = MAX_CANDIDATES,
+) -> list[dict[str, Any]]:
+    """Return the wines a photographed bottle may be, best first (B.8.14).
+
+    ``wines`` is the catalog (never the archive). Each result is
+    ``{wine_id, kind, same_vintage}``; a wine appears once, with its best kind:
+    ``exact`` (the duplicate key), ``similar`` (the same words in name and
+    producer, any vintage and bottle size) or ``partial`` (all words of the
+    recognized name in name and producer). Within a kind, a wine of the same
+    vintage comes first, then one in stock, then the catalog order.
+    """
+    words = similar_words(recognized)
+    name_words = set(similar_words({"name": recognized.get("name")}))
+    ranked: list[tuple[int, bool, bool, int, str]] = []
+    for position, (wine_id, wine) in enumerate(wines.items()):
+        if duplicate_key(wine) == duplicate_key(recognized):
+            kind = "exact"
+        elif words and similar_words(wine) == words:
+            kind = "similar"
+        elif name_words and name_words <= set(similar_words(wine)):
+            kind = "partial"
+        else:
+            continue
+        ranked.append(
+            (
+                MATCH_KINDS.index(kind),
+                not _same_vintage(wine, recognized),
+                not wine.get("quantity", 0) > 0,
+                position,
+                wine_id,
+            )
+        )
+    ranked.sort()
+    return [
+        {
+            "wine_id": wine_id,
+            "kind": MATCH_KINDS[rank],
+            "same_vintage": not other_vintage,
+        }
+        for rank, other_vintage, _empty, _position, wine_id in ranked[:limit]
+    ]
+
+
+def _same_vintage(wine: Mapping[str, Any], recognized: Mapping[str, Any]) -> bool:
+    """Both vintages known and equal, or both non-vintage; unknown is never."""
+    kind = wine.get("vintage_kind")
+    if kind != recognized.get("vintage_kind"):
+        return False
+    if kind == "known":
+        return wine["vintage"] == recognized["vintage"]
+    return kind == "non_vintage"

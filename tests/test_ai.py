@@ -691,6 +691,68 @@ async def test_answer_without_items_is_unusable(configured, connect) -> None:
         assert error["translation_key"] == "ai_answer_unusable", answer
 
 
+async def test_photo_items_carry_candidates(configured, connect, attachments) -> None:
+    """B.8.14: a photo names the catalog wines it may be; a text names none."""
+    panel = await connect()
+    exact = await panel.add(name="Barolo", producer="Rinaldi", vintage=2019, quantity=1)
+    other = await panel.add(name="Barolo", producer="Rinaldi", vintage=2015, quantity=2)
+    empty = await panel.add(name="Barolo", producer="Rinaldi", vintage=2010, quantity=1)
+    await panel.ok("adjust", wine_id=empty, delta=-1)
+    partial = await panel.add(name="Barolo Riserva Rinaldi", vintage=2012, quantity=1)
+    await panel.add(name="Chianti", producer="Rinaldi", vintage=2019, quantity=1)
+    archived = await panel.add(name="Barolo", producer="Rinaldi", vintage=2001)
+    await panel.ok("adjust", wine_id=archived, delta=-1)
+    await panel.ok("delete", revision=await panel.revision(), wine_id=archived)
+    configured.answer = {
+        "is_wine_label": True,
+        "items": [model(name="Barolo", producer="Rinaldi", vintage="2019")],
+    }
+    photo = [{"mime_type": "image/png", "data": b64(PNG)}]
+
+    result = await panel.ok("analyze", images=photo, ai_entity="fallback")
+
+    item = result["items"][0]
+    assert (item["match_wine_id"], item["match_kind"]) == (exact, "exact")
+    assert item["candidates"] == [
+        {"wine_id": exact, "kind": "exact", "same_vintage": True},
+        {"wine_id": other, "kind": "similar", "same_vintage": False},
+        {"wine_id": empty, "kind": "similar", "same_vintage": False},
+        {"wine_id": partial, "kind": "partial", "same_vintage": False},
+    ]
+
+    # A text request has the same item, without candidates.
+    result = await panel.ok("analyze", text="Barolo Rinaldi 2019", ai_entity="primary")
+    assert "candidates" not in result["items"][0]
+    assert result["items"][0]["match_wine_id"] == exact
+
+
+async def test_photo_candidates_are_limited_and_empty_without_a_match(
+    configured, connect, attachments
+) -> None:
+    """At most five candidates; a wine nobody has gives an empty list."""
+    panel = await connect()
+    for year in range(2010, 2018):
+        await panel.add(name="Barolo", producer="Rinaldi", vintage=year)
+    photo = [{"mime_type": "image/png", "data": b64(PNG)}]
+
+    configured.answer = {
+        "is_wine_label": True,
+        "items": [model(name="Barolo", producer="Rinaldi", vintage="2012")],
+    }
+    item = (await panel.ok("analyze", images=photo, ai_entity="fallback"))["items"][0]
+    assert len(item["candidates"]) == 5
+    assert item["candidates"][0]["same_vintage"] is True
+    assert item["match_kind"] == "exact"
+
+    configured.answer = {
+        "is_wine_label": True,
+        "items": [model(name="Sassicaia", producer="Tenuta San Guido")],
+    }
+    item = (await panel.ok("analyze", images=photo, ai_entity="fallback"))["items"][0]
+    assert item["candidates"] == []
+    assert item["match_wine_id"] is None
+
+
 def match(stock: Inventory, raw: dict[str, Any]) -> tuple[str | None, str | None]:
     """Match an answered item against the stock, as analyze does."""
     item = capture.sanitize_item(raw, TODAY)
