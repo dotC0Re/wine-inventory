@@ -2,7 +2,7 @@
 
 Storage minor versions and export formats are one ladder. Format 7 is the
 baseline: nothing below it is read. These tests pin the refusals and the
-mechanism, so that a step added later (7 to 8) has a place to go.
+mechanism, so that a step added later (8 to 9) has a place to go.
 """
 
 import copy
@@ -14,6 +14,7 @@ import pytest
 from custom_components.wine_inventory import upgrade as chain
 from custom_components.wine_inventory.backup import export_json, parse_export
 from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.inventory import Inventory
 from custom_components.wine_inventory.model import (
     EXPORT_FORMAT_VERSION,
     OLDEST_FORMAT_VERSION,
@@ -83,7 +84,7 @@ def test_the_order_of_the_checks_of_a_restore() -> None:
     )
     # Too new and no number stay "unsupported", not "too old".
     assert (
-        key_of(lambda d: d.__setitem__("format_version", 8))
+        key_of(lambda d: d.__setitem__("format_version", 9))
         == "backup_unsupported_version"
     )
     assert (
@@ -133,13 +134,13 @@ def test_a_step_runs_from_the_version_of_the_document(monkeypatch) -> None:
     assert calls == []
 
 
-def test_the_restore_of_the_baseline_round_trips_a_filled_stock() -> None:
+def test_the_restore_of_the_current_format_round_trips_a_filled_stock() -> None:
     stock = sample_stock()
     add(stock, name="Tagged", tags=["a"], quantity=1)
 
     text = export_json(stock)
 
-    assert json.loads(text)["format_version"] == OLDEST_FORMAT_VERSION
+    assert json.loads(text)["format_version"] == EXPORT_FORMAT_VERSION
     assert parse_export(text) == (
         stock.wines,
         stock.consumption,
@@ -147,3 +148,96 @@ def test_the_restore_of_the_baseline_round_trips_a_filled_stock() -> None:
         stock.acquisitions,
         stock.opened,
     )
+
+
+# --- The step 7 to 8: counted_at (B.8.14) -------------------------------------------
+
+COUNTED = "2026-12-02T10:00:00+00:00"
+
+
+def stock_with_archive() -> Inventory:
+    """A stock with an archived wine, so that both lists hold wines."""
+    stock = sample_stock()
+    gone = add(stock, name="Gone", quantity=1)
+    stock.adjust(gone, -1, now=COUNTED)
+    stock.delete(gone)
+    assert stock.archive
+    return stock
+
+
+def format_7_text(stock: Inventory) -> dict[str, Any]:
+    """The export of ``stock`` taken back to format 7: no wine has counted_at."""
+    document = json.loads(export_json(stock))
+    document["format_version"] = 7
+    for wine in [*document["wines"], *document["archive"]]:
+        del wine["counted_at"]
+    return document
+
+
+def test_the_step_to_8_adds_counted_at_to_wines_and_archive() -> None:
+    stock = stock_with_archive()
+
+    wines, _, archive, _, _ = parse_export(json.dumps(format_7_text(stock)))
+
+    assert (wines, archive) == (stock.wines, stock.archive)
+    assert {wine["counted_at"] for wine in [*wines.values(), *archive.values()]} == {
+        None
+    }
+
+
+def test_the_step_adds_nothing_else_and_leaves_its_input_alone() -> None:
+    assert len(chain._STEPS) == 1
+    document = format_7_text(stock_with_archive())
+    before = copy.deepcopy(document)
+
+    upgraded = upgrade(document, 7)
+
+    assert document == before
+    for key in ("consumption", "acquisitions", "opened"):
+        assert upgraded[key] == document[key]
+    assert [
+        {name: value for name, value in wine.items() if name != "counted_at"}
+        for wine in upgraded["wines"]
+    ] == document["wines"]
+
+
+@pytest.mark.parametrize("section", ["wines", "archive"])
+def test_a_format_7_document_with_counted_at_is_refused(section: str) -> None:
+    document = format_7_text(stock_with_archive())
+    document[section][0]["counted_at"] = COUNTED
+
+    error = rejected("invalid_input", parse_export, json.dumps(document))
+
+    assert error.key == "unknown_fields"
+    assert error.placeholders["subject"] == "wine"
+    assert error.placeholders["position"] == 1
+
+
+def test_a_format_8_document_needs_counted_at_in_every_wine() -> None:
+    document = current_document()
+    del document["wines"][0]["counted_at"]
+
+    error = rejected("invalid_input", parse_export, json.dumps(document))
+
+    assert error.key == "fields_missing"
+
+
+def test_a_format_8_document_round_trips_counted_at() -> None:
+    stock = stock_with_archive()
+    wine_id = next(iter(stock.wines))
+    quantity = stock.wines[wine_id]["quantity"]
+    stock.count(wine_id, quantity, quantity, now=COUNTED)
+
+    text = export_json(stock)
+    parsed = parse_export(text)
+
+    assert json.loads(text)["format_version"] == 8
+    assert parsed[0][wine_id]["counted_at"] == COUNTED
+    assert parsed == (
+        stock.wines,
+        stock.consumption,
+        stock.archive,
+        stock.acquisitions,
+        stock.opened,
+    )
+    assert export_json(Inventory.from_dict(stock.as_dict())) == text

@@ -224,6 +224,9 @@
     "control_characters": {
       "message": "{field}: control characters are not allowed."
     },
+    "count_changed": {
+      "message": "The stock changed in the meantime. It is now {quantity}."
+    },
     "data_unavailable": {
       "message": "The stored wine stock is missing or cannot be read."
     },

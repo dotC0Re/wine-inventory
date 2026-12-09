@@ -225,12 +225,12 @@ def test_an_archived_wine_with_a_reservation_is_refused() -> None:
     assert error.key == "reserved_above_quantity"
 
 
-def test_restore_of_format_7_keeps_reservation_and_user() -> None:
+def test_restore_of_format_8_keeps_reservation_and_user() -> None:
     """The baseline carries the reservation of a wine and the user of an entry."""
     stock, wine_id = reserved_wine(value_cents=700, location="Cellar")
     stock.adjust(wine_id, -1, now=LATER, booked_by="anna")
     document = json.loads(export_json(stock))
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
 
     wines, consumption, archive, acquisitions, _ = parse_export(json.dumps(document))
 

@@ -14,10 +14,10 @@ export const MAX_PAYLOAD_BYTES = MAX_RESTORE_BYTES;
 
 /**
  * Export formats the server restores, from the baseline (7) to the current one
- * (B.8.12, E-20). An older file is not offered here; the server would refuse it
+ * (8; B.8.12, B.8.14, E-20). An older file is not offered here; the server would refuse it
  * as `backup_too_old`. The parity test keeps this list in step.
  */
-export const RESTORE_FORMATS = [7];
+export const RESTORE_FORMATS = [7, 8];
 
 /**
  * Returns {wines, bottles} for an export the server reads, {tooOld: version} for

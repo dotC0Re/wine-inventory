@@ -485,6 +485,13 @@ def validate_stored_wine(data: Any) -> Wine:
     )
     checked["added_at"] = _timestamp(data["added_at"], "added_at")
     checked["updated_at"] = _timestamp(data["updated_at"], "updated_at")
+    checked["counted_at"] = (
+        None
+        if data["counted_at"] is None
+        # No label of its own: the panel names every label (F-163); it is a
+        # server time like ``updated_at``.
+        else _timestamp(data["counted_at"], "updated_at")
+    )
     return {name: checked[name] for name in STORED_FIELDS}
 
 

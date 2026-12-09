@@ -224,6 +224,9 @@
     "control_characters": {
       "message": "{field}: Steuerzeichen sind nicht erlaubt."
     },
+    "count_changed": {
+      "message": "Der Bestand hat sich inzwischen geändert. Er ist jetzt {quantity}."
+    },
     "data_unavailable": {
       "message": "Der gespeicherte Weinbestand fehlt oder ist nicht lesbar."
     },

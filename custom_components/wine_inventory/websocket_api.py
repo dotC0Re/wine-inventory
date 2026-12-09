@@ -520,6 +520,19 @@ async def ws_set_quantity(
     )
 
 
+@_command("count", "wine_id", "quantity", "expected", write=True)
+async def ws_count(
+    inventory: WineInventory, user: User, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Record a stocktake of one wine; the stock must still be ``expected``."""
+    return await inventory.async_count(
+        payload.get("wine_id"),
+        payload.get("quantity"),
+        payload.get("expected"),
+        user_id=user.id,
+    )
+
+
 @_command("delete", "revision", "wine_id", "with_history", write=True)
 async def ws_delete(
     inventory: WineInventory, user: User, payload: dict[str, Any]
@@ -793,6 +806,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_consumption_update,
         ws_consumption_delete,
         ws_set_quantity,
+        ws_count,
         ws_delete,
         ws_undo,
         ws_export,

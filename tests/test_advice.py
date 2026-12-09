@@ -346,6 +346,11 @@ def test_enrich_json_text_answer() -> None:
         ({**RIESLING, "quantity": 1}, "unknown_fields", {"subject": "wine"}),
         ({**RIESLING, "id": "x"}, "unknown_fields", {"subject": "wine"}),
         (
+            {**RIESLING, "counted_at": "2026-12-01T10:00:00+00:00"},
+            "unknown_fields",
+            {"subject": "wine"},
+        ),
+        (
             {**RIESLING, "maturity_source": "manual"},
             "unknown_fields",
             {"subject": "wine"},

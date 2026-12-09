@@ -299,6 +299,7 @@ class Inventory:
             "reserved_note": None,
             "added_at": now,
             "updated_at": now,
+            "counted_at": None,
         }
         wine = {name: record[name] for name in STORED_FIELDS}
         self.wines[wine_id] = wine
@@ -520,6 +521,38 @@ class Inventory:
         previous = wine["quantity"]
         _set_stock(wine, quantity, now)
         return previous, quantity
+
+    def count(
+        self, wine_id: Any, quantity: Any, expected: Any, *, now: str
+    ) -> tuple[int, str | None]:
+        """Record a stocktake of one wine; return the old quantity and ``counted_at``.
+
+        The stock must still be ``expected``, otherwise ``conflict``
+        (``count_changed``) and nothing changes: the count replaces the revision
+        check (B.8.14). The quantity is set (``updated_at`` follows only when it
+        changes, a reservation above it is lowered), ``counted_at`` is ``now``
+        and no log entry is written (B.8.7, B.8.10).
+        """
+        quantity = validate_quantity(quantity)
+        expected = _int_in_range(expected, 0, MAX_QUANTITY, "quantity")
+        wine = self.get(wine_id)
+        previous = wine["quantity"]
+        if previous != expected:
+            raise InventoryError(
+                "conflict",
+                f"The stock has changed in the meantime: it is {previous}.",
+                key="count_changed",
+                placeholders={"quantity": previous},
+            )
+        counted_at = wine["counted_at"]
+        if quantity != previous:
+            _set_stock(wine, quantity, now)
+        wine["counted_at"] = now
+        return previous, counted_at
+
+    def restore_counted(self, wine_id: Any, counted_at: str | None) -> None:
+        """Bring back the time of the last count, for the undo of a count."""
+        self.get(wine_id)["counted_at"] = counted_at
 
     def reservation(self, wine_id: Any) -> tuple[int, str | None]:
         """Return the reserved bottles and the note of a wine."""
@@ -1275,4 +1308,5 @@ class Inventory:
                 1 for wine in wines if wine["drink_from"] or wine["drink_until"]
             ),
             "wines_with_tags": sum(1 for wine in wines if wine["tags"]),
+            "wines_counted": sum(1 for wine in wines if wine["counted_at"]),
         }

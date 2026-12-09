@@ -74,8 +74,13 @@ def _wines(document: Document, fields: Mapping[str, Any]) -> Document:
     }
 
 
+def _to_8(document: Document) -> Document:
+    """Version 8 (0.16.0): the wine field ``counted_at``, ``null`` until counted."""
+    return _wines(document, {"counted_at": None})
+
+
 # The step to version 8, 9 and so on up to the current version.
-_STEPS: Final[tuple[Callable[[Document], Document], ...]] = ()
+_STEPS: Final[tuple[Callable[[Document], Document], ...]] = (_to_8,)
 
 
 def upgrade(document: Document, version: int) -> Document:

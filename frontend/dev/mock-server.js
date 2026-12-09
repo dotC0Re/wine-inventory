@@ -99,6 +99,7 @@ const SCHEMAS = {
   ],
   history_stats: [[], ["year", "start", "end"]],
   set_quantity: [["revision", "wine_id", "quantity"], []],
+  count: [["wine_id", "quantity", "expected"], []],
   delete: [["revision", "wine_id"], ["with_history"]],
   undo: [["revision"], []],
   export: [[], []],
@@ -127,6 +128,7 @@ const WRITES = [
   "opened_update",
   "opened_finish",
   "set_quantity",
+  "count",
   "delete",
   "undo",
   "climate_warning",
@@ -231,7 +233,11 @@ const STORED_WINE_FIELDS = [
   ...["id", "name", "producer", "vintage", "vintage_kind", "wine_type", "bottle_size_ml", "quantity"],
   ...["value_cents", "drink_from", "drink_until", "maturity_source", "region", "grape", "note"],
   ...["location", "tags", "reserved", "reserved_note", "added_at", "updated_at"],
+  "counted_at",
 ];
+// What a format 7 wine has: no counted_at (B.8.14).
+const FORMAT_7_WINE_FIELDS = STORED_WINE_FIELDS.filter((name) => name !== "counted_at");
+const NEWEST_FORMAT = 8;
 // The baseline of the export formats, as in the server's upgrade chain (B.8.12):
 // format 7 is the oldest one that is restored, an older one is refused.
 const OLDEST_FORMAT = 7;
@@ -363,6 +369,16 @@ function validateWine(wine) {
       });
     }
   }
+}
+
+/** The time of a count as stored: `null` or ISO 8601 with a zero UTC offset (B.8.14). */
+function validCountedAt(value) {
+  if (value === null) return true;
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]00:00)$/.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
 }
 
 /** Tags as the server checks them (B.8.12): 0 to 8, one line, 1 to 24 characters, no comma. */
@@ -656,6 +672,7 @@ export class MockServer {
       reserved_note: null,
       added_at: now,
       updated_at: now,
+      counted_at: null,
       ...wine,
       vintage_kind: wine.vintage_kind ?? (wine.vintage ? "known" : "unknown"),
       maturity_source: wine.maturity_source ?? (wine.drink_from ? "manual" : "unknown"),
@@ -1088,7 +1105,7 @@ export class MockServer {
             fail("duplicate", "This wine variant already exists.");
           }
           const id = crypto.randomUUID();
-          wines.push({ id, ...record, added_at: now, updated_at: now });
+          wines.push({ id, ...record, added_at: now, updated_at: now, counted_at: null });
           ids.push(id);
           pending.push({ wineId: id, count: record.quantity, origin });
           return;
@@ -1155,7 +1172,7 @@ export class MockServer {
     this._checkDuplicate(record, null, confirmed);
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
-    const created = { id, ...record, added_at: now, updated_at: now };
+    const created = { id, ...record, added_at: now, updated_at: now, counted_at: null };
     this.wines.push(created);
     const entry = this._acquire(created, created.quantity, origin, user);
     return { revision: this._changed(), wine_id: id, acquisition_id: entry.id };
@@ -2120,6 +2137,40 @@ export class MockServer {
     return this._book(this._find(id), quantity, user);
   }
 
+  /**
+   * The stocktake of one wine (B.8.14): no revision, the stock must still be `expected`.
+   * It sets the quantity and `counted_at`, writes no log entry and can be undone.
+   */
+  _cmd_count({ wine_id: id, quantity, expected }, user) {
+    for (const value of [quantity, expected]) {
+      if (!isInt(value, 0, 1000)) {
+        fail("invalid_input", "Quantity: whole number from 0 to 1000 required.", "invalid_integer", {
+          field: "quantity",
+          min: 0,
+          max: 1000,
+        });
+      }
+    }
+    const wine = this._find(id);
+    if (wine.quantity !== expected) {
+      fail("conflict", `The stock changed in the meantime. It is now ${wine.quantity}.`, "count_changed", {
+        quantity: wine.quantity,
+      });
+    }
+    const previous = wine.quantity;
+    const reservation = { reserved: wine.reserved, reserved_note: wine.reserved_note };
+    const countedBefore = wine.counted_at ?? null;
+    const now = new Date().toISOString();
+    wine.quantity = quantity;
+    clampReserved(wine);
+    if (quantity !== previous) wine.updated_at = now;
+    wine.counted_at = now;
+    const revision = this.revision + 1;
+    this.lastBooking.set(user.id, { revision, wineId: wine.id, previous, reservation, countedBefore });
+    this._changed();
+    return { revision, wine_id: wine.id, quantity, counted_at: now, undo: true };
+  }
+
   _cmd_delete({ revision, wine_id: id, with_history: withHistory = false }) {
     this._checkRevision(revision);
     const wine = this._find(id);
@@ -2164,6 +2215,7 @@ export class MockServer {
     wine.quantity = booking.previous;
     Object.assign(wine, booking.reservation);
     clampReserved(wine);
+    if ("countedBefore" in booking) wine.counted_at = booking.countedBefore;
     if (booking.consumptionId) {
       this.consumption = this.consumption.filter((entry) => entry.id !== booking.consumptionId);
     }
@@ -2174,7 +2226,7 @@ export class MockServer {
     return {
       json: JSON.stringify(
         {
-          format_version: 7,
+          format_version: NEWEST_FORMAT,
           wines: this.wines,
           consumption: this.consumption,
           acquisitions: this.acquisitions,
@@ -2248,7 +2300,7 @@ export class MockServer {
       unknownFormat();
     }
     const version = document.format_version;
-    if (!Number.isInteger(version) || version < 1 || version > 7) {
+    if (!Number.isInteger(version) || version < 1 || version > NEWEST_FORMAT) {
       fail("invalid_input", "Backup: this format version is not supported.", "backup_unsupported_version");
     }
     if (version < OLDEST_FORMAT) {
@@ -2262,7 +2314,8 @@ export class MockServer {
     // Every section of the baseline is there (B.8.12).
     if (sections.some((name) => !(name in document))) unknownFormat();
     if (!Array.isArray(document.wines)) fail("invalid_input", "Wine list: list required.", "list_required");
-    const known = STORED_WINE_FIELDS;
+    // Format 8 added counted_at; a format 7 wine that has it is refused (F-74).
+    const known = version === 7 ? FORMAT_7_WINE_FIELDS : STORED_WINE_FIELDS;
     const checkFields = (wines, log) =>
       wines.forEach((wine, index) => {
         const at = { position: index + 1, log };
@@ -2301,6 +2354,13 @@ export class MockServer {
     }
     const ids = new Set();
     for (const wine of [...document.wines, ...archive]) {
+      // The upgrade step 7 to 8 (B.8.14); the name of the label is the server's.
+      if (version === 7) wine.counted_at = null;
+      if (!validCountedAt(wine.counted_at)) {
+        fail("invalid_input", "Updated at: UTC timestamp (ISO 8601) required.", "invalid_timestamp", {
+          field: "updated_at",
+        });
+      }
       wine.tags = normalizeTags(wine.tags);
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {

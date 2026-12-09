@@ -131,6 +131,7 @@ version 1, minor version 2 since 0.5.0, B.8.5):
 | `note` | optional, up to 500 characters | 1 |
 | `location` | optional storage place, free text up to 60 characters, one line (for example "Cellar", "Fridge"); empty becomes `null` (E-09, B.8.5) | 3 |
 | `added_at`, `updated_at` | timestamps in UTC, set by the server | 1 |
+| `counted_at` | `null` or a timestamp in UTC, the last stocktake of the wine; set by `count` only, never sent by a client (0.16.0, B.8.14) | 0.16.0 |
 
 New compared with v0.02 are `region`, `grape`, `note` and the timestamps. The AI returns
 region and grape anyway; without a field they would be lost. `fortified` stands for
@@ -2022,6 +2023,18 @@ sections 3 to 6 of the concept apply. All new texts in English and German.
   `count_changed` the row shows the new stock and waits. *Add a wine* opens the add dialog
   with the place filled in; *Details* opens the editor. *Finish* shows "{n} of {m} counted ·
   {k} corrected (−{a}, +{b} bottles)". No notification, no sensor.
+- **Settled while building (0.16.0):** `counted_at` is checked when stored data or a restore
+  is loaded as the other server times are: `null` or ISO 8601 with a zero UTC offset. "Not
+  later than now" holds because only `count` sets it, from the clock of the server; the load
+  does not compare it with the clock, so a clock set back never makes a stored file
+  unreadable. `count` checks `quantity` and `expected` as `quantity` elsewhere (error field
+  `quantity`, 0–1,000), the stock is looked up after both values were checked, so a bad value
+  is `invalid_input` and an unknown wine `not_found` before `count_changed` can occur. The
+  error of a malformed `counted_at` in stored data names the field `updated_at`: a field name
+  is a label of the panel's error texts (F-163), and this one adds no label. A count that
+  changes nothing leaves `updated_at` as it is, and its undo still sets `updated_at` as
+  every undo does. The undo book keeps one entry per user as before, so a count replaces the
+  entry of an earlier booking of the same user.
 
 **Deviations from earlier rules (decided with E-21):**
 

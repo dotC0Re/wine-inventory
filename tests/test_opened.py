@@ -384,7 +384,7 @@ def test_storage_and_export_round_trip() -> None:
     stock, wine_id, document = exported()
 
     assert Inventory.from_dict(stock.as_dict()) == stock
-    assert document["format_version"] == 7
+    assert document["format_version"] == 8
     assert [tuple(record) for record in document["opened"]] == [OPENED_FIELDS]
     wines, _, _, _, opened = parse_export(json.dumps(document))
     assert (wines, opened) == (stock.wines, stock.opened)
