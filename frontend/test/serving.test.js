@@ -187,7 +187,7 @@ test("the line in German", () => {
   const hint = servingHint(wine("red", { grape: "Syrah", ...aged(16) }), YEAR);
   assert.equal(
     servingLine(de, hint),
-    "Servieren bei 16–18 °C · kurz vor dem Servieren dekantieren, Depot im Glas lassen · Bordeauxglas",
+    "Servieren bei 16–18 °C · kurz vor dem Servieren dekantieren, Depot in der Flasche lassen · Bordeauxglas",
   );
   assert.equal(
     servingText(de, wine("sparkling"), YEAR),
