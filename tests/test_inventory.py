@@ -878,3 +878,106 @@ def test_an_import_addition_with_fields_keeps_a_legacy_name() -> None:
     stock.save(wine_id, {"location": "Cellar"}, now=LATER)
 
     assert stock.wines[wine_id]["location"] == "Cellar"
+
+
+# A right-to-left mark in stored text (I-3): invisible, accepted when loading.
+RLM = "‏"
+
+
+def stock_with_rlm() -> tuple[Inventory, str]:
+    """Load a stock whose texts hold a format character, as from storage."""
+    stock = Inventory()
+    wine_id = add(stock, name="Wine", quantity=2)
+    stock.save(wine_id, {"reserved": 1, "reserved_note": "Anna"}, now=NOW)
+    stock.open_bottle(wine_id, now=NOW, note="Open")
+    data = stock.as_dict()
+    data["wines"][0]["reserved_note"] = f"Anna{RLM}"
+    data["wines"][0]["tags"] = [f"Tag{RLM}", "Other"]
+    data["consumption"][0]["note"] = f"Gone{RLM}"
+    data["acquisitions"][0]["source"] = f"Shop{RLM}"
+    data["acquisitions"][0]["note"] = f"Bought{RLM}"
+    data["opened"][0]["note"] = f"Open{RLM}"
+    return Inventory.from_dict(data), wine_id
+
+
+def test_a_stored_format_character_does_not_block_saving_the_name() -> None:
+    """F-134: the unchanged reservation note follows the loading rules."""
+    stock, wine_id = stock_with_rlm()
+
+    stock.save(wine_id, {"name": "Renamed"}, now=LATER)
+
+    assert stock.get(wine_id)["reserved_note"] == f"Anna{RLM}"
+    # A changed note is checked as new input.
+    rejected(
+        "invalid_input", stock.save, wine_id, {"reserved_note": f"Ben{RLM}"}, now=LATER
+    )
+
+
+def test_a_stored_format_character_does_not_block_restoring_a_reservation() -> None:
+    """F-134: undo puts back stored data."""
+    stock, wine_id = stock_with_rlm()
+
+    stock.restore_reservation(wine_id, (1, f"Anna{RLM}"))
+
+    assert stock.reservation(wine_id) == (1, f"Anna{RLM}")
+
+
+def test_a_stored_format_character_does_not_block_editing_a_withdrawal() -> None:
+    stock, _ = stock_with_rlm()
+    entry = stock.consumption[0]
+
+    stock.update_consumption(entry["id"], "gifted", f"Gone{RLM}", rating=3)
+
+    assert (entry["reason"], entry["note"]) == ("gifted", f"Gone{RLM}")
+    rejected(
+        "invalid_input", stock.update_consumption, entry["id"], "gifted", f"New{RLM}"
+    )
+
+
+def test_a_stored_format_character_does_not_block_editing_an_acquisition() -> None:
+    stock, _ = stock_with_rlm()
+    entry = stock.acquisitions[0]
+
+    stock.update_acquisition(
+        entry["id"], "gift", f"Shop{RLM}", None, f"Bought{RLM}", now=LATER
+    )
+
+    assert (entry["source_type"], entry["source"]) == ("gift", f"Shop{RLM}")
+    assert entry["note"] == f"Bought{RLM}"
+    rejected(
+        "invalid_input",
+        stock.update_acquisition,
+        entry["id"],
+        "gift",
+        f"Other{RLM}",
+        None,
+        None,
+        now=LATER,
+    )
+
+
+def test_a_stored_format_character_does_not_block_editing_an_opened_bottle() -> None:
+    stock, _ = stock_with_rlm()
+    record = stock.opened[0]
+
+    stock.update_opened(record["id"], "gas", f"Open{RLM}", now=LATER)
+
+    assert (record["preservation"], record["note"]) == ("gas", f"Open{RLM}")
+    rejected(
+        "invalid_input",
+        stock.update_opened,
+        record["id"],
+        "gas",
+        f"New{RLM}",
+        now=LATER,
+    )
+
+
+def test_renaming_a_tag_keeps_the_stored_tags_of_the_wine() -> None:
+    """F-134: only the new tag is checked as new input."""
+    stock, wine_id = stock_with_rlm()
+
+    assert stock.rename_tag("Other", "Renamed", now=LATER) == 1
+
+    assert stock.get(wine_id)["tags"] == ["Renamed", f"Tag{RLM}"]
+    rejected("invalid_input", stock.rename_tag, "Other", f"New{RLM}", now=LATER)

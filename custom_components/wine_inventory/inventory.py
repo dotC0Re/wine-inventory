@@ -66,6 +66,7 @@ from .validation import (
     _consumption_reason,
     _insert_by_time,
     _int_in_range,
+    _loading,
     _opened_note,
     _origin,
     _origin_values,
@@ -80,6 +81,7 @@ from .validation import (
     _user_id,
     _validate_wine_list,
     _validated_at,
+    check_unchanged,
     new_wine_fields,
     require_known_keys,
     validate_delta,
@@ -302,7 +304,10 @@ class Inventory:
         fields = validate_fields({**wine, **changes}, wine)
         merged = {**wine, **changes}
         reservation = _reservation(
-            merged["reserved"], merged["reserved_note"], wine["quantity"]
+            merged["reserved"],
+            merged["reserved_note"],
+            wine["quantity"],
+            wine["reserved_note"],
         )
         identity_changed = duplicate_key(fields) != duplicate_key(wine)
         if identity_changed and not confirm_duplicate:
@@ -475,7 +480,8 @@ class Inventory:
         """Bring back a reservation that a booking lowered, for its undo."""
         wine = self.get(wine_id)
         reserved, note = reservation
-        wine.update(_reservation(reserved, note, wine["quantity"]))
+        # It puts back stored data, so the loading rules apply (F-134).
+        wine.update(_loading(_reservation)(reserved, note, wine["quantity"]))
 
     def restore_value(self, wine_id: Any, value_cents: int | None) -> None:
         """Bring back the reference value a booking changed, for its undo."""
@@ -557,7 +563,7 @@ class Inventory:
         """
         entry = self._consumption_entry(entry_id)
         reason = _consumption_reason(reason)
-        note = _consumption_note(note)
+        note = check_unchanged(_consumption_note, note, entry["note"])
         new_at = None if at is None else _validated_at(at, now)
         new_rating = entry["rating"] if rating is KEEP else _rating(rating)
         entry.update(reason=reason, note=note, rating=new_rating)
@@ -663,7 +669,14 @@ class Inventory:
         """
         entry = self._acquisition_entry(entry_id)
         origin = _origin_values(
-            source_type, source, price_cents, note, at, now, default_type=False
+            source_type,
+            source,
+            price_cents,
+            note,
+            at,
+            now,
+            default_type=False,
+            stored=entry,
         )
         new_at = entry["at"] if at is None else origin["at"]
         price_changed = origin["price_cents"] != entry["price_cents"]
@@ -734,12 +747,13 @@ class Inventory:
         """
         target = validate_tag(new)
         wanted, holders = self._holders_of(old)
+        # The tags a wine already has are stored data (F-134); only ``target`` is new.
         changed = 0
         for wine in holders:
             kept = [t for t in wine["tags"] if normalize_text(t) != wanted]
             if normalize_text(target) not in {normalize_text(t) for t in kept}:
                 kept.append(target)
-            tags = _tags(kept)
+            tags = _loading(_tags)(kept)
             if tags != wine["tags"]:
                 wine.update(tags=tags, updated_at=now)
                 changed += 1
@@ -834,7 +848,7 @@ class Inventory:
         """
         record = self._opened_record(entry_id)
         preservation = _preservation(preservation)
-        note = _opened_note(note)
+        note = check_unchanged(_opened_note, note, record["note"])
         at = (
             record["opened_at"]
             if opened_at is None
