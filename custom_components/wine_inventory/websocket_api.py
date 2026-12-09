@@ -264,6 +264,7 @@ async def ws_open(
         note=payload.get("note"),
         opened_at=payload.get("opened_at"),
         user_id=user.id,
+        booked_by=user.id,
     )
 
 

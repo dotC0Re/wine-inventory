@@ -429,11 +429,14 @@ class WineInventory:
         note: Any = None,
         opened_at: Any = None,
         user_id: str | None = None,
+        booked_by: str | None = None,
     ) -> dict[str, Any]:
         """Open a bottle: record it and, by default, take it out of the stock.
 
         Relative, no revision check (B.8.12). The withdrawal is the one of
-        ``adjust`` with -1 (reservation, consumption entry, user, undo).
+        ``adjust`` with -1 (reservation, consumption entry, user). Only a
+        booking with a ``user_id`` can be undone (F-04); ``booked_by`` is the
+        user recorded in the entry.
         """
 
         async def change() -> dict[str, Any]:
@@ -454,7 +457,7 @@ class WineInventory:
                 opened_at=opened_at,
                 opened_id=opened_id,
                 entry_id=entry_id,
-                booked_by=user_id,
+                booked_by=booked_by,
             )
             withdrawn = quantity < previous
             result = await self._async_commit_booking(
