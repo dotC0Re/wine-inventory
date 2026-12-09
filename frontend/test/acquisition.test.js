@@ -43,6 +43,9 @@ test("a source is trimmed, one line and at most 100 characters; empty becomes nu
   assert.deepEqual(parseSource(undefined), { source: null });
   assert.deepEqual(parseSource("x".repeat(100)), { source: "x".repeat(100) });
   assert.deepEqual(parseSource("x".repeat(101)), { error: "error_source" });
+  // Characters as the server counts them (code points), not UTF-16 units.
+  assert.deepEqual(parseSource("🍷".repeat(100)), { source: "🍷".repeat(100) });
+  assert.deepEqual(parseSource("🍷".repeat(101)), { error: "error_source" });
   assert.deepEqual(parseSource("one\ntwo"), { error: "error_source" });
 });
 

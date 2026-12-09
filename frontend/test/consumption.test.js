@@ -69,6 +69,9 @@ test("note: trimmed, empty is null, one line, at most 500 characters", () => {
   assert.deepEqual(parseNote(undefined), { note: null });
   assert.deepEqual(parseNote("a".repeat(500)), { note: "a".repeat(500) });
   assert.deepEqual(parseNote("a".repeat(501)), { error: "error_note" });
+  // Characters as the server counts them (code points), not UTF-16 units.
+  assert.deepEqual(parseNote("🍷".repeat(500)), { note: "🍷".repeat(500) });
+  assert.deepEqual(parseNote("🍷".repeat(501)), { error: "error_note" });
   assert.deepEqual(parseNote("two\nlines"), { error: "error_note" });
   assert.deepEqual(parseNote("tab\there"), { error: "error_note" });
 });

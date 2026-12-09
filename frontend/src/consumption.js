@@ -21,7 +21,7 @@ export function parseNote(text) {
   const trimmed = String(text ?? "").trim();
   if (trimmed === "") return { note: null };
   // eslint-disable-next-line no-control-regex
-  if (trimmed.length > MAX_NOTE_LENGTH || /[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) {
+  if ([...trimmed].length > MAX_NOTE_LENGTH || /[\u0000-\u001f\u007f-\u009f]/.test(trimmed)) {
     return { error: "error_note" };
   }
   return { note: trimmed };
