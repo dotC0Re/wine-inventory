@@ -4,7 +4,9 @@
 /**
  * HA's WebSocket accepts messages up to 4 MiB. A file sent as plain `json` may
  * have 3 MiB; a compressed one (`json_gzip`, B.8.8) 32 MiB, and its encoded
- * payload again at most 3 MiB.
+ * payload again at most 3 MiB. The server's own limit is 64 MiB after
+ * decompressing (`MAX_RESTORE_BYTES` in `model.py`), a different constant
+ * from the one below, which is the panel's own bound for what it sends.
  */
 export const MAX_RESTORE_BYTES = 3 * 1024 * 1024;
 export const MAX_COMPRESSED_FILE_BYTES = 32 * 1024 * 1024;

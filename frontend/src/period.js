@@ -51,7 +51,7 @@ export function periodMonths(period, timeZone, now = new Date()) {
 }
 
 /**
- * `start` and `end` of a period, local days in the zone: {start, end} for
+ * `start` and `end` of a period, local days in the zone (F-92): {start, end} for
  * "12m" and a year, {} for all time. The current period ends today; an
  * earlier year ends on 31 December.
  */

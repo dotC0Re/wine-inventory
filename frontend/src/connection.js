@@ -28,7 +28,12 @@ export function release(unsubscribe) {
     .catch(() => {});
 }
 
-/** Counts sessions; an answer that belongs to an older one is stale. */
+/**
+ * Counts sessions; an answer that belongs to an older one is stale. A caller
+ * reads `id` before it awaits and compares with `isCurrent` afterwards: if the
+ * connection was lost or the panel detached meanwhile, the answer is ignored
+ * rather than written into state that belongs to the new session.
+ */
 export class Session {
   constructor() {
     this.id = 0;
@@ -44,7 +49,11 @@ export class Session {
   }
 }
 
-/** One pending retry with growing delays; the last delay repeats. */
+/**
+ * One pending retry with growing delays; the last delay repeats. The back-off
+ * tops out at 30 s, so a server that is still starting is not hammered but is
+ * found again soon after it is up.
+ */
 export class Retry {
   constructor(delays = RETRY_DELAYS_MS) {
     this._delays = delays;

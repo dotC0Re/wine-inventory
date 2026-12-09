@@ -7,6 +7,8 @@ import { isDay, today } from "./dates.js";
 import { findDuplicates, findSimilar, identityKey } from "./identity.js";
 import { emptyForm, formFromWine, parseForm } from "./wine-form.js";
 
+// Both as in `model.py` (`MAX_IMPORT_ITEMS`, `MAX_QUANTITY`); the server
+// refuses an import above them as a whole, so the preview checks first.
 export const MAX_IMPORT_ITEMS = 100;
 const MAX_QUANTITY = 1000;
 

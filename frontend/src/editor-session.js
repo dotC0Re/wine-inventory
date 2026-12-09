@@ -7,6 +7,13 @@
 //   baseReservation  the reservation part as `base.wine` fills it
 //   form             what the user sees and has typed (form and reservation fields)
 // Functions return a new session or null; none changes its input.
+//
+// Rebase rules: `base.revision` is what Save sends, so the server can detect
+// that the wine changed meanwhile (`conflict`, B.4). The base moves only in
+// two cases: after a conflict, when the display is reloaded and the user's own
+// input is merged over it (`rebaseOnConflict`), and after the user's own
+// booking in a dialog (`followOwnBooking`). Anything else must stay a conflict
+// at the next Save, so that nobody overwrites another person's change unseen.
 
 import { takesBookedValue } from "./acquisition.js";
 import { formFromWine, rebaseForm } from "./wine-form.js";
@@ -25,12 +32,19 @@ export function openSession(wine, revision, lang) {
   };
 }
 
-/** The wine as an order-independent text, for comparing two snapshots. */
+/**
+ * The wine as an order-independent text, for comparing two snapshots. Plain
+ * `JSON.stringify` would differ with the key order of the server's answer.
+ */
 function snapshot(wine) {
   return JSON.stringify(Object.entries(wine).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-/** The session rebased on `wine` and `revision`: typed input kept, the rest taken over. */
+/**
+ * The session rebased on `wine` and `revision`: typed input kept, the rest
+ * taken over. `withReservation` false keeps the reservation part as it was,
+ * for a change that cannot have touched it.
+ */
 function rebased(session, wine, lang, revision, { withReservation }) {
   const baseForm = formFromWine(wine, lang);
   const baseReservation = reservationForm(wine);

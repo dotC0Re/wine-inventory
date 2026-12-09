@@ -1,6 +1,9 @@
 // Tags (spec B.8.12, concept 4.1 and 4.6): the primitives (normalising,
 // adding, matching), the tags in use with their counts, suggestions for the
 // field, the chosen filter tags and the text for tooltips. No DOM access.
+//
+// Parity: MAX_TAGS, MAX_TAG_CHARS and the comparison key are those of the
+// server (`MAX_TAGS`, `MAX_TAG` in `model.py`, `validation.py`).
 
 import { normalizeIdentity } from "./identity.js";
 

@@ -4,6 +4,10 @@
 /**
  * Normalisation for duplicate detection (spec B.5.2). The detour through upper
  * case matches the server's case folding, so that "ß" equals "ss".
+ *
+ * Parity: must give the same key as `normalize_text` in `identity.py`
+ * (`casefold`). The server decides a duplicate; if the two differ, the panel
+ * would miss a duplicate or ask about one the server accepts.
  */
 export function normalizeIdentity(text) {
   return String(text ?? "")
@@ -22,6 +26,7 @@ export function foldSearch(text) {
   return normalizeIdentity(String(text ?? "").normalize("NFD").replace(/\p{M}/gu, ""));
 }
 
+/** What makes two entries the same variant (B.5.2); as `duplicate_key` in `identity.py`. */
 export function identityKey(wine) {
   return JSON.stringify([
     normalizeIdentity(wine.name),
@@ -31,6 +36,10 @@ export function identityKey(wine) {
   ]);
 }
 
+/**
+ * The wines the candidate duplicates. `duplicate` carries no list (B.8.1), so
+ * the panel works the matches out itself by the rule of B.5.2.
+ */
 export function findDuplicates(wines, candidate, excludeId = null) {
   const key = identityKey(candidate);
   return wines.filter((wine) => wine.id !== excludeId && identityKey(wine) === key);
