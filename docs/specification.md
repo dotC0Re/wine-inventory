@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-08 · Replaces: project specification v0.02, revision 2 · Status: current release 0.12.4; decisions E-01 to E-19 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
+As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.12.5; decisions E-01 to E-19 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19) and a contract (B.8.4 to B.8.13); released as 0.3.0 to 0.12.4. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
+| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19) and a contract (B.8.4 to B.8.13); released as 0.3.0 to 0.12.5. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -1825,7 +1825,7 @@ When the switch of the climate warning cannot be turned, the command
 - The Undo of an import follows an edit only of the import's own entries (`acquisition_ids`)
   and ends for any other entry.
 
-**Changed after 0.12.4, from the review of 2026-12-09 (maintainability, security, reliability):**
+**Changed in 0.12.5 after the review of 2026-12-09 (maintainability, security, reliability):**
 
 - F-134 holds for every stored text: a reservation note, a log note or source, or a tag that
   is sent back unchanged follows the loading rules. A format character stored before F-134
@@ -2102,6 +2102,8 @@ LICENSE              MIT
 | Release | 0.12.3 released on 2026-12-08 with the client's yes |
 | 0.12.4 cleanup | The rest of the structure review of 2026-12-08 (F-1, F-3 to F-8, B-15): date helpers, identity, form model, tags, toast texts, connection and retry, list, app bar, toast, menu and the editor sections in their own frontend modules; the AI prompt and answer rules in the pure modules `capture.py` and `advice_rules.py`; shared contract cases in `tests/fixtures/contract/` run against the server and the stand-in server, which now words its errors like the server (nine deviations fixed). 1268 Python and 393 frontend tests pass. Development instance: list with filters, the ⋮ menu, a booking with its toast and undo (8 → 9 → 8), the editor's opened, consumption and origin sections, *Complete with AI* through the real AI Task and the card with stock and cellar climate work; no errors in the log |
 | Release | 0.12.4 released on 2026-12-08 with the client's yes |
+| 0.12.5 fixes | After the independent review of 2026-12-09 (maintainability, security, reliability; 13 findings, none critical): 1234 Python and 398 frontend tests pass, among them about 350 pinned documents of every storage version and export format, recorded before the upgrade chain and unchanged after it. Development instance: export and restore of the same stock give the same wines; a booking with undo (8 → 9 → 8); history paging and the German CSV; all sensors have values; no errors in the log. The action `open` from an automation and a subscription lost in flight on the card only covered by tests |
+| Release | 0.12.5 released on 2026-12-09 with the client's yes |
 
 
 ### B.11 Decisions
