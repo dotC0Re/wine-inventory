@@ -1,4 +1,11 @@
-"""The read side of the logs: history, statistics and CSV (B.8.8 to B.8.10)."""
+"""The read side of the logs: history, statistics and CSV (B.8.8 to B.8.10).
+
+Everything here only reads an ``Inventory``; appending to the logs and the
+limits on their size belong to ``inventory.py``. Dates are always local days
+in the time zone ``tz`` that the caller passes (the HA zone): an entry made at
+23:30 UTC belongs to the next day in Berlin, and the year, month and period
+filters must agree with that, so ``tz`` is applied before any date is taken.
+"""
 
 from __future__ import annotations
 
@@ -167,7 +174,11 @@ def _top_names(counts: Mapping[str, Mapping[str, int]]) -> list[dict[str, Any]]:
 
 
 def _rounded_div(total: int, count: int) -> int:
-    """Divide whole numbers and round half up."""
+    """Divide whole numbers and round half up (F-106).
+
+    Integer arithmetic, not ``round()``: Python rounds half to even, and a float
+    would make 2.5 cents land on different sides depending on the sum.
+    """
     return (total + count // 2) // count
 
 
@@ -284,7 +295,13 @@ CSV_TEXTS: Final = {
 
 
 def _csv_text(cell: str | None) -> str:
-    """Guard a text cell against formulas in a spreadsheet (B.8.8, H3)."""
+    """Guard a text cell against formulas in a spreadsheet (B.8.8, H3).
+
+    A cell that a spreadsheet would read as a formula gets a leading quote. The
+    cells hold user-typed text (names, notes, shops), so this is the defence
+    against CSV injection. Tab and carriage return are included because some
+    programs skip them before looking for ``=``.
+    """
     if not cell:
         return ""
     return f"'{cell}" if cell[0] in "=+-@\t\r" else cell
@@ -311,6 +328,14 @@ def _filtered(
     the log, the entries that match all filters but the reason or the
     source type (for the totals by reason or type) and every local year
     with entries.
+
+    The checks run in a fixed order, so that a request with several faults
+    always reports the same error: direction and its wrong-direction filters,
+    then the period, then the kind, the wine and the user. The log is walked
+    from the end, so ``matches`` is newest first and the position in the log
+    doubles as the cursor of the paging in ``history_view``. The years are
+    collected over the whole log, before any filter, so the year chips never
+    shrink when a filter is set.
     """
     inbound = _direction(direction) == "in"
     log = inventory.acquisitions if inbound else inventory.consumption
@@ -383,6 +408,10 @@ def history_view(
     ``direction`` is ``out`` for the withdrawals (the default) or ``in`` for
     the acquisitions. ``tz`` decides which local year and month an entry
     belongs to, ``names`` are the known users by ID (B.8.9).
+
+    ``before`` is the ID of the last entry of the previous page; ``next`` in
+    the result is the ID to pass for the following one, or None at the end.
+    The totals and months cover all matches, not only the page.
     """
     inbound = _direction(direction) == "in"
     matches, any_kind, years = _filtered(
@@ -446,6 +475,11 @@ def history_stats(
     The period is a local year or the days ``start`` to ``end``. The runway
     looks at the stock and the last 365 days before ``now``, whatever the
     period. ``additions`` sums up the acquisitions of the period (B.8.10).
+
+    The top lists count only *drunk* bottles; ``by_user`` and the ratings take
+    every reason (B.8.9). The runway counts all reasons and all of the log, as
+    it is a pace of leaving the stock, and divides by the consumed bottles, so
+    ``years`` is None when nothing left in that time.
     """
     matches, _, _ = _filtered(inventory, tz, year=year, start=start, end=end)
     entries = [entry for _, entry in matches]
@@ -585,7 +619,12 @@ def history_csv(
     user_id: Any = None,
     names: Mapping[str, str | None] | None = None,
 ) -> dict[str, str]:
-    """Return the filtered history as a CSV file, newest first (B.8.8, B.8.10)."""
+    """Return the filtered history as a CSV file, newest first (B.8.8, B.8.10).
+
+    The delimiter and the decimal separator follow the language, because the
+    German Excel opens a comma file as one column. The BOM at the start makes
+    Excel read the file as UTF-8. Every text cell goes through ``_csv_text``.
+    """
     inbound = _direction(direction) == "in"
     matches, _, _ = _filtered(
         inventory,

@@ -1,4 +1,13 @@
-"""Validation of single values, stored records and the logs (B.8)."""
+"""Validation of single values, stored records and the logs (B.8).
+
+Two sets of rules live here. New input (the panel, the actions, a changed
+field) is checked strictly. Data that is loaded from storage or restored from
+an export is checked by the loading rules, which are more tolerant where an
+earlier release accepted more (F-134), so no stored file becomes unreadable.
+Every function here raises ``InventoryError`` with a translation key; it
+neither reads nor changes the inventory (that is ``inventory.py``) and it does
+not migrate old formats (that is ``upgrade.py``).
+"""
 
 from __future__ import annotations
 
@@ -82,6 +91,9 @@ def _optional_int(value: Any, low: int, high: int, name: str) -> int | None:
 JOINERS: Final = "‌‍"
 
 
+# True while a check runs under the loading rules. A context variable (not a
+# parameter) so that every nested ``_text`` call sees it without each validator
+# having to pass a flag along; ``_loading`` sets and resets it.
 _LOADING: Final[contextvars.ContextVar[bool]] = contextvars.ContextVar(
     "wine_inventory_loading", default=False
 )
@@ -105,12 +117,18 @@ def check_unchanged[T](check: Callable[[Any], T], value: Any, stored: Any) -> T:
     """Check ``value``; one equal to the ``stored`` one follows the loading rules.
 
     A stored text from before F-134 does not block changing something else.
+    The comparison is on the raw value: once the value differs at all, it is
+    new input and gets the strict check.
     """
     return _loading(check)(value) if value == stored else check(value)
 
 
 def _text(value: Any, name: str, limit: int, *, multiline: bool = False) -> str | None:
-    """Trim optional text; empty becomes None."""
+    """Trim optional text; empty becomes None.
+
+    Order matters for the error key: the type, then the character check, then
+    the length. The length counts the trimmed text, so padding never counts.
+    """
     if value is None:
         return None
     if not isinstance(value, str):
@@ -246,7 +264,9 @@ def validate_tag(value: Any) -> str:
     """
     if not isinstance(value, str):
         raise _field_invalid("text_required", "text required.", "tags")
-    # The limit is checked after the whitespace is collapsed.
+    # ``_text`` only guards the characters here (a huge limit); the real limit
+    # is checked below, after the whitespace is collapsed, so that "a   b"
+    # counts as three characters, not five.
     text = " ".join((_text(value, "tags", 10_000) or "").split())
     if not text:
         raise _field_invalid("field_required", "required.", "tags")
@@ -340,6 +360,11 @@ def validate_fields(
 
     A field equal to the one in ``stored`` is not being changed: it follows the
     loading rules, so a text from before F-134 does not block saving others.
+
+    The field checks run first, so a bad single value is reported by its own
+    key. Only then come the rules that tie fields together; they are checked in
+    a fixed order (vintage, window pair, window order, window source) because
+    the first one that fails decides the error code the client sees.
     """
     result = {}
     for name in EDITABLE_FIELDS:
@@ -383,7 +408,11 @@ def require_known_keys(data: Any, allowed: tuple[str, ...], subject: str) -> Non
 
 
 def new_wine_fields(payload: Any) -> tuple[Wine, int]:
-    """Apply the defaults of B.8.1 to a new wine and validate it."""
+    """Apply the defaults of B.8.1 to a new wine and validate it.
+
+    Returns the checked fields and the quantity (at least 1). The defaults are
+    filled before validation so that the cross-field rules see the final values.
+    """
     require_known_keys(payload, (*EDITABLE_FIELDS, "quantity"), "wine")
     for required in ("name", "quantity"):
         if required not in payload:
@@ -408,6 +437,11 @@ def new_wine_fields(payload: Any) -> tuple[Wine, int]:
 
 
 def _timestamp(value: Any, name: str) -> str:
+    """Check a stored timestamp: ISO 8601 with a zero UTC offset, kept as is.
+
+    Stored times are returned unchanged (not normalized), so a round trip
+    through an export is the identity.
+    """
     if isinstance(value, str):
         try:
             parsed = datetime.fromisoformat(value)
@@ -435,7 +469,11 @@ def _wine_id(value: Any) -> str:
 
 @_loading
 def validate_stored_wine(data: Any) -> Wine:
-    """Validate a complete wine as found in storage or in an export."""
+    """Validate a complete wine as found in storage or in an export.
+
+    Runs under the loading rules (F-134). Unknown and missing fields are both
+    errors: a stored record has exactly ``STORED_FIELDS``.
+    """
     require_known_keys(data, STORED_FIELDS, "wine")
     if set(STORED_FIELDS) - set(data):
         raise _invalid("fields_missing", "Wine: fields are missing.")
@@ -530,12 +568,20 @@ def _parsed_at(entry: Mapping[str, Any]) -> datetime:
 
 
 def _sorted_by_time(entries: list[Any]) -> list[Any]:
-    """Order a log by ``at``, oldest first; equal times keep their order."""
+    """Order a log by ``at``, oldest first; equal times keep their order.
+
+    ``sorted`` is stable, and the times are compared as parsed datetimes, not
+    as text, because stored timestamps may differ in their spelling.
+    """
     return sorted(entries, key=_parsed_at)
 
 
 def _insert_by_time(log: list[Any], entry: Any) -> list[Any]:
-    """Append an entry to a log; a time before the last one finds its place."""
+    """Append an entry to a log; a time before the last one finds its place.
+
+    Returns the log to keep: the same list when the entry went to the end, a
+    new sorted list otherwise. Callers must use the result.
+    """
     log.append(entry)
     if len(log) > 1 and _parsed_at(log[-2]) > _parsed_at(log[-1]):
         return _sorted_by_time(log)
@@ -733,6 +779,9 @@ def validate_log(
     """Validate both logs, the archive and the opened bottles of one document.
 
     The document has the current shape; older ones go through ``upgrade`` first.
+    The archive is checked first because the logs may refer to archived wines
+    (an archived wine has no stock but keeps its history, E-14). Opened bottles
+    may only refer to the live catalog: an archived wine has no bottle to open.
     """
     archived = _validate_archive(archive, wines)
     wine_ids = {*wines, *archived}
@@ -790,7 +839,11 @@ def _validate_wine_list(
 
 
 def _day(value: Any, name: str) -> date | None:
-    """Read a local day ``YYYY-MM-DD`` of a period; None leaves that end open."""
+    """Read a local day ``YYYY-MM-DD`` of a period; None leaves that end open.
+
+    The day is a calendar date in the HA time zone, not a UTC instant; the
+    caller turns it into bounds with the zone (B.8.8).
+    """
     if value is None:
         return None
     # ``fromisoformat`` alone would also take "20270101" and week dates.
@@ -814,6 +867,8 @@ def _period(year: Any, start: Any, end: Any) -> tuple[int | None, date, date]:
     """Check the period of the history: a year, or days (B.8.9 revision).
 
     Return the year, if one was asked for, and the first and last day.
+    An open end becomes ``date.min`` or ``date.max``. Giving both a year and
+    days is a conflict, not a silent choice.
     """
     if year is not None and (start is not None or end is not None):
         raise _invalid(
@@ -828,7 +883,12 @@ def _period(year: Any, start: Any, end: Any) -> tuple[int | None, date, date]:
 
 
 def _validated_at(value: Any, now: str | None, name: str = "at") -> str:
-    """Check a new time of an entry; return it as a UTC timestamp (B.8.8)."""
+    """Check a new time of an entry; return it as a UTC timestamp (B.8.8).
+
+    A time without an offset is refused: it would be read in the server's zone
+    and could land on another day. ``now`` is the upper bound; pass None to
+    allow the future.
+    """
     if not isinstance(value, str):
         raise _field_invalid("at_invalid", "ISO 8601 time with offset required.", name)
     try:
@@ -840,6 +900,7 @@ def _validated_at(value: Any, now: str | None, name: str = "at") -> str:
     try:
         utc = parsed.astimezone(UTC)
     except OverflowError:
+        # Year 1 with a positive offset leaves the range; report it as too old.
         utc = datetime.min.replace(tzinfo=UTC)
     if utc.year < MIN_AT_YEAR:
         raise _field_invalid(
@@ -894,6 +955,7 @@ def euros_to_cents(value: Any) -> int:
     """Read a price in euros, 0 to 100,000 with at most two decimals, as cents.
 
     Raises ``ValueError`` with the reason. The action turns it into a schema error.
+    ``Decimal`` is used, not ``float``, so that 19.99 is exactly 1999 cents.
     """
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         raise ValueError("expected a price in euros")

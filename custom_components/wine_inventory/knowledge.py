@@ -6,6 +6,11 @@ wineries) and an optional private SQLite file built on the user's computer.
 The repository files are read once at setup in the executor; the SQLite file
 is opened read-only per lookup. Anything missing or invalid is logged once
 and treated as empty, so the integration always starts.
+
+This module has no Home Assistant imports and never calls the AI; it only
+supplies context and canonical spellings. The text it returns ends up in the
+prompt (see ``ai.py`` for how that is fenced), so every record from the
+private file is treated as untrusted data, like the label text itself.
 """
 
 from __future__ import annotations
@@ -121,7 +126,11 @@ _GENERIC_NAME_WORDS: Final = frozenset(
 
 
 def fold_text(value: str | None) -> str:
-    """Normalize as in B.5.2 and fold accents and umlauts (ä→a, é→e, ß→ss)."""
+    """Normalize as in B.5.2 and fold accents and umlauts (ä→a, é→e, ß→ss).
+
+    Unlike ``normalize_text``, this ignores accents, so it is for matching
+    against name lists and the database, never for the duplicate key.
+    """
     text = normalize_text(value).replace("ß", "ss")
     decomposed = unicodedata.normalize("NFKD", text)
     return unicodedata.normalize(
@@ -189,7 +198,11 @@ class NameItem:
 
 
 def squash(value: str | None) -> str:
-    """Fold a text and drop everything but letters and digits ("Pinot-Noir")."""
+    """Fold a text and drop everything but letters and digits ("Pinot-Noir").
+
+    The key of the label lookup: "Pinot Noir", "pinot-noir" and "PinotNoir"
+    are one grape, which is what a model or a label may print.
+    """
     return "".join(char for char in fold_text(value) if char.isalnum())
 
 
@@ -222,7 +235,11 @@ def _lookup(items: list[NameItem]) -> dict[str, NameItem]:
 
 
 def _label_lookup(items: list[NameItem]) -> dict[str, NameItem]:
-    """Map the squashed names (not the aliases) of the items to them."""
+    """Map the squashed names (not the aliases) of the items to them.
+
+    Used for the canonical spelling only. Aliases are left out on purpose:
+    renaming by an alias would turn "Primitivo" into "Zinfandel" (F-143).
+    """
     result: dict[str, NameItem] = {}
     for item in items:
         for name in item.names.values():
@@ -253,7 +270,13 @@ class Knowledge:
     )
 
     def index(self) -> None:
-        """Build the lookups after the lists were set."""
+        """Build the lookups after the lists were set.
+
+        Must be called after changing a list; the lookups are not kept in sync.
+        The generic words also include every grape and region word of more
+        than two letters, so "Rioja" or "Merlot" in a name never decides that a
+        database record is the same wine (F-36).
+        """
         self._grape_names = _lookup(self.grapes)
         self._region_names = _lookup(self.regions)
         self._winery_names = _lookup(self.wineries)
@@ -287,6 +310,7 @@ class Knowledge:
                     best = len(keyword_list)
             if best:
                 scored.append((-best, order, style))
+        # Sort on (negated specificity, file order) only; ``Style`` is not orderable.
         scored.sort(key=lambda item: item[:2])
         return [style for _, _, style in scored]
 
@@ -359,6 +383,10 @@ class Knowledge:
 
         Without the file the result is empty; any error skips the lookup and
         is logged once.
+
+        The file is private to the user's computer and may be missing or damaged
+        at any time, so a failure must never stop the AI call: the answer is
+        then just given without database records.
         """
         if self.local_db is None or not self.local_db.is_file():
             return {"wines": [], "appellations": []}
@@ -385,6 +413,11 @@ def _sorted_names(items: list[NameItem], language: str) -> list[str]:
 
 
 def _read(path: Path, problems: list[str]) -> Any:
+    """Read one data file; on any fault note it in ``problems`` and return None.
+
+    The loaders below never raise: a missing or broken file leaves its part of
+    the knowledge empty, and the caller logs all problems as one warning.
+    """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -399,6 +432,7 @@ def _read(path: Path, problems: list[str]) -> Any:
 
 
 def _is_year_offset(value: Any) -> bool:
+    # A style's window is years after the vintage, so 0 to 100 (see _parse_style).
     return isinstance(value, int) and not isinstance(value, bool)
 
 
@@ -527,7 +561,10 @@ def load_knowledge(
 
 
 def _has_foreign_letters(text: str) -> bool:
-    """Return whether a letter is outside the Latin script."""
+    """Return whether a letter is outside the Latin script.
+
+    A character without a Unicode name counts as Latin, so it is not removed.
+    """
     return any(
         char.isalpha() and not unicodedata.name(char, "LATIN").startswith("LATIN")
         for char in text
@@ -539,6 +576,10 @@ def guard_script(value: str) -> str | None:
 
     Parts are separated by commas or slashes. Returns the rest in the original
     separators, or None when nothing is left.
+
+    Applied to the grape and region the model suggests: a model sometimes
+    answers a Latin-script label with Cyrillic or CJK text, which would be
+    stored and then be unsearchable for the user.
     """
     pieces = _SEPARATORS.split(value)
     kept: list[str] = []
@@ -554,7 +595,13 @@ def guard_script(value: str) -> str | None:
 
 
 def _fts_expression(name: str, producer: str | None) -> str | None:
-    """Return the FTS5 query: producer words required, name words optional."""
+    """Return the FTS5 query: producer words required, name words optional.
+
+    The words come from ``tokens`` (word characters only), so they can neither contain
+    a quote nor an FTS operator; wrapping each in double quotes is therefore
+    enough to keep a label text from changing the query. The expression is
+    still passed as a bound parameter, never formatted into the SQL.
+    """
     name_words = [word for word in tokens(name) if len(word) > 1 and not word.isdigit()]
     producer_words = [word for word in tokens(producer) if len(word) > 1]
     required = [w for w in producer_words if w not in _GENERIC_PRODUCER_WORDS]
@@ -620,6 +667,7 @@ def _wine_rows(
     expression = _fts_expression(name, producer)
     if expression is None:
         return []
+    # ``columns`` is built from the constant ``_WINE_COLUMNS``, never from input.
     columns = ", ".join(f"w.{column}" for column in _WINE_COLUMNS)
     try:
         rows = conn.execute(
@@ -700,6 +748,11 @@ def lookup_local_db(
     """Query the private SQLite file read-only, with a time limit of 2 s.
 
     Wine records must share most identifying words with the wine (F-36).
+
+    Blocking: call it in the executor. The progress handler aborts a slow query
+    (the file may be large and sits on a slow disk) with ``sqlite3.Error``, which
+    ``Knowledge.local_lookup`` turns into an empty result. ``mode=ro`` makes the
+    integration unable to modify the user's file.
     """
     deadline = time.monotonic() + LOCAL_DB_LIMIT_SECONDS
     conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=1.0)

@@ -3,6 +3,13 @@
 Nothing here imports Home Assistant. ``ai.py`` calls the AI Task and maps its
 failures; this module builds what is sent (B.7, B.8.3) and checks what comes
 back. The answer is untrusted: every value passes the rules of B.3.
+
+Two inputs are untrusted: the pasted text or photo (it may contain written
+instructions) and the model's answer (it may be wrong, invented or in the
+wrong script). The defences are layered: a fixed instruction that calls the
+input data, a per-request marker code around a pasted text (F-145), a
+structure that leaves the model no free-form output, and a check of every
+answered value on the way back, which drops what fails rather than repairing it.
 """
 
 from __future__ import annotations
@@ -185,7 +192,14 @@ def _text(value: Any) -> str:
 
 
 def _image(value: Any, number: int) -> Image:
-    """Decode one photo; never echo its content."""
+    """Decode one photo; never echo its content.
+
+    Checked in cheap-first order: the shape and type, then the size of the
+    base64 text (before decoding, so a huge string is never decoded), then the
+    decoded size, then the file signature. The signature must match the
+    declared type, since the type is only a claim of the client. Errors carry
+    the photo number and never the data.
+    """
     if not (
         isinstance(value, Mapping)
         and set(value) == {"mime_type", "data"}
@@ -229,7 +243,12 @@ def _image_too_large(number: int) -> InventoryError:
 
 
 def parse_input(text: Any, images: Any) -> tuple[str | None, list[Image] | None]:
-    """Check that exactly one of text or one to two photos was sent."""
+    """Check that exactly one of text or one to two photos was sent.
+
+    Returns ``(text, None)`` or ``(None, images)``. Raises ``analyze_input`` for
+    neither or both, or a wrong number of photos, and the errors of ``_text``
+    and ``_image`` otherwise.
+    """
     if (text is None) == (images is None) or (
         images is not None
         and (not isinstance(images, list) or not 1 <= len(images) <= MAX_IMAGES)
@@ -274,7 +293,12 @@ def structure(*, photos: bool) -> dict[str, Any]:
 
 
 def instructions(text: str | None) -> str:
-    """Return the fixed instruction, with the text as marked data."""
+    """Return the fixed instruction, with the text as marked data.
+
+    The text is pasted into the instruction as it is, and only the marker code
+    separates it from the rules. The code is drawn per request, and redrawn if
+    the text happens to contain it, so the text can never close its own block.
+    """
     if text is None:
         return _RULES + _IMAGE_INPUT
     code = secrets.token_hex(8)
@@ -314,6 +338,10 @@ def _price_cents(value: Any) -> int | None:
 
     Text may use a decimal comma or point with up to two decimals and a euro
     sign or "EUR"; thousands separators are not read.
+
+    "1.234,50" does not match and is dropped: reading it as 1.23 euros would
+    be a wrong price, and an empty price is only a missing hint. ``Decimal``
+    is used for floats so that 12.9 is exactly 1290 cents.
     """
     if isinstance(value, str):
         match = _PRICE.fullmatch(_CURRENCY.sub("", value).strip())
@@ -387,6 +415,10 @@ def sanitize_item(
     given = {name: None if _empty(value) else value for name, value in given.items()}
     dropped: list[str] = []
 
+    # The answer is checked field by field with the rules for new input (B.3).
+    # A field that fails is dropped to its default and named in ``dropped`` so
+    # that the preview can say so; the item itself survives unless it has no
+    # usable name.
     def take(name: str, field: str, value: Any, default: Any = None) -> Any:
         """Check an answered value; ``value`` is None if its type was unusable."""
         if given[name] is None and name not in NUMBER_FIELDS:
@@ -407,6 +439,8 @@ def sanitize_item(
     wine: dict[str, Any] = {"name": name}
     wine["producer"] = take("producer", "producer", single_line(given["producer"]))
 
+    # Vintage and non-vintage must agree (B.8.1): a year together with an
+    # explicit "non-vintage" contradicts itself, so both are dropped.
     non_vintage = given["non_vintage"]
     if given["vintage"] is None and non_vintage is True:
         vintage = None  # a non-vintage wine has no year to recognize
@@ -463,6 +497,8 @@ def sanitize_item(
         quantity = 1
         dropped.append("quantity")
 
+    # The shop and order date are only trusted from a text: a label names
+    # neither, and a model that fills them from a photo invents them (F-144).
     shop = None
     if photo:
         given["shop"] = given["order_date"] = None
@@ -491,7 +527,12 @@ def sanitize_item(
 
 
 def answer_data(response: Any) -> Mapping[str, Any]:
-    """Return the answered object; JSON text is parsed, anything else unusable."""
+    """Return the answered object; JSON text is parsed, anything else unusable.
+
+    Some providers return the structured data as a JSON string. Raises
+    ``ai_unavailable`` with the key ``ai_answer_unusable`` for anything that
+    is not an object.
+    """
     data = response.get("data") if isinstance(response, Mapping) else None
     if isinstance(data, str):
         try:

@@ -1,4 +1,11 @@
-"""Rules on names, drinking windows and opened bottles (B.5, B.8.11, B.8.12)."""
+"""Rules on drinking windows and opened bottles (B.5.3, B.8.11, B.8.12).
+
+Pure functions on plain wine mappings: no Home Assistant, no storage, no clock.
+The caller passes the year (or the day and time zone) so that the "HA local
+year" of B.5.3 is decided in one place and the rules stay testable. How the
+results are shown is the business of the entities and the panel, not of this
+module.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +25,11 @@ from .model import (
 
 
 def drinking_status(drink_from: int | None, drink_until: int | None, year: int) -> str:
-    """Return the drinking status for a year; the first matching row wins."""
+    """Return the drinking status for a year; the first matching row wins.
+
+    The order of the tests is the table of B.5.3. ``due_soon`` is tested after
+    ``past_window``, so a window that ends this year or next is still drinkable.
+    """
     if drink_from is None or drink_until is None:
         return "unknown"
     if year < drink_from:
@@ -33,7 +44,8 @@ def drinking_status(drink_from: int | None, drink_until: int | None, year: int) 
 def priority_sort_key(wine: Mapping[str, Any]) -> tuple[int, int, str]:
     """Sort by status, then earliest end of the window, then name.
 
-    Expects a wine that already carries its computed ``status``.
+    Expects a wine that already carries its computed ``status``. A wine without
+    a window ends after every real year, so it sorts last within its status.
     """
     end = wine["drink_until"]
     return (
@@ -46,7 +58,8 @@ def priority_sort_key(wine: Mapping[str, Any]) -> tuple[int, int, str]:
 def summarize(wines: list[Wine]) -> dict[str, int]:
     """Count bottles and add up the known values; wines need a ``status``.
 
-    Reserved bottles have no priority (B.8.9).
+    Reserved bottles have no priority (B.8.9): they stay in ``bottles`` but are
+    taken out of ``priority_bottles``, because they are promised to an occasion.
     """
     summary = {
         "bottles": 0,
@@ -114,6 +127,10 @@ def drinking_overview(wines: Iterable[Mapping[str, Any]], year: int) -> dict[str
     Only ``ready``, ``due_soon`` and ``past_window`` are listed; the last two
     carry the five most urgent wines. Wines without an unreserved bottle do
     not count.
+
+    The result feeds the sensors, whose attributes go into the recorder's
+    ``_unrecorded_attributes``; so it holds only name, producer, vintage,
+    bottles, window end and ID, never a value or a note (B.8.11, privacy).
     """
     overview: dict[str, Any] = {
         kind: {"bottles": 0, "wines": 0} for kind in ("ready", *PRIORITY_STATUSES)
@@ -155,6 +172,13 @@ def drinking_events(
     One entry per kind and year with ``uid``, ``kind``, ``year``, ``summary``
     and ``description``, sorted by year, then ``past_window``, ``due_soon``,
     ``ready``. The day is 1 January of the year (B.8.11).
+
+    The status can only change in three years of a window: ``drink_from``
+    (to ``ready`` or, for a short window, ``due_soon``), ``drink_until - 1``
+    (``due_soon``) and ``drink_until + 1`` (``past_window``). Comparing each
+    with the year before drops a kind that never happens, for example no
+    ``ready`` event for a window of one or two years. Only unreserved bottles
+    count, and only name, producer, vintage and counts are put into the text.
     """
     german = language.startswith("de")
     names = _KIND_NAMES["de" if german else "en"]
@@ -234,7 +258,12 @@ def keeping_days(wine_type: str, preservation: str) -> tuple[int | None, int]:
 
 
 def open_days(opened_at: str, today: date, tz: tzinfo) -> int:
-    """Count the whole local calendar days since a bottle was opened (F-155)."""
+    """Count the whole local calendar days since a bottle was opened (F-155).
+
+    The stored time is UTC; it is converted to ``tz`` (the HA time zone) before
+    the date is taken, so a bottle opened at 23:30 local time counts as opened
+    that day, not the next. Never negative.
+    """
     opened = datetime.fromisoformat(opened_at).astimezone(tz).date()
     return max(0, (today - opened).days)
 
@@ -243,7 +272,11 @@ _OPEN_URGENCY: Final = {"past": 0, "last_day": 1, "fresh": 2}
 
 
 def open_state(wine_type: str, preservation: str, days: int) -> str:
-    """Return ``fresh``, ``last_day`` or ``past`` for a record open for ``days``."""
+    """Return ``fresh``, ``last_day`` or ``past`` for a record open for ``days``.
+
+    Only the upper end of the keeping time counts: ``last_day`` is the day on
+    which the longest usual keeping time is reached, ``past`` is after it.
+    """
     longest = keeping_days(wine_type, preservation)[1]
     if days < longest:
         return "fresh"

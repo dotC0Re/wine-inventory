@@ -65,7 +65,12 @@ def _write_all(fd: int, data: bytes) -> None:
 
 
 def _in_memory_file(data: bytes) -> tuple[Path, Callable[[], None]]:
-    """Put the image into an anonymous in-memory file and return its path."""
+    """Put the image into an anonymous in-memory file and return its path.
+
+    ``MFD_CLOEXEC`` keeps the descriptor out of child processes. The path
+    ``/proc/self/fd/<n>`` is valid only while the descriptor stays open, which
+    is why closing it is the discard.
+    """
     fd = os.memfd_create(f"{DOMAIN}_image", os.MFD_CLOEXEC)
     try:
         _write_all(fd, data)
@@ -76,7 +81,13 @@ def _in_memory_file(data: bytes) -> tuple[Path, Callable[[], None]]:
 
 
 def _temporary_file(data: bytes, mime_type: str) -> tuple[Path, Callable[[], None]]:
-    """Put the image into a private temporary file and return its path."""
+    """Put the image into a private temporary file and return its path.
+
+    The fallback for hosts without ``memfd``. ``mkstemp`` creates the file
+    readable by the owner only. It is deleted when the block ends, even on an
+    abnormal end: a path on disk needs no descriptor to stay valid, so there is
+    no reuse problem and no need to wait.
+    """
     suffix = mimetypes.guess_extension(mime_type, strict=False) or ""
     fd, name = tempfile.mkstemp(prefix=f"{DOMAIN}_", suffix=suffix)
     path = Path(name)
@@ -106,6 +117,11 @@ async def image_attachments(
     Each item is `{"media_content_id": ..., "media_content_type": ...}`. The images
     are reachable only inside the `async with` block and discarded afterwards,
     also on errors.
+
+    The identifier is the only capability: 256 random bits, valid only while
+    the block runs, and the media source has no HTTP view and no browse list
+    (``media_source.py``). Photos are therefore never reachable by a guess,
+    by another user or after the call.
     """
     served = hass.data.setdefault(DATA_SERVED_IMAGES, {})
     identifiers: list[str] = []
@@ -130,8 +146,14 @@ async def image_attachments(
         yield attachments
         normal = True
     finally:
+        # Unpublish the identifiers first, at once and in every case: nothing
+        # can open the image through the media source from here on.
         for identifier in identifiers:
             served.pop(identifier, None)
+        # ``normal`` is False on an error and on cancellation (a timeout): the
+        # provider's executor thread may still hold the path, and a closed
+        # descriptor number can be reused by another file, so closing now could
+        # make it read the wrong data. Close later (F-149).
         if not normal and _memfd_supported():
             hass.loop.call_later(LINGER_SECONDS, _discard_all, discards)
         else:

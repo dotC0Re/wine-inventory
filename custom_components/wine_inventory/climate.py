@@ -2,6 +2,14 @@
 
 The monitor in ``binary_sensor.py`` feeds readings in and asks for the result.
 All times are passed in, so the rule is tested without a clock.
+
+Each measured quantity (a "channel") moves through three states: fine, then
+*pending* once a value is outside the range, then *active* once it has stayed
+outside for the delay. Pending ends the moment a value is back inside. Active
+ends only with hysteresis, so a value hovering at the limit does not flap.
+A sensor with no valid data is a separate problem (``no_data``) after
+``NO_DATA_AFTER``. The module only decides; reading the entities, timers and
+the entity state are the monitor's business.
 """
 
 from __future__ import annotations
@@ -49,6 +57,8 @@ REASONS = (
 TEMPERATURE = "temperature"
 HUMIDITY = "humidity"
 
+# Float comparisons at a limit use this slack, so 15.0 against a maximum of
+# 15.0 (or a Fahrenheit round trip) never counts as outside by rounding error.
 _EPSILON = 1e-9
 
 
@@ -82,6 +92,11 @@ def parse_reading(kind: str, state: str | None, unit: str | None) -> float | Non
 
     No data is: no state, ``unknown``, ``unavailable``, a text, a unit that is
     not understood, and a value that no real sensor reports.
+
+    ``float("nan")`` and ``"inf"`` parse without error, hence the finite check.
+    Humidity is accepted only in ``%``; a sensor reporting a fraction would
+    otherwise look like a permanently dry cellar. The ranges are stored in °C
+    whatever unit the sensor or the user's HA system uses (B.8.13).
     """
     if state is None:
         return None
@@ -117,7 +132,11 @@ class ClimateConfig:
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> ClimateConfig:
-        """Read the options, with the defaults of the contract."""
+        """Read the options, with the defaults of the contract.
+
+        The humidity sensor is dropped without a temperature sensor, as the
+        options flow does (B.8.13): the temperature sensor switches the climate on.
+        """
         temperature = options.get(CONF_CLIMATE_TEMPERATURE_ENTITY) or None
         humidity = options.get(CONF_CLIMATE_HUMIDITY_ENTITY) or None
 
@@ -164,7 +183,13 @@ def _side(value: float, low: float, high: float) -> str | None:
 
 
 class _Channel:
-    """One measured quantity with its waiting and active state."""
+    """One measured quantity with its waiting and active state.
+
+    ``pending`` and ``active`` are never both set for a new problem: a value
+    is pending until the delay has passed, then ``ClimateRule.evaluate``
+    promotes it. ``since`` of the reported problem is the time the value first
+    left the range, not the end of the delay (B.8.13).
+    """
 
     def __init__(self, hysteresis: float) -> None:
         self.hysteresis = hysteresis
@@ -205,6 +230,8 @@ class _Channel:
         hysteresis = min(self.hysteresis, (high - low) / 2)
         if self.active:
             if raw:
+                # Still outside, possibly on the other side now; the start of
+                # the problem is kept.
                 self.active = raw
             elif (
                 self.active == "high"
@@ -217,6 +244,8 @@ class _Channel:
                 self.pending = self.pending_since = None
                 return
         if raw:
+            # Keep the first time outside while the side stays the same, so
+            # a stream of readings does not postpone the delay.
             if self.pending != raw:
                 self.pending, self.pending_since = raw, now
         else:
@@ -292,7 +321,8 @@ class ClimateRule:
     ) -> None:
         """Apply new ranges, delay and sensors.
 
-        The readings are kept and judged again. A channel whose entity changed
+        The readings are kept and judged again (new ranges may put a value in or
+        out of range without a new reading). A channel whose entity changed
         starts empty; every other channel keeps its state, so a problem that
         continues keeps its start. A channel in ``renamed`` has the same sensor
         under a new entity ID and keeps its state as well.
@@ -348,7 +378,11 @@ class ClimateRule:
         """Take over the state from before a restart; call before feeding.
 
         ``reason`` and ``since`` are the reported problem; ``active`` lists
-        every active reason with its own start.
+        every active reason with its own start. Without this, a restart would
+        end a running problem and start its delay anew, and a repeating
+        notification would fire again. Restored problems still end through the
+        normal hysteresis when the first reading arrives. Nothing is restored
+        while the warning is off.
         """
         if not self._warning or reason not in REASONS or since is None:
             return
@@ -367,7 +401,13 @@ class ClimateRule:
                 channel.active, channel.active_since = side, start
 
     def evaluate(self, now: datetime) -> ClimateStatus:
-        """Promote waiting values past the delay and return the status."""
+        """Promote waiting values past the delay and return the status.
+
+        Call it after every reading and at the time ``next_check`` names: a
+        value can become a problem with no reading at all, because the delay
+        simply runs out. ``reason`` is the most important active one (the
+        order of ``REASONS``); ``active`` lists all of them.
+        """
         if not self._warning:
             return ClimateStatus(None, None)
         delay = self._delay()
@@ -408,7 +448,11 @@ class ClimateRule:
         return ClimateStatus(min(reasons, key=REASONS.index), self._since, active)
 
     def next_check(self, now: datetime) -> datetime | None:
-        """Return when the status can change without a new reading."""
+        """Return when the status can change without a new reading.
+
+        The earliest end of a delay or of the no-data wait, or None. The
+        monitor sets one timer to this time, so there is no polling.
+        """
         if not self._warning:
             return None
         times: list[datetime] = []

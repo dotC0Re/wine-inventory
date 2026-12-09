@@ -1,4 +1,11 @@
-"""Sensors with bottle counts, without list attributes (B.8, B.8.8)."""
+"""Sensors with bottle counts (B.8, B.8.8, B.8.11, B.8.12).
+
+The state is always a number of bottles. Attributes stay numbers, with two
+exceptions that carry a short list (``most_urgent`` of the drinking sensors,
+``bottles`` of the opened-bottle sensor); both are listed in
+``_unrecorded_attributes`` so that they never reach the recorder database.
+All of them refresh on every change of the data and daily at 00:00:01.
+"""
 
 from __future__ import annotations
 
@@ -85,7 +92,11 @@ class WineInventorySensor(SensorEntity):
 
         @callback
         def new_day(now: datetime) -> None:
-            # A new year changes which bottles have priority.
+            # A new year changes which bottles have priority, and the
+            # consumed count and the days of opened bottles also change with
+            # the date. ``async_track_time_change`` uses Home Assistant's own
+            # time zone, so the "day" is the local one. One second past
+            # midnight, so that the new date is surely the current one.
             self.async_write_ha_state()
 
         self.async_on_remove(
