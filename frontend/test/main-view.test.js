@@ -155,4 +155,6 @@ test("the more menu offers export to everyone, restore and settings to administr
   assert.deepEqual(moreEntries({ hasData: true, isAdmin: true }), ["export", "restore", "settings"]);
   assert.deepEqual(moreEntries({ isAdmin: true }), ["settings"]);
   assert.deepEqual(moreEntries(), []);
+  assert.deepEqual(moreEntries({ hasData: true, canBook: true }), ["stocktake", "export"]);
+  assert.deepEqual(moreEntries({ canBook: true }), []);
 });

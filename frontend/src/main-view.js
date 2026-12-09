@@ -62,8 +62,14 @@ export function priorityWineCount(wines) {
  * has one (B.8.12), export once data is loaded, restore with data and the
  * integration's settings for administrators only.
  */
-export function moreEntries({ hasData = false, isAdmin = false, hasTags = false } = {}) {
+export function moreEntries({
+  hasData = false,
+  isAdmin = false,
+  hasTags = false,
+  canBook = false,
+} = {}) {
   const entries = [];
+  if (hasData && canBook) entries.push("stocktake");
   if (hasTags) entries.push("tags");
   if (hasData) entries.push("export");
   if (hasData && isAdmin) entries.push("restore");

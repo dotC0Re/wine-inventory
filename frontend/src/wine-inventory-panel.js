@@ -34,6 +34,7 @@ import "./components/open-dialog.js";
 import "./components/origin-dialog.js";
 import "./components/pair-dialog.js";
 import "./components/scan-dialog.js";
+import "./components/stocktake-dialog.js";
 import "./components/suggest-dialog.js";
 import "./components/take-dialog.js";
 import "./components/quantity-dialog.js";
@@ -294,6 +295,13 @@ class WineInventoryPanel extends LitElement {
    * dialog's own focus restore and this one would fight.
    */
   async _closeDialog() {
+    // A dialog opened from the stocktake goes back to it (B.8.14).
+    const back = this._dialog?.payload?.returnTo;
+    if (back) {
+      this._dialogCount += 1;
+      this._dialog = { ...back, key: this._dialogCount };
+      return;
+    }
     this._dialog = null;
     await this.updateComplete;
     const opener = this._opener;
@@ -415,6 +423,7 @@ class WineInventoryPanel extends LitElement {
       add: () =>
         html`<wine-inventory-add-dialog
           .templateWineId=${wineId}
+          .location=${payload?.location ?? null}
           .hass=${this._hass}
           .store=${store}
           .t=${t}
@@ -522,6 +531,15 @@ class WineInventoryPanel extends LitElement {
           .hass=${this._hass}
           .file=${payload?.file ?? null}
         ></wine-inventory-scan-dialog>`,
+      stocktake: () =>
+        html`<wine-inventory-stocktake-dialog
+          .store=${store}
+          .t=${t}
+          .data=${data}
+          .writable=${writable}
+          .connected=${connected}
+          .session=${payload?.session ?? null}
+        ></wine-inventory-stocktake-dialog>`,
       take: () =>
         html`<wine-inventory-take-dialog
           .store=${store}

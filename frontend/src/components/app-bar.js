@@ -121,16 +121,19 @@ class WineInventoryAppBar extends LitElement {
       restore: { path: ICONS.upload, label: t("restore_menu") },
       settings: { path: ICONS.settings, label: t("settings_menu") },
       tags: { path: ICONS.tag, label: t("tags_manage") },
+      stocktake: { path: ICONS.check, label: t("stocktake_menu") },
     };
     return moreEntries({
       hasData: Boolean(this.store.data),
       isAdmin: Boolean(this.state.isAdmin),
       hasTags: Boolean(this.state.hasTags),
+      canBook: Boolean(this.store.writable),
     }).map((type) => ({ type, ...details[type] }));
   }
 
   _chooseMore(type) {
-    if (type === "tags") this._open("tags");
+    if (type === "stocktake") this._open("stocktake");
+    else if (type === "tags") this._open("tags");
     else if (type === "export") this._export();
     else if (type === "restore") this._open("restore");
     else if (type === "settings") this._navigate(SETTINGS_PATH);

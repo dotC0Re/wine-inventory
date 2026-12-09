@@ -757,6 +757,15 @@ export class InventoryStore {
     return result;
   }
 
+  /**
+   * Stocktake (B.8.14): sets the counted stock of a wine when it is still
+   * `expected`; otherwise the server answers `count_changed` with the stock
+   * now. No toast: the count list marks the row itself.
+   */
+  async count(wineId, quantity, expected) {
+    return this._change("count", { wine_id: wineId, quantity, expected });
+  }
+
   async create(wine, { confirmDuplicate = false, origin = null } = {}) {
     const object = originObject(origin);
     const result = await this._change("create", {
