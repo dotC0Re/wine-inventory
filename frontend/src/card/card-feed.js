@@ -37,6 +37,9 @@ export class CardFeed {
     this._loads = 0;
     this._unsubscribe = null;
     this._subscribing = false;
+    // Counts subscription attempts: a socket that drops while `subscribe` is in
+    // flight leaves that promise open, so a late answer must not count.
+    this._attempt = 0;
     this._retry = new Retry(retryDelays);
     this._onReady = () => {
       // The server forgot the subscription with the connection, and changes made
@@ -47,6 +50,8 @@ export class CardFeed {
     };
     this._onDisconnected = () => {
       this._unsubscribe = null;
+      this._subscribing = false;
+      this._attempt += 1;
     };
   }
 
@@ -111,14 +116,16 @@ export class CardFeed {
     const connection = this._connection;
     if (!connection || this._unsubscribe || this._subscribing) return;
     this._subscribing = true;
+    const attempt = ++this._attempt;
+    const current = () => this._session.isCurrent(session) && attempt === this._attempt;
     try {
       const unsubscribe = await subscribeChanges(connection, () => this._load(session));
-      if (this._session.isCurrent(session)) this._unsubscribe = unsubscribe;
+      if (current()) this._unsubscribe = unsubscribe;
       else release(unsubscribe);
     } catch {
-      if (this._session.isCurrent(session)) this._scheduleRetry(session);
+      if (current()) this._scheduleRetry(session);
     } finally {
-      if (this._session.isCurrent(session)) this._subscribing = false;
+      if (current()) this._subscribing = false;
     }
   }
 
@@ -128,7 +135,7 @@ export class CardFeed {
     try {
       const data = await sendCommand(this._connection, "list");
       if (!this._session.isCurrent(session) || load !== this._loads) return;
-      if (this._unsubscribe) this._retries = 0;
+      if (this._unsubscribe) this._retry.reset();
       this._onData(data);
       // A subscription that failed meanwhile is tried again.
       if (!this._unsubscribe && !this._subscribing) this._scheduleRetry(session);

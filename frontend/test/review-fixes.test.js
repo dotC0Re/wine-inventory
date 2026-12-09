@@ -312,6 +312,50 @@ test("after a lost connection the card subscribes and loads again", async () => 
   assert.equal(connection.subscribeCalls, 2);
 });
 
+// --- Review of 0.12.4 (M-1): the card's back-off and a subscription lost in flight ---
+
+test("a successful load resets the card's back-off", async () => {
+  let fails = 1;
+  const connection = new ScriptedConnection({
+    list: () => {
+      if (fails > 0) {
+        fails -= 1;
+        throw { code: "not_found", message: "No.", translation_key: "not_loaded" };
+      }
+      return LIST;
+    },
+  });
+  const { instance, seen } = feed(connection, [5, 500, 500]);
+  await wait(30);
+  assert.equal(seen.data.length, 1);
+  // The next failure waits the first delay again, not the third.
+  fails = 1;
+  instance.reload();
+  await wait(30);
+  assert.equal(seen.data.length, 2);
+  instance.stop();
+});
+
+test("a subscription lost in flight is made again when the connection is back", async () => {
+  const connection = new ScriptedConnection({ list: LIST });
+  const subscribe = connection.subscribeMessage.bind(connection);
+  // The first `subscribe` never answers, as when the socket drops while it is sent.
+  connection.subscribeMessage = function () {
+    if (this.subscribeCalls === 0) {
+      this.subscribeCalls += 1;
+      return new Promise(() => {});
+    }
+    return subscribe();
+  };
+  const { instance } = feed(connection);
+  await wait(20);
+  connection.dispatchEvent(new Event("disconnected"));
+  connection.dispatchEvent(new Event("ready"));
+  await wait(20);
+  assert.equal(connection.subscribeCalls, 2);
+  instance.stop();
+});
+
 // --- 0.12.1: the card reads the climate again ---------------------------------------------
 
 test("the feed tells when the connection is ready again", async () => {
