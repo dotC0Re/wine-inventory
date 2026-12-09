@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from .drinking import normalize_text
+from .identity import normalize_text
 from .model import WINE_TYPES
 
 _LOGGER = logging.getLogger(__name__)

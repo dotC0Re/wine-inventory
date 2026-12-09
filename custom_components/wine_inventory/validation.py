@@ -12,8 +12,8 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 
-from .drinking import normalize_text
 from .errors import _SUBJECTS, InventoryError, _field_invalid, _invalid
+from .identity import normalize_text
 from .model import (
     ACQUISITION_FIELDS,
     ACQUISITION_TYPES,
