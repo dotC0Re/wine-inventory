@@ -1,10 +1,11 @@
 """The contract of B.8.1 over a real WebSocket (B.10: T-xx)."""
 
 import asyncio
+import contextlib
 import json
 import uuid
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.auth.const import GROUP_ID_USER
@@ -16,7 +17,9 @@ from pytest_homeassistant_custom_component.common import (
     MockUser,
 )
 
+from custom_components.wine_inventory.runtime import WineInventory
 from custom_components.wine_inventory.storage import InventoryStorage
+from custom_components.wine_inventory.websocket_api import _HISTORY_FILTERS, COMMANDS
 
 WRITE = "homeassistant.helpers.storage.Store._async_write_data"
 
@@ -750,3 +753,62 @@ async def test_failures_outside_the_lock_reach_the_diagnostics(
     assert "secret" not in message
     assert list(inventory.error_codes)[-1] == "RuntimeError"
     assert inventory.error_total == 4
+
+
+class _Payload(dict):
+    """A payload that remembers which keys the handler looked at."""
+
+    def __init__(self, keys: tuple[str, ...]) -> None:
+        super().__init__({key: True for key in keys})
+        self.read: set[str] = set()
+
+    def get(self, key, default=None):
+        self.read.add(key)
+        return super().get(key, default)
+
+    def __getitem__(self, key):
+        self.read.add(key)
+        return super().__getitem__(key)
+
+    def __contains__(self, key) -> bool:
+        self.read.add(key)
+        return super().__contains__(key)
+
+
+@pytest.mark.parametrize("name", sorted(COMMANDS))
+async def test_every_declared_key_reaches_its_handler(name: str) -> None:
+    """A key a command declares is read by its handler, not silently dropped."""
+    handler, keys = COMMANDS[name]
+    payload = _Payload(keys)
+    user = MagicMock()
+    user.id = "user-1"
+    inventory = MagicMock(spec=WineInventory)
+    inventory.knowledge = MagicMock()
+    # Only the keys read before an error matter.
+    with contextlib.suppress(Exception):
+        await handler(inventory, user, payload)
+    assert set(keys) - payload.read == set()
+
+
+def test_the_history_commands_share_their_filter_keys() -> None:
+    """One list names the filters of ``history`` and ``history_csv``."""
+    for name in ("history", "history_csv"):
+        assert set(_HISTORY_FILTERS) <= set(COMMANDS[name][1])
+
+
+async def test_a_handler_gets_only_the_declared_keys(
+    entry: MockConfigEntry, connect
+) -> None:
+    """The payload is the declared keys that the message carries."""
+    seen: list[dict[str, Any]] = []
+
+    async def spy(self, **filters):
+        seen.append(filters)
+        return {}
+
+    panel = await connect()
+    with patch.object(WineInventory, "async_history", spy):
+        await panel.ok("history", year=2026, limit=5)
+    assert seen[0]["year"] == 2026
+    assert seen[0]["limit"] == 5
+    assert seen[0]["query"] is None

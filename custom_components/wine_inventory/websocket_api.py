@@ -81,15 +81,27 @@ def _loaded_inventory(
     return entries[0].runtime_data
 
 
+# Every command: its handler and the keys it declares. The handler gets a
+# payload with these keys only; ``tests/test_websocket_api.py`` checks that it
+# reads each one.
+COMMANDS: dict[str, tuple[Handler, tuple[str, ...]]] = {}
+
+
 def _command(
     name: str,
     *keys: str,
     write: bool = False,
     admin: bool = False,
 ) -> Callable[[Handler], websocket_api.const.WebSocketCommandHandler]:
-    """Turn a handler into a command with permission and error handling."""
+    """Turn a handler into a command with permission and error handling.
+
+    The handler gets the declared ``keys`` that the message carries as one
+    ``payload`` dict, and nothing else.
+    """
 
     def decorate(handler: Handler) -> websocket_api.const.WebSocketCommandHandler:
+        COMMANDS[name] = (handler, keys)
+
         @wraps(handler)
         async def handle(
             hass: HomeAssistant,
@@ -110,7 +122,8 @@ def _command(
             if (inventory := _loaded_inventory(hass, connection, msg["id"])) is None:
                 return
             try:
-                result = await handler(inventory, user, msg)
+                payload = {key: msg[key] for key in keys if key in msg}
+                result = await handler(inventory, user, payload)
             except InventoryError as err:
                 # Codes only; an error that came through the change lock is
                 # already marked and not counted twice.
@@ -135,8 +148,8 @@ def _command(
     return decorate
 
 
-def _flag(msg: dict[str, Any], key: str, default: bool = False) -> bool:
-    value = msg.get(key, default)
+def _flag(payload: dict[str, Any], key: str, default: bool = False) -> bool:
+    value = payload.get(key, default)
     if not isinstance(value, bool):
         raise InventoryError(
             "invalid_input",
@@ -149,7 +162,7 @@ def _flag(msg: dict[str, Any], key: str, default: bool = False) -> bool:
 
 @_command("list")
 async def ws_list(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return all wines, empty ones included, with status and totals."""
     return inventory.view()
@@ -157,27 +170,27 @@ async def ws_list(
 
 @_command("create", "wine", "confirm_duplicate", "origin", write=True)
 async def ws_create(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Add a wine; its bottles are an acquisition with an optional origin."""
     return await inventory.async_create(
-        msg.get("wine"),
-        confirm_duplicate=_flag(msg, "confirm_duplicate"),
-        origin=msg.get("origin"),
+        payload.get("wine"),
+        confirm_duplicate=_flag(payload, "confirm_duplicate"),
+        origin=payload.get("origin"),
         booked_by=user.id,
     )
 
 
 @_command("save", "revision", "wine_id", "fields", "confirm_duplicate", write=True)
 async def ws_save(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Change master data."""
     return await inventory.async_save(
-        msg.get("revision"),
-        msg.get("wine_id"),
-        msg.get("fields"),
-        confirm_duplicate=_flag(msg, "confirm_duplicate"),
+        payload.get("revision"),
+        payload.get("wine_id"),
+        payload.get("fields"),
+        confirm_duplicate=_flag(payload, "confirm_duplicate"),
     )
 
 
@@ -195,40 +208,40 @@ async def ws_save(
     write=True,
 )
 async def ws_adjust(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Add or remove bottles; both are logged (B.8.7, B.8.10)."""
     return await inventory.async_adjust(
-        msg.get("delta"),
-        wine_id=msg.get("wine_id"),
-        reason=msg.get("reason"),
-        note=msg.get("note"),
+        payload.get("delta"),
+        wine_id=payload.get("wine_id"),
+        reason=payload.get("reason"),
+        note=payload.get("note"),
         user_id=user.id,
         booked_by=user.id,
-        source_type=msg.get("source_type"),
-        source=msg.get("source"),
-        price_cents=msg.get("price_cents"),
-        origin_note=msg.get("origin_note"),
-        at=msg.get("at"),
+        source_type=payload.get("source_type"),
+        source=payload.get("source"),
+        price_cents=payload.get("price_cents"),
+        origin_note=payload.get("origin_note"),
+        at=payload.get("at"),
     )
 
 
 @_command("tag_rename", "revision", "from", "to", write=True)
 async def ws_tag_rename(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Rename a tag on every wine; an existing target tag merges (B.8.12)."""
     return await inventory.async_tag_rename(
-        msg.get("revision"), msg.get("from"), msg.get("to")
+        payload.get("revision"), payload.get("from"), payload.get("to")
     )
 
 
 @_command("tag_delete", "revision", "tag", write=True)
 async def ws_tag_delete(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Remove a tag from every wine (B.8.12)."""
-    return await inventory.async_tag_delete(msg.get("revision"), msg.get("tag"))
+    return await inventory.async_tag_delete(payload.get("revision"), payload.get("tag"))
 
 
 @_command(
@@ -241,15 +254,15 @@ async def ws_tag_delete(
     write=True,
 )
 async def ws_open(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Open a bottle: a record and, by default, a withdrawal (B.8.12)."""
     return await inventory.async_open(
-        wine_id=msg.get("wine_id"),
-        withdraw=_flag(msg, "withdraw", True),
-        preservation=msg.get("preservation"),
-        note=msg.get("note"),
-        opened_at=msg.get("opened_at"),
+        wine_id=payload.get("wine_id"),
+        withdraw=_flag(payload, "withdraw", True),
+        preservation=payload.get("preservation"),
+        note=payload.get("note"),
+        opened_at=payload.get("opened_at"),
         user_id=user.id,
     )
 
@@ -264,48 +277,48 @@ async def ws_open(
     write=True,
 )
 async def ws_opened_update(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Change way of keeping, note and optionally the time of an opened bottle."""
     return await inventory.async_opened_update(
-        msg.get("revision"),
-        msg.get("entry_id"),
-        msg.get("preservation"),
-        msg.get("note"),
+        payload.get("revision"),
+        payload.get("entry_id"),
+        payload.get("preservation"),
+        payload.get("note"),
         user_id=user.id,
-        opened_at=msg.get("opened_at"),
+        opened_at=payload.get("opened_at"),
     )
 
 
 @_command("opened_finish", "revision", "entry_id", write=True)
 async def ws_opened_finish(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """End an opened bottle; the stock stays as it is."""
     return await inventory.async_opened_finish(
-        msg.get("revision"), msg.get("entry_id"), user_id=user.id
+        payload.get("revision"), payload.get("entry_id"), user_id=user.id
     )
 
 
 @_command("consumption", "wine_id")
 async def ws_consumption(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the consumption log, newest first; of one wine if asked."""
-    return inventory.consumption(msg.get("wine_id"))
+    return inventory.consumption(payload.get("wine_id"))
 
 
 @_command("acquisitions", "wine_id")
 async def ws_acquisitions(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the acquisition log, newest first; of one wine if asked."""
-    return inventory.acquisitions(msg.get("wine_id"))
+    return inventory.acquisitions(payload.get("wine_id"))
 
 
 @_command("acquisition_sources")
 async def ws_acquisition_sources(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the known sources per type for suggestions (B.8.10)."""
     return inventory.acquisition_sources()
@@ -324,59 +337,34 @@ _HISTORY_FILTERS = (
 )
 
 
-@_command(
-    "history",
-    "direction",
-    "year",
-    "start",
-    "end",
-    "reason",
-    "source_type",
-    "wine_id",
-    "query",
-    "user_id",
-    "before",
-    "limit",
-)
+@_command("history", *_HISTORY_FILTERS, "before", "limit")
 async def ws_history(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the filtered history with totals and years (B.8.8)."""
     return await inventory.async_history(
-        **{key: msg.get(key) for key in (*_HISTORY_FILTERS, "before", "limit")}
+        **{key: payload.get(key) for key in (*_HISTORY_FILTERS, "before", "limit")}
     )
 
 
-@_command(
-    "history_csv",
-    "direction",
-    "year",
-    "start",
-    "end",
-    "reason",
-    "source_type",
-    "wine_id",
-    "query",
-    "user_id",
-    "language",
-)
+@_command("history_csv", *_HISTORY_FILTERS, "language")
 async def ws_history_csv(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the filtered history as a CSV file (B.8.8, H3)."""
     return await inventory.async_history_csv(
-        language_code(msg.get("language")),
-        **{key: msg.get(key) for key in _HISTORY_FILTERS},
+        language_code(payload.get("language")),
+        **{key: payload.get(key) for key in _HISTORY_FILTERS},
     )
 
 
 @_command("history_stats", "year", "start", "end")
 async def ws_history_stats(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the statistics and the runway of the stock (B.8.9)."""
     return await inventory.async_history_stats(
-        **{key: msg.get(key) for key in ("year", "start", "end")}
+        **{key: payload.get(key) for key in ("year", "start", "end")}
     )
 
 
@@ -391,27 +379,27 @@ async def ws_history_stats(
     write=True,
 )
 async def ws_consumption_update(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Change reason, note and optionally the time of a consumption entry."""
     return await inventory.async_consumption_update(
-        msg.get("revision"),
-        msg.get("entry_id"),
-        msg.get("reason"),
-        msg.get("note"),
+        payload.get("revision"),
+        payload.get("entry_id"),
+        payload.get("reason"),
+        payload.get("note"),
         user_id=user.id,
-        at=msg.get("at"),
-        rating=msg.get("rating", KEEP),
+        at=payload.get("at"),
+        rating=payload.get("rating", KEEP),
     )
 
 
 @_command("consumption_delete", "revision", "entry_id", write=True)
 async def ws_consumption_delete(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Delete a consumption entry; the stock stays as it is."""
     return await inventory.async_consumption_delete(
-        msg.get("revision"), msg.get("entry_id"), user_id=user.id
+        payload.get("revision"), payload.get("entry_id"), user_id=user.id
     )
 
 
@@ -428,18 +416,18 @@ async def ws_consumption_delete(
     write=True,
 )
 async def ws_acquisition_add(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Record the origin of bottles already in stock; the stock stays."""
     return await inventory.async_acquisition_add(
-        msg.get("revision"),
-        msg.get("wine_id"),
-        msg.get("count"),
-        source_type=msg.get("source_type"),
-        source=msg.get("source"),
-        price_cents=msg.get("price_cents"),
-        note=msg.get("note"),
-        at=msg.get("at"),
+        payload.get("revision"),
+        payload.get("wine_id"),
+        payload.get("count"),
+        source_type=payload.get("source_type"),
+        source=payload.get("source"),
+        price_cents=payload.get("price_cents"),
+        note=payload.get("note"),
+        at=payload.get("at"),
         user_id=user.id,
     )
 
@@ -456,64 +444,67 @@ async def ws_acquisition_add(
     write=True,
 )
 async def ws_acquisition_update(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Change type, source, price, note and optionally the time of an entry."""
     return await inventory.async_acquisition_update(
-        msg.get("revision"),
-        msg.get("entry_id"),
-        msg.get("source_type"),
-        msg.get("source"),
-        msg.get("price_cents"),
-        msg.get("note"),
+        payload.get("revision"),
+        payload.get("entry_id"),
+        payload.get("source_type"),
+        payload.get("source"),
+        payload.get("price_cents"),
+        payload.get("note"),
         user_id=user.id,
-        at=msg.get("at"),
+        at=payload.get("at"),
     )
 
 
 @_command("acquisition_delete", "revision", "entry_id", write=True)
 async def ws_acquisition_delete(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Delete an acquisition entry; the stock stays as it is."""
     return await inventory.async_acquisition_delete(
-        msg.get("revision"), msg.get("entry_id"), user_id=user.id
+        payload.get("revision"), payload.get("entry_id"), user_id=user.id
     )
 
 
 @_command("set_quantity", "revision", "wine_id", "quantity", write=True)
 async def ws_set_quantity(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Correct the quantity."""
     return await inventory.async_set_quantity(
-        msg.get("revision"), msg.get("wine_id"), msg.get("quantity"), user_id=user.id
+        payload.get("revision"),
+        payload.get("wine_id"),
+        payload.get("quantity"),
+        user_id=user.id,
     )
 
 
 @_command("delete", "revision", "wine_id", "with_history", write=True)
 async def ws_delete(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Delete an empty wine; with a history it is archived unless told otherwise."""
     return await inventory.async_delete(
-        msg.get("revision"),
-        msg.get("wine_id"),
-        with_history=_flag(msg, "with_history"),
+        payload.get("revision"),
+        payload.get("wine_id"),
+        with_history=_flag(payload, "with_history"),
     )
 
 
 @_command("undo", "revision", write=True)
 async def ws_undo(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Take back the own last booking."""
-    return await inventory.async_undo(msg.get("revision"), user_id=user.id)
+    return await inventory.async_undo(payload.get("revision"), user_id=user.id)
 
 
 @_command("export")
 async def ws_export(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return a backup of the stock."""
     return inventory.export()
@@ -523,20 +514,20 @@ async def ws_export(
     "restore", "revision", "json", "json_gzip", "confirmed", write=True, admin=True
 )
 async def ws_restore(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Replace the stock with a backup."""
     return await inventory.async_restore(
-        msg.get("revision"),
-        msg.get("json"),
-        confirmed=msg.get("confirmed"),
-        json_gzip=msg.get("json_gzip"),
+        payload.get("revision"),
+        payload.get("json"),
+        confirmed=payload.get("confirmed"),
+        json_gzip=payload.get("json_gzip"),
     )
 
 
 @_command("settings")
 async def ws_settings(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the AI Task entities and whether they can read photos."""
     return ai.settings(inventory.hass)
@@ -549,7 +540,7 @@ def _climate_entry(inventory: WineInventory) -> Any:
 
 @_command("climate")
 async def ws_climate(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return the cellar climate setup, ranges in the unit of the user (B.8.13)."""
     hass = inventory.hass
@@ -588,10 +579,10 @@ async def ws_climate(
 
 @_command("climate_warning", "on", write=True)
 async def ws_climate_warning(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Switch the warning of the cellar climate on or off (B.8.13)."""
-    if not isinstance(msg.get("on"), bool):
+    if not isinstance(payload.get("on"), bool):
         raise InventoryError(
             "invalid_input",
             "on: boolean required.",
@@ -616,7 +607,7 @@ async def ws_climate_warning(
     try:
         await hass.services.async_call(
             "switch",
-            "turn_on" if msg["on"] else "turn_off",
+            "turn_on" if payload["on"] else "turn_off",
             {"entity_id": entity_id},
             blocking=True,
             context=Context(user_id=user.id),
@@ -627,66 +618,66 @@ async def ws_climate_warning(
             "The cellar climate warning could not be switched.",
             key="climate_warning_failed",
         ) from err
-    return {"on": msg["on"]}
+    return {"on": payload["on"]}
 
 
 @_command("analyze", "text", "images", "ai_entity", write=True)
 async def ws_analyze(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Turn a text or label photos into suggestions; nothing is stored."""
     return await ai.async_analyze(
         inventory,
-        text=msg.get("text"),
-        images=msg.get("images"),
-        ai_entity=msg.get("ai_entity"),
+        text=payload.get("text"),
+        images=payload.get("images"),
+        ai_entity=payload.get("ai_entity"),
         user_id=user.id,
     )
 
 
 @_command("import", "items", write=True)
 async def ws_import(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Add and create wines in one change."""
-    return await inventory.async_import(msg.get("items"), user_id=user.id)
+    return await inventory.async_import(payload.get("items"), user_id=user.id)
 
 
 @_command("enrich", "wine", "wine_id", "ai_entity", "language", "context", write=True)
 async def ws_enrich(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Suggest supplementary data for one wine; nothing is stored."""
     return await advice.async_enrich(
         inventory,
-        wine=msg.get("wine"),
-        wine_id=msg.get("wine_id"),
-        ai_entity=msg.get("ai_entity"),
+        wine=payload.get("wine"),
+        wine_id=payload.get("wine_id"),
+        ai_entity=payload.get("ai_entity"),
         user_id=user.id,
-        language=msg.get("language"),
-        context=msg.get("context"),
+        language=payload.get("language"),
+        context=payload.get("context"),
     )
 
 
 @_command("vocabulary", "language")
 async def ws_vocabulary(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Return grape and region names for suggestions (B.8.6 part 3)."""
-    return inventory.knowledge.vocabulary(language_code(msg.get("language")))
+    return inventory.knowledge.vocabulary(language_code(payload.get("language")))
 
 
 @_command("pair", "dish", "ai_entity", "language", write=True)
 async def ws_pair(
-    inventory: WineInventory, user: User, msg: dict[str, Any]
+    inventory: WineInventory, user: User, payload: dict[str, Any]
 ) -> dict[str, Any]:
     """Suggest wines in stock for a dish; nothing is stored."""
     return await advice.async_pair(
         inventory,
-        dish=msg.get("dish"),
-        ai_entity=msg.get("ai_entity"),
+        dish=payload.get("dish"),
+        ai_entity=payload.get("ai_entity"),
         user_id=user.id,
-        language=msg.get("language"),
+        language=payload.get("language"),
     )
 
 
