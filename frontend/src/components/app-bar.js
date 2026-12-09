@@ -14,7 +14,7 @@ import { canPair } from "../assist.js";
 import { downloadText } from "../backup.js";
 import { captureModes } from "../capture.js";
 import { define } from "../define.js";
-import { ICONS, icon } from "../look.js";
+import { ICONS, brandMark, icon } from "../look.js";
 import { moreEntries } from "../main-view.js";
 import { canScan } from "../scan.js";
 import { menuKey } from "../menu.js";
@@ -250,7 +250,7 @@ class WineInventoryAppBar extends LitElement {
                 </button>`
               : nothing
           }
-          <h1>${t("title")}</h1>
+          <h1>${brandMark()}<span>${t("title")}</span></h1>
           <button
             type="button"
             class="icon-button add"

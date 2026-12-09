@@ -41,6 +41,27 @@ export const panelStyles = css`
     overflow-wrap: anywhere;
   }
 
+  /* The brand mark next to the title (docs/brand). */
+  .appbar h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-mark {
+    flex: none;
+    width: 28px;
+    height: 32px;
+  }
+
+  .brand-mark .wine {
+    fill: light-dark(#990d35, #ed7893);
+  }
+
+  .brand-mark .wine-low {
+    fill: light-dark(#aa344e, #d96580);
+  }
+
   .icon-button {
     position: relative;
     display: inline-flex;

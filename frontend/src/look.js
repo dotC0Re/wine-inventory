@@ -6,6 +6,28 @@
 import { css, html, svg } from "lit";
 import { STATE_GLYPHS } from "./opened.js";
 
+/**
+ * The brand mark (docs/brand/icon.svg) for the app bar: the cellar arch in the
+ * text colour of the bar, the bottle in wine red, lighter in dark mode. It is
+ * decoration next to the title and hidden from assistive technology. The lines
+ * are a little heavier than in the icon (9 instead of 6.5), so that they hold
+ * up at 32 px.
+ */
+export function brandMark() {
+  return svg`<svg class="brand-mark" viewBox="290 44 302 354" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="currentColor" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M357 392H296V195C296 115 361 50 441 50S586 115 586 195V392H525V238C525 203 549 175 584 175M298 175C333 175 357 203 357 238V392"/>
+      <path d="M298 256H357M298 325H357M525 256H584M525 325H584"/>
+    </g>
+    <g class="wine">
+      <path d="M427 76H455Q461 76 461 82V88Q461 93 457 94V143C457 158 465 166 480 178 499 194 507 212 507 238V301L499 296V238C499 216 492 200 475 185 462 174 453 164 450 151H432C429 164 420 174 407 185 390 200 383 216 383 238V296L375 301V238C375 212 383 194 402 178 417 166 425 158 425 143V94Q421 93 421 88V82Q421 76 427 76Z"/>
+      <path d="M375 308C414 276 468 276 507 308V316C463 289 419 289 375 316Z"/>
+      <path d="M375 348C414 318 468 318 507 348V356C463 330 419 330 375 356Z"/>
+    </g>
+    <path class="wine-low" d="M375 388C414 359 468 359 507 388V394C463 375 419 375 375 394Z"/>
+  </svg>`;
+}
+
 /** Icon paths, 24 × 24, drawn for this project. */
 export const ICONS = {
   menu: "M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z",
