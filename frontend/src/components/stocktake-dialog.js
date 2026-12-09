@@ -135,7 +135,24 @@ export class WineInventoryStocktakeDialog extends DialogContent {
       .show-empty {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 10px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+
+      .show-empty input {
+        flex: none;
+        width: 22px;
+        min-height: 22px;
+        height: 22px;
+        margin: 0;
+        padding: 0;
+        accent-color: var(--wi-primary);
+      }
+
+      .row .name,
+      .row .meta {
+        display: block;
       }
 
       .count .value {
