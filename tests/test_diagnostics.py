@@ -17,14 +17,14 @@ from custom_components.wine_inventory.const import DOMAIN
 from custom_components.wine_inventory.diagnostics import (
     async_get_config_entry_diagnostics,
 )
-from custom_components.wine_inventory.inventory import (
+from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import (
     ACQUISITION_FIELDS,
     CONSUMPTION_FIELDS,
     EXPORT_FORMAT_VERSION,
     OPENED_FIELDS,
     STORED_FIELDS,
-    Inventory,
-    InventoryError,
 )
 from custom_components.wine_inventory.storage import STORAGE_MINOR_VERSION
 

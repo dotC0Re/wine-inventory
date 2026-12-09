@@ -10,12 +10,8 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.wine_inventory.const import DOMAIN
-from custom_components.wine_inventory.inventory import (
-    MAX_YEAR,
-    PRIORITY_STATUSES,
-    drinking_events,
-    drinking_overview,
-)
+from custom_components.wine_inventory.drinking import drinking_events, drinking_overview
+from custom_components.wine_inventory.model import MAX_YEAR, PRIORITY_STATUSES
 from custom_components.wine_inventory.sensor import WineInventoryDrinkingSensor
 
 from .conftest import set_up_first_entry

@@ -29,8 +29,9 @@ from .const import (
     DOMAIN,
     SIGNAL_CHANGED,
 )
-from .inventory import KEEP, InventoryError
+from .errors import InventoryError
 from .knowledge import language_code
+from .model import KEEP
 
 if TYPE_CHECKING:
     from .runtime import WineInventory

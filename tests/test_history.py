@@ -14,14 +14,10 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.wine_inventory.backup import export_json, parse_export
 from custom_components.wine_inventory.const import DOMAIN
-from custom_components.wine_inventory.inventory import (
-    CONSUMPTION_WARN,
-    MAX_CONSUMPTION,
-    Inventory,
-    export_json,
-    parse_export,
-)
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import CONSUMPTION_WARN, MAX_CONSUMPTION
 
 from .test_consumption import entry_of
 from .test_inventory import LATER, NOW, YEAR, add, downgrade, rejected

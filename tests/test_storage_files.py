@@ -19,7 +19,7 @@ from homeassistant.util.file import WriteError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.wine_inventory.const import CONF_CREATE_EMPTY, DOMAIN
-from custom_components.wine_inventory.inventory import InventoryError
+from custom_components.wine_inventory.errors import InventoryError
 
 ATOMIC_WRITE = "homeassistant.helpers.storage.write_utf8_file_atomic"
 

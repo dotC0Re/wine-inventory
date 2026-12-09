@@ -13,21 +13,18 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.wine_inventory.backup import export_json, parse_export
 from custom_components.wine_inventory.const import DOMAIN
-from custom_components.wine_inventory.inventory import (
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import (
     ACQUISITION_FIELDS,
     ACQUISITION_WARN,
     MAX_ACQUISITIONS,
     MAX_SOURCES_LISTED,
-    ImportUndoEntry,
-    Inventory,
-    UndoBook,
-    UndoEntry,
-    export_json,
-    parse_export,
-    validate_acquisition_entry,
 )
 from custom_components.wine_inventory.services import ADJUST_SCHEMA
+from custom_components.wine_inventory.undo import ImportUndoEntry, UndoBook, UndoEntry
+from custom_components.wine_inventory.validation import validate_acquisition_entry
 
 from .test_action_and_sensors import act
 from .test_history import book

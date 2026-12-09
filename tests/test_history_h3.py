@@ -15,12 +15,9 @@ from homeassistant.auth.const import GROUP_ID_READ_ONLY
 from homeassistant.core import HomeAssistant
 
 from custom_components.wine_inventory import backup as backup_module
-from custom_components.wine_inventory.inventory import (
-    KEEP,
-    MAX_RESTORE_BYTES,
-    Inventory,
-    unpack_export,
-)
+from custom_components.wine_inventory.backup import unpack_export
+from custom_components.wine_inventory.inventory import Inventory
+from custom_components.wine_inventory.model import KEEP, MAX_RESTORE_BYTES
 
 from .test_history import book, history_stock
 from .test_inventory import LATER, NOW, add, rejected

@@ -20,17 +20,15 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final
 
-from .inventory import (
+from .errors import InventoryError
+from .model import (
     DEFAULT_BOTTLE_ML,
     MAX_QUANTITY,
     MAX_VALUE_CENTS,
     MIN_AT_YEAR,
     WINE_TYPES,
-    InventoryError,
-    validate_field,
-    validate_fields,
-    validate_source,
 )
+from .validation import validate_field, validate_fields, validate_source
 
 
 @dataclass(frozen=True)
