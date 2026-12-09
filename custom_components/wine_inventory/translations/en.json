@@ -164,6 +164,9 @@
     "archive_list_required": {
       "message": "Archive: list required."
     },
+    "archive_too_large": {
+      "message": "At most {maximum} archived wines are possible."
+    },
     "archive_wine_not_empty": {
       "message": "Archived wine {position}: the quantity must be 0."
     },

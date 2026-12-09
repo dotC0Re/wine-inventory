@@ -31,6 +31,9 @@ MAX_USER_ID: Final = 64
 # repair issue warns.
 MAX_ACQUISITIONS: Final = 10_000
 ACQUISITION_WARN: Final = 9_000
+# Every archived wine has an entry in one of the two logs (B.8.8), so the
+# archive is bounded by what the logs can hold, and a write cannot exceed it.
+MAX_ARCHIVE: Final = MAX_CONSUMPTION + MAX_ACQUISITIONS
 MAX_SOURCE: Final = 100
 MAX_ACQUISITION_NOTE: Final = 500
 MAX_SOURCES_LISTED: Final = 20

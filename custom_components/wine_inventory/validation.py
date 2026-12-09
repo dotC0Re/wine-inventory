@@ -24,6 +24,7 @@ from .model import (
     MATURITY_SOURCES,
     MAX_ACQUISITION_NOTE,
     MAX_ACQUISITIONS,
+    MAX_ARCHIVE,
     MAX_BOTTLE_ML,
     MAX_CONSUMPTION,
     MAX_CONSUMPTION_NOTE,
@@ -580,12 +581,13 @@ def _validate_archive(items: Any, wine_ids: Collection[str]) -> dict[str, Wine]:
     """Validate the archive: empty wines whose IDs differ from the wines'."""
     if not isinstance(items, list):
         raise _invalid("archive_list_required", "Archive: list required.")
-    archive = _validate_wine_list(
-        items,
-        label="Archived wine",
-        taken=wine_ids,
-        limit=MAX_CONSUMPTION,
-    )
+    if len(items) > MAX_ARCHIVE:
+        raise _invalid(
+            "archive_too_large",
+            f"At most {MAX_ARCHIVE} archived wines are possible.",
+            maximum=MAX_ARCHIVE,
+        )
+    archive = _validate_wine_list(items, label="Archived wine", taken=wine_ids)
     for position, wine in enumerate(archive.values(), start=1):
         if wine["quantity"] != 0:
             raise _invalid(
@@ -741,7 +743,6 @@ def _validate_wine_list(
     *,
     label: str = "Wine",
     taken: Collection[str] = (),
-    limit: int = MAX_WINES,
 ) -> dict[str, Wine]:
     """Validate stored wines of the current shape.
 
@@ -749,7 +750,7 @@ def _validate_wine_list(
     """
     if not isinstance(items, list):
         raise _invalid("list_required", "Wine list: list required.")
-    if len(items) > limit:
+    if len(items) > MAX_WINES:
         raise _too_many_wines()
     wines: dict[str, Wine] = {}
     for position, item in enumerate(items, start=1):
