@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.12.5; decisions E-01 to E-19 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
+As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.12.5; decisions E-01 to E-20 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -1603,7 +1603,8 @@ contract is silent, sections 4.1 to 4.9 of the concept apply.
 - Migration 1.6 → 1.7 adds `tags: []` to every wine and archived wine and an empty
   `opened`. Export format 7 adds both; restore reads formats 1 to 7, older formats get empty
   values, and a `tags` or `opened` key in an older format is refused (F-74). Going back to
-  0.10.x after the migration is not supported.
+  0.10.x after the migration is not supported. Since E-20 (after 0.12.5) format 7 is the oldest version
+  read: storage and restore of formats 1 to 6 are refused.
 - New error keys as listed in 4.3 of the concept; positioned errors carry `log` = `opened`.
 
 **Opened bottle – model:** an independent, short-lived record, not a state of the stock.
@@ -2131,6 +2132,7 @@ All decided by the client on 2026-11-30, except E-11 (2026-12-01); E-01 to E-07 
 | E-17 | Show the drinking windows as a calendar and add drinking sensors (V-18, V-19)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-9 of `docs/calendar-sensors-concept.md`: grouped all-day events at the status changes, three sensors per status without a "peak", a calendar blueprint, no change to panel and card. Contract in B.8.11, planned as 0.10.0. |
 | E-18 | Tags and opened bottles with the time they have been open (V-20, V-22)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/tags-opened-concept.md`: free tags (at most 8, 24 characters, *Tags* in both languages, AND filter, *Manage tags*), an opened bottle as an independent short-lived record that by default takes the bottle out of the stock, the keeping table of B.8.12, sensors and a blueprint. Contract in B.8.12, planned as 0.11.0; a mockup comes first. |
 | E-19 | Show the cellar climate from existing sensors and warn, and offer a diagnostics download (V-23, V-24)? | **Yes**, decided by the client on 2026-12-08 with the recommendations K-1 to K-13 of `docs/climate-diagnostics-concept.md` and two changes: the climate warning can be switched on and off (a switch entity, also in the panel), and the chart has *24 hours* and *7 days* from the start. Contract in B.8.13, planned as 0.12.0. |
+| E-20 | Keep migrating and restoring the data of every earlier release before 1.0.0? | **No**, decided by the client on 2026-12-09: the client is the only user and the production instance already runs storage minor version 7. Format 7 (`Store` minor version 7, export format 7, since 0.11.0) is the oldest supported version; an older stored file is refused like a newer one (repair issue, the file stays untouched) and an older export is `backup_too_old` (`version`). The upgrade chain stays: until 1.0.0 every schema change adds a step from 7 on. With 1.0.0 the schema is declared stable and the steps before it may go; from then on every migration stays. An export of an older format can still be restored with 0.12.5 and exported again. |
 
 ### B.12 Proposals from the market comparison (2026-12-01)
 

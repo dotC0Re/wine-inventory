@@ -272,15 +272,13 @@ Exports use format 7, which includes the storage place, the tags, the
 reservations, the consumption log (with the value per bottle, the rating and
 the user ID of every entry), the acquisition log (where bottles came from: shop
 or winery, giver, price per bottle), the opened bottles and the archive of
-wines removed from the catalog. Older
-exports can still be restored: format 6 (0.9.x and 0.10.x) without tags and
-opened bottles, format 5 (0.8.x) without an acquisition log,
-format 4 (0.7.x) also without reservations and users, format 3 (0.6.x) also
-without an archive, format 2 (0.5.x) without a log, format 1 (0.4.x) also
-without storage places. Versions 0.5.0, 0.6.0, 0.7.0, 0.8.0, 0.9.0 and 0.11.0 update
-the stored data on their first start, and going back to an older version
-afterwards is not supported: it does not start with the updated data. Make an
-export before updating.
+wines removed from the catalog. Format 7 (since 0.11.0) is the oldest format
+that can be restored. An export from an earlier version is refused; restore it
+with release 0.12.5 and export again. The same holds for the stored data: it
+must have been updated by 0.11.0 or later, otherwise the integration does not
+start and shows a repair issue. Until 1.0.0 a release may update the stored
+data on its first start, and going back to an older version afterwards is not
+supported. Make an export before updating.
 
 User IDs in an export are those of your Home Assistant. Names are not part of
 it; they are looked up when the history is shown or exported as CSV.
