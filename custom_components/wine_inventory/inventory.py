@@ -534,7 +534,7 @@ class Inventory:
         and no log entry is written (B.8.7, B.8.10).
         """
         quantity = validate_quantity(quantity)
-        expected = _int_in_range(expected, 0, MAX_QUANTITY, "quantity")
+        expected = _int_in_range(expected, 0, MAX_QUANTITY, "expected")
         wine = self.get(wine_id)
         previous = wine["quantity"]
         if previous != expected:

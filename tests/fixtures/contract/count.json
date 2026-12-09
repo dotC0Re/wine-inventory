@@ -23,6 +23,7 @@
     {"send": {"type": "undo", "revision": "${revision}"}, "expect": {"result": {"wine_id": "${b}", "quantity": 1}}},
     {"send": {"type": "list"}, "expect": {"result": {"wines": [{"id": "${a}", "quantity": 0, "counted_at": "<timestamp>"}, {"id": "${b}", "quantity": 1, "counted_at": null}]}}},
     {"send": {"type": "count", "wine_id": "${b}", "quantity": 1001, "expected": 1}, "expect": {"error": {"code": "invalid_input", "translation_key": "invalid_integer", "translation_placeholders": {"field": "quantity", "min": 0, "max": 1000}}}},
+    {"send": {"type": "count", "wine_id": "${b}", "quantity": 1, "expected": -1}, "expect": {"error": {"code": "invalid_input", "translation_key": "invalid_integer", "translation_placeholders": {"field": "expected", "min": 0, "max": 1000}}}},
     {"send": {"type": "count", "wine_id": "${b}", "quantity": 1, "expected": -1}, "expect": {"error": {"code": "invalid_input", "translation_key": "invalid_integer"}}},
     {"send": {"type": "count", "wine_id": "00000000-0000-4000-8000-000000000000", "quantity": 1, "expected": 1}, "expect": {"error": {"code": "not_found", "translation_key": "wine_not_found"}}},
     {"send": {"type": "save", "revision": "${revision}", "wine_id": "${b}", "fields": {"counted_at": "2026-01-01T00:00:00+00:00"}}, "expect": {"error": {"code": "invalid_input", "translation_key": "unknown_fields", "translation_placeholders": {"subject": "change"}}}},

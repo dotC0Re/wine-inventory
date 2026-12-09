@@ -2142,10 +2142,13 @@ export class MockServer {
    * It sets the quantity and `counted_at`, writes no log entry and can be undone.
    */
   _cmd_count({ wine_id: id, quantity, expected }, user) {
-    for (const value of [quantity, expected]) {
+    for (const [field, label, value] of [
+      ["quantity", "Quantity", quantity],
+      ["expected", "Expected quantity", expected],
+    ]) {
       if (!isInt(value, 0, 1000)) {
-        fail("invalid_input", "Quantity: whole number from 0 to 1000 required.", "invalid_integer", {
-          field: "quantity",
+        fail("invalid_input", `${label}: whole number from 0 to 1000 required.`, "invalid_integer", {
+          field,
           min: 0,
           max: 1000,
         });
@@ -2354,11 +2357,11 @@ export class MockServer {
     }
     const ids = new Set();
     for (const wine of [...document.wines, ...archive]) {
-      // The upgrade step 7 to 8 (B.8.14); the name of the label is the server's.
+      // The upgrade step 7 to 8 (B.8.14).
       if (version === 7) wine.counted_at = null;
       if (!validCountedAt(wine.counted_at)) {
-        fail("invalid_input", "Updated at: UTC timestamp (ISO 8601) required.", "invalid_timestamp", {
-          field: "updated_at",
+        fail("invalid_input", "Counted at: UTC timestamp (ISO 8601) required.", "invalid_timestamp", {
+          field: "counted_at",
         });
       }
       wine.tags = normalizeTags(wine.tags);

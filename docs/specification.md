@@ -2027,11 +2027,11 @@ sections 3 to 6 of the concept apply. All new texts in English and German.
   is loaded as the other server times are: `null` or ISO 8601 with a zero UTC offset. "Not
   later than now" holds because only `count` sets it, from the clock of the server; the load
   does not compare it with the clock, so a clock set back never makes a stored file
-  unreadable. `count` checks `quantity` and `expected` as `quantity` elsewhere (error field
-  `quantity`, 0–1,000), the stock is looked up after both values were checked, so a bad value
-  is `invalid_input` and an unknown wine `not_found` before `count_changed` can occur. The
-  error of a malformed `counted_at` in stored data names the field `updated_at`: a field name
-  is a label of the panel's error texts (F-163), and this one adds no label. A count that
+  unreadable. `count` checks `quantity` and `expected` as `quantity` elsewhere (0–1,000; the
+  error names the field `quantity` or `expected`), the stock is looked up after both values
+  were checked, so a bad value is `invalid_input` and an unknown wine `not_found` before
+  `count_changed` can occur. A malformed `counted_at` in stored data names the field
+  `counted_at`; both new labels have panel texts (F-163). A count that
   changes nothing leaves `updated_at` as it is, and its undo still sets `updated_at` as
   every undo does. The undo book keeps one entry per user as before, so a count replaces the
   entry of an earlier booking of the same user.

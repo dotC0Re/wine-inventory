@@ -39,6 +39,8 @@ _LABELS: Final = {
     "user_id": "User ID",
     "added_at": "Added at",
     "updated_at": "Updated at",
+    "counted_at": "Counted at",
+    "expected": "Expected quantity",
     "revision": "Revision",
     "wine_id": "Wine ID",
     "entry_id": "Entry ID",
