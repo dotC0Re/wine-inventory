@@ -44,6 +44,7 @@ const PLACEHOLDERS = {
   "<number>": (value) => typeof value === "number",
   "<bool>": (value) => typeof value === "boolean",
   "<string>": (value) => typeof value === "string",
+  "<list>": Array.isArray,
   "<any>": () => true,
 };
 
@@ -126,6 +127,11 @@ for (const file of files) {
         if ("result" in expect) {
           const found = mismatch(resolve(expect.result, names), answer);
           assert.equal(found, null, `${where}: ${found} (${JSON.stringify(answer)})`);
+        }
+        for (const [key, parts] of Object.entries(expect.result_contains ?? {})) {
+          for (const part of parts) {
+            assert.ok(answer[key].includes(part), `${where}: ${key} lacks ${JSON.stringify(part)}`);
+          }
         }
         if (Number.isInteger(answer?.revision)) names.revision = answer.revision;
       }

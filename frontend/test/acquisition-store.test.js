@@ -264,10 +264,10 @@ test("the additions as CSV, with the columns of the contract", async () => {
   assert.match(filename, /^wine-additions-\d{4}-\d{2}-\d{2}\.csv$/);
   const [header, row] = csv.replace("﻿", "").trim().split("\r\n");
   assert.equal(header.split(",").length, 14);
-  assert.match(row, /,6,bought,Shop; Ltd,11\.90,/);
+  assert.match(row, /,6,Bought,Shop; Ltd,11\.90,/);
   const german = await store.historyCsv(historyFilters({ direction: "in" }), "de");
   assert.match(german.csv, /Zugang|Datum;Wein/);
-  assert.match(german.csv, /;6;gekauft;/);
+  assert.match(german.csv, /;6;Gekauft;/);
 });
 
 test("export format 7 carries the log; restore accepts 7 and the older formats", async () => {
@@ -281,7 +281,9 @@ test("export format 7 carries the log; restore accepts 7 and the older formats",
   await settle();
   assert.equal(server.acquisitions.length, 1);
   // An older format gets an empty log.
-  await store.restore(store.data.revision, { json: JSON.stringify({ ...document, format_version: 5 }) });
+  const { acquisitions: _log, opened: _opened, ...rest } = document;
+  const old = { ...rest, format_version: 5, wines: document.wines.map(({ tags: _tags, ...wine }) => wine) };
+  await store.restore(store.data.revision, { json: JSON.stringify(old) });
   await settle();
   assert.equal(server.acquisitions.length, 0);
   await assert.rejects(

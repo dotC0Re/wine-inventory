@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {"send": {"type": "settings"}, "expect": {"result": {"ai_entity": "<any>", "ai_fallback_entity": "<any>", "photo": {"primary": "<bool>", "fallback": "<bool>"}}}},
+    {"send": {"type": "vocabulary"}, "expect": {"result": {"grapes": "<list>", "regions": "<list>"}}},
+    {"send": {"type": "vocabulary", "language": "de"}, "expect": {"result": {"grapes": "<list>", "regions": "<list>"}}},
+    {"send": {"type": "vocabulary", "language": "de_AT"}, "expect": {"result": {"grapes": "<list>", "regions": "<list>"}}},
+    {"send": {"type": "vocabulary", "language": "fr"}, "expect": {"result": {"grapes": "<list>", "regions": "<list>"}}},
+    {"send": {"type": "climate_warning", "on": "yes"}, "expect": {"error": {"code": "invalid_input", "translation_key": "flag_required", "translation_placeholders": {"field": "on"}}}},
+    {"send": {"type": "climate_warning"}, "expect": {"error": {"code": "invalid_input", "translation_key": "flag_required", "translation_placeholders": {"field": "on"}}}}
+  ]
+}

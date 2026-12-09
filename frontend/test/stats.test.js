@@ -232,7 +232,7 @@ test("a withdrawal records who booked it; history names and filters people", asy
   assert.deepEqual(unknown.entries.map((entry) => entry.user_id), [null]);
   const { csv } = await store.historyCsv(historyFilters({ person: "kim" }), "en");
   assert.ok(csv.includes(",Reason,Person,Value per bottle,"));
-  assert.ok(csv.includes(",gifted,Kim Beispiel,,"));
+  assert.ok(csv.includes(",Gifted,Kim Beispiel,,"));
 });
 
 test("history_stats counts drunk bottles in the lists and everything in totals and people", async () => {
