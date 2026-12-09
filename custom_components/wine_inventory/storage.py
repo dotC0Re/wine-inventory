@@ -14,13 +14,14 @@ from homeassistant.helpers.storage import Store
 
 from .errors import InventoryError
 from .inventory import Inventory
-from .model import EXPORT_FORMAT_VERSION
+from .model import EXPORT_FORMAT_VERSION, OLDEST_FORMAT_VERSION
 from .upgrade import upgrade
 
 STORAGE_KEY: Final = "wine_inventory.data"
 STORAGE_KEY_PRE_RESTORE: Final = "wine_inventory.pre_restore"
 STORAGE_VERSION: Final = 1
 # The minor version is the export format: one ladder of steps, see ``upgrade``.
+# Version 7 is the baseline, older files are refused (B.8.12, ``model.py``).
 STORAGE_MINOR_VERSION: Final = EXPORT_FORMAT_VERSION
 
 
@@ -57,18 +58,27 @@ class _CheckedStore(Store[dict[str, Any]]):
     async def _async_migrate_func(
         self, old_major_version: int, old_minor_version: int, old_data: Any
     ) -> Any:
-        """Bring older data of major version 1 up to date.
+        """Bring data of major version 1 up to the current minor version.
 
         Home Assistant refuses a newer major version before calling this. A
-        newer minor version is refused here as well, so that the file is not
-        rewritten under an older version number. Home Assistant writes the
-        result at once, so it is checked first: unusable data is left alone.
+        minor version outside the ladder is refused here as well: a newer one
+        so that the file is not rewritten under an older version number, an
+        older one because its steps were dropped (baseline 7, B.8.12). The
+        error leads to the repair issue and never to an empty stock, and the
+        file stays as it is. Home Assistant writes the result at once, so it is
+        checked first: unusable data is left alone.
         """
-        if old_major_version != STORAGE_VERSION or (
-            old_minor_version > STORAGE_MINOR_VERSION
+        if old_major_version != STORAGE_VERSION or not (
+            OLDEST_FORMAT_VERSION <= old_minor_version <= STORAGE_MINOR_VERSION
         ):
             raise StorageUnreadableError(
                 f"Unsupported storage version {old_major_version}.{old_minor_version}"
+                + (
+                    f": versions before {OLDEST_FORMAT_VERSION} can no longer be "
+                    "read, restore it with release 0.12.5"
+                    if old_minor_version < OLDEST_FORMAT_VERSION
+                    else ""
+                )
             )
         if isinstance(old_data, dict):
             old_data = upgrade(old_data, old_minor_version)

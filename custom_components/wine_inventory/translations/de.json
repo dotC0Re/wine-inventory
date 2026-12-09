@@ -188,6 +188,9 @@
     "backup_not_text": {
       "message": "Sicherung: JSON-Text erforderlich."
     },
+    "backup_too_old": {
+      "message": "Sicherung: Das Format {version} stammt aus einer Version vor 0.11.0 und kann nicht mehr wiederhergestellt werden. Stelle es mit dem Release 0.12.5 wieder her und exportiere erneut."
+    },
     "backup_unknown_format": {
       "message": "Sicherung: unbekanntes Format."
     },

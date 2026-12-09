@@ -1,4 +1,8 @@
-"""Export and restore of the whole stock (B.8.8, B.8.12)."""
+"""Export and restore of the whole stock (B.8.8, B.8.12).
+
+Export writes the newest format. Restore reads the baseline format (7) and
+every newer one; an older export is refused as ``backup_too_old`` (B.8.12).
+"""
 
 from __future__ import annotations
 
@@ -25,7 +29,7 @@ if TYPE_CHECKING:
 
 
 def export_json(inventory: Inventory) -> str:
-    """Return the stock in export format 7 (B.8.12)."""
+    """Return the stock in the newest export format (B.8.12)."""
     return json.dumps(
         {
             "format_version": EXPORT_FORMAT_VERSION,
@@ -94,9 +98,12 @@ def parse_export(
 
     Return wines, log, archive, acquisitions and opened bottles.
 
-    A document of an older format is upgraded first and then validated with the
-    current rules (``upgrade``): what the format lacked comes back empty or
-    with its default (B.8.5 to B.8.12).
+    The checks run in this order: text, JSON, the shape of the top level, the
+    format version, then the content. A document of a format between the
+    baseline and the current one is upgraded first (``upgrade``) and then
+    validated with the current rules. A format below the baseline is
+    ``backup_too_old``, a format above the current one (or no whole number)
+    ``backup_unsupported_version`` (B.8.12).
     """
     if not isinstance(text, str):
         raise _invalid("backup_not_text", "Backup: JSON text required.")
@@ -118,6 +125,7 @@ def parse_export(
     ):
         raise _invalid("backup_unknown_format", "Backup: unknown format.")
     version = document["format_version"]
+    # Below 1 is no format at all; 1 to 6 are known but refused in ``upgrade``.
     if not _is_int(version) or not 1 <= version <= EXPORT_FORMAT_VERSION:
         raise _invalid(
             "backup_unsupported_version",
