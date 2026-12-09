@@ -449,7 +449,13 @@ def storage_cases() -> dict[str, tuple[int, Any]]:
         3,
         {
             "revision": 3,
-            "wines": [wine(WINE_A, "A", 1, value_cents=999)],
+            "wines": [
+                {
+                    k: v
+                    for k, v in wine(WINE_A, "A", 1, value_cents=999).items()
+                    if k not in LATER_KEYS[1:]
+                }
+            ],
             "consumption": [
                 {
                     "id": ENTRY_A,
@@ -541,8 +547,10 @@ async def test_every_version_is_upgraded_and_refused_as_recorded() -> None:
         )
     pinned = json.loads(PINS.read_text(encoding="utf-8"))
     assert outcomes.keys() == pinned.keys()
-    for name, outcome in outcomes.items():
-        assert outcome == pinned[name], name
+    changed = {
+        name: outcome for name, outcome in outcomes.items() if outcome != pinned[name]
+    }
+    assert changed == {}
 
 
 def test_the_corpus_covers_valid_documents_of_every_version() -> None:
@@ -563,3 +571,41 @@ def test_a_valid_old_document_comes_out_in_the_current_shape(name: str) -> None:
     assert first["tags"] == []
     assert first["location"] is None
     assert (first["reserved"], first["reserved_note"]) == (0, None)
+
+
+# --- The chain itself --------------------------------------------------------------
+
+
+def test_storage_and_export_are_one_ladder() -> None:
+    from custom_components.wine_inventory import upgrade as chain
+    from custom_components.wine_inventory.model import EXPORT_FORMAT_VERSION
+
+    assert STORAGE_MINOR_VERSION == EXPORT_FORMAT_VERSION
+    # One step for each version above the first.
+    assert len(chain._STEPS) == EXPORT_FORMAT_VERSION - 1
+
+
+@pytest.mark.parametrize("version", range(0, 8))
+def test_every_version_comes_out_in_the_current_shape(version: int) -> None:
+    from custom_components.wine_inventory.model import (
+        CONSUMPTION_FIELDS,
+        STORED_FIELDS,
+    )
+    from custom_components.wine_inventory.upgrade import upgrade
+
+    document = build(max(version, 1))
+    upgraded = upgrade(document, version)
+
+    assert set(upgraded) == set(current_document())
+    for item in [*upgraded["wines"], *upgraded["archive"]]:
+        assert set(item) == set(STORED_FIELDS)
+    for item in upgraded["consumption"]:
+        assert set(item) == set(CONSUMPTION_FIELDS)
+    # A document is not changed in place.
+    assert document == build(max(version, 1))
+
+
+def test_a_current_document_is_not_changed() -> None:
+    from custom_components.wine_inventory.upgrade import upgrade
+
+    assert upgrade(current_document(), 7) == current_document()

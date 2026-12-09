@@ -21,11 +21,6 @@ from .model import (
     CONSUMPTION_REASONS,
     DEFAULT_BOTTLE_ML,
     EDITABLE_FIELDS,
-    EXPORT_FORMAT_VERSION,
-    FORMAT_1_FIELDS,
-    FORMAT_4_ENTRY_FIELDS,
-    FORMAT_4_FIELDS,
-    FORMAT_6_FIELDS,
     MATURITY_SOURCES,
     MAX_ACQUISITION_NOTE,
     MAX_ACQUISITIONS,
@@ -533,33 +528,8 @@ def _insert_by_time(log: list[Any], entry: Any) -> list[Any]:
     return log
 
 
-def fill_entry_values(entries: Any, wine_values: Mapping[str, Any]) -> Any:
-    """Add the fields that predate format 4 to entries (B.8.8).
-
-    ``value_cents`` is the current value of the entry's wine, ``rating`` is
-    ``None``. Anything that is not a list of objects is returned unchanged, to
-    be rejected by the validation.
-    """
-    if not isinstance(entries, list):
-        return entries
-    return [
-        {
-            **entry,
-            "value_cents": (
-                entry["value_cents"]
-                if "value_cents" in entry
-                else wine_values.get(entry.get("wine_id"))
-            ),
-            "rating": entry.get("rating"),
-        }
-        if isinstance(entry, dict) and isinstance(entry.get("wine_id"), str)
-        else entry
-        for entry in entries
-    ]
-
-
 def _validate_consumption_list(
-    items: Any, wine_ids: Collection[str], version: int
+    items: Any, wine_ids: Collection[str]
 ) -> list[ConsumptionEntry]:
     """Validate stored entries; every one must name a wine of the same document.
 
@@ -578,9 +548,6 @@ def _validate_consumption_list(
     seen: set[str] = set()
     for position, item in enumerate(items, start=1):
         try:
-            if version < 5:
-                require_known_keys(item, FORMAT_4_ENTRY_FIELDS, "consumption")
-                item = {**item, "user_id": None}
             entry = validate_consumption_entry(item)
         except InventoryError as err:
             raise _invalid(
@@ -609,15 +576,12 @@ def _validate_consumption_list(
     return _sorted_by_time(entries)
 
 
-def _validate_archive(
-    items: Any, wine_ids: Collection[str], version: int
-) -> dict[str, Wine]:
+def _validate_archive(items: Any, wine_ids: Collection[str]) -> dict[str, Wine]:
     """Validate the archive: empty wines whose IDs differ from the wines'."""
     if not isinstance(items, list):
         raise _invalid("archive_list_required", "Archive: list required.")
     archive = _validate_wine_list(
         items,
-        version=version,
         label="Archived wine",
         taken=wine_ids,
         limit=MAX_CONSUMPTION,
@@ -743,10 +707,8 @@ def validate_log(
     wines: Mapping[str, Wine],
     consumption: Any,
     archive: Any,
-    acquisitions: Any = (),
-    opened: Any = (),
-    *,
-    version: int = EXPORT_FORMAT_VERSION,
+    acquisitions: Any,
+    opened: Any,
 ) -> tuple[
     list[ConsumptionEntry],
     dict[str, Wine],
@@ -755,18 +717,14 @@ def validate_log(
 ]:
     """Validate both logs, the archive and the opened bottles of one document.
 
-    ``version`` is the export format the document has; the stored state has the
-    current one. Formats before 6 have no acquisition log and formats before 7
-    no opened bottles, so both are the empty list there.
+    The document has the current shape; older ones go through ``upgrade`` first.
     """
-    archived = _validate_archive(archive, wines, version)
+    archived = _validate_archive(archive, wines)
     wine_ids = {*wines, *archived}
-    entries = _validate_consumption_list(consumption, wine_ids, version)
-    received = (
-        _validate_acquisition_list(acquisitions, wine_ids) if version >= 6 else []
-    )
+    entries = _validate_consumption_list(consumption, wine_ids)
+    received = _validate_acquisition_list(acquisitions, wine_ids)
     _check_archive_used(archived, entries, received)
-    records = _validate_opened_list(opened, wines) if version >= 7 else []
+    records = _validate_opened_list(opened, wines)
     return entries, archived, received, records
 
 
@@ -778,33 +736,14 @@ def _too_many_wines() -> InventoryError:
     )
 
 
-def _older_wine(item: Any, version: int) -> Wine:
-    """Give a wine of export format 1 to 6 the fields added since."""
-    allowed = (
-        FORMAT_1_FIELDS
-        if version == 1
-        else FORMAT_4_FIELDS
-        if version < 5
-        else FORMAT_6_FIELDS
-    )
-    require_known_keys(item, allowed, "wine")
-    added: Wine = {"tags": []}
-    if version < 5:
-        added.update(reserved=0, reserved_note=None)
-    if version == 1:
-        added["location"] = None
-    return {**item, **added}
-
-
 def _validate_wine_list(
     items: Any,
     *,
-    version: int = EXPORT_FORMAT_VERSION,
     label: str = "Wine",
     taken: Collection[str] = (),
     limit: int = MAX_WINES,
 ) -> dict[str, Wine]:
-    """Validate stored wines of the export format ``version``.
+    """Validate stored wines of the current shape.
 
     ``taken`` holds IDs that must not occur again (the wines, for the archive).
     """
@@ -815,8 +754,6 @@ def _validate_wine_list(
     wines: dict[str, Wine] = {}
     for position, item in enumerate(items, start=1):
         try:
-            if version < 7:
-                item = _older_wine(item, version)
             wine = validate_stored_wine(item)
         except InventoryError as err:
             raise _invalid(

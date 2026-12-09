@@ -930,7 +930,7 @@ async def test_repair_issue_while_the_log_is_nearly_full(
     """Raised at start from 18,000 entries, follows every change (B.8.8)."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 5,
+        "minor_version": 7,
         "key": "wine_inventory.data",
         "data": {**full_log(CONSUMPTION_WARN), "archive": []},
     }

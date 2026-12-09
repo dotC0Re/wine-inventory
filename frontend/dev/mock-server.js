@@ -172,6 +172,12 @@ const STORED_WINE_FIELDS = [
   ...["value_cents", "drink_from", "drink_until", "maturity_source", "region", "grape", "note"],
   ...["location", "tags", "reserved", "reserved_note", "added_at", "updated_at"],
 ];
+// The ladder of export formats, as in the server's upgrade chain: the first format
+// that has each wine field and each section of a document, and what an older
+// document gets for a wine field it lacks (B.8.5 to B.8.12).
+const WINE_FIELD_SINCE = { location: 2, reserved: 5, reserved_note: 5, tags: 7 };
+const WINE_DEFAULTS = { location: null, reserved: 0, reserved_note: null, tags: [] };
+const SECTION_SINCE = { consumption: 3, archive: 4, acquisitions: 6, opened: 7 };
 const VOCABULARY = {
   en: {
     grapes: ["Chardonnay", "Pinot Noir", "Riesling", "Sauvignon Blanc", "Spätburgunder"],
@@ -2016,16 +2022,9 @@ export class MockServer {
       fail("invalid_input", "Backup: this format version is not supported.", "backup_unsupported_version");
     }
     // Each section exists exactly from the format that brought it (B.8.12).
-    const since = { consumption: 3, archive: 4, acquisitions: 6, opened: 7 };
-    if (sections.some((name) => (name in document) !== version >= since[name])) unknownFormat();
+    if (sections.some((name) => (name in document) !== version >= SECTION_SINCE[name])) unknownFormat();
     if (!Array.isArray(document.wines)) fail("invalid_input", "Wine list: list required.", "list_required");
-    // The fields of a wine in this format: tags came with 7, reservations with 5, location with 2.
-    const known = STORED_WINE_FIELDS.filter(
-      (name) =>
-        (name !== "tags" || version >= 7) &&
-        (!["reserved", "reserved_note"].includes(name) || version >= 5) &&
-        (name !== "location" || version >= 2),
-    );
+    const known = STORED_WINE_FIELDS.filter((name) => (WINE_FIELD_SINCE[name] ?? 1) <= version);
     const checkFields = (wines, log) =>
       wines.forEach((wine, index) => {
         const at = { position: index + 1, log };
@@ -2041,14 +2040,16 @@ export class MockServer {
       });
     checkFields(document.wines, "wine");
     if (Array.isArray(document.archive)) checkFields(document.archive, "archive");
-    // Format 1 has no storage place (B.8.5).
-    if (version === 1) {
-      for (const wine of document.wines) wine.location ??= null;
+    // An older format gets the default of every field it lacked.
+    const added = Object.keys(WINE_DEFAULTS).filter((name) => WINE_FIELD_SINCE[name] > version);
+    for (const wine of [...document.wines, ...(Array.isArray(document.archive) ? document.archive : [])]) {
+      for (const name of added) wine[name] = structuredClone(WINE_DEFAULTS[name]);
     }
-    const consumption = version >= 3 ? document.consumption : [];
-    const archive = version >= 4 ? document.archive : [];
-    const acquisitions = version >= 6 ? document.acquisitions : [];
-    const opened = version >= 7 ? document.opened : [];
+    const section = (name) => (version >= SECTION_SINCE[name] ? document[name] : []);
+    const consumption = section("consumption");
+    const archive = section("archive");
+    const acquisitions = section("acquisitions");
+    const opened = section("opened");
     if (!Array.isArray(acquisitions)) {
       fail("invalid_input", "Acquisition log: list required.", "acquisition_list_required");
     }
@@ -2071,14 +2072,7 @@ export class MockServer {
     }
     const ids = new Set();
     for (const wine of [...document.wines, ...archive]) {
-      // Format 5 brings the reservation (B.8.9); older ones get none.
-      if (version < 5) {
-        wine.reserved = 0;
-        wine.reserved_note = null;
-      }
-      // Format 7 brings the tags (B.8.12); older ones get none.
-      if (version < 7) wine.tags = [];
-      else wine.tags = normalizeTags(wine.tags);
+      if (version >= 7) wine.tags = normalizeTags(wine.tags);
       validateWine(wine);
       if (typeof wine.id !== "string" || ids.has(wine.id)) {
         fail("invalid_input", "Duplicate or missing ID.", "duplicate_wine_id", {

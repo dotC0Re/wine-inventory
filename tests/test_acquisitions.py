@@ -1465,7 +1465,7 @@ async def start(hass: HomeAssistant, hass_storage, count: int) -> MockConfigEntr
     """Set up the integration with a stored acquisition log of this size."""
     hass_storage["wine_inventory.data"] = {
         "version": 1,
-        "minor_version": 6,
+        "minor_version": 7,
         "key": "wine_inventory.data",
         "data": full_log(count),
     }
