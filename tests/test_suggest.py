@@ -369,6 +369,16 @@ def test_a_wine_without_a_grape_is_never_skipped() -> None:
     assert names(run(wines, count=2), wines) == ["1", "2"]
 
 
+def test_the_same_wine_in_two_places_counts_as_one_kind() -> None:
+    """Two variants of one wine (name and producer) are not both suggested first."""
+    cellar = make_wine("Barolo", producer="Vietti", location="Cellar", drink_until=2028)
+    fridge = make_wine("barolo", producer="vietti", location="Fridge", drink_until=2029)
+    other = make_wine("Chianti", drink_until=2031)
+    wines = [cellar, fridge, other]
+    assert names(run(wines, count=2), wines) == ["Barolo", "Chianti"]
+    assert names(run(wines, count=3), wines) == ["Barolo", "Chianti", "barolo"]
+
+
 def test_the_number_of_suggestions_is_the_count() -> None:
     """The default is three, the largest five."""
     wines = [make_wine(str(number), drink_until=2030 + number) for number in range(8)]

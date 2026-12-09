@@ -417,6 +417,14 @@ function grapeKey(wine) {
   return grape ? `${wine.wine_type}\u0000${grape}` : null;
 }
 
+/** The kinds of a wine in the variety rule: type and grape, and the wine by name and producer. */
+function varietyKeys(wine) {
+  const keys = [`wine ${normalizeIdentity(wine.name)} ${normalizeIdentity(wine.producer)}`];
+  const grape = grapeKey(wine);
+  if (grape !== null) keys.push(grape);
+  return keys;
+}
+
 /** The checks of the fields of `suggest`, as `parse_request` in `suggest.py`. */
 function parseSuggestRequest({ count, wine_type: type, tags, location, exclude }) {
   if (count !== undefined && count !== null) checkInt(count, 1, 5, "count");
@@ -777,11 +785,12 @@ export class MockServer {
     const kinds = new Set();
     for (const item of ranked) {
       if (chosen.length >= request.count) break;
-      if (item.key !== null && kinds.has(item.key)) {
+      const keys = varietyKeys(item.wine);
+      if (keys.some((key) => kinds.has(key))) {
         skipped.push(item);
         continue;
       }
-      if (item.key !== null) kinds.add(item.key);
+      for (const key of keys) kinds.add(key);
       chosen.push(item);
     }
     chosen.push(...skipped.slice(0, request.count - chosen.length));

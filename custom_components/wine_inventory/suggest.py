@@ -126,6 +126,20 @@ def _grape_key(wine: Mapping[str, Any]) -> tuple[str, str] | None:
     return (wine["wine_type"], grape) if grape else None
 
 
+def _variety_keys(wine: Mapping[str, Any]) -> set[tuple[str, ...]]:
+    """Return the kinds a wine stands for in the variety rule.
+
+    Wine type and grape (when known), and always the wine itself by name and
+    producer, so the same wine in two places or sizes counts once.
+    """
+    keys: set[tuple[str, ...]] = {
+        ("wine", normalize_text(wine["name"]), normalize_text(wine["producer"]))
+    }
+    if (grape := _grape_key(wine)) is not None:
+        keys.add(grape)
+    return keys
+
+
 def _reasons(wine: Mapping[str, Any], status: str, free: int, days: int | None):
     """Return the reason codes of one suggestion, the main one first (B.8.14)."""
     if status in ("past_window", "due_soon"):
@@ -256,16 +270,15 @@ def suggest(
     # what was skipped fills up afterwards, in its order.
     chosen: list[tuple[dict[str, Any], str, int]] = []
     skipped: list[tuple[dict[str, Any], str, int]] = []
-    kinds: set[tuple[str, str]] = set()
+    kinds: set[tuple[str, ...]] = set()
     for _, wine, status, free in ranked:
         if len(chosen) >= request.count:
             break
-        grape = _grape_key(wine)
-        if grape is not None and grape in kinds:
+        keys = _variety_keys(wine)
+        if keys & kinds:
             skipped.append((wine, status, free))
             continue
-        if grape is not None:
-            kinds.add(grape)
+        kinds |= keys
         chosen.append((wine, status, free))
     chosen.extend(skipped[: request.count - len(chosen)])
 

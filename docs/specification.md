@@ -1872,7 +1872,7 @@ sections 3 to 6 of the concept apply. All new texts in English and German.
   5. name as in the priority order (B.5.3), then the wine ID.
 - **Variety:** the result is taken from this order, skipping a wine with the same `wine_type`
   and grape as one already chosen while other candidates are left; when none is left, the
-  skipped ones fill up in their order. A wine without a grape is never skipped for variety.
+  skipped ones fill up in their order. A wine without a grape is skipped only as a variant of a wine already chosen (see the ruling below).
 - **Reasons** per suggestion, as codes with numbers: `past_window` (`drink_until`),
   `due_soon` (`drink_until`), `ready` (`drink_from`), `no_window`, `last_drunk` (days since
   the last `drunk` withdrawal of the wine) or `never_drunk`, `bottles` (free bottles, only from
@@ -1906,7 +1906,11 @@ sections 3 to 6 of the concept apply. All new texts in English and German.
   note, keeps_min_days, keeps_max_days}`, the action adds `name`. The filters leave `open`
   unchanged. A request with more than 50 `exclude` IDs answers `invalid_input` with the key
   `too_many_wines` (`maximum` 50), and a bad `exclude` names the field `wine_id`, so the panel
-  needs no new text.
+  needs no new text. The variety rule also treats the variants of one wine (the same name and
+  producer, compared as in B.5.2, for example the same wine in two places) as one kind, with
+  or without a grape: the first live test suggested the same Barolo twice. The button sits
+  alone, full width, below the summary tiles: *What goes with …?* moved into the AI menu with
+  the visual design of 0.4.0 (B.6), so "next to" it is not possible.
 
 **Serving hints (V-30, 0.14.0):**
 
