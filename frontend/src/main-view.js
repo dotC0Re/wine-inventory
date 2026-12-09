@@ -4,7 +4,7 @@ import { normalizeIdentity } from "./identity.js";
 import { NO_LOCATION, filterWines } from "./logic.js";
 import { openedWines } from "./opened.js";
 
-export const SCOPES = ["all", "priority", "open", "ready", "catalog"];
+export const SCOPES = ["all", "priority", "open", "ready", "taken"];
 export const SORT_ORDERS = ["name", "vintage", "priority"];
 export const DEFAULT_SORT = "name";
 

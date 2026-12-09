@@ -76,11 +76,11 @@ test("similar wines are found while typing", () => {
   assert.equal(findSimilar([wine({ name: "Ex" })], { name: "Beispiel Extra" }).length, 0);
 });
 
-test("empty stock shows only in the catalogue and when searching", () => {
+test("empty stock shows under taken and when searching", () => {
   const wines = [wine(), wine({ id: "2", name: "Leer", quantity: 0, status: "past_window" })];
   const ids = (options) => filterWines(wines, options).map((entry) => entry.id);
   assert.deepEqual(ids({ scope: "all" }), ["1"]);
-  assert.deepEqual(ids({ scope: "catalog" }), ["1", "2"]);
+  assert.deepEqual(ids({ scope: "taken" }), ["2"]);
   assert.deepEqual(ids({ scope: "all", query: "leer" }), ["2"]);
   assert.deepEqual(ids({ scope: "priority" }), []);
   assert.deepEqual(ids({ scope: "ready", wineType: "white" }), []);
@@ -263,7 +263,7 @@ test("the place filter narrows the list in every scope", () => {
   ];
   const ids = (options) => filterWines(wines, options).map((entry) => entry.id);
   assert.deepEqual(ids({ location: "KELLER" }), ["1", "2"]);
-  assert.deepEqual(ids({ location: "Keller", scope: "catalog" }), ["1", "2", "5"]);
+  assert.deepEqual(ids({ location: "Keller", scope: "taken" }), ["5"]);
   assert.deepEqual(ids({ location: NO_LOCATION }), ["4"]);
   assert.deepEqual(ids({ location: "" }), ["1", "2", "3", "4"]);
   assert.deepEqual(ids({ location: "Keller", query: "kühl" }), []);

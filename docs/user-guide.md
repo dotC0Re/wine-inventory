@@ -31,7 +31,7 @@ There is one entry per wine, vintage and bottle size, with a quantity. The
 switch at the top has four views:
 
 - **Stock:** the wines with search, filters (all, priority, open, ready to
-  drink, wine type, place, tags, the catalogue including empty entries) and
+  drink, taken for the wines at 0, wine type, place, tags) and
   sorting by name, vintage or priority. Every wine has a drinking window with a
   computed status (too early, ready, drink soon, past the window); the summary
   shows the bottles, the priority bottles and an approximate value.

@@ -168,8 +168,8 @@ migrated by the `Store` through `minor_version` and a migration function.
 - Plus and minus book one bottle each, without a prompt. Minus is blocked at 0. Every
   withdrawal is logged with a reason, by default *drunk* (E-13, B.8.7).
 - Bulk quantity: addition or withdrawal of *n* bottles. Actual-count correction: set the quantity absolutely.
-- At quantity 0 the wine disappears from the active list but stays in the catalog and in
-  search. Delete works only at 0 and after confirmation.
+- At quantity 0 the wine disappears from the active list but stays in the catalog: in
+  search and under the filter *Taken*. Delete works only at 0 and after confirmation.
 
 #### B.5.2 Duplicates
 
@@ -228,7 +228,8 @@ price never overwrites an existing value.
   - Header: total bottles, count "Priority", value.
   - Buttons: Add, from stage 2 "From text" and "Photo".
   - Search by name, producer and vintage.
-  - Filters: All, Priority, Ready, wine type, Catalog with zero stock.
+  - Filters: All, Priority, Ready, wine type, Taken (the wines at 0; until 2026-12-09
+    *Catalog with zero stock*, which showed every wine).
   - Sorting: name, vintage, priority.
 - **Row:**
   - Content: name, vintage or "non-vintage", producer, size if different from
@@ -260,8 +261,10 @@ header colour, so the panel keeps following the HA theme. Shared building blocks
   count entries; so that both agree, the priority tile adds "in N wines" below its
   bottles, N being the count of the *Priority* chip without search and wine type
   (added on 2026-12-06).
-- **Search and filters:** the search field with a filter button; one horizontally
-  scrollable row of scope chips with counts; wine type and sorting move into a filter
+- **Search and filters:** the search field with a filter button; one row of scope chips
+  with counts, which share the width by the length of their names (name above, count
+  below), so that all of them fit on a phone of 320 px without scrolling (changed on
+  2026-12-09; before, the row scrolled sideways); wine type and sorting move into a filter
   sheet opened by the button (a dot on the button while a non-default choice is active).
 - **Rows:** bottle symbol tinted in the colour of the wine type (sparkling with
   bubbles, unknown as an outline), name, vintage and producer, the status as a tinted
@@ -488,7 +491,7 @@ Where the specification was open or the implementation deliberately deviates:
 | F-05 | One repair message covers missing and unreadable data. If the file is missing entirely and the integration is set up anew, that counts as first setup. | HA itself renames a broken JSON file; the copy is kept. |
 | F-06 | If the panel bundle is missing, the integration starts without a panel and logs an error. | Sensors and action stay usable. |
 | F-07 | The sidebar title follows the HA system language, the panel's interface follows the user's language. | `panel_custom` knows only one title per instance. |
-| F-08 | The filter "Ready" shows only `ready`; "Priority" shows `due_soon` and `past_window`. "Catalog with zero stock" shows all wines; under "All" empty ones appear only in search matches. The wine type filter combines with the others; search ignores accents. | Clear, non-overlapping filters on a phone. |
+| F-08 | The filter "Ready" shows only `ready`; "Priority" shows `due_soon` and `past_window`. "Taken" shows only the wines at 0 (until 2026-12-09 "Catalog with zero stock" showed all wines); under "All" empty ones appear only in search matches or with an open bottle. The wine type filter combines with the others; search ignores accents. | Clear, non-overlapping filters on a phone. |
 | F-09 | The panel has no field for the origin of the drinking window; new or changed windows count as `manual`. The window question (B.5.3) is skipped if the user changed the window themselves or only changed case or whitespace. | `source_text` and `ai_estimate` are set only by stage 2 and 3 respectively. |
 | F-10 | If an edit leads to a duplicate and the user chooses the existing wine, its quantity dialog opens; the edit is discarded. | Corresponds to "take over the existing wine with an addition" (B.5.2). |
 | F-11 | Values accept comma or point, without thousands separators. Unknown vintage and non-vintage both show "non-vintage". | Fewer input errors; the difference is visible in the editor. |

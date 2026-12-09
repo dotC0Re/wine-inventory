@@ -176,7 +176,7 @@ class WineInventoryWineList extends LitElement {
         </button>
       </div>
       ${this._renderActiveTags()}
-      <div class="chips" role="group" aria-label=${t("filter_label")}>
+      <div class="chips scopes" role="group" aria-label=${t("filter_label")}>
         ${visibleScopes(this.store.data.wines).map(
           (scope) =>
             html`<button

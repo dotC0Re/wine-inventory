@@ -35,7 +35,7 @@ const wines = [
 ];
 
 test("scope counts match the list each chip leads to", () => {
-  assert.deepEqual(scopeCounts(wines), { all: 4, priority: 2, open: 0, ready: 1, catalog: 5 });
+  assert.deepEqual(scopeCounts(wines), { all: 4, priority: 2, open: 0, ready: 1, taken: 1 });
 });
 
 test("scope counts follow the search and the wine type", () => {
@@ -44,7 +44,7 @@ test("scope counts follow the search and the wine type", () => {
     priority: 0,
     open: 0,
     ready: 1,
-    catalog: 2,
+    taken: 0,
   });
   // While searching, "all" shows empty stock too (spec B.5.1).
   assert.deepEqual(scopeCounts(wines, { query: "rosé" }), {
@@ -52,9 +52,9 @@ test("scope counts follow the search and the wine type", () => {
     priority: 0,
     open: 0,
     ready: 0,
-    catalog: 1,
+    taken: 1,
   });
-  assert.deepEqual(scopeCounts([]), { all: 0, priority: 0, open: 0, ready: 0, catalog: 0 });
+  assert.deepEqual(scopeCounts([]), { all: 0, priority: 0, open: 0, ready: 0, taken: 0 });
 });
 
 test("the filter sheet counts as changed only away from the defaults", () => {
@@ -104,21 +104,21 @@ test("scope counts follow the storage place", () => {
     priority: 1,
     open: 0,
     ready: 1,
-    catalog: 2,
+    taken: 0,
   });
   assert.deepEqual(scopeCounts(placed, { location: "Kühlschrank" }), {
     all: 0,
     priority: 0,
     open: 0,
     ready: 0,
-    catalog: 1,
+    taken: 1,
   });
   assert.deepEqual(scopeCounts(placed, { location: NO_LOCATION }), {
     all: 1,
     priority: 0,
     open: 0,
     ready: 1,
-    catalog: 1,
+    taken: 0,
   });
 });
 

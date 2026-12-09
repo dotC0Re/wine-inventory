@@ -405,6 +405,40 @@ export const panelStyles = css`
     color: var(--wi-on-primary);
   }
 
+  /* The scope chips of the list share the width by the length of their
+     names, so all of them fit on a phone without scrolling: the name above,
+     the count below. */
+  .chips.scopes {
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .scopes .chip {
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 4px;
+    border-radius: 12px;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+  }
+
+  .scopes .chip > span:first-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scopes .chip-count {
+    font-size: 0.75rem;
+    line-height: 18px;
+  }
+
   .count {
     margin: 0;
     font-size: 0.8rem;

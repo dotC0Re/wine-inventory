@@ -96,9 +96,10 @@ export function mergeSuggestions(used, vocabulary) {
 // List
 
 /**
- * `scope` is one of all, priority, open, ready, catalog. Empty stock is hidden
- * except in the catalogue and, in the "all" scope, while searching or while
- * the wine has an open bottle (spec B.5.1, B.8.12). The priority scope counts
+ * `scope` is one of all, priority, open, ready, taken. "taken" shows only the
+ * wines whose last bottle was taken (quantity 0). Under "all" empty stock is
+ * hidden except while searching or while the wine has an open bottle (spec
+ * B.5.1, B.8.12). The priority scope counts
  * only wines with an unreserved bottle (B.8.9). `location` is a place,
  * NO_LOCATION or "" for every place (B.8.5); `tags` narrow: a wine needs all
  * of them (B.8.12).
@@ -120,6 +121,8 @@ export function filterWines(
       if (wine.quantity - reserved <= 0 || !PRIORITY_STATUSES.has(wine.status)) return false;
     } else if (scope === "ready") {
       if (wine.quantity === 0 || wine.status !== "ready") return false;
+    } else if (scope === "taken") {
+      if (wine.quantity !== 0) return false;
     } else if (scope === "all") {
       if (wine.quantity === 0 && !searching && !opened) return false;
     }
