@@ -21,8 +21,8 @@ from homeassistant.helpers import config_validation as cv
 
 from . import websocket_api
 from .const import DOMAIN, SERVICE_ADJUST, SERVICE_FINISH, SERVICE_LIST, SERVICE_OPEN
-from .drinking import normalize_text
 from .errors import InventoryError
+from .identity import normalize_text
 from .model import (
     ACQUISITION_TYPES,
     ANY_LOCATION,

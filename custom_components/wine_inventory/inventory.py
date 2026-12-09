@@ -24,13 +24,10 @@ from .drinking import (
     OPEN_LISTED_MAX,
     _one_line,
     drinking_status,
-    duplicate_key,
     keeping_days,
-    normalize_text,
     open_days,
     open_state,
     priority_sort_key,
-    similar_words,
     summarize,
 )
 from .errors import InventoryError, _field_invalid, _invalid
@@ -39,6 +36,7 @@ from .history import (
     history_stats,
     history_view,
 )
+from .identity import duplicate_key, normalize_text, resolve_wines
 from .model import (
     ACQUISITION_TYPES,
     ANY_LOCATION,
@@ -220,22 +218,12 @@ class Inventory:
         (``similar_words``) and whose vintage is the same; any vintage counts
         when none was read. Otherwise ``(None, None)``.
         """
-        if (wine_id := self.find_duplicate(candidate)) is not None:
-            return wine_id, "exact"
-        words = similar_words(candidate)
-        if not words:
-            return None, None
-        vintage_read = candidate.get("vintage_kind") != "unknown"
-        hits = [
-            wine_id
-            for wine_id, wine in self.wines.items()
-            if wine["bottle_size_ml"] == candidate["bottle_size_ml"]
-            and (not vintage_read or wine["vintage"] == candidate["vintage"])
-            and similar_words(wine) == words
-        ]
+        hits = resolve_wines(self.wines, candidate)
+        if hits and hits[0][1] == "exact":
+            return hits[0]
         if len(hits) != 1:
             return None, None
-        return hits[0], "similar"
+        return hits[0]
 
     def _check_duplicate(self, candidate: Wine, own_id: str | None) -> None:
         if self.find_duplicate(candidate, own_id) is not None:
@@ -1048,19 +1036,17 @@ class Inventory:
         ``location`` is compared like a name (B.5.2); an empty text matches
         the wines without a storage place (B.8.5).
         """
-        if not isinstance(name, str) or not (wanted := normalize_text(name)):
+        if not isinstance(name, str) or not normalize_text(name):
             raise _invalid("invalid_target", "Name: text required.")
         if location is not ANY_LOCATION and not (
             location is None or isinstance(location, str)
         ):
             raise _field_invalid("text_required", "text required.", "location")
-        place = None if location is ANY_LOCATION else normalize_text(location)
         matches = [
             wine_id
-            for wine_id, wine in self.wines.items()
-            if normalize_text(wine["name"]) == wanted
-            and (vintage is ANY_VINTAGE or wine["vintage"] == vintage)
-            and (place is None or normalize_text(wine["location"]) == place)
+            for wine_id, _ in resolve_wines(
+                self.wines, name, vintage=vintage, location=location
+            )
         ]
         if not matches:
             raise InventoryError(

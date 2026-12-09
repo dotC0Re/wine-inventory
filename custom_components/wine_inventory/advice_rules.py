@@ -14,8 +14,8 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from .capture import answer_unusable, invalid, single_line, whole_number
-from .drinking import duplicate_key, normalize_text
 from .errors import InventoryError
+from .identity import duplicate_key, normalize_text
 from .knowledge import (
     MAX_RULES,
     Knowledge,

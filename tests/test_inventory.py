@@ -7,8 +7,9 @@ from typing import Any
 import pytest
 
 from custom_components.wine_inventory.backup import export_json, parse_export
-from custom_components.wine_inventory.drinking import drinking_status, normalize_text
+from custom_components.wine_inventory.drinking import drinking_status
 from custom_components.wine_inventory.errors import InventoryError
+from custom_components.wine_inventory.identity import normalize_text
 from custom_components.wine_inventory.inventory import Inventory
 from custom_components.wine_inventory.model import MAX_WINES, STORED_FIELDS
 from custom_components.wine_inventory.undo import UndoBook, UndoEntry
