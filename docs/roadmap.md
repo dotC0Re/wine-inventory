@@ -63,6 +63,9 @@ client decided to release without them. Details in `specification.md` B.10.
 None open. The structure review of 2026-12-08 is done: steps B-1 to B-14 and F-2 in 0.12.2,
 the rest in 0.12.4, before the next extensions. All steps are behaviour-neutral.
 
+The review of 2026-12-09 (maintainability, security, reliability) is done as well, after
+0.12.4: its 13 findings are fixed (`specification.md` B.8.13, "Changed after 0.12.4").
+
 | No. | Step | Result |
 |:--|:--|:--|
 | F-1, F-3 | Date helpers, identity, the form model and tags in their own modules | `dates.js`, `identity.js`, `wine-form.js`, `tags.js` |

@@ -1825,6 +1825,29 @@ When the switch of the climate warning cannot be turned, the command
 - The Undo of an import follows an edit only of the import's own entries (`acquisition_ids`)
   and ends for any other entry.
 
+**Changed after 0.12.4, from the review of 2026-12-09 (maintainability, security, reliability):**
+
+- F-134 holds for every stored text: a reservation note, a log note or source, or a tag that
+  is sent back unchanged follows the loading rules. A format character stored before F-134
+  no longer blocks saving another field, editing a log entry, renaming another tag or the
+  undo of a booking. A changed value is checked as new input.
+- The CSV guard also prefixes a cell that starts with a tab or a carriage return.
+- The action `open` records no undo, as `adjust` (F-04); the person is still recorded.
+- The card resets its back-off after a successful load, and subscribes again when the
+  connection drops while a subscription is under way.
+- The archive has the limit the logs give it (F-44): at most 30,000 wines, the sum of both
+  log limits. A backup or a stored file over it is `archive_too_large` (`maximum`); before,
+  it was reported with the message for too many wines. A write cannot pass it, as every
+  archived wine needs an entry.
+- Storage migration and restore share one upgrade chain (`upgrade.py`): storage minor version
+  n and export format n are the same step. A stored file of an older minor version that
+  carries a field of a later one is refused like such a backup, instead of the field being
+  overwritten; no release wrote such a file.
+- Inside, behaviour-neutral: domain names are imported from their own modules; one wine
+  resolver (`identity.py`) serves the actions and the AI capture; commands get their declared
+  keys as one payload; the sensors share one computation per revision and day; the shared
+  contract cases also cover export, restore, CSV and settings.
+
 ### B.9 Package, development and quality
 
 **Repository layout:**
@@ -1845,11 +1868,13 @@ custom_components/wine_inventory/
   ai.py, advice.py   AI Task calls, entity choice, error mapping
   attachments.py, media_source.py
   # domain, without HA imports (checked by tests/test_domain_boundary.py):
-  inventory.py       the aggregate Inventory; re-exports the old names
+  inventory.py       the aggregate Inventory
   model.py           limits, enums, field lists, keeping days
   errors.py          InventoryError, _LABELS, _SUBJECTS
   validation.py      single values, stored records, the logs
-  drinking.py        names, drinking windows, opened bottles
+  identity.py        name folding, duplicate key, the wine resolver
+  upgrade.py         one upgrade chain for storage versions and export formats
+  drinking.py        drinking windows, opened bottles
   history.py         history, statistics, CSV
   backup.py          export and restore parsing
   undo.py            undo of the last booking per user
