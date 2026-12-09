@@ -1,6 +1,6 @@
 # Roadmap
 
-As of 2026-12-09 · current release **0.12.5**
+As of 2026-12-09 · current release **0.13.0**
 
 The one place for what is released, what is proposed and what is not planned. It replaces
 the scattered status notes in `specification.md` (header, B.2, B.12) and the order in
@@ -28,6 +28,7 @@ proposal is built only after the client's decision and a contract there (B.2).
 | 0.12.3 | 2026-12-08 | Fixes from the reliability review, leaner and faster tests | – |
 | 0.12.4 | 2026-12-08 | Code cleanup: panel, editor and AI code in smaller modules, shared contract tests for the server and the stand-in server | – |
 | 0.12.5 | 2026-12-09 | Fixes and cleanup from the review of 2026-12-09: stored format characters no longer block edits, one upgrade chain for storage and backups, card reconnect | – |
+| 0.13.0 | 2026-12-09 | Format 7 is the oldest supported storage and export version; comments throughout the code | E-20 |
 
 ## 2 Open proposals
 

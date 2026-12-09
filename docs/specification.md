@@ -1,6 +1,6 @@
 # Wine Inventory – Specification 0.03
 
-As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.12.5; decisions E-01 to E-20 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
+As of: 2026-12-09 · Replaces: project specification v0.02, revision 2 · Status: current release 0.13.0; decisions E-01 to E-20 made (B.11). Releases, open proposals, open acceptance tests and technical work are listed in `docs/roadmap.md`; the evidence per release is in B.10.
 
 Part A reviews version v0.02 for plausibility and feasibility. Part B is the revised
 specification. Part C shows what was carried over, changed or dropped from v0.02.
@@ -98,7 +98,7 @@ barcode, storing photos, a local text parser of its own.
 |:--|:--|:--|
 | **1 – Base** (0.1.x) | Panel, list with search, filter and sorting, create, editor, plus/minus, bulk quantity, actual-count correction, zero stock and delete, drinking window with status, reference value, undo, export and restore, two sensors, action `adjust`, Marketplace-compliant repository with CI. Additions in 0.1.x (B.12): "Add as new vintage" (V-01), query action `wine_inventory.list` (V-03), drinking-maturity reminder blueprint (V-04). | Tests from B.10 stage 1 passed; then real data. |
 | **2 – AI capture** (0.2.x) | Paste text and take a photo (front and back label, V-06), AI extraction through AI Task, editable preview, bulk import. | Spike S-1 passed; stage 2 tests; trial with 10 real purchase texts and 10 labels. |
-| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19) and a contract (B.8.4 to B.8.13); released as 0.3.0 to 0.12.5. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
+| **3 – May** (0.3.0 and later) | AI estimate of the drinking window, "What goes with …?" from the own stock (V-08), small dashboard card, CSV export; then each addition the client chose. | Only on concrete need. Each addition has a decision (E-07 widened, E-09, E-12 to E-19) and a contract (B.8.4 to B.8.13); released as 0.3.0 to 0.13.0. The list per release and the open proposals (among them Assist, V-16) are in `docs/roadmap.md`. |
 
 Functions of later stages are not created in advance and not shown as empty menu items.
 
@@ -1603,7 +1603,7 @@ contract is silent, sections 4.1 to 4.9 of the concept apply.
 - Migration 1.6 → 1.7 adds `tags: []` to every wine and archived wine and an empty
   `opened`. Export format 7 adds both; restore reads formats 1 to 7, older formats get empty
   values, and a `tags` or `opened` key in an older format is refused (F-74). Going back to
-  0.10.x after the migration is not supported. Since E-20 (after 0.12.5) format 7 is the oldest version
+  0.10.x after the migration is not supported. Since E-20 (0.13.0) format 7 is the oldest version
   read: storage and restore of formats 1 to 6 are refused.
 - New error keys as listed in 4.3 of the concept; positioned errors carry `log` = `opened`.
 
@@ -2105,6 +2105,8 @@ LICENSE              MIT
 | Release | 0.12.4 released on 2026-12-08 with the client's yes |
 | 0.12.5 fixes | After the independent review of 2026-12-09 (maintainability, security, reliability; 13 findings, none critical): 1234 Python and 398 frontend tests pass, among them about 350 pinned documents of every storage version and export format, recorded before the upgrade chain and unchanged after it. Development instance: export and restore of the same stock give the same wines; a booking with undo (8 → 9 → 8); history paging and the German CSV; all sensors have values; no errors in the log. The action `open` from an automation and a subscription lost in flight on the card only covered by tests |
 | Release | 0.12.5 released on 2026-12-09 with the client's yes |
+| 0.13.0 schema baseline and comments | Decision E-20: storage minor version 7 and export format 7 are the oldest versions read; the steps for 1 to 6 and their tests are gone, an older stored file is refused with the repair issue and left untouched, an older export is `backup_too_old` in server, panel and stand-in. Comments and docstrings throughout server and panel; the AST of every server module without docstrings and the minified bundles were unchanged by them. The panel counts note and source length in characters like the server. 1203 Python and 398 frontend tests pass. Development instance: the stored data (minor version 7) load; a format 6 export is refused with `backup_too_old` (`version` 6) and the stock stays; export and restore of format 7 work. The repair issue for an older stored file only covered by tests |
+| Release | 0.13.0 released on 2026-12-09 with the client's yes |
 
 
 ### B.11 Decisions
