@@ -33,7 +33,7 @@ from .knowledge import (
     Style,
     guard_script,
 )
-from .model import WINE_TYPES
+from .model import DEFAULT_BOTTLE_ML, WINE_TYPES
 from .validation import require_known_keys, validate_field
 
 # Fields of the wine that the panel may send to ``enrich``; never note,
@@ -392,7 +392,7 @@ def related_entries(
             "name": wine["name"],
             "producer": wine["producer"],
             "vintage": wine["vintage"] if wine["vintage_kind"] == "known" else None,
-            "bottle_size_ml": wine["bottle_size_ml"] or 750,
+            "bottle_size_ml": wine["bottle_size_ml"] or DEFAULT_BOTTLE_ML,
         }
     )
     chosen: list[tuple[bool, Mapping[str, Any]]] = []
