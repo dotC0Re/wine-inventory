@@ -35,6 +35,7 @@ S = a day or less, M = a few days, L = more. Where an idea comes from: `feature-
 
 **Decided on 2026-12-09 (E-21, contract `specification.md` B.8.14, concept `shelf-concept.md`):**
 V-27 and V-30 as 0.14.0, V-26 as 0.15.0, V-29 as 0.16.0. V-28 and V-31 stay open.
+V-27 and V-30 are built on `main` (2026-12-09) and wait for the release of 0.14.0.
 
 | No. | Idea | Value | Effort | Note |
 |:--|:--|:--|:--|:--|

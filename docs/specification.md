@@ -2285,6 +2285,14 @@ LICENSE              MIT
 | 0.13.0 schema baseline and comments | Decision E-20: storage minor version 7 and export format 7 are the oldest versions read; the steps for 1 to 6 and their tests are gone, an older stored file is refused with the repair issue and left untouched, an older export is `backup_too_old` in server, panel and stand-in. Comments and docstrings throughout server and panel; the AST of every server module without docstrings and the minified bundles were unchanged by them. The panel counts note and source length in characters like the server. 1203 Python and 398 frontend tests pass. Development instance: the stored data (minor version 7) load; a format 6 export is refused with `backup_too_old` (`version` 6) and the stock stays; export and restore of format 7 work. The repair issue for an older stored file only covered by tests |
 | Release | 0.13.0 released on 2026-12-09 with the client's yes |
 
+#### B.10.13 Evidence for What shall we open? and serving hints (as of 2026-12-09)
+
+| Tests | Evidence |
+|:--|:--|
+| Automated | pytest (`tests/test_suggest.py`, 52 tests): each step of the order alone, the 30- and 7-day bounds in a non-UTC zone, the variety rule with fill-up and with two variants of one wine, reserved, `too_early` and open wines left out, filters, `exclude`, the command and the action with names; each rule seen to fail under its removal. The shared contract case `suggest.json` runs against the server and the stand-in server. Frontend (`serving.test.js`, `suggest.test.js`): every style row and age bound, blends, accents, the fortified keywords, °C and °F, German texts; the request, the join with the wines, the reason texts and the time since the last bottle. 1257 Python and 421 frontend tests pass |
+| Development instance | HA 2026.11.3: `suggest` over WebSocket and the action `wine_inventory.suggest` from a script with `count` 2 and `wine_type` red; the first run suggested the same Barolo in two places, which led to the ruling on variants (B.8.14). The sheet in German at desktop width and 375 px: the open bottle first, chips *Unbekannt*, *Rot*, *für Gäste*, three wines with status, reasons and the serving hint ("Servieren bei 15–17 °C · etwa 30 Minuten vorher öffnen · Rotweinglas"), *Weitere zeigen* shows the next two |
+| Open | The serving hint in a °F instance and the empty states ("That is all that is ready.", *Start again*) only covered by tests |
+
 
 ### B.11 Decisions
 

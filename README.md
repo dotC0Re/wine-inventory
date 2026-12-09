@@ -149,6 +149,31 @@ At most 50 records are kept.
 sensors refresh on every change and daily at 00:00:01; without records they
 are 0.
 
+## What shall we open?
+
+The button *What shall we open?* below the summary suggests three wines from
+your stock, without AI and without a dish:
+
+- Only wines with a bottle that is not reserved and that are not too young;
+  wines past their window come first, then those to drink soon, then ready
+  ones, then wines without a window.
+- A wine opened in the last 30 days, or of the same type and grape as a bottle
+  drunk in the last week, moves to the end of its group. Then the earliest end
+  of the window, then the wine with more bottles to spare.
+- The three differ: two wines of the same type and grape, or the same wine in
+  two places, are not suggested together while others are left.
+- Each wine says why ("Window ends 2026", "Last opened 5 months ago").
+- Chips narrow by wine type and tags (for example "for guests"); *Show others*
+  shows the next ones. Open bottles that still keep are listed first.
+
+### Serving hints
+
+The editor, the open dialog and the suggestions show a serving hint: the
+temperature, whether to decant and the glass, for example "Serve at 16–18 °C ·
+decant about 1 hour · Bordeaux glass". It is a rule of thumb from the wine
+type, the grape and the age; in °F when Home Assistant uses °F. Other and
+unknown types get no hint. Nothing is stored or sent anywhere.
+
 ## AI capture (stage 2)
 
 *From text* and *Photo* appear in the panel once an AI Task entity is chosen in
@@ -402,6 +427,27 @@ data:
   name: Example Red
   vintage: 2020
 ```
+
+## Action `wine_inventory.suggest`
+
+Returns the suggestions of *What shall we open?* for scripts, notifications or
+dashboards; changes nothing. All fields are optional.
+
+```yaml
+action: wine_inventory.suggest
+data:
+  count: 3 # 1 to 5
+  wine_type: red
+  tags: [for guests] # all must match
+  location: Cellar # empty text: wines without a place
+response_variable: suggestion
+```
+
+The response holds `as_of_year`, `open` (open bottles that still keep, with
+the wine's `name`) and `suggestions`, each with `wine_id`, `name`, `producer`,
+`vintage`, `vintage_kind`, `wine_type`, `location`, `status`, `drink_from`,
+`drink_until`, `free_bottles`, `last_drunk_at` and `reasons` (codes such as
+`due_soon` with `drink_until`, or `last_drunk` with `days`).
 
 ## Drinking sensors
 
