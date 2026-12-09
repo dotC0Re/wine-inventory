@@ -2,6 +2,12 @@
 // message shown after a change. Speaks the contract of spec B.8.1.
 //
 // There is no offline queue: while the connection is down, nothing is sent.
+//
+// Every asynchronous answer is checked against `_session` before it is used:
+// a lost connection, a detach or a new `hass` ends the session, and whatever
+// was in flight for the old one is dropped instead of overwriting newer state.
+// The store holds no rules about wines; those live in the server (B.4, B.5) and
+// in the pure modules this one imports.
 
 import {
   RETRY_DELAYS_MS,
@@ -71,6 +77,7 @@ export class InventoryStore {
     this._messageTimer = null;
     this._messageId = 0;
     this._messageHeld = false;
+    /** Wine ID to the bottles of withdrawals still on their way, so the UI can show them as gone. */
     this._pending = new Map();
     this._vocabularyLoading = null;
     /** Sources for the suggestions of the origin fields (B.8.10), or null until loaded. */
@@ -115,6 +122,11 @@ export class InventoryStore {
   // -------------------------------------------------------------------------
   // Lifecycle
 
+  /**
+   * Home Assistant assigns a new `hass` object on every state change. Only a
+   * different `connection` (a new WebSocket after a reconnect of the page)
+   * restarts the store; otherwise the connected flag is re-read.
+   */
   setHass(hass) {
     this._hass = hass;
     if (hass?.connection !== this._connection) {
@@ -174,6 +186,10 @@ export class InventoryStore {
     this._dayTimer.unref?.();
   }
 
+  /**
+   * Follows the connection state. `stale` is raised on every change, so write
+   * buttons stay off until a `list` has succeeded on the new connection.
+   */
   _syncConnected(fromEvent) {
     const connected =
       fromEvent ?? (this._connection.connected !== false && this._hass?.connected !== false);
@@ -191,6 +207,12 @@ export class InventoryStore {
     this._onChange();
   }
 
+  /**
+   * Ends the session: bumping the counter makes every answer still in flight
+   * stale (the checks in `_subscribe`, `refresh` and the `load*` methods).
+   * After a lost connection the server has already forgotten the subscription,
+   * so only a detach on a live connection asks it to unsubscribe.
+   */
   _endSession({ unsubscribe }) {
     this._session.next();
     if (unsubscribe && this._unsubscribe) release(this._unsubscribe);
@@ -201,7 +223,10 @@ export class InventoryStore {
     this._retry.cancel();
   }
 
-  /** Subscribes first, so no change between the two calls is missed. */
+  /**
+   * Subscribes first, so no change between the two calls is missed: an event
+   * that arrives while `list` is running makes `_onEvent` load again (B.8.1).
+   */
   async _start() {
     const session = this._session.id;
     await this._subscribe();
@@ -324,6 +349,10 @@ export class InventoryStore {
     return request;
   }
 
+  /**
+   * Subscribes once per session; concurrent callers share one attempt. On a
+   * failure the retry goes through `_start`, which subscribes again.
+   */
   _subscribe() {
     if (this._unsubscribe) return Promise.resolve();
     if (this._subscribing) return this._subscribing;
@@ -352,15 +381,18 @@ export class InventoryStore {
     return this._subscribing;
   }
 
+  /** An event carries only the new revision; the data is fetched, never patched in. */
   _onEvent(event) {
     if (event?.revision !== this.data?.revision) this.refresh();
   }
 
+  /** Back-off after a failed subscribe or `list` (delays in connection.js); never while offline. */
   _scheduleRetry() {
     if (!this.connected) return;
     this._retry.schedule(() => this._start());
   }
 
+  /** The user's own "Try again": no waiting, and the back-off starts over. */
   retry() {
     this._retry.cancel();
     this._retry.reset();
@@ -387,6 +419,8 @@ export class InventoryStore {
           this.data = data;
           this.loadError = null;
           this.stale = false;
+          // Only a working subscription proves the server is ready again; a
+          // `list` alone would restart the back-off on every failed subscribe.
           if (this._unsubscribe) this._retry.reset();
         } catch (error) {
           if (!this._session.isCurrent(session)) return;
@@ -405,6 +439,7 @@ export class InventoryStore {
   // -------------------------------------------------------------------------
   // Commands
 
+  /** Sends one command; rejects with an InventoryError, `offline` without a connection. */
   async _send(command, payload = {}) {
     if (!this.connected) throw new InventoryError("offline");
     try {
@@ -416,7 +451,9 @@ export class InventoryStore {
 
   /**
    * Sends a change and reloads before returning, also after a rejection, so a
-   * conflict is shown against the current state.
+   * conflict is shown against the current state (B.4). No reload after
+   * `offline` or `connection_lost`: there is no connection to reload over, and
+   * the reconnect loads anyway.
    */
   async _change(command, payload) {
     try {
@@ -439,7 +476,9 @@ export class InventoryStore {
    * carry a `reason` (drunk, gifted, other) and a `note` for the consumption
    * log (B.8.7); without them the server books "drunk". An addition may carry
    * an `origin` as parseOrigin gives it (B.8.10); without it the server books
-   * "bought" without source and price.
+   * "bought" without source and price. A relative booking sends no revision
+   * (B.4), so it never conflicts; the toast offers Undo with the revision the
+   * server returns.
    */
   async adjust(wineId, delta, label, { reason, note, origin } = {}) {
     const removal = delta < 0 ? -delta : 0;
@@ -795,6 +834,11 @@ export class InventoryStore {
     return result;
   }
 
+  /**
+   * Undoes the booking of the toast. The server accepts it only while
+   * `booking.undoRevision` is still the current revision and the booking is the
+   * user's last (B.8.1); otherwise `undo_unavailable` is shown as an error toast.
+   */
   async undo(booking) {
     this.clearMessage();
     try {
@@ -830,6 +874,7 @@ export class InventoryStore {
   // -------------------------------------------------------------------------
   // Message after a change
 
+  /** Shows a booking's toast unless a newer booking is already shown (see bookingMessage). */
   _showBooking({ key, count }, result, label, extra = {}) {
     const message = bookingMessage(this.message, { key, count }, result, label, extra);
     if (message) this.showMessage(message);
@@ -839,6 +884,7 @@ export class InventoryStore {
     this.showMessage({ error: toInventoryError(error), params: { wine } });
   }
 
+  /** Replaces the toast; the new ID lets the view tell it from the one before. */
   showMessage(message) {
     this._messageId += 1;
     this.message = { id: this._messageId, ...message };

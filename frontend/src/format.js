@@ -1,5 +1,6 @@
 // Parsing and formatting of user input and values. No DOM access.
 
+/** Largest value (100,000 euros); as `MAX_VALUE_CENTS` in `model.py`. */
 export const MAX_VALUE_CENTS = 10_000_000;
 
 /**

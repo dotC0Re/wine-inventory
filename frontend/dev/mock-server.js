@@ -2,6 +2,12 @@
 // plus a stand-in for the connection object of Home Assistant. It rejects
 // unknown keys, so that a payload that drifts from the contract is noticed.
 // For development and tests only; never part of the bundle.
+//
+// The limits and checks below copy those of `model.py` and `validation.py` by
+// hand, as the panel's tests have no Home Assistant to ask. When the server's
+// contract changes, change this file with it, or the tests prove the panel
+// against a contract that no longer exists. It is a double, not a second
+// implementation: it keeps everything in memory.
 
 import { entryDay, entryMonth, isDay, zonedParts } from "../src/dates.js";
 import { daysOpen, keepingDays, openedState } from "../src/opened.js";
@@ -540,6 +546,7 @@ export class MockServer {
     this._changed();
   }
 
+  /** Every change makes the revision grow by one and tells the subscribers, as the real server does (B.4). */
   _changed() {
     this.revision += 1;
     for (const notify of this.subscribers) notify({ revision: this.revision });
@@ -588,6 +595,7 @@ export class MockServer {
     return this.wines.find((wine) => wine.id === id) ?? fail("not_found", "The wine was not found.", "wine_not_found");
   }
 
+  /** The conflict rule of B.4: a command that sends a revision needs the current one. */
   _checkRevision(revision) {
     if (!isInt(revision, 0, Number.MAX_SAFE_INTEGER)) {
       fail("invalid_input", "revision: whole number from 0 required.", "invalid_revision", {
@@ -2133,7 +2141,11 @@ export class MockServer {
   }
 }
 
-/** Mimics the parts of home-assistant-js-websocket's Connection the panel uses. */
+/**
+ * Mimics the parts of home-assistant-js-websocket's Connection the panel uses.
+ * A lost connection rejects pending requests with the library's numeric code 3,
+ * which errors.js turns into `connection_lost`.
+ */
 export class MockConnection extends EventTarget {
   constructor(server, user, { latency = 60 } = {}) {
     super();

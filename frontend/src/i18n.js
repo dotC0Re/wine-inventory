@@ -1,4 +1,6 @@
 // UI texts in English (the base language) and German. English is the fallback.
+// A key added to `en` needs its German text in `de` as well; the server's
+// error translation keys appear here as `exc_<key>` (see errors.js).
 
 export const STRINGS = {
   en: {

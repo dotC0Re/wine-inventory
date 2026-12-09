@@ -12,7 +12,7 @@ import { atForDay, entryDay, today, zonedParts } from "./dates.js";
 export const PRESERVATIONS = ["standard", "gas"];
 export const DEFAULT_PRESERVATION = "standard";
 export const MAX_OPENED_NOTE = 160;
-/** At most this many records (the server refuses more). */
+/** At most this many records (the server refuses more); `MAX_OPENED` in `model.py`. */
 export const MAX_OPENED = 50;
 
 /**

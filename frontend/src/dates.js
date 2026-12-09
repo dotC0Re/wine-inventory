@@ -6,6 +6,7 @@
 /** Oldest day the date field accepts (the server refuses earlier times). */
 export const MIN_DAY = "1900-01-01";
 
+// Building an Intl.DateTimeFormat is slow, and lists format hundreds of dates.
 const partsCache = new Map();
 
 function partsFormat(timeZone) {
@@ -80,6 +81,8 @@ export function isDay(text) {
  */
 function zonedTime(year, month, day, hour, timeZone) {
   const wanted = Date.UTC(year, month - 1, day, hour);
+  // Start as if the zone were UTC, then correct by the difference between the
+  // wall-clock time the guess shows in the zone and the one wanted.
   let guess = wanted;
   for (let pass = 0; pass < 2; pass += 1) {
     const parts = zonedParts(guess, timeZone);
@@ -92,7 +95,9 @@ function zonedTime(year, month, day, hour, timeZone) {
 /**
  * The `at` for a day chosen in the reason dialog (B.8.8): 12:00 local time of
  * that day, or now if that is later than now. ISO 8601 in UTC; null for a day
- * that is not valid, before 1900 or after today.
+ * that is not valid, before 1900 or after today (F-47, F-49). The cap at now
+ * keeps an entry of today from lying in the future, which the server refuses
+ * (`at_in_future`).
  */
 export function atForDay(day, timeZone, now = new Date()) {
   if (!isDay(day) || day < MIN_DAY || day > today(timeZone, now)) return null;

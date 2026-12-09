@@ -1,6 +1,10 @@
 // Turns whatever the WebSocket layer rejects with into one shape.
 
-/** Error codes of the integration (spec B.8). */
+/**
+ * Error codes of the integration (spec B.8), as the server's WebSocket layer
+ * sends them. Anything else becomes `unknown`, so a new server code shows a
+ * generic text instead of a missing translation.
+ */
 export const SERVER_CODES = [
   "invalid_input",
   "forbidden",
@@ -44,6 +48,10 @@ function plainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
+/**
+ * Turns anything a request rejects with (a server error, the library's
+ * numeric code, an InventoryError already) into an InventoryError.
+ */
 export function toInventoryError(raw) {
   if (raw instanceof InventoryError) return raw;
   // The library rejects with a bare number or wraps it in a result message.

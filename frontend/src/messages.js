@@ -1,6 +1,11 @@
 // The message (toast) after a change: what a booking says, how an Undo moves
 // along when its entry is edited, and the text shown. Pure; the store owns the
 // state and the timer.
+//
+// `undoRevision` is the revision after the booking. The server's Undo works
+// only while it is still the current one (B.8.1), so an edit of the booked
+// entry, which makes a new revision, must move it along (the `follow*`
+// functions) or the Undo would end up refused.
 
 import { DEFAULT_REASON } from "./consumption.js";
 import { errorText } from "./errors.js";
@@ -28,6 +33,7 @@ export function toastEntryPayload(message, field) {
  * newest booking with an older one.
  */
 export function bookingMessage(current, { key, count }, result, label, extra = {}) {
+  // Answers can arrive out of order; revisions only grow.
   if (current?.undoRevision > result.revision) return null;
   return {
     key,
@@ -49,7 +55,8 @@ export function removalExtra(wineId, removal, result, { reason, note } = {}, now
     wineId,
     consumption: {
       id: result.consumption_id,
-      // The server's time differs by the latency at most; the day is what counts.
+      // The browser's time stands in for the server's, which this answer does
+      // not carry. It differs by the latency at most; the day is what counts.
       at: now,
       count: removal,
       reason: reason ?? DEFAULT_REASON,

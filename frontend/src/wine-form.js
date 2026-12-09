@@ -2,6 +2,12 @@
 // dialogs edit, validation into server fields, merging after a conflict. No
 // DOM access. The server validates everything again; this only gives early
 // feedback.
+//
+// Parity: the limits below (160 characters for text fields, 500 for the note,
+// 1900 to 2200 for years, 50 to 30,000 ml, 1 to 1,000 bottles) are those of
+// `model.py` and `validation.py`. Lengths count code points, as Python does.
+// A limit changed there must change here, or the panel would reject what the
+// server accepts, or the other way round.
 
 import { centsToInput, parseEuro, parseInteger } from "./format.js";
 import { identityKey } from "./identity.js";
@@ -13,7 +19,12 @@ export const CUSTOM_SIZE = "custom";
 
 export const MAX_LOCATION_CHARS = 60;
 
-/** Form fields that only make sense together when merging or sending. */
+/**
+ * Form fields that only make sense together when rebasing after a conflict:
+ * a group is taken over from the server only if the user touched none of it
+ * (`rebaseForm`). The same grouping for the server's field names is
+ * `FIELD_GROUPS`.
+ */
 const FORM_GROUPS = [
   ["name"],
   ["producer"],
@@ -29,7 +40,11 @@ const FORM_GROUPS = [
   ["tags"],
 ];
 
-/** Server fields that are always sent together. */
+/**
+ * Server fields that are always sent together, because they depend on each
+ * other (vintage and its kind, a drinking window and its source). A change to
+ * one sends the whole group (`changedFields`).
+ */
 const FIELD_GROUPS = [
   ["name"],
   ["producer"],
@@ -237,7 +252,11 @@ function stored(wine, key) {
   return key === "tags" ? sortTags(wine.tags ?? []) : (wine[key] ?? null);
 }
 
-/** Only the fields that differ from the wine, so others' changes survive. */
+/**
+ * Only the fields that differ from the wine, so others' changes survive: Save
+ * sends a subset (B.8.1), and a field the user did not touch is left to
+ * whatever the server holds now.
+ */
 export function changedFields(wine, fields) {
   const result = {};
   for (const group of FIELD_GROUPS) {

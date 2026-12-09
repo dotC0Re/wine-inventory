@@ -9,11 +9,11 @@ import { atForDay, entryDay, today } from "./dates.js";
 export { ORIGIN_TYPES };
 /** What a bottle is booked as without any further information. */
 export const DEFAULT_ORIGIN_TYPE = "bought";
-/** Longest source: shop, giver or "how" (B.8.10). */
+/** Longest source: shop, giver or "how" (B.8.10); as `MAX_SOURCE` in `model.py`. */
 export const MAX_SOURCE_LENGTH = 100;
-/** Most bottles of one entry. */
+/** Most bottles of one entry; as `MAX_QUANTITY` in `model.py`. */
 export const MAX_ENTRY_COUNT = 1000;
-/** Suggestions per type the server sends at most. */
+/** Suggestions per type the server sends at most (`MAX_SOURCES_LISTED` in `model.py`). */
 export const MAX_SUGGESTIONS = 20;
 /** The directions of the history: withdrawals and additions. */
 export const DIRECTIONS = ["out", "in"];

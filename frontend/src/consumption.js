@@ -5,7 +5,7 @@ export const REASONS = ["drunk", "gifted", "other"];
 export const DEFAULT_REASON = "drunk";
 /** The ways bottles come in (B.8.10), in display order; not the withdrawal reason "gifted". */
 export const ORIGIN_TYPES = ["bought", "gift", "other"];
-/** Longest note of an entry (B.8.8, H3; was 160). */
+/** Longest note of an entry (B.8.8, H3; was 160); as `MAX_CONSUMPTION_NOTE` in `model.py`. */
 export const MAX_NOTE_LENGTH = 500;
 
 /** Whether the value is one of the three reasons. */
