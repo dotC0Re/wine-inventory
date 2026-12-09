@@ -22,7 +22,6 @@ from custom_components.wine_inventory.drinking import (
     open_days,
     open_state,
 )
-from custom_components.wine_inventory.errors import InventoryError
 from custom_components.wine_inventory.inventory import Inventory
 from custom_components.wine_inventory.model import (
     MAX_OPENED,
@@ -818,23 +817,23 @@ async def test_action_schemas_and_callers(
     assert (await call(hass, "list"))["wines"][0]["open_bottles"] == []
 
 
-async def test_action_booking_can_be_undone_by_its_user(
+async def test_action_open_books_the_user_but_records_no_undo(
     hass: HomeAssistant, entry
 ) -> None:
-    """A user's opening through the action records the user and the undo."""
-    wine_id = await add_wine(entry, quantity=2)
+    """F-04: an opening through the action is booked, never undoable."""
+    wine_id = await add_wine(entry, quantity=3)
     user = await hass.auth.async_create_user("Cook", group_ids=["system-users"])
+    inventory = entry.runtime_data
+    await inventory.async_adjust(-1, wine_id=wine_id, user_id=user.id)
+    revision = inventory.view()["revision"]
 
     await call(hass, "open", wine_id=wine_id, context=Context(user_id=user.id))
 
-    inventory = entry.runtime_data
     assert inventory.consumption(wine_id)["entries"][0]["user_id"] == user.id
-    revision = inventory.view()["revision"]
-    result = await inventory.async_undo(revision, user_id=user.id)
-    assert result["quantity"] == 2
-    assert inventory.view()["wines"][0]["open_bottles"] == []
-    with pytest.raises(InventoryError):
-        await inventory.async_undo(revision, user_id=user.id)
+    # The entry of the earlier booking is not replaced by the opening.
+    entry_before = inventory._undo.lookup(user.id, revision, revision)
+    assert entry_before.revision == revision
+    assert inventory.view()["revision"] == revision + 1
 
 
 # --- Sensors ------------------------------------------------------------------

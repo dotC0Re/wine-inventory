@@ -76,6 +76,10 @@ class WineInventory:
         self._hass = hass
         self._storage = storage
         self._stock = stock
+        # The aggregates of the sensors, valid for one stock, revision, local
+        # day and time zone (N-4).
+        self._aggregates: dict[str, Any] = {}
+        self._aggregates_for: tuple[Any, ...] | None = None
         self._lock = asyncio.Lock()
         self._undo = UndoBook()
         self._closed = False
@@ -103,13 +107,37 @@ class WineInventory:
             _local_year(), dt_util.now().date(), dt_util.get_default_time_zone()
         )
 
+    def _aggregate[T](self, name: str, compute: Callable[[], T]) -> T:
+        """Return a whole-log aggregate, computed once per stock and day (N-4).
+
+        Every sensor of one state write shares the result. It is dropped when
+        the stock is replaced (every change, a restore, a reload), when the
+        revision changes, and at the turn of the local day or time zone. The
+        result is shared: callers must not change it.
+        """
+        now = dt_util.now()
+        key = (self._stock, self._stock.revision, now.date(), now.tzinfo)
+        if (
+            self._aggregates_for is None
+            or self._aggregates_for[0] is not self._stock
+            or self._aggregates_for[1:] != key[1:]
+        ):
+            self._aggregates = {}
+            self._aggregates_for = key
+        if name not in self._aggregates:
+            self._aggregates[name] = compute()
+        return self._aggregates[name]
+
     def summary(self) -> dict[str, int]:
         """Return the totals for the current local year."""
-        return self._stock.summary(_local_year())
+        return self._aggregate("summary", lambda: self._stock.summary(_local_year()))
 
     def drinking_overview(self) -> dict[str, Any]:
         """Return the counts per drinking status for the sensors (B.8.11)."""
-        return drinking_overview(self._stock.wines.values(), _local_year())
+        return self._aggregate(
+            "drinking",
+            lambda: drinking_overview(self._stock.wines.values(), _local_year()),
+        )
 
     def drinking_events(self) -> list[dict[str, Any]]:
         """Return the status changes of the drinking windows (B.8.11)."""
@@ -117,8 +145,11 @@ class WineInventory:
 
     def open_overview(self) -> dict[str, Any]:
         """Return the opened bottles and those past their time for the sensors."""
-        return self._stock.open_overview(
-            dt_util.now().date(), dt_util.get_default_time_zone()
+        return self._aggregate(
+            "open",
+            lambda: self._stock.open_overview(
+                dt_util.now().date(), dt_util.get_default_time_zone()
+            ),
         )
 
     def export(self) -> dict[str, str]:
@@ -429,11 +460,14 @@ class WineInventory:
         note: Any = None,
         opened_at: Any = None,
         user_id: str | None = None,
+        booked_by: str | None = None,
     ) -> dict[str, Any]:
         """Open a bottle: record it and, by default, take it out of the stock.
 
         Relative, no revision check (B.8.12). The withdrawal is the one of
-        ``adjust`` with -1 (reservation, consumption entry, user, undo).
+        ``adjust`` with -1 (reservation, consumption entry, user). Only a
+        booking with a ``user_id`` can be undone (F-04); ``booked_by`` is the
+        user recorded in the entry.
         """
 
         async def change() -> dict[str, Any]:
@@ -454,7 +488,7 @@ class WineInventory:
                 opened_at=opened_at,
                 opened_id=opened_id,
                 entry_id=entry_id,
-                booked_by=user_id,
+                booked_by=booked_by,
             )
             withdrawn = quantity < previous
             result = await self._async_commit_booking(
@@ -847,8 +881,11 @@ class WineInventory:
 
     def consumed_this_year(self) -> dict[str, int]:
         """Return the bottles taken in the current local year by reason (B.8.8)."""
-        return self._stock.consumed_in_year(
-            _local_year(), dt_util.get_default_time_zone()
+        return self._aggregate(
+            "consumed",
+            lambda: self._stock.consumed_in_year(
+                _local_year(), dt_util.get_default_time_zone()
+            ),
         )
 
 

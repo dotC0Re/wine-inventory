@@ -177,7 +177,7 @@ async def _async_handle_open(call: ServiceCall) -> None:
             withdraw=call.data["withdraw"],
             preservation=call.data.get("preservation"),
             note=call.data.get("note"),
-            user_id=call.context.user_id,
+            booked_by=call.context.user_id,
         )
     except InventoryError as err:
         raise _service_error(err) from err
