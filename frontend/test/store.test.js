@@ -139,6 +139,54 @@ test("analyze changes nothing and returns suggestions with matches", async () =>
   assert.equal(server.revision, revision);
 });
 
+test("a photo analysis names the candidates, a text analysis none (B.8.14)", async () => {
+  server = new MockServer({
+    wines: [
+      { name: "Barolo", producer: "Rinaldi", vintage: 2015, vintage_kind: "known", quantity: 2 },
+      { name: "Barolo", producer: "Rinaldi", vintage: 2019, vintage_kind: "known", quantity: 0 },
+      { name: "Barolo Riserva Rinaldi", vintage: 2012, vintage_kind: "known", quantity: 1 },
+      { name: "Chianti", producer: "Rinaldi", vintage: 2019, vintage_kind: "known", quantity: 1 },
+    ],
+    year: 2026,
+  });
+  store.detach();
+  store = new InventoryStore(() => {});
+  store.setHass({ connection: new MockConnection(server, { id: "me", is_admin: true }, { latency: 2 }) });
+  store.attach();
+  await settle();
+  const [other, same, partial] = store.data.wines.map((wine) => wine.id);
+  server.analyzeDelay = 2;
+  server.suggest = () => ({
+    items: [
+      {
+        wine: {
+          name: "Barolo",
+          producer: "Rinaldi",
+          vintage: 2019,
+          vintage_kind: "known",
+          bottle_size_ml: 750,
+        },
+        quantity: 1,
+        dropped: [],
+      },
+    ],
+    skipped: 0,
+  });
+  const photo = await store.analyze({
+    images: [{ mime_type: "image/png", data: "AAAA" }],
+    ai_entity: "primary",
+  });
+  assert.equal(photo.items[0].match_wine_id, same);
+  assert.equal(photo.items[0].match_kind, "exact");
+  assert.deepEqual(photo.items[0].candidates, [
+    { wine_id: same, kind: "exact", same_vintage: true },
+    { wine_id: other, kind: "similar", same_vintage: false },
+    { wine_id: partial, kind: "partial", same_vintage: false },
+  ]);
+  const text = await store.analyze({ text: "Barolo", ai_entity: "primary" });
+  assert.equal("candidates" in text.items[0], false);
+});
+
 test("an unavailable AI is reported as ai_unavailable", async () => {
   server.analyzeDelay = 2;
   server.aiDown.add("primary");

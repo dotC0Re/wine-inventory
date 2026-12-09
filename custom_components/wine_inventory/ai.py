@@ -248,15 +248,17 @@ async def async_analyze(
             skipped += 1
             continue
         match_id, match_kind = inventory.match_wine(item["wine"])
-        items.append(
-            {
-                "wine": item["wine"],
-                "quantity": item["quantity"],
-                "match_wine_id": match_id,
-                "match_kind": match_kind,
-                "shop": item["shop"],
-                "order_date": item["order_date"],
-                "dropped": item["dropped"],
-            }
-        )
+        entry: dict[str, Any] = {
+            "wine": item["wine"],
+            "quantity": item["quantity"],
+            "match_wine_id": match_id,
+            "match_kind": match_kind,
+            "shop": item["shop"],
+            "order_date": item["order_date"],
+            "dropped": item["dropped"],
+        }
+        if photos is not None:
+            # Scan to take (B.8.14): the catalog wines this bottle may be.
+            entry["candidates"] = inventory.candidates(item["wine"])
+        items.append(entry)
     return {"entity_id": entity_id, "items": items, "skipped": skipped}

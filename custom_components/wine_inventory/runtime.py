@@ -36,6 +36,7 @@ from .const import (
 )
 from .drinking import drinking_events, drinking_overview
 from .errors import InventoryError
+from .identity import rank_candidates
 from .inventory import Inventory
 from .knowledge import Knowledge
 from .model import (
@@ -109,6 +110,10 @@ class WineInventory:
     def match_wine(self, wine: dict[str, Any]) -> tuple[str, str] | tuple[None, None]:
         """Return the existing wine a recognized wine most likely is, and how."""
         return self._stock.match_wine(wine)
+
+    def candidates(self, wine: dict[str, Any]) -> list[dict[str, Any]]:
+        """Return the catalog wines a photographed wine may be (B.8.14)."""
+        return rank_candidates(self._stock.wines, wine)
 
     def view(self) -> dict[str, Any]:
         """Return the result of the ``list`` command."""
